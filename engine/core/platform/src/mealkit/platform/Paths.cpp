@@ -51,6 +51,34 @@ std::string findAsset(const std::string& relative) {
     return {};
 }
 
+namespace {
+void addAssetFiles(const std::string& dir, const std::string& assetPrefix, const char* extension, std::vector<AssetFile>& out) {
+    for (const std::string& f : listFiles(dir, extension)) out.push_back({assetPrefix + f, dir + "/" + f});
+    for (const std::string& d : listDirectories(dir)) addAssetFiles(dir + "/" + d, assetPrefix + d + "/", extension, out);
+}
+} // namespace
+
+std::vector<AssetFile> listAssetFiles(const std::string& kind, const char* extension) {
+    std::vector<AssetFile> out;
+    const std::string project = findAsset("assets/" + kind);
+    if (!project.empty()) addAssetFiles(project, kind + "/", extension, out);
+    const std::string modules = findAsset("modules");
+    if (!modules.empty())
+        for (const std::string& m : listDirectories(modules)) {
+            const std::string dir = modules + "/" + m + "/assets/" + kind;
+            if (directoryExists(dir)) addAssetFiles(dir, "modules/" + m + "/" + kind + "/", extension, out);
+        }
+    return out;
+}
+
+std::string fileStem(const std::string& path) {
+    const size_t slash = path.find_last_of("/\\");
+    std::string name = slash == std::string::npos ? path : path.substr(slash + 1);
+    const size_t dot = name.rfind('.');
+    if (dot != std::string::npos && dot > 0) name.resize(dot);
+    return name;
+}
+
 std::string assetFilePath(const std::string& assetPath) {
     constexpr std::string_view kModules = "modules/";
     if (assetPath.compare(0, kModules.size(), kModules) == 0) {

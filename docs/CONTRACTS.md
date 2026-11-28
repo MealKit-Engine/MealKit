@@ -20,7 +20,12 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 |---|---|---|
 | `mealkit.project` | `project` | 1 |
 | `assets/game.tuning`, `assets/view.tuning` | `tuning` | 1 |
-| `*.table`, `assets/input.bindings`, `assets/feedback.table` | `table` | 1 |
+| `*.table` (rows of the same shape only) | `table` | 1 |
+| `assets/input.bindings` | `bindings` | 1 (0.9.28; `tools\convert_formats.ps1` converts the old `table` file) |
+| `assets/game.feedback` | `feedback` | 1 (0.9.28; was `assets/feedback.table`) |
+| `assets/animation/*.anim` | `anim` | 1 (0.9.28; was `tables/animation.table`) |
+| `assets/cutscenes/*.cutscene` | `cutscene` | 1 (0.9.28; was `tables/cutscenes.table`) |
+| `assets/dialogue/*.dialogue` | `dialogue` | 1 (read by the `dialogue` source module) |
 | `*.scene` | `scene` | 4 (reads 1~3 and old `version N` lines) |
 | `assets/prefabs/*.prefab` | `prefab` | 1 |
 | `*.ui`, `theme.ui` | `ui` | 1 |
@@ -39,7 +44,7 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 |---|---|
 | `saves/<name>.save` | the game's own save version (first line `# MealKit save <N>`, `game::readSave` migrate) |
 | `settings.ini` | `settings` 1 |
-| `input.bindings` (keys the player changed) | `table` 1 |
+| `input.bindings` (keys the player changed) | `bindings` 1 (files written before 0.9.28 as `table` 1 are still read) |
 
 ## Engine modules
 

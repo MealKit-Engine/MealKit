@@ -19,7 +19,7 @@ Talk with the user in Korean. Code comments, log messages, and scene file keys a
 3. `source/sim/` (rules), `source/view/` (drawing, local input; only reads sim state) and `source/app/` (`GameSession`) stay apart. The view changes the simulation only by sending confirmed commands.
 4. No numbers as code constants: rule values go in `Tuning` (`assets/game.tuning`), per-map values in scene objects, visual-only values in `ViewTuning`.
 5. Many rows of the same shape (weapons, items, enemies) are a `.table` with `RowRef`, not code.
-6. Player-visible text is in `assets/strings/`, controls are input actions (`assets/input.bindings`), screens are `assets/ui/*.ui`, and sound and shake are table rows (`assets/sounds.events`, `assets/feedback.table`). None of it is in code or `sim/`.
+6. Player-visible text is in `assets/strings/`, controls are input actions (`assets/input.bindings`), screens are `assets/ui/*.ui`, and sound and shake are data files (`assets/sounds.events`, `assets/game.feedback`). None of it is in code or `sim/`.
 7. Use what the engine has: `SimulationGame` (no own tick loop), `Mover` (no own character controller), the settings screen, and the source modules `screens`, `matchflow`, `camrig`.
 8. Build through the commands above. Template files you haven't edited are replaced by the editor's "upgrade project"; edited ones get `<file>.new`. Don't delete `.mealkit-template`.
 9. The engine decides the folder layout (`assets/` has only kind folders, tool sources go in `art/`, libraries in `third_party/<lib>/` with `LICENSE` and `mealkit.txt`): `@MEALKIT_ROOT@\tools\check_layout.ps1 -Project .`.

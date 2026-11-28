@@ -1,0 +1,8 @@
+# Test reactions for the feedback unit tests (engine/tests/Tests.cpp).
+@format feedback 1
+
+reaction Bump
+  squash -3
+  squashFrequency 5
+  squashDamping 0.3
+  targetFrom id

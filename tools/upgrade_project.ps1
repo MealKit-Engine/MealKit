@@ -175,6 +175,14 @@ if ((Test-Path $oldSounds) -and -not (Test-Path $newSounds)) {
     $changed++
 }
 
+# 0.9.28: input.bindings, feedback.table, tables/animation.table and tables/cutscenes.table leave the table format for their own formats
+# (docs/DECISIONS.md 2026-11-28): tools\convert_formats.ps1 does it for the project and its source modules, old files go to the backup.
+$convertArgs = @{ Project = $Project; Backup = $backup }
+if ($DryRun) { $convertArgs.DryRun = $true }
+$convertOut = & "$PSScriptRoot\convert_formats.ps1" @convertArgs
+$convertOut | Where-Object { $_ -notmatch '^convert_formats:' } | ForEach-Object { Write-Host $_ }
+if (($convertOut | Select-Object -Last 1) -match '(\d+) file') { $changed += [int]$Matches[1] }
+
 # ---------------------------------------------------------------- Game code (-Source)
 if ($Source) {
     $template = Get-ProjectTemplate $Project

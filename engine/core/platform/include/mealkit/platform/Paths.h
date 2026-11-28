@@ -45,6 +45,16 @@ std::string findAsset(const std::string& relative);
 std::string assetFilePath(const std::string& assetPath);
 // findAsset(assetFilePath(assetPath))
 std::string findAssetFile(const std::string& assetPath);
+// Every file of a kind folder with this extension, the project's (assets/<kind>/, subfolders too) then each source module's
+// (modules/<name>/assets/<kind>/), each part sorted by path: the same order on every machine. asset = "animation/pawn.anim" or
+// "modules/dialogue/dialogue/guard.dialogue", path = the file to open.
+struct AssetFile {
+    std::string asset;
+    std::string path;
+};
+std::vector<AssetFile> listAssetFiles(const std::string& kind, const char* extension);
+// File name without folder and extension ("animation/pawn.anim" → "pawn")
+std::string fileStem(const std::string& path);
 
 // Sets the project folder (when the general-purpose editor opens a project). Once set, findAsset searches only this folder
 // (so it doesn't mistakenly pick up the engine repo's assets above the editor executable).

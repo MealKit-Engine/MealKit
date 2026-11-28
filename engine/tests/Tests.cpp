@@ -514,15 +514,35 @@ TEST_CASE(core, reflect_enum) {
     TEST_CHECK(reflect::hashOf(a) == reflect::hashOf(b)); // the hash uses the integer as is
 }
 
+TEST_CASE(core, text_blocks) { // line formats (core/TextFormat.h): comments, indentation, format line, named blocks
+    std::vector<text::Block> blocks;
+    std::vector<std::string> errors;
+    TEST_CHECK(text::readBlocks("# header\n@format feedback 1\n\nreaction Push\n  sound push\n\tshake 0.5\nreaction Fall\n", text::kFeedback, "f",
+                                "reaction", blocks, errors));
+    TEST_CHECK(errors.empty() && blocks.size() == 2 && blocks[0].name == "Push" && blocks[0].fields.size() == 2 &&
+               blocks[0].fields[1].first == "shake" && blocks[0].fields[1].second == "0.5" && blocks[1].line == 7);
+    const std::string written = text::writeBlocks(blocks, text::kFeedback, "reaction", "Header");
+    std::vector<text::Block> again;
+    TEST_CHECK(text::readBlocks(written, text::kFeedback, "f", "reaction", again, errors) && again.size() == 2 &&
+               written.rfind("# Header\n@format feedback 1\n", 0) == 0);
+    TEST_CHECK(!text::readBlocks("@format anim 1\n  orphan 1\nother x\nreaction A\nreaction A\n", text::kFeedback, "g", "reaction", blocks, errors));
+    TEST_CHECK(errors.size() == 4 && errors[0].rfind("g(1): this is a 'anim' file", 0) == 0 && blocks.size() == 1); // kind, orphan, keyword, duplicate
+    f32 v = 0.0f;
+    TEST_CHECK(text::parseNumber("2.5", v) && v == 2.5f && !text::parseNumber("2x", v) && !text::parseNumber("", v));
+    TEST_CHECK(fileStem("animation/sub/pawn.anim") == "pawn" && fileStem("a.b.c") == "a.b");
+}
+
 TEST_CASE(input, input_actions) {
     // assets/input.bindings in a temp project folder
     const std::string oldRoot = projectRoot();
     const std::string dir = executableDirectory() + "/test_input_actions";
     createDirectories(dir + "/assets");
     TEST_CHECK(writeTextFile(dir + "/assets/input.bindings",
-                             "row move\nkind Axis2\nkeys W S A D\npad LeftStick\n"
-                             "row jump\nkeys Space\npad A\n"
-                             "row zoom\nkind Delta\nkeys Q E\nmouse Wheel\npad DPadUp -DPadDown\nrate 10\n"));
+                             "@format bindings 1\n"
+                             "action move Axis2\n  keys W S A D\n  pad LeftStick\n"
+                             "# a comment\n"
+                             "action jump\n  keys Space\n  pad A\n"
+                             "action zoom Delta\n  keys Q E\n  mouse Wheel\n  pad DPadUp -DPadDown\n  rate 10\n"));
     removeFile(dir + "/user.bindings");
     setProjectRoot(dir);
     input::Actions actions;
@@ -589,6 +609,18 @@ TEST_CASE(input, input_actions) {
     TEST_CHECK(again.down("jump"));
     again.resetBinding("jump");
     TEST_CHECK(again.saveUser() && !fileExists(dir + "/user.bindings")); // all defaults deletes the file
+    // A player file from before 0.9.28 ("@format table 1", "row <action>") still overrides
+    TEST_CHECK(writeTextFile(dir + "/user.bindings", "# old\n@format table 1\n\nrow jump\nkeys K\n"));
+    input::Actions old;
+    old.setUserFile(dir + "/user.bindings");
+    old.load();
+    TEST_CHECK(old.binding(1).keys == "K" && old.binding(1).pad == "A");
+    removeFile(dir + "/user.bindings");
+    std::vector<std::string> bindErrors;
+    TEST_CHECK(input::checkBindings("@format bindings 1\naction a\n  keys Nope\n  frob 1\n", "x.bindings", bindErrors) == false);
+    std::string bindText;
+    for (const std::string& e : bindErrors) bindText += e + "\n";
+    TEST_CHECK(bindText.find("Nope") != std::string::npos && bindText.find("frob") != std::string::npos);
 
     TEST_CHECK(input::keyFromName("Space") == key::Space && input::keyFromName("q") == 'Q' && input::keyFromName("Nope") == 0);
     TEST_CHECK(std::string(input::keyName('Q')) == "Q" && std::string(input::keyName(key::Enter)) == "Enter");
@@ -1790,7 +1822,7 @@ MEALKIT_STRUCT(FbTestEvent) {
     MEALKIT_FIELD(u32, id, 0, "id");
 };
 
-TEST_CASE(feedback, object_squash) { // feedback.table `squash` columns: a damped spring per target id, view side only
+TEST_CASE(feedback, object_squash) { // game.feedback `squash` fields: a damped spring per target id, view side only
     feedback::Player player;
     TEST_CHECK(player.objectSquash(7) == 0.0f);
     FbTestEvent hit;
@@ -2009,18 +2041,14 @@ TEST_CASE(asset, camera_clip) {
     TEST_CHECK(std::fabs(k.fovDegrees - 50.0f) < 1e-3f);
     TEST_CHECK(!asset::loadCameraClips(findAssetFile("models/tree.glb"), clips, error) && error == "no camera node");
 
-    sim::Table<asset::CutsceneRow> table;
-    table.ids = {"intro", "broken"};
-    table.rows.resize(2);
-    table.rows[0].file = "models/cutscenes/intro.glb";
-    table.rows[0].events = "2 B 0.5 A";
-    table.rows[1].file = "models/missing.glb";
-    table.rows[1].events = "x A 1";
     asset::Cutscenes cutscenes;
+    std::vector<std::string> errs;
+    TEST_CHECK(cutscenes.parse("@format cutscene 1\nfile models/cutscenes/intro.glb\nevent 2 B\nevent 0.5 A\n", "intro.cutscene", "intro", errs));
+    TEST_CHECK(!cutscenes.parse("@format cutscene 1\nfile models/missing.glb\nevent x A\nfrob 1\n", "broken.cutscene", "broken", errs));
     std::string warnings;
-    cutscenes.build(table, &warnings);
-    TEST_CHECK(warnings.find("broken: events need") != std::string::npos && warnings.find("bad event time 'x'") != std::string::npos &&
-               warnings.find("not found") != std::string::npos);
+    for (const std::string& e : errs) warnings += e + "\n";
+    TEST_CHECK(warnings.find("broken.cutscene(3): expected \"event") != std::string::npos && warnings.find("not found") != std::string::npos &&
+               warnings.find("frob") != std::string::npos);
     const asset::Cutscenes::Cutscene* intro = cutscenes.find("intro");
     TEST_CHECK(intro && intro->clip && intro->events.size() == 2 && intro->events[0].second == "A");
 
@@ -2090,30 +2118,20 @@ TEST_CASE(asset, animation_states) {
     const asset::Model* rig = models.get("models/characters/rig_figure.glb");
     TEST_CHECK(rig && rig->skinned());
     if (!rig || !rig->skinned()) return;
-    sim::Table<asset::AnimState> table;
-    table.rows.reserve(4); // row() returns pointers into rows
-    const auto row = [&](const char* id, const char* clip, const char* transitions) {
-        table.ids.push_back(id);
-        table.rows.emplace_back();
-        table.rows.back().clip = clip;
-        table.rows.back().transitions = transitions;
-        return &table.rows.back();
-    };
-    row("pawn.idle", "idle", "move if speed > 0.6 and grounded; wave on push; nowhere if x");
-    asset::AnimState* move = row("pawn.move", "run 3 idle 0", "idle if speed < 0.4; bad");
-    move->blendParam = "speed";
-    move->blendIn = 0.2f;
-    move->events = "0.25 Footstep 0.75 Footstep";
-    asset::AnimState* wave = row("pawn.wave", "wave", "idle if end");
-    wave->loop = false;
-    wave->blendIn = 0.0f;
-    row("crate", "idle", "");
     asset::AnimStates states;
+    std::vector<std::string> errs;
+    states.parse("@format anim 1\n"
+                 "state idle\n  clip idle\n  -> move if speed > 0.6 and grounded\n  -> wave on push\n  -> nowhere if x\n"
+                 "state move\n  blend speed\n    run 3\n    idle 0\n  blendIn 0.2\n  event 0.25 Footstep\n  event 0.75 Footstep\n"
+                 "  -> idle if speed < 0.4\n  -> bad\n"
+                 "state wave\n  clip wave\n  loop false\n  blendIn 0\n  -> idle if end\n"
+                 "frob\n",
+                 "pawn.anim", "pawn", errs);
     std::string warnings;
-    states.build(table, &warnings);
+    for (const std::string& e : errs) warnings += e + "\n";
     TEST_CHECK(states.setCount() == 1 && states.findSet("pawn") == 0 && states.findSet("crate") < 0);
-    TEST_CHECK(warnings.find("crate") != std::string::npos && warnings.find("unknown state") != std::string::npos &&
-               warnings.find("'bad'") != std::string::npos);    const asset::AnimStates::Set& set = states.set(0);
+    TEST_CHECK(warnings.find("unknown state 'nowhere'") != std::string::npos && warnings.find("pawn.anim(15)") != std::string::npos &&
+               warnings.find("pawn.anim(21): expected \"state") != std::string::npos);    const asset::AnimStates::Set& set = states.set(0);
     TEST_CHECK(set.states.size() == 3 && set.states[1].points.size() == 2 && set.states[1].points[0].clip == "idle"); // sorted by value
     TEST_CHECK(set.states[0].transitions.size() == 2 && set.states[0].transitions[0].conds.size() == 2);
 
@@ -2245,17 +2263,9 @@ TEST_CASE(asset, animation_ik_rootmotion) {
     TEST_CHECK(std::fabs(removed.x - 1.0f) < 1e-4f && std::fabs(moved[0].translation.x) < 1e-6f && moved[0].translation.y == 2.0f);
 
     // State with rootMotion: pose stays in place, the per-update delta sums to the clip travel; a 2D blend space picks clips by weight
-    sim::Table<asset::AnimState> states;
-    asset::AnimState s;
-    s.clip = "walk 0 0 walk 1 1";
-    s.blendParam = "x";
-    s.blendParam2 = "y";
-    s.rootMotion = "hips";
-    states.ids.push_back("pawn.walk");
-    states.rows.push_back(s);
     asset::AnimStates anims;
-    std::string aw;
-    anims.build(states, &aw);
+    std::vector<std::string> aw;
+    anims.parse("@format anim 1\nstate walk\n  blend x y\n    walk 0 0\n    walk 1 1\n  rootMotion hips\n", "pawn.anim", "pawn", aw);
     TEST_CHECK(aw.empty() && anims.set(0).states[0].points.size() == 2 && anims.set(0).states[0].points[1].at2 == 1.0f);
     std::vector<asset::AnimationClip> clips{walk};
     asset::AnimInstance inst;
@@ -2869,7 +2879,7 @@ TEST_CASE(net, join_reject_reasons) {
     net::cleanup();
     auto tryJoin = [&](u64 clientSim, const u64* clientParts, u64 clientContent) {
         net::LockstepSession host, client;
-        const u64 hostParts[5] = {1, 2, 3, 4, 5};
+        const u64 hostParts[static_cast<u32>(net::ContentPart::Count)] = {1, 2, 3, 4, 5, 6};
         host.setBuild(0xABCull, "1.3");
         host.setContentParts(hostParts);
         host.setContentHash(100);
@@ -2888,13 +2898,17 @@ TEST_CASE(net, join_reject_reasons) {
         host.shutdown();
         return info;
     };
-    const u64 same[5] = {1, 2, 3, 4, 5};
-    const u64 otherTuning[5] = {1, 2, 9, 4, 8};
+    static_assert(static_cast<u32>(net::ContentPart::Count) == 6);
+    const u64 same[6] = {1, 2, 3, 4, 5, 6};
+    const u64 otherTuning[6] = {1, 2, 9, 4, 8, 6};
+    const u64 otherDialogue[6] = {1, 2, 3, 4, 5, 7};
     net::RejectInfo r = tryJoin(0xDEFull, same, 100);
     TEST_CHECK(r.reason == net::RejectReason::Version && r.hostVersion == "1.3");
     r = tryJoin(0xABCull, otherTuning, 101);
     TEST_CHECK(r.reason == net::RejectReason::Content &&
                r.contentMask == ((1u << static_cast<u32>(net::ContentPart::Tuning)) | (1u << static_cast<u32>(net::ContentPart::Tables))));
+    r = tryJoin(0xABCull, otherDialogue, 102);
+    TEST_CHECK(r.reason == net::RejectReason::Content && r.contentMask == (1u << static_cast<u32>(net::ContentPart::Dialogue)));
     r = tryJoin(0xABCull, same, 100);
     TEST_CHECK(r.reason == net::RejectReason::None); // joins if identical
 }

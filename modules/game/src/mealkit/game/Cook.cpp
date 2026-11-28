@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.12; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.13; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Cook.h"
 
 #include "mealkit/asset/Cooked.h"
@@ -55,7 +55,7 @@ bool alwaysPacked(std::string_view p) {
         const size_t slash = local.find('/', 8);
         local = slash == std::string_view::npos ? std::string_view() : local.substr(slash + 1);
     }
-    for (const char* ext : {".table", ".tuning", ".bindings", ".events", ".ui", ".fx", ".otf", ".ttf"})
+    for (const char* ext : {".table", ".tuning", ".bindings", ".events", ".feedback", ".anim", ".cutscene", ".dialogue", ".ui", ".fx", ".otf", ".ttf"})
         if (endsWith(local, ext)) return true;
     return startsWith(local, "strings/") || startsWith(local, "fonts/");
 }

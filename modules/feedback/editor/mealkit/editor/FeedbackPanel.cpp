@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.1.6; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.2.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/FeedbackPanel.h"
 
 #include "mealkit/editor/FieldEditor.h"
@@ -35,7 +35,7 @@ const char* kindName(const reflect::ValueInfo& v) {
 } // namespace
 
 void FeedbackPanel::setProjectDirectory(const std::string& directory) {
-    m_path = directory + MEALKIT_SEP "assets" MEALKIT_SEP + feedback::kFeedbackTable;
+    m_path = directory + MEALKIT_SEP "assets" MEALKIT_SEP + feedback::kFeedbackFile;
     m_effectsDir = directory + MEALKIT_SEP "assets" MEALKIT_SEP + feedback::kEffectFolder;
     m_effectName.clear();
     load();
@@ -45,7 +45,20 @@ void FeedbackPanel::load() {
     std::string warnings;
     m_table = {};
     m_table.rowType = &reflect::typeOf<feedback::Reaction>();
-    if (fileExists(m_path)) data::loadTableData(*m_table.rowType, m_path, m_table, &warnings);
+    std::string source;
+    if (fileExists(m_path) && readTextFile(m_path, source)) {
+        std::vector<std::string> names, errors;
+        std::vector<feedback::Reaction> reactions;
+        feedback::readFeedback(source, m_path, names, reactions, errors);
+        for (const std::string& e : errors) warnings += e + "\n";
+        data::TableText text;
+        for (size_t i = 0; i < names.size(); ++i) {
+            text.ids.push_back(names[i]);
+            text.rows.emplace_back();
+            reflect::toText(reflect::typeOf<feedback::Reaction>(), &reactions[i], text.rows.back());
+        }
+        data::tableFromText(*m_table.rowType, text, m_table, &warnings);
+    }
     m_dirty = false;
     m_status = warnings;
     data::TableText now;
@@ -65,8 +78,12 @@ void FeedbackPanel::step(bool back) {
 
 void FeedbackPanel::save() {
     createDirectories(parentDirectory(m_path));
-    m_status = data::saveTableData(m_table, m_path) ? trf("Saved %s", "assets\\feedback.table")
-                                                     : trf("Could not save %s", m_path.c_str());
+    data::TableText text;
+    data::tableToText(m_table, text);
+    std::vector<feedback::Reaction> reactions(text.ids.size());
+    for (size_t i = 0; i < text.ids.size(); ++i) reflect::fromText(reflect::typeOf<feedback::Reaction>(), &reactions[i], text.rows[i]);
+    m_status = writeTextFile(m_path, feedback::writeFeedback(text.ids, reactions)) ? trf("Saved %s", "assets\\game.feedback")
+                                                                                     : trf("Could not save %s", m_path.c_str());
     m_dirty = false;
 }
 

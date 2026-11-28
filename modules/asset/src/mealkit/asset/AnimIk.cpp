@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.5.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.6.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/AnimIk.h"
 
 #include "mealkit/core/Log.h"
@@ -259,6 +259,11 @@ Vec3 MotionWarp::apply(Vec3 delta) const {
     if (!active) return delta;
     const f32 c = std::cos(yaw), s = std::sin(yaw);
     return {(delta.x * c + delta.z * s) * scale, delta.y, (-delta.x * s + delta.z * c) * scale};
+}
+
+const reflect::TableList& engineTables() {
+    static const reflect::TableList list{{&reflect::typeOf<IkChain>(), kIkTable, reflect::kTableView}};
+    return list;
 }
 
 } // namespace mealkit::asset

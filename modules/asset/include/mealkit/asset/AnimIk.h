@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.5.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.6.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
@@ -29,6 +29,9 @@ MEALKIT_STRUCT(IkChain) {
     MEALKIT_FIELD(f32, ankle, 0.0f, "Tip joint height above the sole");
 };
 inline constexpr const char* kIkTable = "tables/ik.table"; // relative to assets
+
+// Engine tables shown in the editor [Tables] panel (IK chains; rows of the same shape, docs/DECISIONS.md 2026-11-28)
+const reflect::TableList& engineTables();
 
 // Chain with resolved joints
 struct IkJoints {

@@ -99,25 +99,28 @@
 +platform/Paths.h:40 std::string findAsset(const std::string& relative)  // Searches for relative in the executable folder and its parents, and the current folder.
 +platform/Paths.h:45 std::string assetFilePath(const std::string& assetPath)  // Asset path (relative to assets, "ui/hud.ui") → project-relative path ("assets/ui/hud.ui").
 +platform/Paths.h:47 std::string findAssetFile(const std::string& assetPath)  // findAsset(assetFilePath(assetPath))
-+platform/Paths.h:51 void setProjectRoot(const std::string& directory)  // Sets the project folder (when the general-purpose editor opens a project).
-+platform/Paths.h:52 const std::string& projectRoot()
-+platform/Paths.h:54 bool fileExists(const std::string& path)
-+platform/Paths.h:55 bool directoryExists(const std::string& path)
-+platform/Paths.h:56 std::string fileName(const std::string& path)
-+platform/Paths.h:57 std::string parentDirectory(const std::string& path)  // just the file name from a path
-+platform/Paths.h:60 bool readTextFile(const std::string& path, std::string& out)  // Reads/writes a whole file (UTF-8 paths).
-+platform/Paths.h:61 bool writeTextFile(const std::string& path, const std::string& text)
-+platform/Paths.h:62 bool createDirectories(const std::string& path)
-+platform/Paths.h:63 bool removeFile(const std::string& path)
-+platform/Paths.h:65 bool moveFile(const std::string& from, const std::string& to)  // Rename/move a file (to's folder must exist; fails if to exists)
-+platform/Paths.h:67 std::vector<std::string> listFiles(const std::string& directory, const char* extension = nullptr)  // File names in a folder (excluding subfolders, sorted by name).
-+platform/Paths.h:69 std::vector<std::string> listDirectories(const std::string& directory)  // Subfolder names in a folder (sorted by name)
-+platform/Paths.h:71 FILE* openFile(const std::string& path, const char* mode)  // fopen with a UTF-8 path (mode "rb", "wb" etc.).
-+platform/Paths.h:73 unsigned long long fileWriteTime(const std::string& path)  // Last modified/created time (OS units, for comparison and formatFileTime; 0 if missing)
-+platform/Paths.h:74 unsigned long long fileCreationTime(const std::string& path)
-+platform/Paths.h:76 std::string formatFileTime(unsigned long long time, bool withTime)  // The time above as local time "2026-10-18" or "2026-10-18 14:05".
-+platform/Paths.h:80 std::string userDataDirectory()  // Base of the per-user app data folder (Windows %LOCALAPPDATA%, Linux $XDG_DATA_HOME or ~...
-+platform/Paths.h:82 std::string documentsDirectory()  // User documents folder (default location for new projects).
++platform/Paths.h:51 struct AssetFile  // Every file of a kind folder with this extension, the project's (assets/<kind>/, subfold...
++platform/Paths.h:55 std::vector<AssetFile> listAssetFiles(const std::string& kind, const char* extension)
++platform/Paths.h:57 std::string fileStem(const std::string& path)  // File name without folder and extension ("animation/pawn.anim" → "pawn")
++platform/Paths.h:61 void setProjectRoot(const std::string& directory)  // Sets the project folder (when the general-purpose editor opens a project).
++platform/Paths.h:62 const std::string& projectRoot()
++platform/Paths.h:64 bool fileExists(const std::string& path)
++platform/Paths.h:65 bool directoryExists(const std::string& path)
++platform/Paths.h:66 std::string fileName(const std::string& path)
++platform/Paths.h:67 std::string parentDirectory(const std::string& path)  // just the file name from a path
++platform/Paths.h:70 bool readTextFile(const std::string& path, std::string& out)  // Reads/writes a whole file (UTF-8 paths).
++platform/Paths.h:71 bool writeTextFile(const std::string& path, const std::string& text)
++platform/Paths.h:72 bool createDirectories(const std::string& path)
++platform/Paths.h:73 bool removeFile(const std::string& path)
++platform/Paths.h:75 bool moveFile(const std::string& from, const std::string& to)  // Rename/move a file (to's folder must exist; fails if to exists)
++platform/Paths.h:77 std::vector<std::string> listFiles(const std::string& directory, const char* extension = nullptr)  // File names in a folder (excluding subfolders, sorted by name).
++platform/Paths.h:79 std::vector<std::string> listDirectories(const std::string& directory)  // Subfolder names in a folder (sorted by name)
++platform/Paths.h:81 FILE* openFile(const std::string& path, const char* mode)  // fopen with a UTF-8 path (mode "rb", "wb" etc.).
++platform/Paths.h:83 unsigned long long fileWriteTime(const std::string& path)  // Last modified/created time (OS units, for comparison and formatFileTime; 0 if missing)
++platform/Paths.h:84 unsigned long long fileCreationTime(const std::string& path)
++platform/Paths.h:86 std::string formatFileTime(unsigned long long time, bool withTime)  // The time above as local time "2026-10-18" or "2026-10-18 14:05".
++platform/Paths.h:90 std::string userDataDirectory()  // Base of the per-user app data folder (Windows %LOCALAPPDATA%, Linux $XDG_DATA_HOME or ~...
++platform/Paths.h:92 std::string documentsDirectory()  // User documents folder (default location for new projects).
  platform/Process.h:9 class ChildProcess  // Runs a command without a window and collects stdout/stderr (for the editor's game builds).
  platform/Process.h:17 bool ChildProcess::start(const std::string& commandLine, const std::string& workingDirectory)  // commandLine runs via cmd.exe /c (UTF-8).
  platform/Process.h:19 bool ChildProcess::poll(std::string& out)  // Appends newly produced output to the end of out (line based, converted to UTF-8).

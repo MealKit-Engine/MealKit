@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.31; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.32; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Cutscene.h"
@@ -21,6 +21,7 @@
 #include "mealkit/editor/UiPanel.h"
 #include "mealkit/editor/SoundPanel.h"
 #include "mealkit/editor/TablesPanel.h"
+#include "mealkit/editor/TextEditorPanel.h"
 #include "mealkit/game/FrameStats.h"
 #include "mealkit/game/RenderStyle.h"
 #include "mealkit/game/SimDebug.h"
@@ -515,6 +516,10 @@ private:
     SoundPanel m_soundPanel;
     feedback::Player* m_feedback = nullptr;
     FeedbackPanel m_feedbackPanel;
+    std::string m_assetPreviewText; // first lines of the selected text file
+    TextEditorPanel m_textEditor; // [Text]: text files opened from the asset browser
+    void setupTextEditor();
+    void openAsset(const std::string& relative, const std::string& fullPath); // asset browser double-click
     // [Data] window (EditorData.cpp)
     enum class DataPage { Tuning, Table, Feedback, Effects, Sounds };
     void openDataPage(DataPage page, int index);

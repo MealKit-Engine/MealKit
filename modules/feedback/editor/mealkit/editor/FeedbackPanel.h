@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.1.6; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.2.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Reflect.h"
@@ -26,6 +26,8 @@ public:
     void drawEffects(feedback::Player* player, Vec3 previewAt); // [Data] page
     bool canStepEffect(bool back) const { return m_effectUndo.canStep(back); }
     void stepEffect(bool back);
+    void selectEffect(const std::string& name) { loadEffect(name); } // asset browser double-click on effects/<name>.fx
+    void reload() { load(); } // game.feedback was saved elsewhere (the [Text] window)
 
 private:
     void load();

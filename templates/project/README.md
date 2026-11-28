@@ -9,7 +9,7 @@ The engine and editor are in `@MEALKIT_ROOT@`; this folder holds only **game cod
 |---|---|
 | `mealkit.project` | Project settings: name, engine location (`engine`), start scene (`scene`), game items (`game.*`). Edited in the editor via [File] > [Project Settings] |
 | `source/` | Game code. `sim/` (deterministic game rules, checked by SimCheck at build time), `view/` (camera, controls, drawing), `app/` (`GameSession` runs a game, `main.cpp` the shipping exe (one line `MEALKIT_GAME_MAIN`, the rest is the engine), `GameModule.cpp` the DLL entry point for the editor) |
-| `assets/` | **Only what ships.** Directly under it, only kind folders (`scenes/ models/ textures/ sounds/ effects/ ui/ fonts/ tables/ strings/ lut/`) and fixed files (`game.tuning`, `view.tuning`, `input.bindings`, `feedback.table`, `sounds.events`). Subfolders inside kind folders are free |
+| `assets/` | **Only what ships.** Directly under it, only kind folders (`scenes/ models/ textures/ sounds/ effects/ ui/ fonts/ tables/ strings/ lut/ animation/ cutscenes/ dialogue/`) and fixed files (`game.tuning`, `view.tuning`, `input.bindings`, `game.feedback`, `sounds.events`). Subfolders inside kind folders are free |
 | `art/` | External tool sources (`.blend`, Penpot, PSD, sound projects). Not included in shipping or the content hash |
 | `modules/` | Source modules (stage 4) |
 | `third_party/` | External libraries the game uses. Each `<lib>/` has the original `LICENSE` and a `mealkit.txt` (name, version, license, licenseFile, source, usedIn, kept). Can't be used in `sim/` |

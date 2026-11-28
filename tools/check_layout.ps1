@@ -31,12 +31,15 @@ $kinds = [ordered]@{
     "ui"       = @(".ui", ".png")
     "fonts"    = @(".ttf", ".otf", ".txt")
     "tables"   = @(".table")
+    "animation" = @(".anim")
+    "cutscenes" = @(".cutscene")
+    "dialogue" = @(".dialogue")
     "strings"  = @(".txt")
     "lut"      = @(".cube")
     "probes"   = @(".mkprobe")
     "terrain"  = @(".png", ".scatter")
 }
-$singleFiles = @("game.tuning", "view.tuning", "input.bindings", "feedback.table", "sounds.events")
+$singleFiles = @("game.tuning", "view.tuning", "input.bindings", "game.feedback", "sounds.events")
 $sourceFormats = @(".blend", ".blend1", ".psd", ".psb", ".kra", ".xcf", ".penpot", ".fig", ".spp", ".sbs", ".sbsar",
     ".max", ".ma", ".mb", ".fbx", ".obj", ".aup3", ".rpp", ".flp", ".als", ".efkproj", ".drp", ".zip", ".7z")
 $alwaysOk = @(".gitkeep", ".autosave")
@@ -185,7 +188,7 @@ if (Test-Path (Join-Path $Project "modules")) {
 }
 $assetExts = @($kinds.Values | ForEach-Object { $_ } | ForEach-Object { $_.TrimStart(".") } | Sort-Object -Unique)
 $refPattern = "[A-Za-z0-9_./-]+\.(?:" + ($assetExts -join "|") + ")(?![A-Za-z0-9_])"
-$textExts = @(".scene", ".prefab", ".ui", ".table", ".tuning", ".bindings", ".events", ".cpp", ".h", ".hpp")
+$textExts = @(".scene", ".prefab", ".ui", ".table", ".tuning", ".bindings", ".events", ".feedback", ".anim", ".cutscene", ".dialogue", ".cpp", ".h", ".hpp")
 $scanRoots = @("assets", "source", "sim", "view", "app", "modules") | ForEach-Object { Join-Path $Project $_ } | Where-Object { Test-Path $_ }
 foreach ($root in $scanRoots) {
     foreach ($f in Get-ChildItem -Path $root -Recurse -File | Where-Object { $textExts -contains $_.Extension.ToLowerInvariant() }) {

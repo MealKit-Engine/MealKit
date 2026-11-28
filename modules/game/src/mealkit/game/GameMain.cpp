@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.12; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.13; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -445,7 +445,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
 #if MEALKIT_LIVE
     audio::addLiveService(liveServer, [&audio] { return &audio; }); // MkAudio: playback in the game, reload, status
 #endif
-    feedback::Player feedback(audio); // assets/feedback.table: tick events → sound/shake/flash/hitstop
+    feedback::Player feedback(audio); // assets/game.feedback: tick events → sound/shake/flash/hitstop
     const audio::Engine* audioStats = &audio;
 #else
     feedback::Player feedback; // built without the audio module: no sound
@@ -470,7 +470,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
         c.limiter = &limiter;
         c.language = win.language;
         c.projectLanguage = project.settings.language;
-        c.bindingsUserFile = run.playerFiles ? userFolder(project.settings) + "/" + input::kBindingsTable : std::string();
+        c.bindingsUserFile = run.playerFiles ? userFolder(project.settings) + "/" + input::kBindingsFile : std::string();
         c.settingsFile = playerFiles ? userFolderPath + "/" + settings::kSettingsFile : std::string();
         c.viewTuningType = module.viewTuningType ? module.viewTuningType() : nullptr; // reread when the file changes
         c.viewTuningPath = run.viewTuningPath;
