@@ -975,7 +975,7 @@ function(mealkit_add_game name)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${MEALKIT_EOS_DLL} $<TARGET_FILE_DIR:${name}>)
     endif()
 
-    # Pre-ship checks: folder layout (tools/check_layout.ps1, fails on violation) → merge notices (MealKit + engine libraries in the game exe + game libraries + fonts)
+    # Pre-ship checks: folder layout (mealkit_layoutcheck, engine/tools/LayoutCheck.cpp, fails on violation) → merge notices (MealKit + engine libraries in the game exe + game libraries + fonts)
     # → shipping folder (MealKitExport.cmake also checks the exe size budget)
     # Windows PowerShell where it exists, else PowerShell 7 (Linux has only "pwsh" unless an alias was installed)
     find_program(MEALKIT_POWERSHELL NAMES powershell pwsh NO_CMAKE_FIND_ROOT_PATH)
@@ -1030,8 +1030,7 @@ function(mealkit_add_game name)
         set(mealkit_exe_budget_mb 20)
     endif()
     add_custom_target(${name}_export
-        COMMAND "${mealkit_powershell}" -NoProfile -ExecutionPolicy Bypass -File "${MEALKIT_ENGINE_DIR}/tools/check_layout.ps1"
-            -Project "${project_dir}"
+        COMMAND mealkit_layoutcheck --engine "${MEALKIT_ENGINE_DIR}" --project "${project_dir}"
         COMMAND "${export_cooker}" --cook "${export_pack}" ${export_cook_args}
         COMMAND "${mealkit_powershell}" -NoProfile -ExecutionPolicy Bypass -File "${MEALKIT_ENGINE_DIR}/tools/gen_notices.ps1"
             -Project "${project_dir}" -Out "${export_notices}"

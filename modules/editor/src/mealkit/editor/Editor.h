@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.33; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.34; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Cutscene.h"
@@ -511,7 +511,7 @@ private:
     bool restartAndRebuild(); // tools\rebuild_editor.ps1: waits for this editor to exit, builds the engine, reopens the project
     bool m_noGameHintClosed = false; // the "not built yet" card over the scene view was closed (until the project opens again)
     std::string m_gameStatus;
-    ChildProcess m_layoutCheck; // tools\check_layout.ps1 (when opening a project)
+    ChildProcess m_layoutCheck; // mealkit_layoutcheck (when opening a project)
     TablesPanel m_tablesPanel;
     audio::Engine* m_audio = nullptr;
     SoundPanel m_soundPanel;

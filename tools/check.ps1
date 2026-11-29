@@ -52,7 +52,7 @@ $pathRules = @(
     @('^samples/[^/]+/art/ui/preview/', 'tools'), @('^samples/[^/]+/art/', ''),
     @('^engine/public_headers\.txt$', 'static'), @('^(engine/core|modules)/[^/]+/module\.txt$', 'static'), @('^(?:engine/core|modules)/([^/]+)/', 'folder:$1'), @('^third_party/mkui/', 'folder:ui'), @('^third_party/mkrender/', 'folder:render'),
     @('^engine/tests/golden/', 'render'), @('^engine/tests/perf/', 'game'), @('^engine/tests/', 'unit-all'),
-    @('^engine/tools/SimCheck', 'editor project'), @('^engine/tools/', 'game'), @('^engine/res/', 'editor'),
+    @('^engine/tools/SimCheck', 'editor project'), @('^engine/tools/ImageCompare', 'render tools'), @('^engine/tools/', 'game'), @('^engine/res/', 'editor'),
     @('^third_party/mkaudio/', 'folder:audio'), @('^third_party/', 'full'),
     @('^samples/[^/]+/(sim|replays|tests)/', 'det! static game editor'), @('^samples/sandbox/app/(Flow|Screens)', 'static game editor project'),
     @('^samples/[^/]+/assets/sounds', 'folder:audio'), @('^samples/[^/]+/assets/ui/', 'folder:ui project'),
@@ -143,6 +143,7 @@ $game = Join-Path $release "sandbox$exeExt"
 $headless = Join-Path $release "sandbox_headless$exeExt"
 $coopGame = Join-Path $release "coop$exeExt"
 $editor = Join-Path $editorBin "MealKitEditor$exeExt"
+$imageCompare = Join-Path (Split-Path -Parent $editorBin) "tools/mealkit_imagecompare$exeExt" # engine/tools/ImageCompare.cpp (Editor build)
 # MkRender (sibling repo): build/<os>/bin (DX12 on Windows, Vulkan on Linux), the Windows Vulkan build in build/windows-vulkan/bin
 $mkRenderRoot = Join-Path (Split-Path $root -Parent) "MkRender"
 $mkRenderBin = "build/$MealKitBuildOs/bin"
@@ -573,7 +574,7 @@ if (-not $Quick) {
             $code = Run "$log.render" $editor "--project `"$sandbox`" --lang en --ui-render ui/$($p.BaseName).ui `"$png`""
             Get-Content "$log.render" | Add-Content $log
             if ($code -ne 0) { return $false }
-            $diff = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/compare_images.ps1" -A $p.FullName -B $png -Threshold 48 -MaxBadPercent 1 -MaxDiff 255 2>&1
+            $diff = & $imageCompare $p.FullName $png --threshold 48 --max-bad-percent 1 --max-diff 255 2>&1
             "$($p.Name): $diff" | Add-Content $log
             if ($LASTEXITCODE -ne 0) { return $false }
         }
@@ -625,7 +626,7 @@ if (-not $Quick) {
             if ($UpdateGolden -and $suffix -eq "") { Copy-Item $png.FullName $golden -Force; continue }
             if (-not (Test-Path $golden)) { $problems += "$($png.BaseName): no golden image (run check.ps1 -UpdateGolden)"; continue }
             $diff = Join-Path $dir ($png.BaseName + "-diff.png")
-            $r = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/compare_images.ps1" -A $golden -B $png.FullName -Threshold 8 -MaxBadPercent 0.5 -MaxDiff 255 -DiffOut $diff 2>&1
+            $r = & $imageCompare $golden $png.FullName --threshold 8 --max-bad-percent 0.5 --max-diff 255 --diff-out $diff 2>&1
             Add-Content $log "$($png.Name): $($r | Select-Object -First 1)"
             if ($LASTEXITCODE -ne 0) { $problems += "$($png.BaseName): $($r | Select-Object -First 1)" }
         }
@@ -666,7 +667,7 @@ if (-not $Quick) {
         if ((Run "$log.dx12" $editor "$common `"$dx`"") -ne 0 -or -not (Test-Path $dx)) { return "DX12 capture failed" }
         if ((Run "$log.vulkan" $vkEditor "$common `"$vk`"") -ne 0 -or -not (Test-Path $vk)) { return "Vulkan capture failed" }
         # The log lines (DLL path/port/token/time differ per run) and status bar are excluded. In the default 1600x900 layout the bottom strip starts at about y = 498
-        $output = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/compare_images.ps1" -A $dx -B $vk -IgnoreBottom 490 -DiffOut (Join-Path $out "backend-diff.png") 2>&1
+        $output = & $imageCompare $dx $vk --ignore-bottom 490 --diff-out (Join-Path $out "backend-diff.png") 2>&1
         $output | Out-File -Encoding utf8 $log
         if ($LASTEXITCODE -ne 0) { return ($output | Select-Object -First 1) }
         return $true

@@ -39,3 +39,22 @@ function Get-BuildFolderOf([string]$path) {
 
 # A build tree's bin folder (see Get-BuildDir)
 function Get-BuildBin([string]$root, [string]$config) { return Join-Path (Get-BuildDir $root $config) "bin" }
+
+# The newest built engine tool exe (<engine>/build/<os>/<Config>/tools/<name>, or an old build/<Config>/tools/<name>), $null if none is built.
+# Writes a note when the exe is older than its source (engine/tools/<source>), so a stale tool is visible
+function Find-EngineTool([string]$engine, [string]$name, [string]$source = "") {
+    $exeName = if ($MealKitBuildOs -eq "windows") { "$name.exe" } else { $name }
+    $found = @()
+    foreach ($t in @((Join-Path (Join-Path $engine "build") $MealKitBuildOs), (Join-Path $engine "build"))) {
+        if (-not (Test-Path $t)) { continue }
+        $found += @(Get-ChildItem $t -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path (Join-Path $_.FullName "tools") $exeName } |
+            Where-Object { Test-Path $_ } | ForEach-Object { Get-Item $_ })
+    }
+    if ($found.Count -eq 0) { return $null }
+    $exe = ($found | Sort-Object LastWriteTimeUtc -Descending)[0]
+    $src = if ($source) { Join-Path $engine "engine/tools/$source" } else { "" }
+    if ($src -and (Test-Path $src) -and (Get-Item $src).LastWriteTimeUtc -gt $exe.LastWriteTimeUtc) {
+        Write-Host "note: $($exe.FullName) is older than engine/tools/$source - rebuild the engine for the current version" -ForegroundColor Yellow
+    }
+    return $exe.FullName
+}
