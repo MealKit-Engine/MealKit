@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.32; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.33; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/Editor.h"
 #include "mealkit/editor/SharedBuild.h"
 #include "mealkit/editor/EditorColors.h"
@@ -338,6 +338,9 @@ void Editor::update(f64 dt) {
     }
     drawSceneWindow(dockId);
     drawUiWorkspace();
+    if (m_textEditor.openCount() > 0) // a tab beside the viewport, like [UI], the first time
+        if (const ImGuiWindow* scene = ImGui::FindWindowByName(kSceneWindow); scene && scene->DockId)
+            ImGui::SetNextWindowDockID(scene->DockId, ImGuiCond_FirstUseEver);
     m_textEditor.draw(m_buildPanel.codeEditor());
 
     if (m_sceneOpen) updateCamera(dt);

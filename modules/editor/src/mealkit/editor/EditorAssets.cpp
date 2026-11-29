@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.32; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.33; change it in that repo (tools\module.ps1 update), not here.
 // [Assets] window: assets/ folder tree and files, drag models into the scene view, rename/move (references fixed too), broken reference list.
 // Assets are referenced by paths relative to assets ("models/tree.glb") (docs/CODING_MODEL.md "Asset references and loading").
 #include "mealkit/editor/Editor.h"
@@ -734,6 +734,11 @@ void Editor::openAsset(const std::string& relative, const std::string& fullPath)
     const int kind = assetKindOf(name);
     if (kind == 1 || kind == 4 || kind == 5) return; // preview beside the list
     openInExplorer(fullPath); // the OS's program for that file
+}
+
+void Editor::openAssetForCapture(const std::string& relative) {
+    revealAsset(relative);
+    openAsset(relative, m_project.directory + MEALKIT_SEP + toNative(assetFilePath(relative)));
 }
 
 // Checkers the [Text] window runs when saving: the same readers the game uses, so problems read like the game's warnings

@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.32; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.33; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Cutscene.h"
@@ -108,6 +108,7 @@ public:
     void openTuning() { openDataPage(DataPage::Tuning, 0); m_dataFrontFrames = 30; }
     void revealAsset(const std::string& relative);
     void selectAssetForCapture(const std::string& relative) { revealAsset(relative); m_assetsFront = 30; } // --asset-select
+    void openAssetForCapture(const std::string& relative); // --open-asset: as a double-click in [Assets]
     void openAssetGrid() { revealAsset("models/tree.glb"); m_assetThumb = 96.0f; m_assetsFront = 30; }
     Vec3 previewPoint() const { return m_cameraPos + cameraForward() * 10.0f; } // where previews play
     void setCompact() { m_prefs.compact = true; } // --compact, not saved
