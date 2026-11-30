@@ -3,6 +3,11 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## MkKit: template, bumping and the copy check (2026-11-30; MkKit v0.5.0)
+- Each `third_party/mkkit` carries `MANIFEST.txt`; the tools' `ctest` (`mkkit_vendor_test`) and `check.ps1` ("MkKit copy") fail on an edited copy. MkKit `tools/bump_mkkit.ps1` moves every consumer to a tag and builds them; `tools/new_tool.ps1` makes a new tool from `template/`.
+- Suite tools and the Manager (their own repositories): every action in one command table with Ctrl+P and F1, kit notices, search, empty states and undo; MkQA's screen is docked panels (reports, tests, detail). `docs/TOOL_DESIGN.md` sections 4, 6 and 7 updated.
+- Verified (Ubuntu): every app builds and passes its tests, screenshots of each; a tool made from the template builds and passes; the copy check fails on a changed and an added file and ignores CRLF. Not verified: Windows, macOS, CI, `check.ps1`, interactive use (clicks, rebinding a key).
+
 ## Editor notices and undo from MkKit (2026-11-30; module editor 0.2.36, debug 0.1.6)
 - The notification toast is `mkkit::Notices` (state colors of TOOL_DESIGN 3.1, copy button on failures), a running build shows the kit's turning arc instead of the back-and-forth bar, and `editor/UndoStack.h` forwards to `mkkit/UndoStack.h` (MkKit v0.4.0).
 - Verified (Ubuntu): Editor and Release builds, editor unit tests, `check_strings.ps1`, API index, notices. Not verified: Windows, macOS, `check.ps1`.

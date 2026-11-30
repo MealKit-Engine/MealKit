@@ -53,7 +53,7 @@ $pathRules = @(
     @('^engine/public_headers\.txt$', 'static'), @('^(engine/core|modules)/[^/]+/module\.txt$', 'static'), @('^(?:engine/core|modules)/([^/]+)/', 'folder:$1'), @('^third_party/mkui/', 'folder:ui'), @('^third_party/mkrender/', 'folder:render'),
     @('^engine/tests/golden/', 'render'), @('^engine/tests/perf/', 'game'), @('^engine/tests/', 'unit-all'),
     @('^engine/tools/SimCheck', 'editor project'), @('^engine/tools/ImageCompare', 'render tools'), @('^engine/tools/', 'game'), @('^engine/res/', 'editor'),
-    @('^third_party/mkaudio/', 'folder:audio'), @('^third_party/', 'full'),
+    @('^third_party/mkaudio/', 'folder:audio'), @('^third_party/mkkit/', 'static editor'), @('^third_party/', 'full'),
     @('^samples/[^/]+/(sim|replays|tests)/', 'det! static game editor'), @('^samples/sandbox/app/(Flow|Screens)', 'static game editor project'),
     @('^samples/[^/]+/assets/sounds', 'folder:audio'), @('^samples/[^/]+/assets/ui/', 'folder:ui project'),
     @('^samples/[^/]+/assets/strings/', 'folder:loc project'),
@@ -260,6 +260,11 @@ Invoke-Check static "API index (API.txt)" {
     $output = & $py "$PSScriptRoot/gen_api_index.py" --check 2>&1
     $output | Out-File -Encoding utf8 $log
     return $LASTEXITCODE -eq 0
+}
+# The vendored MkKit is exactly its tag (third_party/mkkit/MANIFEST.txt; change MkKit, tag, tools/update_mkkit.ps1)
+Invoke-Check static "MkKit copy" {
+    param($log)
+    return (Run $log "cmake" "-DMKKIT_DIR=`"$root/third_party/mkkit`" -P `"$root/third_party/mkkit/cmake/CheckVendor.cmake`"") -eq 0
 }
 Invoke-Check static "Platform layer (OS APIs)" {
     param($log)

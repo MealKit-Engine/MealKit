@@ -8,8 +8,8 @@ Sources: Adobe Spectrum 2 (colors, shape, type, spacing: the suite is creative t
 
 Two kinds of screens:
 
-- **Work screens** (the editor, the panels and panel toolbars of MkAudio, MkUI, MkRender): people spend hours here and learn the icons. A row of actions is a row of icon buttons, words go in tooltips (the Blender way, the rest of this section).
-- **Occasional screens** (the Manager, QA, a tool's first screen and empty states, dialogs): people open them now and then. Actions are **icon + label** buttons, and each screen has **one main action** drawn as the accent-filled primary button (`New Project`, `Create`). Row actions that are rare (copy path, remove from list) stay in a `More` button and the right-click menu.
+- **Work screens** (the editor, the panels and panel toolbars of MkAudio, MkUI, MkRender, MkQA): people spend hours here and learn the icons. A row of actions is a row of icon buttons, words go in tooltips (the Blender way, the rest of this section).
+- **Occasional screens** (the Manager, a tool's first screen and empty states, dialogs): people open them now and then. Actions are **icon + label** buttons, and each screen has **one main action** drawn as the accent-filled primary button (`New Project`, `Create`). Row actions that are rare (copy path, remove from list) stay in a `More` button and the right-click menu.
 
 - **Icon buttons are square and flat**: clear until hovered, filled with the selection color while a toggle is on (editor `iconButton`, `iconValueButton` for an icon with a count; Manager `App::iconButton`).
 - **Panel tabs show a glyph and the name** (`[tree]  Hierarchy`): on a work screen with five or more panels the glyph finds the tab before the word does, and the same glyph stands for the panel in the Window menu. The glyph comes from the "Panels" table in section 2; the title keeps a fixed id after `###` (`icon::kTree + std::string("  ") + tr("Hierarchy") + "###Hierarchy"`) so the saved dock layout survives a language or glyph change. Editor helper `iconTitle`.
@@ -69,7 +69,7 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA) use the same font from 
 | Panel | Glyph | Code point | Where |
 |---|---|---|---|
 | Scene or object tree (Hierarchy, Tree) | BulletedTree | U+E8FD | editor, MkRender, MkUI |
-| Inspector, properties | (editor `icon::kInspector`) | U+E9E9 | editor, MkRender, MkUI, MkAudio (Event) |
+| Inspector, properties, detail | (editor `icon::kInspector`) | U+E9E9 | editor, MkRender, MkUI, MkAudio (Event), MkQA (Detail) |
 | Assets, files | Folder | U+E8B7 | editor, MkRender, MkUI |
 | Scene view | (editor `icon::kCube`) | U+F158 | editor |
 | Preview | (editor `icon::kPreview`) | U+E7F4 | editor, MkUI, MkAudio |
@@ -86,6 +86,8 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA) use the same font from 
 | Music | MusicNote | U+EC4F | MkAudio |
 | Mix | Volume | U+E767 | MkAudio |
 | Live connection | Connect | U+E703 | MkAudio |
+| Bug, crash and replay reports | (editor `icon::kDebug`) | U+EBE8 | MkQA |
+| Tests | (editor `icon::kTests`) | U+E9D5 | editor, MkQA |
 
 Kind icons (module keywords, scene object kinds) are listed with their code: `mkcontract::moduleIconKeyword` and module-editor `ImGuiLayer.h` `icon::`.
 
@@ -132,14 +134,14 @@ State colors stay as text and icon colors (Spectrum 2 semantic): notice orange `
 
 ### 3.2 Rules
 
-The suite tools and the Manager take the tokens, theme, fonts and the widgets below from MkKit (repo `MkKit`, a tag copied into each `third_party/mkkit`; DECISIONS 2026-11-30): `applyStyle` (`Screen::Work`; `Screen::Occasional` for the Manager's one-window layout), `loadFonts`, `checkbox`/`radioButton`/`iconButton`, `Form.h`. Change them in MkKit, tag, and vendor into every consumer; no app keeps its own copy. The editor doesn't use the kit yet: its module-debug `src/mealkit/debug/ImGuiLayer.cpp` `applyStyle` and font list and the kit's `Style.cpp` and `Fonts.cpp` are kept the same by hand until it does.
+The editor, the suite tools and the Manager take the tokens, theme, fonts, widgets and the command table from MkKit (repo `MkKit`, a tag copied into each `third_party/mkkit`; the engine copies with `tools\update_mkkit.ps1`; DECISIONS 2026-11-30): `applyStyle` (`Screen::Work`; `Screen::Occasional` for the Manager's one-window layout), `loadFonts`, `checkbox`/`radioButton`/`iconButton`/`actionButton`, `searchField`/`emptyState`, `Notices`/`jobLine`, `History`/`UndoStack`, `Commands`/`Palette`/`Shell`, `Form.h`. Change them in MkKit, tag, and move every consumer (`tools/bump_mkkit.ps1 -Ref <tag>`); no app keeps its own copy, and each tool's `mkkit_vendor_test` fails on an edited copy.
 
 - **Neutral dark layers**: a background base (gray 1, also the window title bar color through DWM) behind panels (gray 2). Panels are set apart by space and the darker base, not by lines.
 - **Tabs are flat**: no fill and no underline. The selected tab joins its panel. The tab strip and the status bar sit on the gutter.
 - **The accent is only for selection, focus, active states and the one primary button of an occasional screen** (section 1). No other colored button fills. Other buttons are neutral pills (gray 4).
 - **State colors**: notice orange for "needs an action" (upgrade, not installed), negative red for errors and missing things (values in 3.1). Use them for text and icons (the output icon of a failed job is red), never as button fills.
 - **Secondary text is gray 11** (`TextDisabled`): paths, dates, authors, hints. Readable, just quieter.
-- **Checkboxes and radio buttons** are the one exception to "no outlines": a gray 4 box on a gray 2 panel is about 1.25:1 and reads as an empty gap, so an unchecked box gets a 1 px (at scale) gray 9 outline, and a checked box is filled with the accent and carries a gray 12 mark (an accent mark on gray 4 is under 3:1). Hover raises the outline to gray 11; disabled dims it like every other control (`DisabledAlpha`). Every control's edge or fill is at least 3:1 against its layer (WCAG 2.1 1.4.11). ImGui has no checkbox colors of its own, so they are drawn through one helper (MkKit's `checkbox`, `radioButton`; the editor's own) that pushes `FrameBorderSize`, `Border`, `FrameBg` and `CheckMark`; no direct `ImGui::Checkbox` calls.
+- **Checkboxes and radio buttons** are the one exception to "no outlines": a gray 4 box on a gray 2 panel is about 1.25:1 and reads as an empty gap, so an unchecked box gets a 1 px (at scale) gray 9 outline, and a checked box is filled with the accent and carries a gray 12 mark (an accent mark on gray 4 is under 3:1). Hover raises the outline to gray 11; disabled dims it like every other control (`DisabledAlpha`). Every control's edge or fill is at least 3:1 against its layer (WCAG 2.1 1.4.11). ImGui has no checkbox colors of its own, so they are drawn through one helper (MkKit's `checkbox`, `radioButton`, which the editor uses too) that pushes `FrameBorderSize`, `Border`, `FrameBg` and `CheckMark`; no direct `ImGui::Checkbox` calls.
 - **Hover is one neutral step up**, never the accent. A selected row is gray 5 with a 3 px accent bar on its left.
 - **Show what identifies a row, nothing more** (GNOME HIG): icon, name, one summary line. Paths, folders and sizes go to tooltips, the details of the selection, or `More`. Status shows only when something needs attention (an update, a missing folder, a failed build); a healthy state shows nothing, and no column repeats the same value on every row.
 - **Actions sit on the row they act on**: a launcher list opens its row by double-click or Enter, with no Open button on the row; a row's favorite star is always shown, first on the row; an action that fixes a state (`Install Engine 0.9`, `Upgrade`) replaces the state text. No action bar below a list that acts on "the selection".
@@ -150,14 +152,31 @@ The suite tools and the Manager take the tokens, theme, fonts and the widgets be
 
 - **Text** (Toss's writing): short, plain words, no internal terms (`junction`, `manifest`) on screen. Korean sentences use 해요체 (`폴더를 찾을 수 없어요`), buttons and menu items a verb noun (`열기`, `업데이트`). Say the result (`모듈 2개 업데이트`) and, for errors, what to do next.
 - **Every visible string goes through `tr()`** and has its Korean line; sentences with numbers are one `tr` string with the number in it, never English pieces joined together. Text in a static table is marked `trn("...")` and shown through `tr()`. Each tool's `<tool>_strings_test` fails on `tr()`/`trf()`/`trn()` text and panel titles without a Korean line. Log lines stay English.
+- **Commands** (MkKit `Commands.h`; the editor's table is the original): every action of an app is one line in its command table (English name for `tr()`, shortcut, enabled, run). Menus, shortcuts, the command palette and the shortcuts list read that table, so a shortcut shown in a menu is the one that works. No app reads a shortcut with `ImGui::IsKeyPressed` (dialog keys are `confirmPressed`/`cancelPressed`). A shortcut that belongs to a list or view applies only while it has the focus (`keysApply`).
+  - **Ctrl+P** opens the command palette: the app's commands and its things (events, screens, objects, reports, projects), Korean or English, with gaps and Korean initial consonants.
+  - **F1** lists every command with its key; click one to change it. Each app keeps the user's keys in its own folder (`shortcuts.txt`; the editor `editor_shortcuts.txt`).
+  - **Suite shortcuts** (`mkkit::keys`): the same job has the same key.
+
+    | Key | Job |
+    |---|---|
+    | Ctrl+P / F1 | command palette / shortcuts |
+    | Ctrl+N / Ctrl+O / Ctrl+S | new main thing / open / save (save also while typing) |
+    | Ctrl+Z / Ctrl+Y, Ctrl+Shift+Z | undo / redo |
+    | Ctrl+F / Ctrl+, | search / settings |
+    | Ctrl+D / Delete / F2 | duplicate / delete or take off a list / rename |
+    | Ctrl+1..9 | pages |
+    | F5 | work screens: play (editor, MkRender); occasional screens and MkQA: refresh |
+
 - **Language** (DECISIONS 2026-11-13 "One suite language"): one setting for the suite, the `language` line of `editor_settings.txt` in the user folder. The Manager's Settings and a LocaleLanguage icon at the right end of each tool's menu bar (MkQA: its top row) both write it; the icon's list shows each language in its own name (`한국어`, `English`) with a check on the current one, and its tooltip adds `(Language)` while another language is on. Open apps re-read the file once a second when it changed. `--lang ko|en` sets one run only (captures).
 
 - **Pages** (occasional screens): few of them, switched by a segmented control in the header (the Manager's `Projects | Tools`), Ctrl+1..9 switch pages, Ctrl+N makes the main new thing, F5 refreshes; the switch tooltips show the shortcut. Things changed now and then (engines, language, default folders) go in a Settings modal behind a gear button (Ctrl+,), not in more pages. Work inside one project (its modules) belongs to the editor, not to the launcher.
+- **Notices** (MkKit `Notices`): what just happened. A success goes after a few seconds; a failure stays until closed and can be copied. Work screens show them as a toast at the bottom right of the view; occasional screens use a strip.
 - **Status strip** (occasional screens): no permanent status bar. A strip shows only while a job the user started runs, for a few seconds after it succeeds, and until closed after it fails; background checks stay silent unless their result needs attention. The app version goes in the app name's tooltip and Settings.
+- **Undo**: documents are kept as snapshots in MkKit `History` (`UndoStack` for panels that mark changes); one drag or typed value is one step.
 - **Lists**: click selects, double-click or Enter opens, Delete removes, the arrow keys move the selection. A right-click menu has the row's actions. Column headers sort where order matters. A truncated path shows in full in its tooltip.
-- **Empty states**: one sentence that says what is missing, and the button that fixes it, in the middle of the space. No empty tables.
-- **Search**: Ctrl+F focuses it, Esc clears it, it shows `matches / total` while filtering, and a line says when nothing matches.
-- **Long jobs**: show a turning arc with the job name and the seconds so far. A failed job leaves a short status line and an output button with Copy.
+- **Empty states**: one sentence that says what is missing, and the button that fixes it, in the middle of the space (MkKit `emptyState`). No empty tables.
+- **Search** (MkKit `searchField`): Ctrl+F focuses it, Esc clears it, it shows `matches / total` while filtering, and a line says when nothing matches (`noMatches`).
+- **Long jobs**: show a turning arc with the job name and the seconds so far (MkKit `jobLine`). A failed job leaves a short status line and an output button with Copy.
 - **Destructive actions** ask first in a small dialog that says what stays (`the folder is kept`, `undo with version control`). Taking a row off a list doesn't ask.
 
 ## 5. App identity
@@ -173,7 +192,7 @@ Every suite app is recognisable on the taskbar, in the Start menu and on the des
 
 ## 6. Bringing a tool to this look
 
-A tool is on the suite look only when every line holds; until then it is on the list in section 7.
+A tool is on the suite look only when every line holds; until then it is on the list in section 7. A new tool starts from MkKit's template (`tools/new_tool.ps1 -Name <name> -To <folder>`), which passes lines 1 to 5, 8 and 9 from its first screen.
 
 1. MkKit vendored and linked; the window runs through its `runSdlApp` (or `createContext` for an app with its own renderer), which applies the theme. A difference a layout needs is a named variant in the kit (`Screen::Occasional`), not a changed copy.
 2. Colors, sizes and spacing from the tokens of section 3.1 (`mkkit/Tokens.h`). Fonts: the ramp of section 3.1 in the two weights of `mkkit::fonts()`, with the icon font merged (section 2).
@@ -182,18 +201,18 @@ A tool is on the suite look only when every line holds; until then it is on the 
 5. Text: every string through `tr()` with its Korean line, written per section 4.
 6. Title bar and app icon per section 5.
 7. A screenshot of the tool beside the editor at the same DPI shows the same colors and spacing.
-
-When the editor's `applyStyle` or font list changes, the same change goes to MkKit in the same piece of work (and the other way round), and the new tag is vendored into every consumer.
+8. Actions: every menu item and shortcut from the command table (`Shell`), Ctrl+P and F1 working, the suite shortcuts of section 4, names marked `trn()`.
+9. Feedback: notices, job lines, search fields, empty states and undo from MkKit (section 4), no hand-made copy.
 
 ## 7. Where each app stands (2026-11-30)
 
-| App | Theme | Spectrum 2 tokens (3.1) | Icon font, icon buttons | Panel tab icons | Checkboxes (3.2) | Korean text | Title bar | App icon |
-|---|---|---|---|---|---|---|---|---|
-| MealKit Editor | `applyStyle` (source) | yes: colors, shape, tables, play button (pill buttons elsewhere not yet) | yes | yes (`iconTitle`) | yes (`checkbox`, `radioButton`) | yes | DWM | yes (`make_editor_icon.py`) |
-| MealKit Manager | MkKit 0.2.0 (`Screen::Occasional`) | yes: colors, shape, ramp, row actions | yes, icon + label | no panels | yes (MkKit; follows a language change from a tool) | yes | DWM | yes |
-| MkAudio | MkKit 0.2.0 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
-| MkUI Designer | MkKit 0.2.0 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
-| MkRender | MkKit 0.2.0 | yes | yes (panel buttons) | yes (`App::panelTitle`) | yes (MkKit) | yes (language icon) | DWM | yes |
-| MkQA | MkKit 0.2.0 (one window: no gutter and panels yet, checklist 3) | yes | yes | no panels | yes | yes (language icon) | DWM | yes |
+| App | MkKit | Theme, tokens (3.1) | Icon font, icon buttons | Panel tab icons | Command table, Ctrl+P, F1 | Notices, search, empty states, undo | Korean text | Title bar | App icon |
+|---|---|---|---|---|---|---|---|---|---|
+| MealKit Editor (editor 0.2.36) | 0.5.0 | kit (pill buttons elsewhere than the play button not yet) | yes | yes (`iconTitle`) | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
+| MealKit Manager | 0.5.0 (`Screen::Occasional`) | yes | yes, icon + label | no panels | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
+| MkAudio | 0.5.0 | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes |
+| MkUI Designer | 0.5.0 | yes | yes (panel buttons) | yes | yes | yes (no list search) | yes (language icon) | DWM | yes |
+| MkRender | 0.5.0 | yes | yes (panel buttons) | yes (`App::panelTitle`) | yes | yes | yes (language icon) | DWM | yes |
+| MkQA | 0.5.0 | yes (docked panels) | yes | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
 
 The work left is ROADMAP "Design refresh for the rest of the suite". Update this table when a tool moves.
