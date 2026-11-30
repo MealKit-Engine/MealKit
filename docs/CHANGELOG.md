@@ -3,6 +3,11 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Sprite effects (2026-11-30; engine 0.9.29, MkRender v0.13.0)
+- `render::Sprite` has `brightness` (added to the straight sRGB colour), `hueShift` (turns), `fisheye`, `whirl` (radians) and `mosaic` (tiles across). All 0 is off and draws as before; the formulas and their order are Scratch's graphic effects (RngUnlimited ROADMAP 4b.1). The struct grew from 80 to 96 bytes, so a sprite's frame upload did too.
+- `shaders/Sprite.hlsl` moves the sampling point in the image's own 0..1 square (mosaic, whirl, fisheye), then recolours the texel (un-premultiplied, in sRGB). A mosaic's mip comes from the gradients before `frac`.
+- Verified (Windows): MkRender tests and goldens on DX12 and Vulkan, the new `sprite_effects` golden compared with a CPU implementation of Scratch's formulas (point sampled sprites differ only on texel edges, at most 0.15% of pixels). Not verified: WebGPU, Linux, macOS, CI, `check.ps1`.
+
 ## MkKit: template, bumping and the copy check (2026-11-30; MkKit v0.5.0)
 - Each `third_party/mkkit` carries `MANIFEST.txt`; the tools' `ctest` (`mkkit_vendor_test`) and `check.ps1` ("MkKit copy") fail on an edited copy. MkKit `tools/bump_mkkit.ps1` moves every consumer to a tag and builds them; `tools/new_tool.ps1` makes a new tool from `template/`.
 - Suite tools and the Manager (their own repositories): every action in one command table with Ctrl+P and F1, kit notices, search, empty states and undo; MkQA's screen is docked panels (reports, tests, detail). `docs/TOOL_DESIGN.md` sections 4, 6 and 7 updated.
