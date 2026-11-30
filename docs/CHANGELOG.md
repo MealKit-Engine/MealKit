@@ -3,7 +3,7 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
-## Editor notices and undo from MkKit (2026-11-30; module editor 0.2.36)
+## Editor notices and undo from MkKit (2026-11-30; module editor 0.2.36, debug 0.1.6)
 - The notification toast is `mkkit::Notices` (state colors of TOOL_DESIGN 3.1, copy button on failures), a running build shows the kit's turning arc instead of the back-and-forth bar, and `editor/UndoStack.h` forwards to `mkkit/UndoStack.h` (MkKit v0.4.0).
 - Verified (Ubuntu): Editor and Release builds, editor unit tests, `check_strings.ps1`, API index, notices. Not verified: Windows, macOS, `check.ps1`.
 
