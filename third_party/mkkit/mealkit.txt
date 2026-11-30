@@ -1,0 +1,12 @@
+# MealKit third-party metadata ("key value" lines). tools\gen_notices.ps1 builds third_party/VERSIONS.txt and
+# THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "외부 라이브러리 두기".
+# Update with tools\update_mkkit.ps1 -From <MkKit checkout>; work on both with -DMEALKIT_MKKIT_DIR=<checkout>.
+name mkkit (MealKit suite UI kit)
+version v0.3.0 (18aaaa1)
+license MIT
+licenseFile LICENSE
+source https://github.com/MealKit-Engine/MkKit
+usedIn editor and the dev build's debug overlay (theme, fonts, widgets, command table, command palette)
+inGame no
+kept CMakeLists.txt, include/, src/ (tests, tools and docs are left out)
+why one source for the look and behaviour of the editor and the suite tools (Manager, MkAudio, MkUI, MkRender, MkQA) (docs/DECISIONS.md 2026-11-30).

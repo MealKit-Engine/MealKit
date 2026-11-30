@@ -1,8 +1,10 @@
-// Vendored copy of module-editor v0.2.34; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.35; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
 #include "mealkit/debug/ImGuiLayer.h"
+
+#include <mkkit/Controls.h>
 
 namespace mealkit::editor {
 
@@ -87,8 +89,9 @@ inline constexpr const char* kRestore = "\xEE\x9A\x87"; // full_screen_minimize 
 
 using ImGuiLayer = debug::ImGuiLayer;
 
-// Every checkbox and radio button goes through these, never ImGui::Checkbox/RadioButton (docs/TOOL_DESIGN.md 3.2, Controls.cpp)
-bool checkbox(const char* label, bool* v);
-bool radioButton(const char* label, bool active);
+// Every checkbox and radio button goes through these, never ImGui::Checkbox/RadioButton (docs/TOOL_DESIGN.md 3.2); the
+// drawing is the suite's (MkKit)
+using mkkit::checkbox;
+using mkkit::radioButton;
 
 } // namespace mealkit::editor

@@ -297,7 +297,7 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor" AND NOT WIN32)
 elseif(MEALKIT_BUILD_KIND STREQUAL "Editor")
     set(mealkit_def ${CMAKE_CURRENT_BINARY_DIR}/mealkit_exports.def)
     set(mealkit_objs ${CMAKE_CURRENT_BINARY_DIR}/mealkit_exports.objs)
-    file(GENERATE OUTPUT ${mealkit_objs} CONTENT "$<JOIN:$<TARGET_OBJECTS:mealkit>;$<TARGET_OBJECTS:mealkit_imgui>;$<TARGET_OBJECTS:mkrhi>;$<TARGET_OBJECTS:mkrender>;$<TARGET_OBJECTS:mkbake>,\n>\n")
+    file(GENERATE OUTPUT ${mealkit_objs} CONTENT "$<JOIN:$<TARGET_OBJECTS:mealkit>;$<TARGET_OBJECTS:mealkit_imgui>;$<TARGET_OBJECTS:mkkit_strings>;$<TARGET_OBJECTS:mkkit_core>;$<TARGET_OBJECTS:mkrhi>;$<TARGET_OBJECTS:mkrender>;$<TARGET_OBJECTS:mkbake>,\n>\n")
     add_custom_command(TARGET mealkit PRE_LINK
         COMMAND ${CMAKE_COMMAND} -E __create_def ${mealkit_def} ${mealkit_objs}
         COMMAND ${CMAKE_COMMAND} -DDEF_FILE=${mealkit_def} -P ${MEALKIT_ENGINE_DIR}/cmake/FixExportsDef.cmake
@@ -418,6 +418,18 @@ set(MKCONTRACT_BUILD_TESTS OFF)
 add_subdirectory(${mealkit_mkcontract_dir} ${CMAKE_CURRENT_BINARY_DIR}/mkcontract)
 target_link_libraries(${mealkit_core_target} PRIVATE mkcontract)
 target_include_directories(${mealkit_core_target} PUBLIC $<BUILD_INTERFACE:${mealkit_mkcontract_dir}/include>)
+# Suite UI kit: MkKit (separate repo, version-pinned in third_party/mkkit): the theme, fonts, widgets, command table and
+# palette the editor and the suite tools share. Its headers are on the core target (headless tests use its header-only
+# parts); the library is added below with Dear ImGui.
+# When editing together with MkKit: -DMEALKIT_MKKIT_DIR=<MkKit checkout> (pull it in with tools\update_mkkit.ps1 when done)
+set(MEALKIT_MKKIT_DIR "" CACHE PATH "Local MkKit checkout (empty uses third_party/mkkit)")
+if(MEALKIT_MKKIT_DIR)
+    set(mealkit_mkkit_dir ${MEALKIT_MKKIT_DIR})
+    message(STATUS "MealKit: tool kit from ${MEALKIT_MKKIT_DIR} (local checkout)")
+else()
+    set(mealkit_mkkit_dir ${MEALKIT_THIRD_PARTY}/mkkit)
+endif()
+target_include_directories(${mealkit_core_target} PUBLIC $<BUILD_INTERFACE:${mealkit_mkkit_dir}/include>)
 # Renderer libraries: MkRender (separate repo, version-pinned in third_party/mkrender; mkrhi is wrapped by modules/rhi). The headers are on the
 # core target because headless code reads render/rhi value types (GpuInfo); the libraries are added below only for builds with a window.
 # When editing together with MkRender: -DMEALKIT_MKRENDER_DIR=<MkRender checkout> (pull it in with tools\update_mkrender.ps1 when done)
@@ -885,6 +897,16 @@ if(MEALKIT_DEBUG_UI)
     endif()
     target_sources(mealkit PRIVATE $<TARGET_OBJECTS:mealkit_imgui>)
     add_dependencies(mealkit mealkit_imgui)
+    # MkKit's object files go into the engine library like Dear ImGui's, so the editor, the debug overlay and the kit share
+    # one context and one language. mkkit_strings and mkkit_core only: nothing of the kit that needs SDL
+    add_library(mealkit_imgui_headers INTERFACE)
+    target_include_directories(mealkit_imgui_headers INTERFACE ${mealkit_imgui_includes})
+    set(MKKIT_IMGUI_TARGET mealkit_imgui_headers)
+    set(MKKIT_LIBRARY_TYPE OBJECT)
+    set(MKKIT_BUILD_TESTS OFF)
+    add_subdirectory(${mealkit_mkkit_dir} ${CMAKE_CURRENT_BINARY_DIR}/mkkit EXCLUDE_FROM_ALL)
+    target_sources(mealkit PRIVATE $<TARGET_OBJECTS:mkkit_strings> $<TARGET_OBJECTS:mkkit_core>)
+    add_dependencies(mealkit mkkit_strings mkkit_core)
     target_include_directories(mealkit SYSTEM PUBLIC ${mealkit_imgui_includes})
     target_compile_definitions(mealkit PUBLIC MEALKIT_DEBUG_UI=1 IMGUI_IMPL_WIN32_DISABLE_GAMEPAD)
     if(MEALKIT_RHI STREQUAL "DX12")
@@ -948,7 +970,6 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor")
         ../modules/editor/src/mealkit/editor/EditorLink.cpp
         ../modules/editor/src/mealkit/editor/Preferences.h
         ../modules/editor/src/mealkit/editor/Preferences.cpp
-        ../modules/editor/src/mealkit/editor/Controls.cpp
         ../modules/editor/src/mealkit/editor/PerfPanel.h
         ../modules/editor/src/mealkit/editor/PerfPanel.cpp
         ../modules/editor/src/mealkit/editor/CodeLink.h

@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Suite UI kit MkKit in the editor (2026-11-30; module editor 0.2.35, debug 0.1.5)
+- The theme, fonts, checkboxes and radio buttons, the command table, the command palette, the shortcuts list and the palette matching come from MkKit (`third_party/mkkit` v0.3.0, `tools/update_mkkit.ps1`; local checkout: `-DMEALKIT_MKKIT_DIR`), the same code the suite tools use. Its object files go into the engine library like Dear ImGui's (`mkkit_core`, `mkkit_strings`; no SDL).
+- `module-debug` `ImGuiLayer` calls `mkkit::applyStyle` and `mkkit::loadFonts` (adds the semibold weight; system fonts no longer cover the icon font's range). `module-editor` `Controls.cpp` is gone; `editor/FuzzyMatch.h` forwards to the kit. The kit's own text (palette, shortcuts list) is translated by the kit.
+- The editor's color picker gained OKLab and OKLCH rows.
+- Verified (Ubuntu): Editor and Release builds, editor unit tests, `check_strings.ps1`, API index; editor screenshots match except the wrapped hint line of the shortcuts page. Not verified: Windows (the DEF export of the new objects), macOS, `check.ps1`.
+
 ## Folder layout check and image comparison in C++ (2026-11-29; module editor 0.2.34)
 - `docs/DECISIONS.md` 2026-11-29: the rules of `tools/check_layout.ps1` moved to `engine/tools/LayoutCheck.cpp` → `mealkit_layoutcheck [--engine <folder>] [--project <folder>]` in `<build>/tools/` (every configuration, exported in `MealKitTargets.cmake` like `mealkit_simcheck`, so an installed engine package carries it). Same output lines and exit codes; SHA-256 for `module.files` is built in.
 - `<name>_export` runs `mealkit_layoutcheck` instead of PowerShell for the layout step. The editor (`Editor::startLayoutCheck`) runs `<build>/tools/mealkit_layoutcheck` next to its `bin/` and logs a warning if it is missing; `MealKitEditor` depends on the target.

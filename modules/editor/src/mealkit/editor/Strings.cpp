@@ -1,9 +1,11 @@
-// Vendored copy of module-editor v0.2.34; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.35; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/Strings.h"
 
 #include "mealkit/core/Log.h"
 #include "mealkit/editor/Project.h"
 #include "mealkit/platform/Paths.h"
+
+#include <mkkit/Strings.h>
 
 #include <chrono>
 #include <cstdarg>
@@ -112,6 +114,7 @@ void useLanguage(const std::string& code) {
     bool known = false;
     for (const Language& lang : kLanguages) known |= code == lang.code;
     g_current = &tableFor(known ? code.c_str() : kDefaultLanguage);
+    mkkit::setLanguage(g_current->code); // the kit's own text (palette, shortcuts list)
 }
 
 } // namespace
@@ -156,6 +159,7 @@ const char* currentLanguage() { return current().code.c_str(); }
 
 void setLanguage(const char* code) {
     g_current = &tableFor(code);
+    mkkit::setLanguage(code);
     createDirectories(editorUserDirectory());
     // Changes only the language line and leaves other lines (toolPath etc., editor/Tools.h) as is
     std::string old, out;

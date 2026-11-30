@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.34; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.35; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/Editor.h"
 #include "mealkit/editor/EditorColors.h"
 
@@ -434,7 +434,7 @@ void Editor::drawSettingsHub() {
     }
     // Checked before the pages draw: Esc that cancels a text field, a popup or a shortcut being picked is theirs
     if (ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !ImGui::IsAnyItemActive() &&
-        m_shortcutRecording < 0 && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
+        !m_commands.recording() && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
         m_settingsOpen = false;
     if (beginListPane("##settingsList", ImGui::GetFontSize() * 10.0f)) {
         const auto entry = [this](const std::string& label, SettingsPage page) {
