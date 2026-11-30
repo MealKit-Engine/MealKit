@@ -989,6 +989,8 @@ function(mealkit_add_game name)
     set(export_os ${MEALKIT_BUILD_OS})
     if(EMSCRIPTEN)
         set(export_os web)
+    elseif(WIN32)
+        set(export_os windows) # also when cross-compiled from Linux, whose build trees stay in build/linux
     endif()
     set(export_dir "${project_dir}/export/${export_os}/${name}")
     if(EXISTS "${project_file}")
@@ -1014,8 +1016,8 @@ function(mealkit_add_game name)
     # Cook step (game/Cook.h): the dev Release exe (build_project.bat Export builds it first, next to this build folder) packs the reached assets into one pack
     get_filename_component(build_root "${CMAKE_BINARY_DIR}" DIRECTORY)
     set(export_cooker "${build_root}/Release/bin/${name}${CMAKE_EXECUTABLE_SUFFIX}")
-    if(EMSCRIPTEN)
-        set(export_cooker "${build_root}/Release/bin/${name}") # the Linux host's Release build cooks for the browser too
+    if(EMSCRIPTEN OR (WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux"))
+        set(export_cooker "${build_root}/Release/bin/${name}") # the Linux host's Release build cooks for the browser and Windows too
     endif()
     set(export_pack "${build_root}/cook/${name}.pak")
     set(export_cook_args "")
@@ -1028,6 +1030,10 @@ function(mealkit_add_game name)
     set(mealkit_exe_budget_mb 5)
     if(MEALKIT_RHI STREQUAL "WebGPU" AND NOT EMSCRIPTEN)
         set(mealkit_exe_budget_mb 20)
+    endif()
+    # Cross-compiled from Linux (build.ps1 WindowsExport): clang-cl without link-time optimization is larger than cl.exe with it (6.6 MB)
+    if(WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
+        set(mealkit_exe_budget_mb 8)
     endif()
     add_custom_target(${name}_export
         COMMAND mealkit_layoutcheck --engine "${MEALKIT_ENGINE_DIR}" --project "${project_dir}"

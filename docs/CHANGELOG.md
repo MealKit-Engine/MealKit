@@ -18,6 +18,11 @@ When a roadmap item is done, its details move here and it is removed from ROADMA
 - The editor's color picker gained OKLab and OKLCH rows.
 - Verified (Ubuntu): Editor and Release builds, editor unit tests, `check_strings.ps1`, API index; editor screenshots match except the wrapped hint line of the shortcuts page. Not verified: Windows (the DEF export of the new objects), macOS, `check.ps1`.
 
+## Windows export cross-compiled from Linux (2026-11-30)
+- `build.ps1 WindowsExport` (Linux): Release for cooking, then clang-cl + lld-link (`cmake/toolchains/windows-clang-cl.cmake`, DirectX 12) into `<project>/export/windows/<name>`. The MSVC CRT and Windows SDK come from xwin 0.10.0 (`xwin splat --output ~/.local/share/MealKit/tools/xwin/sdk`, or `MEALKIT_XWIN`; downloading them accepts Microsoft's license).
+- Build tools that run during the build are the Linux Release ones (`windows-host-tool.sh` as `CMAKE_CROSSCOMPILING_EMULATOR`); the Linux Release exe cooks the pack. Exe budget 8 MB for this build (no link-time optimization).
+- Verified (Ubuntu, RngUnlimited): the export builds; its simulation version equals the Linux Export tree's. Not verified: running the exe on Windows, a Linux-Windows match, determinism (`mp_test`), the engine samples, editor builds.
+
 ## Folder layout check and image comparison in C++ (2026-11-29; module editor 0.2.34)
 - `docs/DECISIONS.md` 2026-11-29: the rules of `tools/check_layout.ps1` moved to `engine/tools/LayoutCheck.cpp` → `mealkit_layoutcheck [--engine <folder>] [--project <folder>]` in `<build>/tools/` (every configuration, exported in `MealKitTargets.cmake` like `mealkit_simcheck`, so an installed engine package carries it). Same output lines and exit codes; SHA-256 for `module.files` is built in.
 - `<name>_export` runs `mealkit_layoutcheck` instead of PowerShell for the layout step. The editor (`Editor::startLayoutCheck`) runs `<build>/tools/mealkit_layoutcheck` next to its `bin/` and logs a warning if it is missing; `MealKitEditor` depends on the target.

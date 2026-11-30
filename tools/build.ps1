@@ -12,6 +12,8 @@
 #     VulkanEditor  editor build with the Vulkan backend in <project>/build/<os>/VulkanEditor/bin (like Editor)
 #     VulkanExport  Export with the Vulkan backend (Linux: the same as Export)
 #     WebGPU / WebGPUEditor / WebGPUExport  Linux: Release, editor and export builds with the WebGPU backend (Dawn)
+#     WindowsExport  Linux: Export for Windows x64 (DirectX 12), cross-compiled with clang-cl and the SDK xwin unpacks
+#                  (cmake/toolchains/windows-clang-cl.cmake) into <project>/export/windows/<name>
 #     WebExport  Linux: the browser export (Emscripten from ~/.local/share/MealKit/tools/emsdk or $env:EMSDK) into <project>/export/web/<name>
 #     WebHeadless  Linux: headless game + tests as wasm (same toolchain) in <project>/build/<os>/WebHeadless/bin; run the .js with node
 #                  (determinism comparison between the browser and desktop builds)
@@ -103,6 +105,11 @@ switch ($Config) {
         $extra = @("-DMEALKIT_RHI=WebGPU", "-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF")
         if ($Target.Count -eq 0) { $Target = @("game_export") }
     }
+    "WindowsExport" {
+        $buildType = "Release"
+        $extra = @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") # the toolchain file below makes it the Windows build
+        if ($Target.Count -eq 0) { $Target = @("game_export") }
+    }
     "WebExport" {
         $buildType = "Release"
         $extra = @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") # the toolchain file below makes it the browser build
@@ -119,7 +126,7 @@ switch ($Config) {
     "WebGPU" { $buildType = "Release"; $extra = @("-DMEALKIT_RHI=WebGPU") } # Linux: Dawn (MkRender's WebGPU backend)
     "WebGPUEditor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor", "-DMEALKIT_RHI=WebGPU"); $isEditor = $true }
     "Editor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor"); $isEditor = $true }
-    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, HeadlessOnly, WebHeadless)" }
+    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, HeadlessOnly, WebHeadless)" }
 }
 
 if ($onWindows) {
@@ -163,12 +170,18 @@ if ($onWindows) {
         # Build tools (SimCheck, StringCheck) are wasm too and run under node: emsdk's own when none is on PATH
         $node = Get-ChildItem (Join-Path $emsdk "node/*/bin/node") -ErrorAction SilentlyContinue | Select-Object -Last 1
         if (-not (Get-Command node -ErrorAction SilentlyContinue) -and $node) { $extra += "-DCMAKE_CROSSCOMPILING_EMULATOR=$($node.FullName)" }
+    } elseif ($Config -eq "WindowsExport") {
+        if (-not $IsLinux) { Fail "WindowsExport cross-compiles on Linux (on Windows use Export)" }
+        $extra += "-DCMAKE_TOOLCHAIN_FILE=$engineDir/cmake/toolchains/windows-clang-cl.cmake"
+        # SimCheck and the other build tools: the Linux ones of the Release build made below for cooking
+        $env:MEALKIT_HOST_TOOLS = Join-Path (Get-NewBuildDir $projectDir "Release") "tools"
     } elseif ($Config -notin @("Headless", "HeadlessOnly")) { # every other configuration is a front end build here (Release, Export ... = the Linux game exe)
         if (-not $IsLinux) { Fail "$Config needs a front end, which exists on Windows and Linux only (macOS: ROADMAP stage 5)" }
         $extra += "-DMEALKIT_LINUX_FRONTEND=ON"
     }
-    if (-not $emscripten -and -not $env:CC) { $extra += "-DCMAKE_C_COMPILER=clang" }
-    if (-not $emscripten -and -not $env:CXX) { $extra += "-DCMAKE_CXX_COMPILER=clang++" }
+    $cross = $emscripten -or $Config -eq "WindowsExport" # the compilers come from the toolchain file
+    if (-not $cross -and -not $env:CC) { $extra += "-DCMAKE_C_COMPILER=clang" }
+    if (-not $cross -and -not $env:CXX) { $extra += "-DCMAKE_CXX_COMPILER=clang++" }
 }
 
 # The console's code page must be the one CMake detects msvc_deps_prefix in (Windows only; a UTF-8 console loses every header dependency)
@@ -196,7 +209,7 @@ if ($isEditor -and $projectDir -ne $engineDir -and -not $installedEngine) {
     Invoke-Self $engineDir $Config "Engine editor build failed. If MealKitEditor is running and the engine changed, close it and build again."
 }
 # Export cooks the assets with the development Release exe (game/Cook.h), so bring that up to date first
-if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WebExport")) { Invoke-Self $projectDir "Release" "The Release build used for cooking failed." }
+if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport")) { Invoke-Self $projectDir "Release" "The Release build used for cooking failed." }
 
 $buildDir = Get-NewBuildDir $projectDir $buildName
 # A tree of the layout before build/<os>/ (build/<Config>) can't be moved (CMake keeps its absolute path): it's built anew once
@@ -215,7 +228,7 @@ try {
     $configured = (Test-Path (Join-Path $buildDir "build.ninja")) -and (Test-Path (Join-Path $buildDir "CMakeCache.txt"))
     if (-not ($isEditor -and $configured)) {
         # Always set for an export (empty clears the value a previous profile left in the CMake cache)
-        if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WebExport")) { $extra += "-DMEALKIT_EXPORT_DIR=$exportOut" }
+        if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport")) { $extra += "-DMEALKIT_EXPORT_DIR=$exportOut" }
         Invoke-Native "cmake" (@("-S", $projectDir, "-B", $buildDir, "-G", "Ninja", "--no-warn-unused-cli", "-DCMAKE_BUILD_TYPE=$buildType",
                 "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", "-DMEALKIT_ROOT=$engineDir") + $extra)
     }
@@ -246,8 +259,9 @@ try {
 } finally {
     foreach ($lock in $locks) { $lock.Dispose() }
 }
-if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WebExport")) {
-    Write-Host "[MealKit] Export OK: $(if ($exportOut) { $exportOut } else { Join-Path (Join-Path $projectDir 'export') $(if ($Config -eq 'WebExport') { 'web' } else { $MealKitBuildOs }) })"
+if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport")) {
+    $exportOs = switch ($Config) { "WebExport" { "web" } "WindowsExport" { "windows" } default { $MealKitBuildOs } }
+    Write-Host "[MealKit] Export OK: $(if ($exportOut) { $exportOut } else { Join-Path (Join-Path $projectDir 'export') $exportOs })"
 } else {
     Write-Host "[MealKit] Build OK: $(Join-Path $buildDir 'bin')"
 }
