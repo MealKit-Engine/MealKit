@@ -132,18 +132,18 @@ State colors stay as text and icon colors (Spectrum 2 semantic): notice orange `
 
 ### 3.2 Rules
 
-The values live in one place per app: the editor's module-debug `src/mealkit/debug/ImGuiLayer.cpp` `applyStyle` is the source, and a tool that doesn't link the engine copies it, names its source in a comment, and gets updated whenever the original changes. The editor's `applyStyle` is on the Spectrum 2 tokens since 2026-11-13 (the Manager's `src/Theme.h` holds the same table).
+The suite tools and the Manager take the tokens, theme, fonts and the widgets below from MkKit (repo `MkKit`, a tag copied into each `third_party/mkkit`; DECISIONS 2026-11-30): `applyStyle` (`Screen::Work`; `Screen::Occasional` for the Manager's one-window layout), `loadFonts`, `checkbox`/`radioButton`/`iconButton`, `Form.h`. Change them in MkKit, tag, and vendor into every consumer; no app keeps its own copy. The editor doesn't use the kit yet: its module-debug `src/mealkit/debug/ImGuiLayer.cpp` `applyStyle` and font list and the kit's `Style.cpp` and `Fonts.cpp` are kept the same by hand until it does.
 
 - **Neutral dark layers**: a background base (gray 1, also the window title bar color through DWM) behind panels (gray 2). Panels are set apart by space and the darker base, not by lines.
 - **Tabs are flat**: no fill and no underline. The selected tab joins its panel. The tab strip and the status bar sit on the gutter.
 - **The accent is only for selection, focus, active states and the one primary button of an occasional screen** (section 1). No other colored button fills. Other buttons are neutral pills (gray 4).
 - **State colors**: notice orange for "needs an action" (upgrade, not installed), negative red for errors and missing things (values in 3.1). Use them for text and icons (the output icon of a failed job is red), never as button fills.
 - **Secondary text is gray 11** (`TextDisabled`): paths, dates, authors, hints. Readable, just quieter.
-- **Checkboxes and radio buttons** are the one exception to "no outlines": a gray 4 box on a gray 2 panel is about 1.25:1 and reads as an empty gap, so an unchecked box gets a 1 px (at scale) gray 9 outline, and a checked box is filled with the accent and carries a gray 12 mark (an accent mark on gray 4 is under 3:1). Hover raises the outline to gray 11; disabled dims it like every other control (`DisabledAlpha`). Every control's edge or fill is at least 3:1 against its layer (WCAG 2.1 1.4.11). ImGui has no checkbox colors of its own, so each app draws them through one helper (`checkbox`, `radioButton`) that pushes `FrameBorderSize`, `Border`, `FrameBg` and `CheckMark`; no direct `ImGui::Checkbox` calls.
+- **Checkboxes and radio buttons** are the one exception to "no outlines": a gray 4 box on a gray 2 panel is about 1.25:1 and reads as an empty gap, so an unchecked box gets a 1 px (at scale) gray 9 outline, and a checked box is filled with the accent and carries a gray 12 mark (an accent mark on gray 4 is under 3:1). Hover raises the outline to gray 11; disabled dims it like every other control (`DisabledAlpha`). Every control's edge or fill is at least 3:1 against its layer (WCAG 2.1 1.4.11). ImGui has no checkbox colors of its own, so they are drawn through one helper (MkKit's `checkbox`, `radioButton`; the editor's own) that pushes `FrameBorderSize`, `Border`, `FrameBg` and `CheckMark`; no direct `ImGui::Checkbox` calls.
 - **Hover is one neutral step up**, never the accent. A selected row is gray 5 with a 3 px accent bar on its left.
 - **Show what identifies a row, nothing more** (GNOME HIG): icon, name, one summary line. Paths, folders and sizes go to tooltips, the details of the selection, or `More`. Status shows only when something needs attention (an update, a missing folder, a failed build); a healthy state shows nothing, and no column repeats the same value on every row.
 - **Actions sit on the row they act on**: a launcher list opens its row by double-click or Enter, with no Open button on the row; a row's favorite star is always shown, first on the row; an action that fixes a state (`Install Engine 0.9`, `Upgrade`) replaces the state text. No action bar below a list that acts on "the selection".
-- **Font**: section 3.1 ramp, before DPI scale.
+- **Font**: section 3.1 ramp, before DPI scale. Files per OS (MkKit `Fonts.cpp`): Windows Segoe UI + Malgun Gothic (Semibold: Segoe UI Semibold + Malgun Gothic Bold), macOS Arial + Apple SD Gothic Neo, Linux Noto Sans (else DejaVu Sans) + Nanum Gothic (else Noto Sans CJK KR) with their bold faces as Semibold.
 - Thin 10 px scrollbars, the shape of section 3.1, the padding and spacing of `applyStyle`.
 
 ## 4. Behaviour
@@ -175,25 +175,25 @@ Every suite app is recognisable on the taskbar, in the Start menu and on the des
 
 A tool is on the suite look only when every line holds; until then it is on the list in section 7.
 
-1. `applyStyle` copied as `applyEditorStyle`, with a comment naming module-debug `ImGuiLayer.cpp` as its source. Differences are allowed only where the tool's layout needs them, each with a comment (Manager: no window border, `WindowBg` is the gutter and content sits on panel-colored children).
-2. Colors, sizes and spacing from the tokens of section 3.1. Fonts: the ramp of section 3.1 (regular and semibold) + the icon font merged (section 2), all at the DPI scale.
+1. MkKit vendored and linked; the window runs through its `runSdlApp` (or `createContext` for an app with its own renderer), which applies the theme. A difference a layout needs is a named variant in the kit (`Screen::Occasional`), not a changed copy.
+2. Colors, sizes and spacing from the tokens of section 3.1 (`mkkit/Tokens.h`). Fonts: the ramp of section 3.1 in the two weights of `mkkit::fonts()`, with the icon font merged (section 2).
 3. Layout: content on panels over the gutter, tab strip and status bar on the gutter; no full-width ImGui window title bars inside the OS window.
 4. Buttons: icon buttons from (glyph, name) on work screens, icon + label and one primary button on occasional screens (section 1), glyphs from the table in section 2. Panel tabs with their glyph from the "Panels" table; checkboxes and radio buttons through the helper of section 3.2.
 5. Text: every string through `tr()` with its Korean line, written per section 4.
 6. Title bar and app icon per section 5.
 7. A screenshot of the tool beside the editor at the same DPI shows the same colors and spacing.
 
-When `applyStyle` changes, the same change goes to every copy listed in section 7 in the same piece of work. The move to the Spectrum 2 tokens of 3.1 (2026-11-13) is the exception: it goes app by app, tracked in the Tokens column.
+When the editor's `applyStyle` or font list changes, the same change goes to MkKit in the same piece of work (and the other way round), and the new tag is vendored into every consumer.
 
-## 7. Where each app stands (2026-11-13)
+## 7. Where each app stands (2026-11-30)
 
 | App | Theme | Spectrum 2 tokens (3.1) | Icon font, icon buttons | Panel tab icons | Checkboxes (3.2) | Korean text | Title bar | App icon |
 |---|---|---|---|---|---|---|---|---|
 | MealKit Editor | `applyStyle` (source) | yes: colors, shape, tables, play button (pill buttons elsewhere not yet) | yes | yes (`iconTitle`) | yes (`checkbox`, `radioButton`) | yes | DWM | yes (`make_editor_icon.py`) |
-| MealKit Manager | `src/Theme.h` + `src/main.cpp` (ahead of `applyStyle`, 3.2) | yes: colors, shape, ramp, row actions | yes, icon + label | no panels | yes (`checkbox` in `src/App.cpp`; follows a language change from a tool) | yes | DWM | yes |
-| MkAudio | copy in `tool/main.cpp` | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
-| MkUI Designer | copy in `tool/main.cpp` | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
-| MkRender | copy in `tool/main.cpp` | yes | yes (panel buttons) | yes (`App::panelTitle`) | yes (`checkbox`, `radioButton` in `tool/App.cpp`) | yes (language icon) | DWM | yes |
-| MkQA | copy in `tool/main.cpp` (one window: no gutter and panels yet, checklist 3) | yes | yes | no panels | yes | yes (language icon) | DWM | yes |
+| MealKit Manager | MkKit 0.2.0 (`Screen::Occasional`) | yes: colors, shape, ramp, row actions | yes, icon + label | no panels | yes (MkKit; follows a language change from a tool) | yes | DWM | yes |
+| MkAudio | MkKit 0.2.0 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkUI Designer | MkKit 0.2.0 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkRender | MkKit 0.2.0 | yes | yes (panel buttons) | yes (`App::panelTitle`) | yes (MkKit) | yes (language icon) | DWM | yes |
+| MkQA | MkKit 0.2.0 (one window: no gutter and panels yet, checklist 3) | yes | yes | no panels | yes | yes (language icon) | DWM | yes |
 
 The work left is ROADMAP "Design refresh for the rest of the suite". Update this table when a tool moves.
