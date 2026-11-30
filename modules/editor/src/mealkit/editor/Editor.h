@@ -1,8 +1,9 @@
-// Vendored copy of module-editor v0.2.35; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.36; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <mkkit/Commands.h>
 #include <mkkit/Palette.h>
+#include <mkkit/Status.h>
 
 #include "mealkit/asset/Cutscene.h"
 #include "mealkit/render/ModelDraw.h" // asset::ModelCache + its drawing
@@ -360,13 +361,7 @@ private:
     bool m_stopRequest = false;
     bool m_quit = false;
     std::string m_playStatus;
-    struct Notice {
-        std::string text;
-        f64 time = 0.0;
-        bool failed = false;
-        NoticeOpen open = NoticeOpen::None;
-    };
-    std::vector<Notice> m_notices;
+    mkkit::Notices m_notices; // the toast at the viewport's bottom right (MkKit)
     f64 m_time = 0.0;
     game::FrameStats m_perf; // status bar fps (mealkit/game/FrameStats.h)
 

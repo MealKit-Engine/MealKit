@@ -3,6 +3,10 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Editor notices and undo from MkKit (2026-11-30; module editor 0.2.36)
+- The notification toast is `mkkit::Notices` (state colors of TOOL_DESIGN 3.1, copy button on failures), a running build shows the kit's turning arc instead of the back-and-forth bar, and `editor/UndoStack.h` forwards to `mkkit/UndoStack.h` (MkKit v0.4.0).
+- Verified (Ubuntu): Editor and Release builds, editor unit tests, `check_strings.ps1`, API index, notices. Not verified: Windows, macOS, `check.ps1`.
+
 ## Suite UI kit MkKit in the editor (2026-11-30; module editor 0.2.35, debug 0.1.5)
 - The theme, fonts, checkboxes and radio buttons, the command table, the command palette, the shortcuts list and the palette matching come from MkKit (`third_party/mkkit` v0.3.0, `tools/update_mkkit.ps1`; local checkout: `-DMEALKIT_MKKIT_DIR`), the same code the suite tools use. Its object files go into the engine library like Dear ImGui's (`mkkit_core`, `mkkit_strings`; no SDL).
 - `module-debug` `ImGuiLayer` calls `mkkit::applyStyle` and `mkkit::loadFonts` (adds the semibold weight; system fonts no longer cover the icon font's range). `module-editor` `Controls.cpp` is gone; `editor/FuzzyMatch.h` forwards to the kit. The kit's own text (palette, shortcuts list) is translated by the kit.
