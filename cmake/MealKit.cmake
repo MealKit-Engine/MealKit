@@ -178,12 +178,18 @@ option(MEALKIT_PROFILE "Enable Tracy profiling markers (build.bat Profile)" OFF)
 # Debug UI (Dear ImGui): included in dev builds (build/<os>/Release, Debug, Profile) and the editor, excluded from shipping builds (build.bat Export → build/<os>/Export).
 # When on, the engine target passes MEALKIT_DEBUG_UI=1 and the imgui.h path to the game. Game code wraps it in #if MEALKIT_DEBUG_UI.
 option(MEALKIT_DEBUG_UI "Include the debug UI (Dear ImGui) (OFF for build.bat Export)" ON)
+# Dev build (loads source assets and remembers the project folder) or shipping one: what was asked for (Export passes OFF), before the
+# platforms without an ImGui layer turn the debug UI off below. A macOS front end build without the debug UI is still a dev build
+set(MEALKIT_DEV_BUILD ${MEALKIT_DEBUG_UI})
+if(MEALKIT_HEADLESS_ONLY OR MEALKIT_BUILD_KIND STREQUAL "Editor")
+    set(MEALKIT_DEV_BUILD ON)
+endif()
 if(MEALKIT_HEADLESS_ONLY OR ANDROID OR APPLE) # Android, macOS: no ImGui platform layer yet
     set(MEALKIT_DEBUG_UI OFF)
 elseif(MEALKIT_BUILD_KIND STREQUAL "Editor")
     set(MEALKIT_DEBUG_UI ON) # the editor draws with ImGui
 endif()
-if(NOT MSVC AND NOT MEALKIT_DEBUG_UI AND NOT MEALKIT_HEADLESS_ONLY AND MEALKIT_BUILD_KIND STREQUAL "Game")
+if(NOT MSVC AND NOT MEALKIT_DEV_BUILD) # shipping game exe
     if(NOT EMSCRIPTEN) # emcc reads -s as a setting; a release wasm has no names section anyway
         add_link_options(-s) # shipping exe (build.ps1 Export): no symbol table
     endif()
@@ -863,7 +869,7 @@ function(mealkit_add_game name)
     file(CONFIGURE OUTPUT "${build_info_dir}/sim_sources.txt" CONTENT "${build_info_list}\n" @ONLY)
     # Dev builds (and Linux/macOS headless) remember the project folder so an exe built outside it (the engine repo's samples) still finds its assets; shipping builds don't
     set(dev_project_dir "")
-    if(MEALKIT_LIVE OR MEALKIT_HEADLESS_ONLY)
+    if(MEALKIT_LIVE OR MEALKIT_DEV_BUILD)
         set(dev_project_dir "${project_dir_abs}")
         mealkit_device_path(dev_project_dir "${dev_project_dir}" "${name}")
     endif()

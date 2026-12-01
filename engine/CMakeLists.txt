@@ -511,7 +511,7 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     set(MKRENDER_USER_CONFIG "mealkit/render/MkRenderConfig.h")
     set(MKRENDER_USER_CONFIG_INCLUDE_DIRS ${MEALKIT_MODULE_INCLUDES})
     # mkbake (HDRI/probe/LUT baking, texture mips): BC compression only in dev builds, which create the texture cache; shipping builds only read it
-    set(MKBAKE_BC ${MEALKIT_DEBUG_UI})
+    set(MKBAKE_BC ${MEALKIT_DEV_BUILD})
     set(MKBAKE_BC7ENC_DIR ${MEALKIT_THIRD_PARTY}/bc7enc)
     # mkterrain (MkRender's terrain/scatter editing data, used by its scene editor; the engine reads terrain through asset/Terrain.h) builds with the engine's stb
     set(MKTERRAIN_STB_DIR ${MEALKIT_THIRD_PARTY}/stb)
@@ -538,8 +538,8 @@ if(NOT MEALKIT_HEADLESS_ONLY)
 endif()
 
 # Asset import (asset/Cooked.h): glTF reading (cgltf) and mesh optimization (meshoptimizer) only in builds that load source assets:
-# dev builds, the editor, headless. The shipping exe (Export, no debug UI) reads cooked assets from the pack only, so those aren't linked into it
-if(MEALKIT_DEBUG_UI OR MEALKIT_HEADLESS_ONLY)
+# dev builds, the editor, headless. The shipping exe (Export) reads cooked assets from the pack only, so those aren't linked into it
+if(MEALKIT_DEV_BUILD)
     target_compile_definitions(${mealkit_core_target} PUBLIC MEALKIT_ASSET_IMPORT=1)
 else()
     target_compile_definitions(${mealkit_core_target} PUBLIC MEALKIT_ASSET_IMPORT=0)

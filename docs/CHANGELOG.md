@@ -19,6 +19,7 @@ When a roadmap item is done, its details move here and it is removed from ROADMA
 - `build.ps1` passes `MEALKIT_MACOS_FRONTEND=ON` for front end configurations on macOS (game only: no debug UI, live server, editor or online backend yet). DXC comes from the Vulkan SDK (`VULKAN_SDK/bin/dxc`, `cmake/Dxc.cmake`).
 - MkRender v0.15.0: `VK_EXT_metal_surface`, portability enumeration and the portability subset for MoltenVK; goldens and the compute test draw into a bare `CAMetalLayer`; a macOS CI job runs them.
 - CI: `macos-frontend` builds the game, runs the replays and hashes (compared with the other builds) and starts `sandbox` once for a menu screenshot.
+- Fix after the first CI run (2026-12-02): macOS front end builds counted as shipping builds because they have no debug UI or live server, so they had no dev project folder and no glTF import (built-in arena, replay hashes differing from tick 0). `MEALKIT_DEV_BUILD` (cmake/MealKit.cmake: off only when Export asks for no debug UI) now decides the project folder, asset import, BC compression in `mkbake` and symbol stripping. Checked on Ubuntu with the macOS switches forced on; not yet on macOS.
 - Not verified: everything, until the first CI run on macOS (written on Linux without a Mac). Left: an `.app` bundle with MoltenVK inside for export, IME text, gamepads (GameController), the ImGui platform layer (debug UI, editor).
 
 ## Android: cross build, APK export, Vulkan 1.1 (2026-12-01; engine 0.9.30, MkRender v0.14.0, MkAudio v0.4.1)
