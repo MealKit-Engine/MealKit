@@ -5,7 +5,7 @@
 # and the folder given with -Path (a local checkout being edited together, MEALKIT_MKAUDIO_DIR / MEALKIT_MKUI_DIR). This code lives in repos outside the engine, so:
 # - doesn't include MealKit headers (#include "mealkit/..." / <mealkit/...>) or engine/src paths
 # - doesn't use MEALKIT_ macros (logging/profiling/asserts)
-# - doesn't include outside its own folder via relative paths ("../")
+# - doesn't include outside its own folder via relative paths ("../" that leaves the library folder)
 param([string[]]$Path = @())
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -37,7 +37,11 @@ foreach ($lib in $dirs) {
             if ($code -match '^\s*#\s*include\s*["<]([^">]+)[">]') {
                 $inc = $Matches[1]
                 if ($inc -match '^mealkit/' -or $inc -match 'engine/src') { $problems += "${rel}:${n}: includes $inc (engine header)" }
-                elseif ($inc -match '^\.\./\.\./|^\.\./(?!src/|include/)') { $problems += "${rel}:${n}: includes $inc (outside the library)" }
+                elseif ($inc -match '(^|/)\.\./') { # "../" is fine as long as it stays in the library (resolved from the including file)
+                    $to = [IO.Path]::GetFullPath((Join-Path $f.DirectoryName $inc))
+                    $inside = $to.StartsWith($lib.FullName + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)
+                    if (-not $inside) { $problems += "${rel}:${n}: includes $inc (outside the library)" }
+                }
             }
             # String contents don't count (environment variable names like "MEALKIT_USER_DIR" are part of the tool contract)
             if (($code -replace '"(\\.|[^"\\])*"', '""') -match '\bMEALKIT_\w+') { $problems += "${rel}:${n}: uses $($Matches[0]) (engine macro)" }
