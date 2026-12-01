@@ -88,7 +88,7 @@ module-render/               repo root = the module
 ```
 
 - **Include paths don't change for games**: `#include "mealkit/render/Renderer.h"` still works. Private headers are in `src/` and can't be included from outside the module.
-- A module's `editor/` folder holds the panels about it ([Look Dev] with `render`, [Sound] with `audio`). The `editor` module gathers them.
+- A module's `editor/` folder holds the panels about it ([Look Dev] with `render`, [Sound] with `audio`), in `editor/mealkit/<module>/editor/`. A panel implements one of the interfaces in `mealkit/editor/Panel.h` and `Register.cpp` there defines `register<Module>Panels(PanelList&)`; `engine/CMakeLists.txt` finds those files and generates `createModulePanels()` (no static initializers, which a static library drops). The editor never includes a panel's header, so it builds without the module's panel and doesn't require a module only for it (`ui`). A panel may include its own module and whatever `editor` requires (`check_modules.ps1`). The `editor/` folders are not part of the simulation version.
 - Library code that doesn't need MealKit headers stays a separate library inside its module repo, checked by `check_libs.ps1` (`mkui` inside module-ui; `mkaudio` stays the engine-free runtime in MkAudio, with the glue module beside it).
 
 ### Manifest `module.txt`
@@ -173,7 +173,7 @@ The split follows the old engine folders. Finer splits (terrain out of `render`,
 | `online` | view | net | `online/` interface; `online-steam`, `online-eos` as `provides online-backend` |
 | `debug` | tool | render | debug UI, ImGui |
 | `game` | view | the `solo` preset | `game/` GameMain, SimulationGame, MatchService, Frontend, Cook |
-| `editor` | tool | game + every module's `editor/` | `editor/` |
+| `editor` | tool | game + the engine modules it draws with; other modules' panels come through `mealkit/editor/Panel.h` | `editor/` |
 
 Every module also requires `core`, which isn't written.
 

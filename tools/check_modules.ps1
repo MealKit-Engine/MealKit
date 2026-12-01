@@ -122,7 +122,7 @@ foreach ($f in $files) {
         $code = ($line -replace '//.*$', '')
         if ($code -notmatch '^\s*#\s*include\s*["<]mealkit/(\w+)/') { continue }
         $to = $Matches[1]
-        if ($to -eq $from) { continue }
+        if ($to -eq $from -or $to -eq $f.Home) { continue } # .Home differs only for a module's editor/ panels
         $edges++
         if (-not $mods.Contains($to)) { $problems += "${rel}:${n}: includes mealkit/$to/, which isn't an engine module"; continue }
         $used["$from>$to"] = $true

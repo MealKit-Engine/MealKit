@@ -26,7 +26,7 @@ Two kinds of screens:
 
 ## 2. Glyphs
 
-The editor: Fluent UI System Icons (`third_party/fluent-icons`, MIT, 20 px regular faces) on every OS, merged into the UI font (docs/DECISIONS.md 2026-11-22). Glyphs are UTF-8 escapes with the Fluent icon name in a comment, for example `"\xEF\x84\x89" // add` (names from upstream `fonts/FluentSystemIcons-Regular.json`, `ic_fluent_<name>_20_regular`); `modules/editor/src/mealkit/editor/ImGuiLayer.h` `icon::` maps each action below to its Fluent glyph.
+The editor: Fluent UI System Icons (`third_party/fluent-icons`, MIT, 20 px regular faces) on every OS, merged into the UI font (docs/DECISIONS.md 2026-11-22). Glyphs are UTF-8 escapes with the Fluent icon name in a comment, for example `"\xEF\x84\x89" // add` (names from upstream `fonts/FluentSystemIcons-Regular.json`, `ic_fluent_<name>_20_regular`); `modules/editor/include/mealkit/editor/ImGuiLayer.h` `icon::` maps each action below to its Fluent glyph.
 The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA) use the same font from their own `third_party/fluent-icons`, copied next to the executable. The code point column below is the old Segoe one, kept as the key of each glyph; each tool's icon constants carry the Fluent code point with the Fluent name in a comment.
 
 | Action | Glyph | Code point |

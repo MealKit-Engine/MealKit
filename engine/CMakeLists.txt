@@ -954,64 +954,95 @@ endif()
 # --- General-purpose editor (Editor build): MealKitEditor.exe = mealkit.dll (+ Dear ImGui + ImGuizmo). Not in the shipping exe ---
 if(MEALKIT_BUILD_KIND STREQUAL "Editor")
     add_library(mealkit_editor STATIC
-        ../modules/editor/src/mealkit/editor/ImGuiLayer.h
-        ../modules/editor/src/mealkit/editor/Editor.h
-        ../modules/editor/src/mealkit/editor/Editor.cpp
-        ../modules/editor/src/mealkit/editor/EditorData.cpp
-        ../modules/editor/src/mealkit/editor/TestsPanel.cpp
-        ../modules/editor/src/mealkit/editor/BalancePanel.cpp
-        ../modules/editor/src/mealkit/editor/SharedBuild.cpp
-        ../modules/editor/src/mealkit/editor/AssetThumbnails.cpp
-        ../modules/editor/src/mealkit/editor/Project.h
-        ../modules/editor/src/mealkit/editor/Project.cpp
-        ../modules/editor/src/mealkit/editor/GameModuleHost.h
-        ../modules/editor/src/mealkit/editor/GameModuleHost.cpp
-        ../modules/editor/src/mealkit/editor/FieldEditor.h
-        ../modules/editor/src/mealkit/editor/FieldEditor.cpp
-        ../modules/editor/src/mealkit/editor/PlaySession.h
-        ../modules/editor/src/mealkit/editor/PlaySession.cpp
-        ../modules/data/editor/mealkit/editor/TablesPanel.h
-        ../modules/data/editor/mealkit/editor/TablesPanel.cpp
-        ../modules/audio/editor/mealkit/editor/SoundPanel.h
-        ../modules/audio/editor/mealkit/editor/SoundPanel.cpp
-        ../modules/feedback/editor/mealkit/editor/FeedbackPanel.h
-        ../modules/feedback/editor/mealkit/editor/FeedbackPanel.cpp
-        ../modules/ui/editor/mealkit/editor/UiPanel.h
-        ../modules/ui/editor/mealkit/editor/UiPanel.cpp
-        ../modules/render/editor/mealkit/editor/LookdevPanel.h
-        ../modules/render/editor/mealkit/editor/LookdevPanel.cpp
-        ../modules/editor/src/mealkit/editor/Tools.h
-        ../modules/editor/src/mealkit/editor/Tools.cpp
-        ../modules/ui/editor/mealkit/editor/UiCheck.h
-        ../modules/ui/editor/mealkit/editor/UiCheck.cpp
-        ../modules/editor/src/mealkit/editor/TuningPanel.h
-        ../modules/editor/src/mealkit/editor/TuningPanel.cpp
-        ../modules/editor/src/mealkit/editor/ProjectSettingsPanel.h
-        ../modules/editor/src/mealkit/editor/ProjectSettingsPanel.cpp
-        ../modules/editor/src/mealkit/editor/BuildPanel.h
-        ../modules/editor/src/mealkit/editor/BuildPanel.cpp
-        ../modules/editor/src/mealkit/editor/BuildProfile.h
-        ../modules/editor/src/mealkit/editor/BuildProfile.cpp
-        ../modules/editor/src/mealkit/editor/ModulesPanel.cpp
-        ../modules/editor/src/mealkit/editor/LogPanel.h
-        ../modules/editor/src/mealkit/editor/LogPanel.cpp
-        ../modules/editor/src/mealkit/editor/EditorCommands.cpp
-        ../modules/editor/src/mealkit/editor/EditorAssets.cpp
-        ../modules/editor/src/mealkit/editor/TextEditorPanel.cpp
-        ../modules/editor/src/mealkit/editor/EditorLink.cpp
-        ../modules/editor/src/mealkit/editor/Preferences.h
-        ../modules/editor/src/mealkit/editor/Preferences.cpp
-        ../modules/editor/src/mealkit/editor/PerfPanel.h
-        ../modules/editor/src/mealkit/editor/PerfPanel.cpp
-        ../modules/editor/src/mealkit/editor/CodeLink.h
-        ../modules/editor/src/mealkit/editor/CodeLink.cpp
-        ../modules/editor/src/mealkit/editor/Strings.h
-        ../modules/editor/src/mealkit/editor/Strings.cpp)
+        ../modules/editor/include/mealkit/editor/ImGuiLayer.h
+        ../modules/editor/src/mealkit/editor/app/Editor.h
+        ../modules/editor/src/mealkit/editor/app/Editor.cpp
+        ../modules/editor/src/mealkit/editor/app/SceneView.cpp
+        ../modules/editor/src/mealkit/editor/app/SceneRender.cpp
+        ../modules/editor/src/mealkit/editor/app/MenuBar.cpp
+        ../modules/editor/src/mealkit/editor/project/SceneFiles.cpp
+        ../modules/editor/src/mealkit/editor/builds/EditorBuild.cpp
+        ../modules/editor/src/mealkit/editor/panels/Hubs.cpp
+        ../modules/editor/src/mealkit/editor/panels/DebugPages.cpp
+        ../modules/editor/src/mealkit/editor/app/TestInput.cpp
+        ../modules/editor/src/mealkit/editor/app/EditorShared.h
+        ../modules/editor/src/mealkit/editor/panels/TestsPanel.cpp
+        ../modules/editor/src/mealkit/editor/panels/BalancePanel.cpp
+        ../modules/editor/src/mealkit/editor/builds/SharedBuild.cpp
+        ../modules/editor/src/mealkit/editor/assets/AssetThumbnails.cpp
+        ../modules/editor/src/mealkit/editor/project/Project.h
+        ../modules/editor/src/mealkit/editor/project/Project.cpp
+        ../modules/editor/src/mealkit/editor/play/GameModuleHost.h
+        ../modules/editor/src/mealkit/editor/play/GameModuleHost.cpp
+        ../modules/editor/include/mealkit/editor/FieldEditor.h
+        ../modules/editor/src/mealkit/editor/widgets/FieldEditor.cpp
+        ../modules/editor/src/mealkit/editor/play/PlaySession.h
+        ../modules/editor/src/mealkit/editor/play/PlaySession.cpp
+        ../modules/editor/src/mealkit/editor/project/Tools.h
+        ../modules/editor/src/mealkit/editor/project/Tools.cpp
+        ../modules/editor/src/mealkit/editor/panels/TuningPanel.h
+        ../modules/editor/src/mealkit/editor/panels/TuningPanel.cpp
+        ../modules/editor/src/mealkit/editor/project/ProjectSettingsPanel.h
+        ../modules/editor/src/mealkit/editor/project/ProjectSettingsPanel.cpp
+        ../modules/editor/src/mealkit/editor/builds/BuildPanel.h
+        ../modules/editor/src/mealkit/editor/builds/BuildPanel.cpp
+        ../modules/editor/src/mealkit/editor/builds/BuildProfile.h
+        ../modules/editor/src/mealkit/editor/builds/BuildProfile.cpp
+        ../modules/editor/src/mealkit/editor/project/ModulesPanel.cpp
+        ../modules/editor/src/mealkit/editor/panels/LogPanel.h
+        ../modules/editor/src/mealkit/editor/panels/LogPanel.cpp
+        ../modules/editor/src/mealkit/editor/app/EditorCommands.cpp
+        ../modules/editor/src/mealkit/editor/assets/AssetBrowser.cpp
+        ../modules/editor/src/mealkit/editor/assets/TextEditorPanel.cpp
+        ../modules/editor/src/mealkit/editor/play/EditorLink.cpp
+        ../modules/editor/src/mealkit/editor/app/Preferences.h
+        ../modules/editor/src/mealkit/editor/app/Preferences.cpp
+        ../modules/editor/src/mealkit/editor/panels/PerfPanel.h
+        ../modules/editor/src/mealkit/editor/panels/PerfPanel.cpp
+        ../modules/editor/src/mealkit/editor/play/CodeLink.h
+        ../modules/editor/src/mealkit/editor/play/CodeLink.cpp
+        ../modules/editor/include/mealkit/editor/Strings.h
+        ../modules/editor/src/mealkit/editor/app/Strings.cpp)
+    # Other modules' panels: every file in their editor/ folders (docs/ENGINE_MODULES.md "Module layout"). A module with
+    # editor/mealkit/<module>/editor/Register.cpp defines register<Module>Panels(); createModulePanels() (editor Panel.h) is
+    # generated here to call them, so a module that isn't there leaves no reference behind (static initializers would be
+    # dropped from the static library)
+    set(mealkit_panel_sources "")
+    set(mealkit_panel_declarations "")
+    set(mealkit_panel_calls "")
+    foreach(editor_dir ${MEALKIT_MODULE_EDITOR_DIRS})
+        file(GLOB_RECURSE panel_files CONFIGURE_DEPENDS ${editor_dir}/*.h ${editor_dir}/*.cpp)
+        list(APPEND mealkit_panel_sources ${panel_files})
+        get_filename_component(module_dir ${editor_dir} DIRECTORY)
+        get_filename_component(module ${module_dir} NAME)
+        if(EXISTS ${editor_dir}/mealkit/${module}/editor/Register.cpp)
+            string(SUBSTRING ${module} 0 1 first)
+            string(TOUPPER ${first} first)
+            string(SUBSTRING ${module} 1 -1 rest)
+            string(APPEND mealkit_panel_declarations "void register${first}${rest}Panels(PanelList& panels);\n")
+            string(APPEND mealkit_panel_calls "    register${first}${rest}Panels(panels);\n")
+        endif()
+    endforeach()
+    set(mealkit_panels_cpp ${CMAKE_CURRENT_BINARY_DIR}/generated/ModulePanels.cpp)
+    file(CONFIGURE OUTPUT ${mealkit_panels_cpp} @ONLY CONTENT [=[// Generated by engine/CMakeLists.txt from the modules' editor/ folders
+#include "mealkit/editor/Panel.h"
+
+namespace mealkit::editor {
+
+@mealkit_panel_declarations@
+PanelList createModulePanels() {
+    PanelList panels;
+@mealkit_panel_calls@    return panels;
+}
+
+} // namespace mealkit::editor
+]=])
+    target_sources(mealkit_editor PRIVATE ${mealkit_panel_sources} ${mealkit_panels_cpp})
     target_link_libraries(mealkit_editor PUBLIC mealkit PRIVATE mkcontract mkui) # mealkit.dll exports only its own objects, not mkcontract's or mkui's (UI editing: mkui/Source.h)
     target_compile_definitions(mealkit_editor PUBLIC MEALKIT_EDITOR=1)
     target_include_directories(mealkit_editor PRIVATE ${MEALKIT_MODULE_SOURCES_DIRS} ${MEALKIT_MODULE_EDITOR_DIRS})
 
-    add_executable(MealKitEditor ../modules/editor/src/mealkit/editor/EditorMain.cpp)
+    add_executable(MealKitEditor ../modules/editor/src/mealkit/editor/app/EditorMain.cpp)
     if(WIN32)
         target_sources(MealKitEditor PRIVATE res/MealKitEditor.rc)
         # rc.exe reports no dependencies, so a regenerated icon (tools/make_editor_icon.py) wouldn't reach the exe otherwise

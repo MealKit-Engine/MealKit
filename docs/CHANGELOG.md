@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Editor folders and module panel registration (2026-12-02; editor 0.2.38, ui 0.1.18, data 0.1.14, feedback 0.2.1, render 0.7.3, audio 0.1.1)
+- `modules/editor` sources are in `src/mealkit/editor/{app,project,builds,play,assets,panels,widgets}/` (`builds`, not `build`, which tools treat as output). Headers other modules' panels use moved to `include/mealkit/editor/` (`FieldEditor.h`, `Strings.h`, `ImGuiLayer.h`).
+- Module panels are in `<module>/editor/mealkit/<module>/editor/`, implement `TablesApi`, `FeedbackApi`, `SoundApi`, `LookdevApi` or `UiApi` (`mealkit/editor/Panel.h`) and are added by `Register.cpp`; `engine/CMakeLists.txt` globs the `editor/` folders and generates `createModulePanels()`. `editor` no longer requires `ui`. `check_modules.ps1` lets a panel include its own module.
+- `Editor.cpp` (2,542 lines) and `EditorData.cpp` are split into `app/{Editor,SceneView,SceneRender,MenuBar,TestInput}.cpp`, `project/SceneFiles.cpp`, `builds/EditorBuild.cpp` and `panels/{Hubs,DebugPages}.cpp`; `EditorAssets.cpp` is `assets/AssetBrowser.cpp`. Unused helpers left over from the old scene editor are gone.
+- Engine modules' `editor/` folders no longer count in the simulation version (the `data` module's panel did).
+- Verified on Linux: Editor build, 12 editor screen captures against the previous build, `--ui-check`, `check_modules`, `check_strings`. Not verified: Windows.
+
 ## macOS front end on MoltenVK, first pass (2026-12-01; engine 0.9.31, MkRender v0.15.0)
 - `platform/macos`: a Cocoa window whose view is backed by a `CAMetalLayer` (`nativeHandle()`), keyboard from physical key codes, text from key events (no IME composition yet), mouse in backing pixels with deltas, wheel and trackpad, captured cursor, fullscreen, display modes and placement. Gamepads and file dialogs are stubs.
 - `build.ps1` passes `MEALKIT_MACOS_FRONTEND=ON` for front end configurations on macOS (game only: no debug UI, live server, editor or online backend yet). DXC comes from the Vulkan SDK (`VULKAN_SDK/bin/dxc`, `cmake/Dxc.cmake`).
