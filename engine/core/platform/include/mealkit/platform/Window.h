@@ -43,7 +43,7 @@ struct WebCanvasHandle {
 };
 
 // Hook letting other modules (editor UI etc.) see window messages first. Returning nonzero treats the message as handled.
-// Windows: (hwnd, msg, wparam, lparam). Linux: (XEvent*, event type, 0, 0)
+// Windows: (hwnd, msg, wparam, lparam). Linux: (XEvent*, event type, 0, 0). macOS: (NSEvent*, NSEventType, 0, 0)
 using MessageHook = std::intptr_t (*)(void* user, void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam);
 
 class Window {
@@ -58,7 +58,7 @@ public:
     // Processes messages and updates input state. false when the window is closed.
     bool pumpMessages();
 
-    void* nativeHandle() const { return m_hwnd; } // Windows: HWND, Linux: XlibWindowHandle*, browser: WebCanvasHandle*
+    void* nativeHandle() const { return m_hwnd; } // Windows: HWND, Linux: XlibWindowHandle*, macOS: CAMetalLayer*, Android: ANativeWindow*, browser: WebCanvasHandle*
     u32 width() const { return m_width; }
     u32 height() const { return m_height; }
     bool minimized() const { return m_minimized; }
@@ -87,12 +87,12 @@ public:
     Input& input() { return m_input; }
     void setMessageHook(MessageHook hook, void* user);
 
-    // Called from WndProc (Linux: for each XEvent).
+    // Called from WndProc (Linux: for each XEvent, macOS: for each NSEvent).
     std::intptr_t handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam);
 
 private:
     void* m_hwnd = nullptr;
-    void* m_platform = nullptr; // per-OS state (Linux: X11 connection, input method, atoms)
+    void* m_platform = nullptr; // per-OS state (Linux: X11 connection, input method, atoms; macOS: NSWindow, view, layer)
     u32 m_width = 0;
     u32 m_height = 0;
     bool m_minimized = false;

@@ -202,8 +202,12 @@ if ($onWindows) {
         # SimCheck and the other build tools: the Linux ones of the Headless build (AndroidExport: the Release build that cooks) made below
         $env:MEALKIT_HOST_TOOLS = Join-Path (Get-NewBuildDir $projectDir $(if ($Config -eq "AndroidExport") { "Release" } else { "Headless" })) "tools"
     } elseif ($Config -notin @("Headless", "HeadlessOnly")) { # every other configuration is a front end build here (Release, Export ... = the Linux game exe)
-        if (-not $IsLinux) { Fail "$Config needs a front end, which exists on Windows and Linux only (macOS: ROADMAP stage 5)" }
-        $extra += "-DMEALKIT_LINUX_FRONTEND=ON"
+        if ($IsMacOS) {
+            if ($Config -match "Editor") { Fail "${Config}: the macOS front end is the game only for now (no editor)" }
+            $extra += "-DMEALKIT_MACOS_FRONTEND=ON" # Cocoa window + Vulkan on MoltenVK (the Vulkan SDK: set VULKAN_SDK)
+        } else {
+            $extra += "-DMEALKIT_LINUX_FRONTEND=ON"
+        }
     }
     $cross = $emscripten -or $Config -in @("WindowsExport", "AndroidHeadless", "AndroidExport") # the compilers come from the toolchain file
     if (-not $cross -and -not $env:CC) { $extra += "-DCMAKE_C_COMPILER=clang" }

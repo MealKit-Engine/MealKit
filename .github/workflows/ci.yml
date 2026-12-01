@@ -1,5 +1,5 @@
 # MealKit CI build matrix (docs/ROADMAP.md stage 1 "CI build matrix", docs repo "Engine development > Testing").
-# On every commit, builds Windows MSVC (Release, Editor) and clang-cl, Linux x64 Clang headless and the Linux X11 + Vulkan front end (no GPU: build, tests and mp_test only), and macOS ARM64 Clang headless,
+# On every commit, builds Windows MSVC (Release, Editor) and clang-cl, Linux x64 Clang headless and the Linux X11 + Vulkan front end (no GPU: build, tests and mp_test only), macOS ARM64 Clang headless and the macOS Cocoa + MoltenVK front end,
 # runs tools/ci_test.ps1 (unit tests, fixed input recording replay, headless mp_test) in each build, then
 # tools/ci_compare.ps1 checks that detmath-bits and per-tick hashes match across all builds. Any difference fails.
 # The Windows MSVC and Linux front end jobs also build the shipping export of both samples: it fails over the 5 MB executable budget,
@@ -153,9 +153,53 @@ jobs:
           path: ci-out/linux-x64-frontend
           if-no-files-found: ignore
 
+  macos-frontend:
+    # Cocoa window + Vulkan on MoltenVK (MEALKIT_MACOS_FRONTEND through tools/build.ps1). The LunarG Vulkan SDK brings the loader,
+    # MoltenVK and the DXC the shaders need (Microsoft ships no macOS DXC). The game is started once for a screenshot of the menu.
+    name: macOS front end (Cocoa + MoltenVK)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the locked samples (samples.lock)
+        shell: pwsh
+        run: tools/sample.ps1 sync
+      - name: Install tools (Ninja, Vulkan SDK)
+        run: |
+          brew install ninja || true
+          curl -sSL -o sdk.zip https://sdk.lunarg.com/sdk/download/latest/mac/vulkan_sdk.zip
+          unzip -q sdk.zip -d sdk
+          app=$(find sdk -maxdepth 1 -name '*.app' | head -1)
+          exe=$(find "$app/Contents/MacOS" -type f | head -1)
+          sudo "$exe" --root "$HOME/VulkanSDK" --accept-licenses --default-answer --confirm-command install
+          echo "VULKAN_SDK=$HOME/VulkanSDK/macOS" >> $GITHUB_ENV
+          echo "$HOME/VulkanSDK/macOS/bin" >> $GITHUB_PATH
+          echo "DYLD_FALLBACK_LIBRARY_PATH=$HOME/VulkanSDK/macOS/lib:/usr/local/lib:/usr/lib" >> $GITHUB_ENV
+          echo "VK_ICD_FILENAMES=$HOME/VulkanSDK/macOS/share/vulkan/icd.d/MoltenVK_icd.json" >> $GITHUB_ENV
+      - name: Build (the macOS game exe, headless exes, mealkit_tests)
+        shell: pwsh
+        run: ./build.ps1 Release -Target sandbox, sandbox_headless, coop_headless, mealkit_tests
+      - name: Test (the same replays and hashes as the headless job)
+        shell: pwsh
+        run: tools/ci_test.ps1 -Config Release -Name macos-arm64-frontend -Out ci-out/macos-arm64-frontend
+      - name: Run the game (menu screenshot)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          mkdir -p ci-out/macos-arm64-frontend
+          status=0
+          build/macos/Release/bin/sandbox --frames 120 --capture ci-out/macos-arm64-frontend/sandbox_menu.png > ci-out/macos-arm64-frontend/sandbox_run.txt 2>&1 || status=$?
+          cat ci-out/macos-arm64-frontend/sandbox_run.txt
+          exit $status
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-arm64-frontend
+          path: ci-out/macos-arm64-frontend
+          if-no-files-found: ignore
+
   compare:
     name: Compare hashes across builds
-    needs: [windows, headless, linux-frontend]
+    needs: [windows, headless, linux-frontend, macos-frontend]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
@@ -167,4 +211,4 @@ jobs:
         shell: pwsh
         run: >
           tools/ci_compare.ps1 -Dir ci-results -Reference windows-msvc
-          -Expect windows-msvc,windows-clang-cl,windows-msvc-editor,linux-x64-clang,linux-x64-frontend,macos-arm64-clang
+          -Expect windows-msvc,windows-clang-cl,windows-msvc-editor,linux-x64-clang,linux-x64-frontend,macos-arm64-clang,macos-arm64-frontend

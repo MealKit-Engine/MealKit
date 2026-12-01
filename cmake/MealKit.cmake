@@ -73,6 +73,16 @@ else()
                 set(MEALKIT_RHI "Vulkan" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
             endif()
         endif()
+    elseif(APPLE)
+        # macOS: a Cocoa window with a CAMetalLayer, Vulkan through MoltenVK (platform/macos/; build.ps1 passes ON for every front end
+        # configuration). The Vulkan SDK supplies MoltenVK, the loader and DXC. No debug UI, editor or online backend there yet
+        option(MEALKIT_MACOS_FRONTEND "macOS: build the Cocoa window and the Vulkan (MoltenVK) renderer" OFF)
+        if(MEALKIT_MACOS_FRONTEND)
+            set(MEALKIT_HEADLESS_ONLY OFF)
+            set(MEALKIT_RHI "Vulkan" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
+            set(MEALKIT_ONLINE "None" CACHE STRING "Online backend: Auto, Steam, EOS, None" FORCE)
+            enable_language(OBJCXX) # platform/macos/Window.mm
+        endif()
     endif()
 endif()
 
@@ -117,6 +127,9 @@ if(NOT MEALKIT_BUILD_KIND MATCHES "^(Game|Editor)$")
 endif()
 if(ANDROID AND MEALKIT_BUILD_KIND STREQUAL "Editor")
     message(FATAL_ERROR "The Android build is the game only (build.ps1 AndroidExport); the editor runs on Windows and Linux.")
+endif()
+if(APPLE AND MEALKIT_BUILD_KIND STREQUAL "Editor")
+    message(FATAL_ERROR "The macOS build is the game only for now (no ImGui platform layer); the editor runs on Windows and Linux.")
 endif()
 if(EMSCRIPTEN AND MEALKIT_BUILD_KIND STREQUAL "Editor")
     message(FATAL_ERROR "The browser build is the game only (build.ps1 WebExport); the editor runs on Windows and Linux.")
@@ -165,7 +178,7 @@ option(MEALKIT_PROFILE "Enable Tracy profiling markers (build.bat Profile)" OFF)
 # Debug UI (Dear ImGui): included in dev builds (build/<os>/Release, Debug, Profile) and the editor, excluded from shipping builds (build.bat Export → build/<os>/Export).
 # When on, the engine target passes MEALKIT_DEBUG_UI=1 and the imgui.h path to the game. Game code wraps it in #if MEALKIT_DEBUG_UI.
 option(MEALKIT_DEBUG_UI "Include the debug UI (Dear ImGui) (OFF for build.bat Export)" ON)
-if(MEALKIT_HEADLESS_ONLY OR ANDROID) # Android: no ImGui platform layer yet
+if(MEALKIT_HEADLESS_ONLY OR ANDROID OR APPLE) # Android, macOS: no ImGui platform layer yet
     set(MEALKIT_DEBUG_UI OFF)
 elseif(MEALKIT_BUILD_KIND STREQUAL "Editor")
     set(MEALKIT_DEBUG_UI ON) # the editor draws with ImGui
@@ -182,7 +195,7 @@ endif()
 # Live connection (mealkit/live/Server.h, the contract between tools): dev build game exes open a 127.0.0.1 server. Excluded from shipping builds (Export).
 # The editor opens it regardless of this value. When on, the engine target passes MEALKIT_LIVE=1
 option(MEALKIT_LIVE "Include the live connection server (OFF for build.bat Export)" ON)
-if(MEALKIT_HEADLESS_ONLY OR EMSCRIPTEN OR ANDROID)
+if(MEALKIT_HEADLESS_ONLY OR EMSCRIPTEN OR ANDROID OR APPLE)
     set(MEALKIT_LIVE OFF)
 endif()
 

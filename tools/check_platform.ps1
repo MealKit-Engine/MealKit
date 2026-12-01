@@ -20,7 +20,7 @@ $callPattern = '\b(MultiByteToWideChar|WideCharToMultiByte|_wfopen(_s)?|LoadLibr
 
 $files = @()
 $files += Get-EngineModuleFiles $root |
-    Where-Object { $_.FullName -notmatch '[\\/]mealkit[\\/]platform[\\/](win32|posix|linux|web)[\\/]' }
+    Where-Object { $_.FullName -notmatch '[\\/]mealkit[\\/]platform[\\/](win32|posix|linux|web|android|macos)[\\/]' }
 $files += Get-ChildItem -Path (Join-Path $root "samples") -Recurse -Include *.cpp, *.h
 
 $problems = @()

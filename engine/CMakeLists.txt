@@ -207,7 +207,8 @@ set(MEALKIT_FRONT_SOURCES
 
 # Platform layer implementations (docs/CODING_MODEL.md "Graphics APIs and OS features"): OS APIs are called only inside platform/<os>/.
 # posix/ has what headless (Linux/macOS) needs (time, files, UDP, logging), dynamic libraries, child processes and images.
-# linux/ is the X11 window, input, gamepads and file dialogs (docs/DECISIONS.md 2026-11-22). macOS has no front end yet (stage 5).
+# linux/ is the X11 window, input, gamepads and file dialogs (docs/DECISIONS.md 2026-11-22).
+# macos/ is the Cocoa window with a CAMetalLayer (Vulkan through MoltenVK), keyboard and mouse; gamepads and file dialogs are stubs yet.
 # web/ is the browser (Emscripten): the page's canvas, its input events, the Gamepad API and fetching the game pack; posix/ covers the rest.
 # android/ is the NativeActivity (window, touch, the APK's game files, logcat) through the NDK's native_app_glue; posix/ covers the rest.
 if(EMSCRIPTEN)
@@ -256,6 +257,11 @@ else()
             core/platform/src/mealkit/platform/android/Gamepad.cpp
             core/platform/src/mealkit/platform/android/Window.cpp
             ${ANDROID_NDK}/sources/android/native_app_glue/android_native_app_glue.c)
+    elseif(APPLE)
+        list(APPEND MEALKIT_FRONT_SOURCES
+            core/platform/src/mealkit/platform/macos/FileDialog.cpp
+            core/platform/src/mealkit/platform/macos/Gamepad.cpp
+            core/platform/src/mealkit/platform/macos/Window.mm)
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         list(APPEND MEALKIT_FRONT_SOURCES
             core/platform/src/mealkit/platform/linux/X11Keys.h
@@ -587,6 +593,11 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     elseif(ANDROID)
         target_include_directories(mealkit PRIVATE ${MEALKIT_THIRD_PARTY}/stb ${ANDROID_NDK}/sources/android/native_app_glue)
         target_link_libraries(mealkit PUBLIC android ${CMAKE_DL_LIBS})
+    elseif(APPLE)
+        # Cocoa window (platform/macos/Window.mm); the Vulkan loader or MoltenVK is opened at runtime by volk
+        target_include_directories(mealkit PRIVATE ${MEALKIT_THIRD_PARTY}/stb) # posix/Image.cpp
+        target_link_libraries(mealkit PUBLIC "-framework Cocoa" "-framework QuartzCore" "-framework Metal" ${CMAKE_DL_LIBS})
+        set_source_files_properties(core/platform/src/mealkit/platform/macos/Window.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     else()
         # X11 window (platform/linux/): Xlib, XInput2 raw motion, XRandR display modes. Ubuntu: libx11-dev libxi-dev libxrandr-dev
         find_package(X11 REQUIRED)

@@ -13,6 +13,13 @@ if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
     set(mealkit_dxc_bin bin/dxc)
 endif()
 
+# macOS: Microsoft ships no macOS DXC; the LunarG Vulkan SDK's one (VULKAN_SDK/bin/dxc, also needed for MoltenVK) or one on PATH
+if(NOT MEALKIT_SHADER_DXC AND CMAKE_HOST_APPLE)
+    find_program(MEALKIT_SHADER_DXC NAMES dxc HINTS "$ENV{VULKAN_SDK}/bin" DOC "DXC with SPIR-V support (engine shaders)")
+    if(NOT MEALKIT_SHADER_DXC)
+        message(FATAL_ERROR "No DXC on macOS: install the Vulkan SDK (https://vulkan.lunarg.com) and set VULKAN_SDK, or pass -DMEALKIT_SHADER_DXC=<dxc>.")
+    endif()
+endif()
 if(NOT MEALKIT_SHADER_DXC)
     if(DEFINED ENV{LOCALAPPDATA})
         file(TO_CMAKE_PATH "$ENV{LOCALAPPDATA}/MealKit/tools" mealkit_tool_cache)

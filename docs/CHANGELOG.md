@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## macOS front end on MoltenVK, first pass (2026-12-01; engine 0.9.31, MkRender v0.15.0)
+- `platform/macos`: a Cocoa window whose view is backed by a `CAMetalLayer` (`nativeHandle()`), keyboard from physical key codes, text from key events (no IME composition yet), mouse in backing pixels with deltas, wheel and trackpad, captured cursor, fullscreen, display modes and placement. Gamepads and file dialogs are stubs.
+- `build.ps1` passes `MEALKIT_MACOS_FRONTEND=ON` for front end configurations on macOS (game only: no debug UI, live server, editor or online backend yet). DXC comes from the Vulkan SDK (`VULKAN_SDK/bin/dxc`, `cmake/Dxc.cmake`).
+- MkRender v0.15.0: `VK_EXT_metal_surface`, portability enumeration and the portability subset for MoltenVK; goldens and the compute test draw into a bare `CAMetalLayer`; a macOS CI job runs them.
+- CI: `macos-frontend` builds the game, runs the replays and hashes (compared with the other builds) and starts `sandbox` once for a menu screenshot.
+- Not verified: everything, until the first CI run on macOS (written on Linux without a Mac). Left: an `.app` bundle with MoltenVK inside for export, IME text, gamepads (GameController), the ImGui platform layer (debug UI, editor).
+
 ## Android: cross build, APK export, Vulkan 1.1 (2026-12-01; engine 0.9.30, MkRender v0.14.0, MkAudio v0.4.1)
 - `cmake/toolchains/android-ndk.cmake` (NDK r30, arm64-v8a, API 26, `c++_static`); `build.ps1 AndroidHeadless` (headless tools and tests, Linux Headless host tools) and `AndroidExport` (the game, cooked by the Linux Release build). The NDK is found through `ANDROID_NDK_HOME`, `ANDROID_HOME/ndk` or `~/.local/share/MealKit/tools/android-sdk/ndk`; the JDK through `JAVA_HOME` or `.../tools/jdk`.
 - `tools/android_test.ps1` pushes the AndroidHeadless build to `/data/local/tmp/mealkit` over adb and runs the unit tests, saved replays and scenarios (`-AnySamples`, `-NoPush`, `-Serial`). Test binaries bake device paths (`MEALKIT_DEVICE_ROOT`, `mealkit_device_path()`).
