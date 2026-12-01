@@ -9,12 +9,12 @@ The orange kit box with a white cube, drawn by tools/make_suite_icons.py with th
 import io
 import os
 
-from make_suite_icons import WORKSPACE, AppIcon
+from make_suite_icons import AppIcon, workspace_path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "engine", "res", "MealKitEditor.ico")
 OUT_PNG = os.path.join(ROOT, "engine", "res", "MealKitEditor.png")
-MANAGER_LOGO = os.path.join(WORKSPACE, "MealKit-Manager", "src", "Logo.h")
+MANAGER_LOGO = workspace_path(os.path.join("MealKit-Manager", "src", "Logo.h"))
 
 LOGO_HEADER = """#pragma once
 

@@ -4,9 +4,9 @@
 #   pwsh -NoProfile -File tools\sample.ps1 sync [name ...]         rewrite samples/<name> from the locked commit
 #   pwsh -NoProfile -File tools\sample.ps1 bump <name> [tag]       lock a new tag (default: the checkout's newest v* tag) and sync it
 #   pwsh -NoProfile -File tools\sample.ps1 local on|off [name ...]
-#       on:  samples/<name> becomes a junction (symbolic link on Linux/macOS) to the sibling checkout ..\sample-<name>, for changes that span the
+#       on:  samples/<name> becomes a junction (symbolic link on Linux/macOS) to the checkout ..\sample-<name> or ..\samples\sample-<name>, for changes that span the
 #            engine and a sample. off: removes the link and syncs the locked copy again.
-# Repos are read from sibling checkouts (D:\MealKit-Engine\sample-<name>), cloned from the lock's URL into %LOCALAPPDATA%\MealKit\samples when
+# Repos are read from checkouts in the workspace (workspace_repo.ps1), cloned from the lock's URL into %LOCALAPPDATA%\MealKit\samples when
 # missing. A copy is the repo's files at the locked commit without .github/; build/, export/ and local notes (CLAUDE.md) are left alone.
 param(
     [Parameter(Mandatory = $true, Position = 0)][ValidateSet("status", "sync", "bump", "local")][string]$Command,
@@ -117,7 +117,7 @@ switch ($Command) {
         foreach ($e in $entries) {
             if ($only.Count -and $only -notcontains $e.Name) { continue }
             $target = Sample-Dir $e
-            $sibling = Join-Path $workspace (Repo-Name $e.Url)
+            $sibling = Get-WorkspaceRepo $workspace (Repo-Name $e.Url)
             if ($mode -eq "on") {
                 if ((Is-Junction $target) -or -not (Test-Path $sibling)) { continue }
                 if (Test-Path $target) {

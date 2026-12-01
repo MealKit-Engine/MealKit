@@ -135,7 +135,7 @@ powershell -ExecutionPolicy Bypass -File <engine>\tools\module.ps1 list -Project
 ```
 
 - Layers in use: `platform` = the kernel's `platform`; `kernel` = `core`, `jobs`; `core` = physics, sim, data, scene, asset, session, net; `framework` = rhi, render, input, audio, ui, loc, settings, feedback, camera, live (the dev connection, used by audio and game), online and its backends (a backend takes its interface's layer); `app` = game, editor, debug.
-- `add <name>` takes the engine's copy (its `modules/<name>`, the locked version); `add <name>@<version>` takes tag `v<version>` of the module's repo from `modules.lock` (the checkout beside the engine when there is one). Files and where they came from go in `module.files`, so `update` replaces only files the game didn't change and writes `<file>.new` for the others, as for source modules. Copied: every file but `.git/`, `.github/`, `backends/` (separate modules), `CLAUDE.md`, `README*`.
+- `add <name>` takes the engine's copy (its `modules/<name>`, the locked version); `add <name>@<version>` takes tag `v<version>` of the module's repo from `modules.lock` (the checkout in the workspace when there is one). Files and where they came from go in `module.files`, so `update` replaces only files the game didn't change and writes `<file>.new` for the others, as for source modules. Copied: every file but `.git/`, `.github/`, `backends/` (separate modules), `CLAUDE.md`, `README*`.
 - `remove` refuses while another module's `requires` lists it or game code includes `mealkit/<name>/` outside `#if MEALKIT_HAS_<NAME>` (`-Force` anyway).
 - A game project builds with exactly the engine modules in its `modules/`; with none there it has only the kernel. The engine's own samples (`samples/<name>`) and the editor's `mealkit.dll` use every engine module, so engine changes reach the samples at once. Game code that includes a module the project lacks (outside `#if MEALKIT_HAS_<NAME>`) stops the configure step with the module names and the lines.
 - Modules that require a missing module go with it (no `net` also means no `online`); only `game` stops configuring instead, naming the root module and the `module.ps1 add` line. `editor` is never part of a game. Kernel modules can't be left out.
@@ -230,7 +230,7 @@ The docs say **engine module** (`type engine`: built into the engine libraries, 
 
 The view-side libraries are engine-free middleware products with glue modules ("Middleware" below).
 
-Repos are under `github.com/MealKit-Engine/`, MIT, KingProtea99 as author. The local checkouts sit beside the others in `D:\MealKit-Engine\`.
+Repos are under `github.com/MealKit-Engine/`, MIT, KingProtea99 as author. The local checkouts are in the workspace folder around the engine: beside it, or grouped in `modules\`, `samples\`, `tools\` and `web\` (`tools\workspace_repo.ps1` finds both).
 
 ### Lock file and vendored copies
 
@@ -244,7 +244,7 @@ module physics https://github.com/MealKit-Engine/module-physics v0.1.0  9c1d…
 - **An engine version is a tested set**: the root `VERSION` plus `modules.lock`. Games pin an engine version, not module versions one by one, so the combinations that exist are the ones CI tested.
 - The engine repo **vendors** each locked module into `modules/<name>/` (source copies of `module.txt`, `include/`, `src/`, `shaders/`, `editor/`, `tests/`, `third_party/`, `LICENSE`), the way `third_party/mkaudio` works today. Cloning `MealKit` alone is still enough to build, offline, and the simulation version hashes what's in the folder.
 - `tools\module.ps1 engine` keeps both in step (`tools\modules.ps1` until 2026-11-09, still forwarding): `sync` (copy the locked tags, check commits), `bump <name> [<tag>]` (update the lock and the copy in one engine commit), `status` (vendored copy vs lock vs local checkout). It generalizes `update_mkaudio.ps1`.
-- **Local mode**: `tools\module.ps1 engine local on [name]` turns `modules/<name>` into a junction to the sibling checkout `..\module-<name>` (changed 2026-11-08 in step 9 from a CMake switch: the build keeps one set of paths), for changes that span repos; `local off` restores the vendored copy. When the change is done, each module repo gets a commit and tag, and `bump` brings them into the engine in one commit.
+- **Local mode**: `tools\module.ps1 engine local on [name]` turns `modules/<name>` into a junction to the checkout `..\module-<name>` or `..\modules\module-<name>` (changed 2026-11-08 in step 9 from a CMake switch: the build keeps one set of paths), for changes that span repos; `local off` restores the vendored copy. When the change is done, each module repo gets a commit and tag, and `bump` brings them into the engine in one commit.
 
 ### Module CI (per module repo)
 

@@ -25,12 +25,14 @@ function Write-LockFile([string]$path, [string[]]$header, [string]$kind, $entrie
     [IO.File]::WriteAllText($path, (($lines -join "`r`n") + "`r`n"), $utf8NoBom)
 }
 
+. "$PSScriptRoot/workspace_repo.ps1"
+
 function Repo-Name($url) { return ($url.TrimEnd("/") -split "/")[-1] }
 
-# The repo checkout for an entry: the sibling folder beside the engine, or a clone in the per-user cache ($cacheFolder under MealKit)
+# The repo checkout for an entry: the checkout in the workspace (workspace_repo.ps1), or a clone in the per-user cache ($cacheFolder under MealKit)
 function Get-RepoDir($e, [string]$workspace, [string]$cacheFolder) {
-    $sibling = Join-Path $workspace (Repo-Name $e.Url)
-    if (Test-Path (Join-Path $sibling ".git")) { return $sibling }
+    $checkout = Get-WorkspaceRepo $workspace (Repo-Name $e.Url)
+    if (Test-Path (Join-Path $checkout ".git")) { return $checkout }
     $cacheRoot = if ($env:LOCALAPPDATA) { $env:LOCALAPPDATA } elseif ($env:XDG_CACHE_HOME) { $env:XDG_CACHE_HOME } else { Join-Path $HOME ".cache" }
     $cache = Join-Path $cacheRoot ("MealKit\$cacheFolder\" + (Repo-Name $e.Url))
     if (-not (Test-Path (Join-Path $cache ".git"))) {

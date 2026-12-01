@@ -144,8 +144,9 @@ $headless = Join-Path $release "sandbox_headless$exeExt"
 $coopGame = Join-Path $release "coop$exeExt"
 $editor = Join-Path $editorBin "MealKitEditor$exeExt"
 $imageCompare = Join-Path (Split-Path -Parent $editorBin) "tools/mealkit_imagecompare$exeExt" # engine/tools/ImageCompare.cpp (Editor build)
-# MkRender (sibling repo): build/<os>/bin (DX12 on Windows, Vulkan on Linux), the Windows Vulkan build in build/windows-vulkan/bin
-$mkRenderRoot = Join-Path (Split-Path $root -Parent) "MkRender"
+# MkRender (its checkout in the workspace): build/<os>/bin (DX12 on Windows, Vulkan on Linux), the Windows Vulkan build in build/windows-vulkan/bin
+. "$PSScriptRoot/workspace_repo.ps1"
+$mkRenderRoot = Get-WorkspaceRepo (Split-Path $root -Parent) "MkRender"
 $mkRenderBin = "build/$MealKitBuildOs/bin"
 $results = @()
 $step = 0
@@ -617,7 +618,7 @@ if (-not $Quick) {
     }
     # Graphics regression test (ROADMAP "Graphics regression tests"): draws fixed scenes (engine\tests\golden\shots.txt) without UI and compares with reference images.
     # On differences, build\check\golden\<name>-diff.png (red = differing pixels). Different GPUs/drivers may differ slightly, so there's a threshold
-    # The shots are drawn by the MkRender scene editor (sibling repo ..\MkRender: build\<os>\bin, build\windows-vulkan\bin; SKIP when not built),
+    # The shots are drawn by the MkRender scene editor (repo MkRender in the workspace: build\<os>\bin, build\windows-vulkan\bin; SKIP when not built),
     # which draws scenes like the engine without the editor (ROADMAP "Scene editing moves to MkRender" phase 6)
     $goldenDir = Join-Path $root "engine/tests/golden"
     function Compare-Golden([string]$log, [string]$exe, [string]$suffix) {

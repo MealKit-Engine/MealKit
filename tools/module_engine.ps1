@@ -5,9 +5,9 @@
 #   powershell -ExecutionPolicy Bypass -File tools\module.ps1 engine sync [name ...]   rewrite modules/<name> from the locked commit
 #   powershell -ExecutionPolicy Bypass -File tools\module.ps1 engine bump <name> [tag] lock a new tag (default: the checkout's newest v* tag) and sync it
 #   powershell -ExecutionPolicy Bypass -File tools\module.ps1 engine local on|off [name ...]
-#       on:  modules/<name> becomes a junction to the sibling checkout ..\module-<name>, for changes that span repos (the engine build
+#       on:  modules/<name> becomes a junction to the checkout ..\module-<name> or ..\modules\module-<name>, for changes that span repos (the engine build
 #            uses the checkout's working files). off: removes the junctions and restores the vendored copies from git.
-# Repos are read from sibling checkouts (D:\MealKit-Engine\module-<name>), cloned from the lock's URL into
+# Repos are read from checkouts in the workspace (workspace_repo.ps1), cloned from the lock's URL into
 # %LOCALAPPDATA%\MealKit\modules when missing. A vendored copy is the repo's files at the locked commit without README.md and .github/;
 # local notes (CLAUDE.md) are left alone; local on keeps them under .git\mealkit-local-notes until local off.
 param(
@@ -127,7 +127,7 @@ switch ($Command) {
         foreach ($e in $entries) {
             if ($only.Count -and $only -notcontains $e.Name) { continue }
             $target = Vendored-Dir $e
-            $sibling = Join-Path $workspace (Repo-Name $e.Url)
+            $sibling = Get-WorkspaceRepo $workspace (Repo-Name $e.Url)
             if ($e.Path -ne ".") { $sibling = Join-Path $sibling $e.Path }
             if ($mode -eq "on") {
                 if ((Is-Junction $target) -or -not (Test-Path $sibling)) { continue }

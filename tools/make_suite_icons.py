@@ -21,6 +21,15 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKSPACE = os.path.dirname(ROOT)
+
+
+def workspace_path(rel):
+    """rel starts with a repository's folder name: beside the engine or in a group folder of the workspace."""
+    repo = rel.replace("\\", "/").split("/")[0]
+    for group in ("", "modules", "samples", "tools", "web"):
+        if os.path.isdir(os.path.join(WORKSPACE, group, repo)):
+            return os.path.join(WORKSPACE, group, rel)
+    return os.path.join(WORKSPACE, rel)
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 SMALL_UP_TO = 24
 N = 1024
@@ -262,7 +271,7 @@ def main():
         print("wrote", args.out)
         return
     for name, rel in TOOLS.items():
-        out = os.path.join(WORKSPACE, rel)
+        out = workspace_path(rel)
         AppIcon(name).save_ico(out)
         print("wrote", out)
 

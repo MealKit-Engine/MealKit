@@ -3,6 +3,10 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Repositories in workspace group folders (2026-12-02)
+- `tools/workspace_repo.ps1` (`Get-WorkspaceRepo`) finds a repository beside the engine or in the workspace's `modules/`, `samples/`, `tools/` or `web/` folder; `module.ps1`, `module.ps1 engine`, `sample.ps1`, `check.ps1` (MkRender), `editor.sh` (Manager) and the icon scripts use it, so a flat and a grouped workspace both work.
+- Verified on Linux: `engine local on/off`, `sample.ps1 local on/off`, `engine status`, `module.ps1 versions`, every tool repository's build and tests. Not verified: Windows (still flat there).
+
 ## Editor folders and module panel registration (2026-12-02; editor 0.2.38, ui 0.1.18, data 0.1.14, feedback 0.2.1, render 0.7.3, audio 0.1.1)
 - `modules/editor` sources are in `src/mealkit/editor/{app,project,builds,play,assets,panels,widgets}/` (`builds`, not `build`, which tools treat as output). Headers other modules' panels use moved to `include/mealkit/editor/` (`FieldEditor.h`, `Strings.h`, `ImGuiLayer.h`).
 - Module panels are in `<module>/editor/mealkit/<module>/editor/`, implement `TablesApi`, `FeedbackApi`, `SoundApi`, `LookdevApi` or `UiApi` (`mealkit/editor/Panel.h`) and are added by `Register.cpp`; `engine/CMakeLists.txt` globs the `editor/` folders and generates `createModulePanels()`. `editor` no longer requires `ui`. `check_modules.ps1` lets a panel include its own module.

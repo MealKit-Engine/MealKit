@@ -78,6 +78,7 @@ $defaultIndex = "https://raw.githubusercontent.com/MealKit-Engine/MealKit-Module
 $registryNamePattern = '^[a-z][a-z0-9_]*(@\d+\.\d+\.\d+)?$'
 $engineNamePattern = '^[a-z][a-z0-9_-]*(@\d+\.\d+\.\d+)?$'
 $engineRoot = Split-Path -Parent $PSScriptRoot
+. "$PSScriptRoot/workspace_repo.ps1"
 $kernelNames = @("core", "platform", "jobs")
 
 # ---------------------------------------------------------------- Common
@@ -214,9 +215,9 @@ function Get-EngineModuleSource([string]$name, [string]$version) {
         return @{ dir = $vendored; source = "engine $name $current $tag" }
     }
     if (-not $lock) { throw "$name has no repo in the engine's modules.lock yet, so only its engine copy ($current) can be added" }
-    # The checkout beside the engine (..\module-<name>) when there is one, else the lock's URL
+    # The checkout in the workspace (workspace_repo.ps1) when there is one, else the lock's URL
     $repoName = ($lock.url.TrimEnd("/") -split "/")[-1]
-    $sibling = Join-Path (Split-Path -Parent $engineRoot) $repoName
+    $sibling = Get-WorkspaceRepo (Split-Path -Parent $engineRoot) $repoName
     $from = if (Test-Path (Join-Path $sibling ".git")) { $sibling } else { $lock.url }
     $cacheRoot = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "MealKit\module-cache"
     $root = Join-Path $cacheRoot ([Guid]::NewGuid().ToString("N").Substring(0, 12))
@@ -653,7 +654,7 @@ switch ($Command) {
             $lock = Get-EngineLock $Target
             if ($lock) {
                 $repoName = ($lock.url.TrimEnd("/") -split "/")[-1]
-                $sibling = Join-Path (Split-Path -Parent $engineRoot) $repoName
+                $sibling = Get-WorkspaceRepo (Split-Path -Parent $engineRoot) $repoName
                 $from = if (Test-Path (Join-Path $sibling ".git")) { $sibling } else { $lock.url }
                 $ErrorActionPreference = "Continue"
                 $tags = @(& git ls-remote --tags $from 2>$null | ForEach-Object { ($_ -split '\s+')[1] -replace '^refs/tags/', '' -replace '\^\{\}$', '' } |
