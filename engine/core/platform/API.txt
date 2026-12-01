@@ -203,19 +203,20 @@
 +platform/Window.h:56 bool Window::create(const WindowDesc& desc)
 +platform/Window.h:59 bool Window::pumpMessages()  // Processes messages and updates input state.
 +platform/Window.h:61 void* Window::nativeHandle() const
-+platform/Window.h:62 u32 Window::width() const  // Windows: HWND, Linux: XlibWindowHandle*, browser: WebCanvasHandle*
++platform/Window.h:62 u32 Window::width() const  // Windows: HWND, Linux: XlibWindowHandle*, macOS: CAMetalLayer*, Android: ANativeWindow*,...
 +platform/Window.h:63 u32 Window::height() const
 +platform/Window.h:64 bool Window::minimized() const
 +platform/Window.h:65 bool Window::focused() const
 +platform/Window.h:66 bool Window::consumeResize()
-+platform/Window.h:67 void Window::close()  // true only once after the size changes
-+platform/Window.h:69 void Window::setTitle(const char* utf8)
-+platform/Window.h:70 void Window::setCursorCaptured(bool captured)
-+platform/Window.h:72 void Window::setMode(WindowMode mode, u32 width, u32 height)  // hide cursor + confine to the window (for camera rotation) Change window mode/size.
-+platform/Window.h:73 WindowMode Window::mode() const
-+platform/Window.h:75 std::vector<DisplaySize> Window::displaySizes() const  // Resolutions supported by the monitor the window is on (largest first, no duplicates)
-+platform/Window.h:77 WindowPlacement Window::placement() const  // Saved and restored between runs.
-+platform/Window.h:78 void Window::setPlacement(const WindowPlacement& placement)
-+platform/Window.h:80 Input& Window::input()
-+platform/Window.h:81 void Window::setMessageHook(MessageHook hook, void* user)
-+platform/Window.h:84 std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Called from WndProc (Linux: for each XEvent).
++platform/Window.h:69 bool Window::consumeWindowChange()  // true only once after the size changes true only once after nativeHandle() became a new...
++platform/Window.h:74 void Window::close()
++platform/Window.h:76 void Window::setTitle(const char* utf8)
++platform/Window.h:77 void Window::setCursorCaptured(bool captured)
++platform/Window.h:79 void Window::setMode(WindowMode mode, u32 width, u32 height)  // hide cursor + confine to the window (for camera rotation) Change window mode/size.
++platform/Window.h:80 WindowMode Window::mode() const
++platform/Window.h:82 std::vector<DisplaySize> Window::displaySizes() const  // Resolutions supported by the monitor the window is on (largest first, no duplicates)
++platform/Window.h:84 WindowPlacement Window::placement() const  // Saved and restored between runs.
++platform/Window.h:85 void Window::setPlacement(const WindowPlacement& placement)
++platform/Window.h:87 Input& Window::input()
++platform/Window.h:88 void Window::setMessageHook(MessageHook hook, void* user)
++platform/Window.h:91 std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Called from WndProc (Linux: for each XEvent, macOS: for each NSEvent).
