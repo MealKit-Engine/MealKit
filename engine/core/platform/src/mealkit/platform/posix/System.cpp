@@ -1,4 +1,4 @@
-// POSIX part of system features (Linux/macOS headless). No dialogs (log only).
+// POSIX part of system features (Linux/macOS headless, Android). No dialogs (log only; on Android the log is logcat).
 #include "mealkit/platform/System.h"
 
 #include <cerrno>
@@ -11,10 +11,17 @@
 #if defined(__APPLE__)
 #include <mach/mach.h>
 #endif
+#if defined(__ANDROID__)
+#include <android/log.h>
+#endif
 
 namespace mealkit {
 
+#if defined(__ANDROID__)
+void debugOutput(const char* line) { __android_log_write(ANDROID_LOG_INFO, "MealKit", line); } // stdout goes nowhere in an app
+#else
 void debugOutput(const char*) {}
+#endif
 bool debuggerAttached() { return false; } // TracerPid from /proc/self/status if ever needed (stage 5)
 void debugBreak() { std::raise(SIGTRAP); }
 void showErrorDialog(const char*, const char*) {}

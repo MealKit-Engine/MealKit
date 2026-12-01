@@ -209,6 +209,7 @@ set(MEALKIT_FRONT_SOURCES
 # posix/ has what headless (Linux/macOS) needs (time, files, UDP, logging), dynamic libraries, child processes and images.
 # linux/ is the X11 window, input, gamepads and file dialogs (docs/DECISIONS.md 2026-11-22). macOS has no front end yet (stage 5).
 # web/ is the browser (Emscripten): the page's canvas, its input events, the Gamepad API and fetching the game pack; posix/ covers the rest.
+# android/ is the NativeActivity (window, touch, the APK's game files, logcat) through the NDK's native_app_glue; posix/ covers the rest.
 if(EMSCRIPTEN)
     list(APPEND MEALKIT_CORE_SOURCES core/platform/src/mealkit/platform/web/WebSocket.cpp)
 else()
@@ -233,6 +234,11 @@ else()
         core/platform/src/mealkit/platform/posix/Paths.cpp
         core/platform/src/mealkit/platform/posix/Socket.cpp
         core/platform/src/mealkit/platform/posix/System.cpp)
+    if(ANDROID)
+        list(APPEND MEALKIT_CORE_SOURCES
+            core/platform/src/mealkit/platform/android/Android.h
+            core/platform/src/mealkit/platform/android/Android.cpp)
+    endif()
     list(APPEND MEALKIT_FRONT_SOURCES
         core/platform/src/mealkit/platform/posix/DynamicLibrary.cpp
         core/platform/src/mealkit/platform/posix/Image.cpp
@@ -243,6 +249,13 @@ else()
             core/platform/src/mealkit/platform/web/Gamepad.cpp
             core/platform/src/mealkit/platform/web/Web.cpp
             core/platform/src/mealkit/platform/web/Window.cpp)
+    elseif(ANDROID)
+        list(APPEND MEALKIT_FRONT_SOURCES
+            core/platform/src/mealkit/platform/android/Activity.cpp
+            core/platform/src/mealkit/platform/android/FileDialog.cpp
+            core/platform/src/mealkit/platform/android/Gamepad.cpp
+            core/platform/src/mealkit/platform/android/Window.cpp
+            ${ANDROID_NDK}/sources/android/native_app_glue/android_native_app_glue.c)
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         list(APPEND MEALKIT_FRONT_SOURCES
             core/platform/src/mealkit/platform/linux/X11Keys.h
@@ -563,11 +576,17 @@ else()
     find_package(Threads REQUIRED)
     target_link_libraries(${mealkit_core_target} PUBLIC Threads::Threads)
 endif()
+if(ANDROID)
+    target_link_libraries(${mealkit_core_target} PUBLIC log) # logcat (platform/posix/System.cpp debugOutput)
+endif()
 if(NOT MEALKIT_HEADLESS_ONLY)
     if(WIN32)
         target_link_libraries(mealkit PUBLIC windowscodecs uuid dwmapi comdlg32 xinput)
     elseif(EMSCRIPTEN)
         target_include_directories(mealkit PRIVATE ${MEALKIT_THIRD_PARTY}/stb) # posix/Image.cpp
+    elseif(ANDROID)
+        target_include_directories(mealkit PRIVATE ${MEALKIT_THIRD_PARTY}/stb ${ANDROID_NDK}/sources/android/native_app_glue)
+        target_link_libraries(mealkit PUBLIC android ${CMAKE_DL_LIBS})
     else()
         # X11 window (platform/linux/): Xlib, XInput2 raw motion, XRandR display modes. Ubuntu: libx11-dev libxi-dev libxrandr-dev
         find_package(X11 REQUIRED)
@@ -641,7 +660,8 @@ endif()
 if(MEALKIT_IS_ENGINE)
     add_executable(mealkit_tests tests/Tests.cpp tests/TestRegistry.h)
     target_link_libraries(mealkit_tests PRIVATE ${mealkit_core_target})
-    target_compile_definitions(mealkit_tests PRIVATE MEALKIT_ENGINE_DIR="${MEALKIT_ENGINE_DIR}") # Penpot plugin expected files
+    mealkit_device_path(mealkit_tests_engine_dir "${MEALKIT_ENGINE_DIR}" engine)
+    target_compile_definitions(mealkit_tests PRIVATE MEALKIT_ENGINE_DIR="${mealkit_tests_engine_dir}") # Penpot plugin expected files
     if(NOT MEALKIT_HEADLESS_ONLY AND NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
         target_link_libraries(mealkit_tests PRIVATE mealkit) # game screen UI layout tests (no window)
         target_compile_definitions(mealkit_tests PRIVATE MEALKIT_TEST_UI=1 MEALKIT_TEST_FRONT=1)

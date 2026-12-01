@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.36; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.37; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // Undo for panels that keep a document as text snapshots (tuning, tables, feedback): MkKit's stack (mkkit/UndoStack.h),

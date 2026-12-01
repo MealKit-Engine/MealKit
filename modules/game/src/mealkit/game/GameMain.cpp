@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.13; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.14; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -557,6 +557,8 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
             MEALKIT_WARN("--crash-at: crashing on purpose at frame %u", frameCount);
             *static_cast<volatile int*>(nullptr) = 0;
         }
+        if (window.consumeWindowChange() && !renderer.setWindow(window.nativeHandle(), window.width(), window.height()))
+            MEALKIT_FATAL("Cannot draw to the new window (see log)");
         if (window.consumeResize()) renderer.resize(window.width(), window.height());
         if (matches.usesOnline() && input.keyPressed('I') && !front.ui().editingText()) matches.inviteFriends();
 

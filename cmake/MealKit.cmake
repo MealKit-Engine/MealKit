@@ -54,6 +54,17 @@ else()
         set(MEALKIT_HEADLESS_ONLY OFF)
         set(MEALKIT_RHI "WebGPU" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
         set(MEALKIT_ONLINE "None" CACHE STRING "Online backend: Auto, Steam, EOS, None" FORCE)
+    elseif(ANDROID)
+        # Android arm64 (cmake/toolchains/android-ndk.cmake): build.ps1 AndroidHeadless passes MEALKIT_FORCE_HEADLESS_ONLY for the
+        # determinism comparison; otherwise the shipping game as a NativeActivity library (lib<name>.so) on Vulkan, packed into an
+        # APK by build.ps1 AndroidExport (cmake/AndroidApk.cmake). No online backend, debug UI or live connection there yet
+        option(MEALKIT_FORCE_HEADLESS_ONLY "Build only the core and headless targets (exes run from adb)" OFF)
+        if(NOT MEALKIT_FORCE_HEADLESS_ONLY)
+            set(MEALKIT_HEADLESS_ONLY OFF)
+            set(MEALKIT_RHI "Vulkan" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
+            set(MEALKIT_ONLINE "None" CACHE STRING "Online backend: Auto, Steam, EOS, None" FORCE)
+            enable_language(C) # the NDK's native_app_glue
+        endif()
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         option(MEALKIT_LINUX_FRONTEND "Linux: build the X11 window, Vulkan renderer and editor (build.ps1 Editor/Vulkan pass ON)" OFF)
         if(MEALKIT_LINUX_FRONTEND)
@@ -66,6 +77,21 @@ else()
 endif()
 
 get_filename_component(MEALKIT_ENGINE_DIR "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+# Builds that run on another device (cmake/toolchains/android-ndk.cmake sets MEALKIT_DEVICE_ROOT) bake device paths instead of host
+# ones where an exe remembers a folder (dev project folder, the engine folder the tests read): the engine folder becomes the root,
+# and a project outside it becomes <root>/<name>. tools/android_test.ps1 pushes the files to the same places
+set(MEALKIT_DEVICE_ROOT "" CACHE STRING "Folder on the target device that stands for the engine folder (empty: run on this computer)")
+function(mealkit_device_path out path name)
+    if(MEALKIT_DEVICE_ROOT)
+        string(FIND "${path}/" "${MEALKIT_ENGINE_DIR}/" at)
+        if(at EQUAL 0)
+            string(REPLACE "${MEALKIT_ENGINE_DIR}" "${MEALKIT_DEVICE_ROOT}" path "${path}")
+        else()
+            set(path "${MEALKIT_DEVICE_ROOT}/${name}")
+        endif()
+    endif()
+    set(${out} "${path}" PARENT_SCOPE)
+endfunction()
 # Engine version (repo root VERSION). Compared with the project's mealkit.project engineVersion.
 file(STRINGS "${MEALKIT_ENGINE_DIR}/VERSION" MEALKIT_VERSION LIMIT_COUNT 1)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${MEALKIT_ENGINE_DIR}/VERSION")
@@ -88,6 +114,9 @@ set(MEALKIT_BUILD_KIND "Game" CACHE STRING "Game: shipping static exe / Editor: 
 set_property(CACHE MEALKIT_BUILD_KIND PROPERTY STRINGS Game Editor)
 if(NOT MEALKIT_BUILD_KIND MATCHES "^(Game|Editor)$")
     message(FATAL_ERROR "MEALKIT_BUILD_KIND must be Game or Editor (got '${MEALKIT_BUILD_KIND}')")
+endif()
+if(ANDROID AND MEALKIT_BUILD_KIND STREQUAL "Editor")
+    message(FATAL_ERROR "The Android build is the game only (build.ps1 AndroidExport); the editor runs on Windows and Linux.")
 endif()
 if(EMSCRIPTEN AND MEALKIT_BUILD_KIND STREQUAL "Editor")
     message(FATAL_ERROR "The browser build is the game only (build.ps1 WebExport); the editor runs on Windows and Linux.")
@@ -136,7 +165,7 @@ option(MEALKIT_PROFILE "Enable Tracy profiling markers (build.bat Profile)" OFF)
 # Debug UI (Dear ImGui): included in dev builds (build/<os>/Release, Debug, Profile) and the editor, excluded from shipping builds (build.bat Export → build/<os>/Export).
 # When on, the engine target passes MEALKIT_DEBUG_UI=1 and the imgui.h path to the game. Game code wraps it in #if MEALKIT_DEBUG_UI.
 option(MEALKIT_DEBUG_UI "Include the debug UI (Dear ImGui) (OFF for build.bat Export)" ON)
-if(MEALKIT_HEADLESS_ONLY)
+if(MEALKIT_HEADLESS_ONLY OR ANDROID) # Android: no ImGui platform layer yet
     set(MEALKIT_DEBUG_UI OFF)
 elseif(MEALKIT_BUILD_KIND STREQUAL "Editor")
     set(MEALKIT_DEBUG_UI ON) # the editor draws with ImGui
@@ -153,7 +182,7 @@ endif()
 # Live connection (mealkit/live/Server.h, the contract between tools): dev build game exes open a 127.0.0.1 server. Excluded from shipping builds (Export).
 # The editor opens it regardless of this value. When on, the engine target passes MEALKIT_LIVE=1
 option(MEALKIT_LIVE "Include the live connection server (OFF for build.bat Export)" ON)
-if(MEALKIT_HEADLESS_ONLY OR EMSCRIPTEN)
+if(MEALKIT_HEADLESS_ONLY OR EMSCRIPTEN OR ANDROID)
     set(MEALKIT_LIVE OFF)
 endif()
 
@@ -819,6 +848,7 @@ function(mealkit_add_game name)
     set(dev_project_dir "")
     if(MEALKIT_LIVE OR MEALKIT_HEADLESS_ONLY)
         set(dev_project_dir "${project_dir_abs}")
+        mealkit_device_path(dev_project_dir "${dev_project_dir}" "${name}")
     endif()
     add_custom_target(${name}_buildinfo
         COMMAND ${CMAKE_COMMAND} "-DOUT=${build_info_dir}/mealkit_build_info.h" "-DLIST=${build_info_dir}/sim_sources.txt"
@@ -924,7 +954,20 @@ function(mealkit_add_game name)
     set_source_files_properties("${icon_rc}" PROPERTIES OBJECT_DEPENDS "${icon_file}")
 
     # Game exe: no editor. ImGui (debug UI) only with MEALKIT_DEBUG_UI (off and excluded for Export).
-    add_executable(${name} ${ARG_GAME_MAIN} ${game_sources})
+    if(ANDROID)
+        # A library the NativeActivity loads (AndroidManifest.xml android.app.lib_name = the game name). The glue's entry point is
+        # in the engine's static library, so the linker is told to keep it
+        add_library(${name} SHARED ${ARG_GAME_MAIN} ${game_sources})
+        set_target_properties(${name} PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
+        # Only the entry point is exported (the rest stays local, so unused code is dropped and the symbol table is small);
+        # 16 KB pages for Android 15+ devices
+        set(android_exports "${CMAKE_CURRENT_BINARY_DIR}/${name}_android_exports.map")
+        file(CONFIGURE OUTPUT "${android_exports}" CONTENT "{ global: ANativeActivity_onCreate; local: *; };\n" @ONLY)
+        target_link_options(${name} PRIVATE -u ANativeActivity_onCreate "-Wl,--version-script=${android_exports}" -Wl,-z,max-page-size=16384)
+        set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS "${android_exports}")
+    else()
+        add_executable(${name} ${ARG_GAME_MAIN} ${game_sources})
+    endif()
     if(WIN32)
         target_sources(${name} PRIVATE "${icon_rc}") # Linux: no resource section (desktop files carry icons)
     endif()
@@ -989,6 +1032,8 @@ function(mealkit_add_game name)
     set(export_os ${MEALKIT_BUILD_OS})
     if(EMSCRIPTEN)
         set(export_os web)
+    elseif(ANDROID)
+        set(export_os android)
     elseif(WIN32)
         set(export_os windows) # also when cross-compiled from Linux, whose build trees stay in build/linux
     endif()
@@ -1016,8 +1061,8 @@ function(mealkit_add_game name)
     # Cook step (game/Cook.h): the dev Release exe (build_project.bat Export builds it first, next to this build folder) packs the reached assets into one pack
     get_filename_component(build_root "${CMAKE_BINARY_DIR}" DIRECTORY)
     set(export_cooker "${build_root}/Release/bin/${name}${CMAKE_EXECUTABLE_SUFFIX}")
-    if(EMSCRIPTEN OR (WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux"))
-        set(export_cooker "${build_root}/Release/bin/${name}") # the Linux host's Release build cooks for the browser and Windows too
+    if(EMSCRIPTEN OR ANDROID OR (WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux"))
+        set(export_cooker "${build_root}/Release/bin/${name}") # the Linux host's Release build cooks for the browser, Android and Windows too
     endif()
     set(export_pack "${build_root}/cook/${name}.pak")
     set(export_cook_args "")
@@ -1052,6 +1097,12 @@ function(mealkit_add_game name)
             -DNOTICES=${export_notices}
             -DEXE_BUDGET_MB=${mealkit_exe_budget_mb}
             -DWEB=${EMSCRIPTEN}
+            -DANDROID=${ANDROID}
+            -DGAME_NAME=${name}
+            -DANDROID_SDK=${MEALKIT_ANDROID_SDK}
+            -DANDROID_JDK=${MEALKIT_ANDROID_JDK}
+            -DANDROID_MIN_SDK=${ANDROID_PLATFORM_LEVEL}
+            -DENGINE_DIR=${MEALKIT_ENGINE_DIR}
             -P ${MEALKIT_ENGINE_DIR}/cmake/MealKitExport.cmake
         DEPENDS ${name}
         COMMENT "Exporting ${name}"

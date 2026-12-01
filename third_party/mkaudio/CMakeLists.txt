@@ -1,10 +1,10 @@
 # mkaudio: sound event runtime (MkAudio). Built standalone it includes tests and the authoring tool (tool/); added by another project with add_subdirectory, only the library.
-#   cmake -S . -B build && cmake --build build && ctest --test-dir build
+#   cmake -S . -B build/linux && cmake --build build/linux && ctest --test-dir build/linux   (build/<os>: windows, linux, macos)
 # Values the including side can set (defaults to this repo's third_party/):
 #   MKAUDIO_MINIAUDIO_DIR   folder containing miniaudio.h
 #   MKAUDIO_STB_DIR         folder containing stb_vorbis.c
 cmake_minimum_required(VERSION 3.25)
-project(mkaudio VERSION 0.4.0 LANGUAGES C CXX)
+project(mkaudio VERSION 0.4.1 LANGUAGES C CXX)
 
 if(NOT MKAUDIO_MINIAUDIO_DIR)
     set(MKAUDIO_MINIAUDIO_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/miniaudio)

@@ -274,7 +274,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkaudio (MkAudio runtime) v0.4.0+72ca86f (72ca86f)
+mkaudio (MkAudio runtime) v0.4.1 (4d52b74)
 ==============================================================================
 MIT License
 
@@ -349,7 +349,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.13.0+f10b139 (f10b139)
+mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.14.0 (efbe08b)
 ==============================================================================
 MIT License
 

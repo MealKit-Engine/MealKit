@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.13; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.14; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/game/BuildInfo.h"
@@ -64,9 +64,15 @@ GameMainSpec gameMainSpec(const char* name) {
 
 } // namespace mealkit::game
 
-// Used once in the game's app/main.cpp. MEALKIT_GAME_NAME is the project name (exe name) passed by mealkit_add_game()
+// Used once in the game's app/main.cpp. MEALKIT_GAME_NAME is the project name (exe name) passed by mealkit_add_game().
+// Android has no main: the game is a library the NativeActivity loads, and platform/android/Activity.cpp calls mealkitGameMain
+#if defined(__ANDROID__)
+#define MEALKIT_GAME_MAIN_NAME mealkitGameMain
+#else
+#define MEALKIT_GAME_MAIN_NAME main
+#endif
 #define MEALKIT_GAME_MAIN(GameClass, HeadlessClass)                                                                    \
-    int main(int argc, char** argv) {                                                                                  \
+    int MEALKIT_GAME_MAIN_NAME(int argc, char** argv) {                                                                \
         ::mealkit::attachParentConsole(); /* the shipping exe is a GUI program */                                                 \
         for (int i = 1; i < argc; ++i)                                                                                 \
             if (std::string_view(argv[i]) == "--headless") return mealkitHeadlessMain(argc, argv);                     \

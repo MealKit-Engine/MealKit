@@ -1,5 +1,6 @@
 # Build the shipping folder (run by the game_export target via cmake -P).
-# Input: WEB (browser: GAME_EXE is <name>.html with .js and .wasm beside it), GAME_EXE, PACK (cooked by <game>.exe --cook, game/Cook.h), PROJECT_FILE, ENGINE_VERSION, OUT_DIR, STEAM_DLL/EOS_DLL (empty if absent), STEAM_APP_ID, NOTICES (merged notices), EXE_BUDGET_MB
+# Input: WEB (browser: GAME_EXE is <name>.html with .js and .wasm beside it), ANDROID (GAME_EXE is lib<name>.so; the folder is then
+# packed into export/android/<name>.apk by AndroidApk.cmake with GAME_NAME, ANDROID_SDK, ANDROID_JDK, ANDROID_MIN_SDK, ENGINE_DIR), GAME_EXE, PACK (cooked by <game>.exe --cook, game/Cook.h), PROJECT_FILE, ENGINE_VERSION, OUT_DIR, STEAM_DLL/EOS_DLL (empty if absent), STEAM_APP_ID, NOTICES (merged notices), EXE_BUDGET_MB
 foreach(var GAME_EXE PACK PROJECT_FILE OUT_DIR NOTICES)
     if(NOT ${var})
         message(FATAL_ERROR "MealKitExport: ${var} is not set")
@@ -42,6 +43,9 @@ if(NOT EXISTS "${PACK}")
     message(FATAL_ERROR "MealKitExport: no pack at ${PACK} (the cook step failed, see above)")
 endif()
 get_filename_component(exe_stem "${GAME_EXE}" NAME_WE)
+if(ANDROID)
+    set(exe_stem "${GAME_NAME}") # not lib<name>
+endif()
 file(COPY_FILE "${PACK}" "${OUT_DIR}/${exe_stem}.pak")
 # Chunk files of the pack (platform/Pack.h "Chunks", the browser cook's webChunks): <stem>.<n>.chunk beside it
 get_filename_component(pack_dir "${PACK}" DIRECTORY)
@@ -90,3 +94,6 @@ endif()
 
 get_filename_component(exe_name "${GAME_EXE}" NAME)
 message(STATUS "Exported ${exe_name} to ${OUT_DIR}")
+if(ANDROID)
+    include("${CMAKE_CURRENT_LIST_DIR}/AndroidApk.cmake")
+endif()

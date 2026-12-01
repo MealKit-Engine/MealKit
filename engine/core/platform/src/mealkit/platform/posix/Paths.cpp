@@ -1,4 +1,4 @@
-// POSIX part of files/folders (Linux/macOS headless): executable location, atomic replace-writes, file times, user folder.
+// POSIX part of files/folders (Linux/macOS headless, Android): executable location, atomic replace-writes, file times, user folder.
 #include "mealkit/platform/Paths.h"
 
 #include "mealkit/platform/Pack.h"
@@ -12,6 +12,9 @@
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
 #endif
+#if defined(__ANDROID__)
+#include "../android/Android.h"
+#endif
 
 namespace mealkit {
 namespace fs = std::filesystem;
@@ -24,6 +27,10 @@ std::string environmentVariable(const char* name) {
 } // namespace
 
 std::string executableDirectory() {
+#if defined(__ANDROID__)
+    // In the APK: the app's files folder, where android_main copied the game files. A headless exe run from adb: its own folder
+    if (!android::filesDirectory().empty()) return android::filesDirectory();
+#endif
 #if defined(__EMSCRIPTEN__)
     return "/game"; // in-memory files; the page's files are downloaded here (platform/web/Web.cpp)
 #else
@@ -95,6 +102,9 @@ std::string formatFileTime(unsigned long long time, bool withTime) {
 }
 
 std::string userDataDirectory() {
+#if defined(__ANDROID__)
+    if (!android::filesDirectory().empty()) return android::filesDirectory() + "/user"; // private to the app, kept across updates
+#endif
     const std::string home = environmentVariable("HOME");
 #if defined(__APPLE__)
     if (!home.empty()) return home + "/Library/Application Support";

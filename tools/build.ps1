@@ -17,6 +17,12 @@
 #     WebExport  Linux: the browser export (Emscripten from ~/.local/share/MealKit/tools/emsdk or $env:EMSDK) into <project>/export/web/<name>
 #     WebHeadless  Linux: headless game + tests as wasm (same toolchain) in <project>/build/<os>/WebHeadless/bin; run the .js with node
 #                  (determinism comparison between the browser and desktop builds)
+#     AndroidHeadless  Linux: headless game + tests for Android arm64 (NDK from $env:ANDROID_NDK_HOME, $env:ANDROID_HOME/ndk or
+#                  ~/.local/share/MealKit/tools/android-sdk/ndk; cmake/toolchains/android-ndk.cmake) in <project>/build/<os>/AndroidHeadless/bin;
+#                  push them with adb and run them on a device (determinism comparison between Android and desktop builds)
+#     AndroidExport  Linux: the game for Android arm64 (Vulkan) as an APK, export/android/<name>.apk (same NDK; plus the SDK's
+#                  build-tools and platform beside the NDK and a JDK, cmake/AndroidApk.cmake); install it with adb install -r
+# Environment: MEALKIT_MKRENDER_DIR / MEALKIT_MKAUDIO_DIR build against a local MkRender / MkAudio checkout instead of third_party
 #     profile:<name>  the configuration (and for an export the output folder) written in <project>/profiles/<name>.profile (docs/DECISIONS.md 2026-11-23 "Build profiles")
 #     Presets   Release plus every engine preset (engine repository: also <sample>_solo.exe without net and <sample>_noaudio.exe without audio, docs/ENGINE_MODULES.md "Presets")
 #     EOS       Release with the EOS online backend (build/<os>/EOS, needs third_party/eos)
@@ -116,6 +122,12 @@ switch ($Config) {
         if ($Target.Count -eq 0) { $Target = @("game_export") }
     }
     "WebHeadless" { $buildType = "Release"; $extra = @("-DMEALKIT_FORCE_HEADLESS_ONLY=ON") } # toolchain below
+    "AndroidHeadless" { $buildType = "Release"; $extra = @("-DMEALKIT_FORCE_HEADLESS_ONLY=ON") } # toolchain below
+    "AndroidExport" {
+        $buildType = "Release"
+        $extra = @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") # the toolchain file below makes it the Android build
+        if ($Target.Count -eq 0) { $Target = @("game_export") }
+    }
     "ClangCL" { $buildType = "Release" }
     "Vulkan" { $buildType = "Release"; $extra = @("-DMEALKIT_RHI=Vulkan") }
     "EOS" { $buildType = "Release"; $extra = @("-DMEALKIT_ONLINE=EOS") }
@@ -126,7 +138,7 @@ switch ($Config) {
     "WebGPU" { $buildType = "Release"; $extra = @("-DMEALKIT_RHI=WebGPU") } # Linux: Dawn (MkRender's WebGPU backend)
     "WebGPUEditor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor", "-DMEALKIT_RHI=WebGPU"); $isEditor = $true }
     "Editor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor"); $isEditor = $true }
-    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, HeadlessOnly, WebHeadless)" }
+    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, HeadlessOnly, WebHeadless, AndroidHeadless, AndroidExport)" }
 }
 
 if ($onWindows) {
@@ -175,13 +187,32 @@ if ($onWindows) {
         $extra += "-DCMAKE_TOOLCHAIN_FILE=$engineDir/cmake/toolchains/windows-clang-cl.cmake"
         # SimCheck and the other build tools: the Linux ones of the Release build made below for cooking
         $env:MEALKIT_HOST_TOOLS = Join-Path (Get-NewBuildDir $projectDir "Release") "tools"
+    } elseif ($Config -in @("AndroidHeadless", "AndroidExport")) {
+        if (-not $IsLinux) { Fail "$Config cross-compiles on Linux for now" }
+        $ndk = $env:ANDROID_NDK_HOME
+        if (-not $ndk) {
+            $sdk = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { Join-Path $HOME ".local/share/MealKit/tools/android-sdk" }
+            $ndk = Get-ChildItem (Join-Path $sdk "ndk") -Directory -ErrorAction SilentlyContinue |
+                Sort-Object { [version]($_.Name -replace '[^0-9.].*$', '') } | Select-Object -Last 1 | ForEach-Object { $_.FullName }
+        }
+        if (-not $ndk -or -not (Test-Path (Join-Path $ndk "build/cmake/android.toolchain.cmake"))) {
+            Fail "no Android NDK (set ANDROID_NDK_HOME, or unpack one into ~/.local/share/MealKit/tools/android-sdk/ndk/<version>)"
+        }
+        $extra += @("-DCMAKE_TOOLCHAIN_FILE=$engineDir/cmake/toolchains/android-ndk.cmake", "-DMEALKIT_ANDROID_NDK=$ndk")
+        # SimCheck and the other build tools: the Linux ones of the Headless build (AndroidExport: the Release build that cooks) made below
+        $env:MEALKIT_HOST_TOOLS = Join-Path (Get-NewBuildDir $projectDir $(if ($Config -eq "AndroidExport") { "Release" } else { "Headless" })) "tools"
     } elseif ($Config -notin @("Headless", "HeadlessOnly")) { # every other configuration is a front end build here (Release, Export ... = the Linux game exe)
         if (-not $IsLinux) { Fail "$Config needs a front end, which exists on Windows and Linux only (macOS: ROADMAP stage 5)" }
         $extra += "-DMEALKIT_LINUX_FRONTEND=ON"
     }
-    $cross = $emscripten -or $Config -eq "WindowsExport" # the compilers come from the toolchain file
+    $cross = $emscripten -or $Config -in @("WindowsExport", "AndroidHeadless", "AndroidExport") # the compilers come from the toolchain file
     if (-not $cross -and -not $env:CC) { $extra += "-DCMAKE_C_COMPILER=clang" }
     if (-not $cross -and -not $env:CXX) { $extra += "-DCMAKE_CXX_COMPILER=clang++" }
+}
+
+# Always passed, so a tree configured with a checkout goes back to third_party when the variable is gone
+foreach ($local in @("MEALKIT_MKRENDER_DIR", "MEALKIT_MKAUDIO_DIR")) {
+    $extra += "-D$local=$([Environment]::GetEnvironmentVariable($local))"
 }
 
 # The console's code page must be the one CMake detects msvc_deps_prefix in (Windows only; a UTF-8 console loses every header dependency)
@@ -209,7 +240,9 @@ if ($isEditor -and $projectDir -ne $engineDir -and -not $installedEngine) {
     Invoke-Self $engineDir $Config "Engine editor build failed. If MealKitEditor is running and the engine changed, close it and build again."
 }
 # Export cooks the assets with the development Release exe (game/Cook.h), so bring that up to date first
-if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport")) { Invoke-Self $projectDir "Release" "The Release build used for cooking failed." }
+if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) { Invoke-Self $projectDir "Release" "The Release build used for cooking failed." }
+# The Android headless build runs the Linux build tools (MEALKIT_HOST_TOOLS above)
+if ($Config -eq "AndroidHeadless") { Invoke-Self $projectDir "Headless" "The Linux Headless build (its build tools) failed." }
 
 $buildDir = Get-NewBuildDir $projectDir $buildName
 # A tree of the layout before build/<os>/ (build/<Config>) can't be moved (CMake keeps its absolute path): it's built anew once
@@ -228,7 +261,7 @@ try {
     $configured = (Test-Path (Join-Path $buildDir "build.ninja")) -and (Test-Path (Join-Path $buildDir "CMakeCache.txt"))
     if (-not ($isEditor -and $configured)) {
         # Always set for an export (empty clears the value a previous profile left in the CMake cache)
-        if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport")) { $extra += "-DMEALKIT_EXPORT_DIR=$exportOut" }
+        if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) { $extra += "-DMEALKIT_EXPORT_DIR=$exportOut" }
         Invoke-Native "cmake" (@("-S", $projectDir, "-B", $buildDir, "-G", "Ninja", "--no-warn-unused-cli", "-DCMAKE_BUILD_TYPE=$buildType",
                 "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", "-DMEALKIT_ROOT=$engineDir") + $extra)
     }
@@ -259,8 +292,8 @@ try {
 } finally {
     foreach ($lock in $locks) { $lock.Dispose() }
 }
-if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport")) {
-    $exportOs = switch ($Config) { "WebExport" { "web" } "WindowsExport" { "windows" } default { $MealKitBuildOs } }
+if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) {
+    $exportOs = switch ($Config) { "WebExport" { "web" } "WindowsExport" { "windows" } "AndroidExport" { "android" } default { $MealKitBuildOs } }
     Write-Host "[MealKit] Export OK: $(if ($exportOut) { $exportOut } else { Join-Path (Join-Path $projectDir 'export') $exportOs })"
 } else {
     Write-Host "[MealKit] Build OK: $(Join-Path $buildDir 'bin')"

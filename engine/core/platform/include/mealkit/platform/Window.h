@@ -64,6 +64,13 @@ public:
     bool minimized() const { return m_minimized; }
     bool focused() const { return m_focused; }
     bool consumeResize(); // true only once after the size changes
+    // true only once after nativeHandle() became a new window (Android makes one when the app comes back or the screen turns;
+    // the renderer moves to it with setWindow). Other platforms keep one window
+    bool consumeWindowChange() {
+        const bool changed = m_windowChanged;
+        m_windowChanged = false;
+        return changed;
+    }
     void close();         // the next pumpMessages returns false (the game menu's [Quit])
 
     void setTitle(const char* utf8);
@@ -91,6 +98,7 @@ private:
     bool m_minimized = false;
     bool m_focused = true;
     bool m_resized = false;
+    bool m_windowChanged = false;
     bool m_quit = false;
     bool m_captured = false;
     u32 m_highSurrogate = 0; // WM_CHAR: the first half of a UTF-16 character arriving in two parts
