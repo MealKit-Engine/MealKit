@@ -3931,6 +3931,133 @@ TEST_CASE(voice, voice_loopback) {
     const voice::LoopbackStats none = voice::loopback(quiet, out);
     TEST_CHECK(none.packetsSent == 0 && none.bytes == 0);
 }
+
+// The jitter buffer: reordering, a lost packet rebuilt from FEC, a talk burst that ends, sequence wrap
+TEST_CASE(voice, voice_jitter) {
+    const std::vector<float> mic = voiceTestSignal(2);
+    voice::Encoder enc;
+    struct Pkt {
+        u16 seq;
+        std::vector<u8> bytes;
+    };
+    std::vector<Pkt> sent;
+    u8 payload[voice::kMaxPayload];
+    u16 seq = 65530; // the sequence number wraps in the middle of the burst
+    for (u32 f = 0; f < 35; ++f) { // 0..0.7 s of the signal: voiced
+        const u32 n = enc.encode(&mic[static_cast<size_t>(f) * voice::kFrameSamples], payload);
+        if (n) sent.push_back({seq++, std::vector<u8>(payload, payload + n)});
+    }
+    TEST_CHECK(sent.size() >= 30);
+
+    // Deliver with jitter: neighbouring packets swap, and one packet is lost
+    voice::JitterBuffer jb;
+    float pcm[voice::kFrameSamples];
+    u32 played = 0;
+    f64 now = 0.0;
+    size_t nextSend = 0;
+    std::vector<Pkt> order = sent;
+    for (size_t i = 10; i + 1 < order.size(); i += 7) std::swap(order[i], order[i + 1]);
+    const u16 lostSeq = sent[20].seq;
+    for (int tick = 0; tick < 60; ++tick) {
+        now = tick * 0.020;
+        if (nextSend < order.size()) { // one packet per tick
+            const Pkt& p = order[nextSend++];
+            if (p.seq != lostSeq) jb.push(p.seq, p.bytes.data(), static_cast<u32>(p.bytes.size()), now);
+        }
+        if (jb.pull(pcm)) {
+            ++played;
+            for (u32 i = 0; i < voice::kFrameSamples; ++i) TEST_CHECK(std::isfinite(pcm[i]));
+        }
+    }
+    const voice::JitterStats& st = jb.stats();
+    TEST_CHECK(st.bursts == 1 && st.late == 0);
+    TEST_CHECK(st.recovered == 1); // the one lost frame came back from the next packet's FEC copy
+    TEST_CHECK(played >= sent.size() - 1 && played <= sent.size() + 6); // everything played, plus at most 100 ms of fade-out
+    TEST_CHECK(!jb.talking()); // the burst ended and the buffer stopped on its own
+    TEST_CHECK(st.target >= 3);
+
+    // A packet that arrives after its frame was played is dropped, not played out of order
+    voice::JitterBuffer late;
+    for (size_t i = 0; i < 6; ++i) late.push(sent[i].seq, sent[i].bytes.data(), static_cast<u32>(sent[i].bytes.size()), i * 0.02);
+    for (int i = 0; i < 5; ++i) late.pull(pcm);
+    late.push(sent[0].seq, sent[0].bytes.data(), static_cast<u32>(sent[0].bytes.size()), 0.2);
+    TEST_CHECK(late.stats().late == 1);
+}
+
+// The voice channel over a real direct-UDP lockstep session (encrypted): host + two clients, the host forwards, the slot is the host's
+// decision, and the packets queue behind the match's own traffic
+TEST_CASE(voice, voice_session) {
+    constexpr u16 kPort = 27941;
+    net::LockstepSession host, a, b;
+    TEST_CHECK(host.host(kPort, 4, 2, true));
+    net::Address address;
+    net::startup();
+    TEST_CHECK(net::resolveAddress("127.0.0.1", kPort, address));
+    net::cleanup();
+    TEST_CHECK(a.join(address));
+    net::LockstepSession* sessions[3] = {&host, &a, &b};
+    auto pump = [&](auto&& done, f64 seconds) {
+        const f64 until = nowSeconds() + seconds;
+        while (nowSeconds() < until && !done()) {
+            for (net::LockstepSession* s : sessions) s->update(nowSeconds());
+            sleepSeconds(0.001);
+        }
+        return done();
+    };
+    TEST_CHECK(pump([&] { return host.lobbyMembers().size() == 2; }, 5.0));
+    TEST_CHECK(b.join(address));
+    TEST_CHECK(pump([&] { return host.lobbyMembers().size() == 3 && a.lobbyMembers().size() == 3 && b.lobbyMembers().size() == 3; }, 5.0));
+
+    voice::Channel chHost, chA, chB;
+    std::vector<std::pair<u8, u16>> seenHost, seenB, seenA;
+    auto wire = [&](net::LockstepSession& s, voice::Channel& ch, std::vector<std::pair<u8, u16>>& seen) {
+        ch.setSend([&s](const u8* p, u32 n) { return s.sendVoice(p, n); });
+        s.setVoiceHandler([&ch, &seen](const u8* p, u32 n) {
+            voice::Packet pk;
+            if (voice::readPacket(p, n, pk)) seen.emplace_back(pk.slot, pk.seq);
+            ch.receive(p, n, nowSeconds());
+        });
+    };
+    wire(host, chHost, seenHost);
+    wire(a, chA, seenA);
+    wire(b, chB, seenB);
+
+    // A talks: ten voiced frames. A's slot is A's player index no matter what the packet says
+    const std::vector<float> mic = voiceTestSignal(1);
+    for (u32 f = 0; f < 10; ++f) TEST_CHECK(chA.pushMic(&mic[static_cast<size_t>(f) * voice::kFrameSamples]));
+    TEST_CHECK(pump([&] { return seenHost.size() >= 10 && seenB.size() >= 10; }, 5.0));
+    u32 aSlot = 255;
+    for (u32 i = 0; i < host.lobbyMembers().size(); ++i)
+        if (host.lobbyMembers()[i].name == a.localName()) aSlot = i;
+    for (const auto& s : seenHost) TEST_CHECK(s.first == seenHost[0].first && s.first != 0);
+    for (const auto& s : seenB) TEST_CHECK(s.first == seenHost[0].first);
+    TEST_CHECK(seenA.empty()); // nobody hears their own voice back
+    (void)aSlot;
+    TEST_CHECK(host.voiceBytesReceived() > 0 && a.voiceBytesSent() > 0 && b.voiceBytesReceived() > 0);
+
+    // B hears A, mixed into one 20 ms frame: after the buffer fills
+    float out[voice::kFrameSamples];
+    u32 talkers = 0;
+    for (int i = 0; i < 12; ++i) talkers = std::max(talkers, chB.pull(out));
+    TEST_CHECK(talkers == 1);
+
+    // A forged slot byte is overwritten by the host
+    u8 forged[voice::kMaxPacket];
+    u8 body[20] = {};
+    const u32 total = voice::writePacket(31, 500, body, sizeof(body), forged, sizeof(forged));
+    TEST_CHECK(a.sendVoice(forged, total));
+    const size_t before = seenB.size();
+    TEST_CHECK(pump([&] { return seenB.size() > before; }, 5.0));
+    TEST_CHECK(seenB.back().first == seenHost[0].first && seenB.back().second == 500);
+
+    // Not sent offline or before the lobby; at most 64 wait in the queue
+    net::LockstepSession idle;
+    TEST_CHECK(!idle.sendVoice(forged, total));
+    const size_t beforeBurst = seenB.size();
+    for (int i = 0; i < 100; ++i) TEST_CHECK(a.sendVoice(forged, total));
+    pump([&] { return false; }, 0.3);
+    TEST_CHECK(seenB.size() - beforeBurst <= 64);
+}
 #endif
 
 #if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build

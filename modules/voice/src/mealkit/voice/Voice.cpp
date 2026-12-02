@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.1.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.2.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/voice/Voice.h"
 
 #include <opus.h>
@@ -239,5 +239,180 @@ LoopbackStats loopback(const std::vector<float>& in, std::vector<float>& out, co
     stats.latencyMs = bestLag * 1000.0 / kSampleRate;
     return stats;
 }
+
+
+// ---- V2 ----
+
+namespace {
+constexpr u32 kMaxConceal = 5;   // frames of plain concealment before a talker counts as finished (100 ms)
+constexpr u32 kMaxTarget = 8;
+constexpr i16 sdiff(u16 a, u16 b) { return static_cast<i16>(static_cast<u16>(a - b)); }
+}  // namespace
+
+JitterBuffer::JitterBuffer() = default;
+JitterBuffer::~JitterBuffer() = default;
+
+void JitterBuffer::reset() {
+    for (Entry& e : m_ring) e.valid = false;
+    m_playing = false;
+    m_haveAny = false;
+    m_misses = 0;
+    m_count = 0;
+    m_haveArrival = false;
+    m_stats.buffered = 0;
+}
+
+u32 JitterBuffer::countAhead() const { return m_count; }
+
+void JitterBuffer::push(u16 seq, const u8* payload, u32 size, f64 now) {
+    if (!payload || size == 0 || size > kMaxPayload) return;
+    // Arrival jitter: how far the gap between two packets is from the gap their sequence numbers promise
+    if (m_haveArrival) {
+        const i16 dseq = sdiff(seq, m_lastSeq);
+        if (dseq > 0 && dseq < 50) {
+            const f64 dev = std::abs((now - m_lastArrival) - dseq * (kFrameMs / 1000.0));
+            m_jitter = std::max(dev, m_jitter * 0.98);
+            m_lastSeq = seq;
+            m_lastArrival = now;
+        }
+    } else {
+        m_lastSeq = seq;
+        m_lastArrival = now;
+        m_haveArrival = true;
+    }
+    m_stats.target = std::clamp<u32>(2 + static_cast<u32>(std::ceil(m_jitter * 1000.0 / kFrameMs)), 3, kMaxTarget);
+
+    if (m_playing || m_haveAny) {
+        const i16 d = sdiff(seq, m_next);
+        if (m_playing && d < 0) {
+            ++m_stats.late;
+            return;
+        }
+        if (d >= static_cast<i16>(kRing) || (!m_playing && d < -static_cast<i16>(kRing))) {  // far from what is buffered: a new burst
+            reset();
+            m_lastSeq = seq;
+            m_lastArrival = now;
+            m_haveArrival = true;
+        }
+    }
+    if (!m_haveAny) {
+        m_haveAny = true;
+        m_next = seq;
+    } else if (!m_playing && sdiff(seq, m_next) < 0) {
+        m_next = seq;  // reordered before the first packet we saw
+    }
+    Entry& e = m_ring[seq % kRing];
+    if (!e.valid) ++m_count;
+    e.valid = true;
+    e.seq = seq;
+    e.size = static_cast<u16>(size);
+    std::memcpy(e.data, payload, size);
+    ++m_stats.received;
+    m_stats.buffered = m_count;
+}
+
+bool JitterBuffer::pull(float* pcm) {
+    auto silence = [&] {
+        std::fill(pcm, pcm + kFrameSamples, 0.0f);
+        return false;
+    };
+    if (!m_decoder.ok()) return silence();
+    if (!m_playing) {
+        if (m_count < m_stats.target) return silence();
+        m_playing = true;
+        m_misses = 0;
+        ++m_stats.bursts;
+        m_decoder.reset();
+    }
+    auto take = [&](u16 seq) -> Entry* {
+        Entry& e = m_ring[seq % kRing];
+        return e.valid && e.seq == seq ? &e : nullptr;
+    };
+    auto drop = [&](Entry& e) {
+        e.valid = false;
+        if (m_count > 0) --m_count;
+    };
+    Entry* cur = take(m_next);
+    if (cur) {
+        m_decoder.decode(cur->data, cur->size, pcm);
+        drop(*cur);
+        m_misses = 0;
+    } else if (Entry* nxt = take(static_cast<u16>(m_next + 1))) {
+        m_decoder.conceal(nxt->data, nxt->size, pcm);  // the next packet carries a low-rate copy of this frame
+        ++m_stats.recovered;
+        m_misses = 0;
+    } else if (m_count > 0) {
+        m_decoder.conceal(nullptr, 0, pcm);  // later packets exist, this one is gone
+        ++m_stats.concealed;
+    } else if (m_misses < kMaxConceal) {
+        m_decoder.conceal(nullptr, 0, pcm);  // the buffer ran dry: wait a little for a late packet, fading out
+        ++m_stats.concealed;
+        ++m_misses;
+    } else {
+        m_playing = false;  // the talker stopped
+        m_haveAny = false;
+        m_stats.buffered = 0;
+        return silence();
+    }
+    ++m_next;
+    // Too far behind the newest packet (a burst of late arrivals): jump forward so the delay does not grow
+    if (m_count > kMaxTarget + 4) {
+        u16 newest = m_next;
+        for (const Entry& e : m_ring)
+            if (e.valid && sdiff(e.seq, newest) > 0) newest = e.seq;
+        const u16 to = static_cast<u16>(newest - m_stats.target);
+        for (Entry& e : m_ring)
+            if (e.valid && sdiff(e.seq, to) < 0) drop(e);
+        m_next = to;
+    }
+    m_stats.buffered = m_count;
+    return true;
+}
+
+Channel::Channel(const EncoderConfig& config) : m_encoder(config) {}
+Channel::~Channel() = default;
+
+bool Channel::pushMic(const float* pcm) {
+    u8 payload[kMaxPayload], packet[kMaxPacket];
+    const u32 n = m_encoder.encode(pcm, payload);
+    if (n == 0 || !m_send) return false;
+    const u32 total = writePacket(0, m_seq, payload, n, packet, sizeof(packet));
+    if (total == 0 || !m_send(packet, total)) return false;
+    ++m_seq;
+    ++m_sent;
+    m_bytes += total;
+    return true;
+}
+
+void Channel::receive(const u8* packet, u32 size, f64 now) {
+    Packet p;
+    if (!readPacket(packet, size, p) || p.slot >= kMaxSlots || m_muted[p.slot]) return;
+    auto& slot = m_slots[p.slot];
+    if (!slot) slot = std::make_unique<JitterBuffer>();
+    slot->push(p.seq, p.payload, p.size, now);
+}
+
+u32 Channel::pull(float* out) {
+    std::fill(out, out + kFrameSamples, 0.0f);
+    float frame[kFrameSamples];
+    u32 talkers = 0;
+    for (auto& slot : m_slots) {
+        if (!slot || !slot->pull(frame)) continue;
+        ++talkers;
+        for (u32 i = 0; i < kFrameSamples; ++i) out[i] += frame[i];
+    }
+    for (u32 i = 0; i < kFrameSamples; ++i) out[i] = std::clamp(out[i], -1.0f, 1.0f);
+    return talkers;
+}
+
+bool Channel::talking(u32 slot) const { return slot < kMaxSlots && m_slots[slot] && m_slots[slot]->talking(); }
+
+void Channel::muteSlot(u32 slot, bool muted) {
+    if (slot >= kMaxSlots) return;
+    m_muted[slot] = muted;
+    if (muted && m_slots[slot]) m_slots[slot]->reset();
+}
+
+const JitterStats* Channel::stats(u32 slot) const { return slot < kMaxSlots && m_slots[slot] ? &m_slots[slot]->stats() : nullptr; }
 
 }  // namespace mealkit::voice
