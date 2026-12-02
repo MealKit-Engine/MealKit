@@ -1,0 +1,11 @@
+# MealKit third-party metadata ("key value" lines). tools\gen_notices.ps1 builds third_party/VERSIONS.txt and
+# THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "외부 라이브러리 두기".
+name Opus
+version v1.5.2
+license BSD-3-Clause
+licenseFile LICENSE
+source https://github.com/xiph/opus
+usedIn engine (tests now; the opt-in voice module links it)
+inGame yes
+kept include/, celt/, silk/ (floating point only), src/ (encoder, decoder, repacketizer); no SIMD, DNN, multistream, projection or custom modes; config.h is ours
+why voice chat codec (about 24 kbps speech with FEC, DTX and loss concealment). The tarball sha256 is 65c1d2f78b9f2fb20082c38cbe47c951ad5839345876e46941612ee87f9a7ce1.

@@ -39,6 +39,21 @@ else()
     target_compile_options(mealkit_monocypher PRIVATE -w)
 endif()
 
+# --- Opus (voice chat codec; linked by mealkit_tests now and by the opt-in voice module later) ---
+# Plain floating-point C, no SIMD or DNN. Compiled as C++ like LZ4 and Monocypher (the project only enables C++).
+file(GLOB MEALKIT_OPUS_SOURCES CONFIGURE_DEPENDS ${MEALKIT_THIRD_PARTY}/opus/celt/*.c ${MEALKIT_THIRD_PARTY}/opus/silk/*.c ${MEALKIT_THIRD_PARTY}/opus/silk/float/*.c ${MEALKIT_THIRD_PARTY}/opus/src/*.c)
+set_source_files_properties(${MEALKIT_OPUS_SOURCES} PROPERTIES LANGUAGE CXX)
+add_library(mealkit_opus STATIC ${MEALKIT_OPUS_SOURCES})
+set_target_properties(mealkit_opus PROPERTIES LINKER_LANGUAGE CXX POSITION_INDEPENDENT_CODE ON)
+target_include_directories(mealkit_opus SYSTEM PUBLIC ${MEALKIT_THIRD_PARTY}/opus/include)
+target_include_directories(mealkit_opus PRIVATE ${MEALKIT_THIRD_PARTY}/opus ${MEALKIT_THIRD_PARTY}/opus/celt ${MEALKIT_THIRD_PARTY}/opus/silk ${MEALKIT_THIRD_PARTY}/opus/silk/float ${MEALKIT_THIRD_PARTY}/opus/src)
+target_compile_definitions(mealkit_opus PRIVATE HAVE_CONFIG_H)
+if(MSVC)
+    target_compile_options(mealkit_opus PRIVATE /W0)
+else()
+    target_compile_options(mealkit_opus PRIVATE -w -fno-fast-math)
+endif()
+
 # --- Engine libraries ---
 # Core (MEALKIT_CORE_SOURCES): minimal simulation/physics/network/data/platform features. Runs without a window or graphics (headless, also Linux/macOS).
 # Front end (MEALKIT_FRONT_SOURCES): window, input, renderer, online services, platform features for the editor. Windows only (other OSes in stage 5).
@@ -683,7 +698,7 @@ endif()
 # --- Engine unit tests: engine repo build only (tools\check.ps1 runs them in Release and Editor builds). Uses only the core, no front end ---
 if(MEALKIT_IS_ENGINE)
     add_executable(mealkit_tests tests/Tests.cpp tests/TestRegistry.h)
-    target_link_libraries(mealkit_tests PRIVATE ${mealkit_core_target})
+    target_link_libraries(mealkit_tests PRIVATE ${mealkit_core_target} mealkit_opus)
     mealkit_device_path(mealkit_tests_engine_dir "${MEALKIT_ENGINE_DIR}" engine)
     target_compile_definitions(mealkit_tests PRIVATE MEALKIT_ENGINE_DIR="${mealkit_tests_engine_dir}") # Penpot plugin expected files
     if(NOT MEALKIT_HEADLESS_ONLY AND NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
