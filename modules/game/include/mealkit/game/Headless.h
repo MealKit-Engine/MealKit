@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.15; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.16; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/ModelCache.h"
@@ -200,6 +200,7 @@ int runHeadless(int argc, char** argv) {
 #if MEALKIT_HAS_NET
     session.setAcceptOtherBuilds(options.anyBuild);
     session.setConditions({options.netLagMs, options.netJitterMs, options.netLossPercent});
+    session.setEncryption(data.project.settings.netEncrypt);
     session.setBuild(build.simVersion, build.gameVersion);
     session.setContentParts(data.contentParts);
 #endif

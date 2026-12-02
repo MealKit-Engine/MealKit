@@ -28,6 +28,17 @@ else()
     target_compile_options(mealkit_lz4 PRIVATE -w)
 endif()
 
+# --- Monocypher (packet encryption for direct UDP, net/Secure.cpp) ---
+set_source_files_properties(${MEALKIT_THIRD_PARTY}/monocypher/monocypher.c PROPERTIES LANGUAGE CXX) # the project only enables C++
+add_library(mealkit_monocypher STATIC ${MEALKIT_THIRD_PARTY}/monocypher/monocypher.c)
+set_target_properties(mealkit_monocypher PROPERTIES LINKER_LANGUAGE CXX)
+target_include_directories(mealkit_monocypher SYSTEM PUBLIC ${MEALKIT_THIRD_PARTY}/monocypher)
+if(MSVC)
+    target_compile_options(mealkit_monocypher PRIVATE /W0)
+else()
+    target_compile_options(mealkit_monocypher PRIVATE -w)
+endif()
+
 # --- Engine libraries ---
 # Core (MEALKIT_CORE_SOURCES): minimal simulation/physics/network/data/platform features. Runs without a window or graphics (headless, also Linux/macOS).
 # Front end (MEALKIT_FRONT_SOURCES): window, input, renderer, online services, platform features for the editor. Windows only (other OSes in stage 5).
@@ -153,7 +164,9 @@ set(MEALKIT_CORE_SOURCES
     ../modules/net/include/mealkit/net/Conditions.h
     ../modules/net/src/mealkit/net/Conditions.cpp
     ../modules/net/include/mealkit/net/Rooms.h
-    ../modules/net/src/mealkit/net/Rooms.cpp)
+    ../modules/net/src/mealkit/net/Rooms.cpp
+    ../modules/net/include/mealkit/net/Secure.h
+    ../modules/net/src/mealkit/net/Secure.cpp)
 set(MEALKIT_FRONT_SOURCES
     core/platform/include/mealkit/platform/Window.h
     core/platform/include/mealkit/platform/Process.h
@@ -575,7 +588,7 @@ else()
     target_compile_options(${mealkit_core_target} PUBLIC -Wall -Wextra -fno-rtti -ffp-contract=off -fno-fast-math)
 endif()
 
-target_link_libraries(${mealkit_core_target} PUBLIC mealkit_tracy PRIVATE Jolt mealkit_meshopt mealkit_lz4)
+target_link_libraries(${mealkit_core_target} PUBLIC mealkit_tracy PRIVATE Jolt mealkit_meshopt mealkit_lz4 mealkit_monocypher)
 if(WIN32)
     target_link_libraries(${mealkit_core_target} PUBLIC ws2_32 shell32 ole32)
 else()

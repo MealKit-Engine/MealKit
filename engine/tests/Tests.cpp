@@ -28,6 +28,7 @@
 #include "mealkit/loc/Strings.h"
 #include "mealkit/core/Clock.h"
 #include "mealkit/net/Lockstep.h"
+#include "mealkit/net/Secure.h"
 #include "mealkit/net/Rooms.h"
 #include "mealkit/platform/Socket.h"
 #include "mealkit/core/Reflect.h"
@@ -2639,6 +2640,148 @@ TEST_CASE(net, lobby_chat_rematch) {
     }
     TEST_CHECK(finder.rooms().size() == 1 && finder.rooms()[0].hostName == "Host" &&
                finder.rooms()[0].address.port == 12345 && other.rooms().empty());
+}
+
+// Packet encryption (net/Secure.h): the handshake and packets pass with the same room secret; another secret, a plain peer and a tampered or
+// forged packet get nothing through; a session with it on and a session with it off don't connect
+namespace {
+struct SecurePair {
+    std::unique_ptr<net::Transport> a, b;
+    net::Address toB, toA;
+    net::UdpTransport* rawA = nullptr; // not owned: plain access to the sockets under the wrappers
+    net::UdpTransport* rawB = nullptr;
+};
+
+// Sends from a to b and returns the number of packets b receives within the time (also lets the handshake finish)
+u32 pump(net::Transport& from, net::Transport& to, const net::Address& dest, const std::vector<std::vector<u8>>& packets, f64 seconds,
+         std::vector<std::vector<u8>>* out = nullptr) {
+    for (const std::vector<u8>& p : packets) from.send(dest, p.data(), static_cast<u32>(p.size()));
+    u32 got = 0;
+    const f64 until = nowSeconds() + seconds;
+    u8 buffer[1500];
+    net::Address source, back;
+    while (nowSeconds() < until) {
+        i32 n;
+        while ((n = to.receive(source, buffer, sizeof(buffer))) >= 0) {
+            ++got;
+            if (out) out->emplace_back(buffer, buffer + n);
+        }
+        from.receive(back, buffer, sizeof(buffer)); // the sender answers the handshake
+        sleepSeconds(0.002);
+    }
+    return got;
+}
+} // namespace
+
+TEST_CASE(net, net_encryption) {
+    net::startup();
+    net::Address addrA, addrB;
+    auto makePair = [&](const std::string& secretA, const std::string& secretB, bool encryptA, bool encryptB, u16 portA, u16 portB,
+                        net::UdpTransport** rawA, net::UdpTransport** rawB, std::unique_ptr<net::Transport>& a,
+                        std::unique_ptr<net::Transport>& b) {
+        auto ua = std::make_unique<net::UdpTransport>();
+        auto ub = std::make_unique<net::UdpTransport>();
+        TEST_CHECK(ua->open(portA, true) && ub->open(portB, true));
+        *rawA = ua.get();
+        *rawB = ub.get();
+        a = encryptA ? net::withEncryption(std::move(ua), secretA) : std::unique_ptr<net::Transport>(std::move(ua));
+        b = encryptB ? net::withEncryption(std::move(ub), secretB) : std::unique_ptr<net::Transport>(std::move(ub));
+    };
+    TEST_CHECK(net::resolveAddress("127.0.0.1", 27941, addrA) && net::resolveAddress("127.0.0.1", 27942, addrB));
+    std::vector<std::vector<u8>> msgs;
+    for (u32 i = 0; i < 20; ++i) msgs.push_back(std::vector<u8>(40 + i, static_cast<u8>(i + 1)));
+
+    { // same secret: everything arrives intact and in order, and only encrypted bytes cross the wire
+        net::UdpTransport *ra, *rb;
+        std::unique_ptr<net::Transport> a, b;
+        makePair("room-7", "room-7", true, true, 27941, 27942, &ra, &rb, a, b);
+        std::vector<std::vector<u8>> got;
+        TEST_CHECK(pump(*a, *b, addrB, msgs, 1.0, &got) == msgs.size());
+        TEST_CHECK(got == msgs);
+    }
+    { // another secret: nothing gets through, either way
+        net::UdpTransport *ra, *rb;
+        std::unique_ptr<net::Transport> a, b;
+        makePair("room-7", "room-8", true, true, 27941, 27942, &ra, &rb, a, b);
+        TEST_CHECK(pump(*a, *b, addrB, msgs, 0.8) == 0);
+        TEST_CHECK(pump(*b, *a, addrA, msgs, 0.8) == 0);
+    }
+    { // one side without encryption: its plain packets are dropped by the other, and the encrypted side's packets are noise to it
+        net::UdpTransport *ra, *rb;
+        std::unique_ptr<net::Transport> a, b;
+        makePair("", "", false, true, 27941, 27942, &ra, &rb, a, b);
+        TEST_CHECK(pump(*a, *b, addrB, msgs, 0.5) == 0);
+        std::vector<std::vector<u8>> seen;
+        pump(*b, *a, addrA, msgs, 0.5, &seen);
+        for (const std::vector<u8>& packet : seen) TEST_CHECK(std::find(msgs.begin(), msgs.end(), packet) == msgs.end()); // only handshake bytes, never our payload
+    }
+    { // a forged data packet (no valid MAC) is rejected, genuine ones keep arriving
+        net::UdpTransport *ra, *rb;
+        std::unique_ptr<net::Transport> a, b;
+        makePair("", "", true, true, 27941, 27942, &ra, &rb, a, b);
+        std::vector<std::vector<u8>> first(1, std::vector<u8>(64, 0x5A));
+        TEST_CHECK(pump(*a, *b, addrB, first, 0.6) == 1);
+        // The same plain bytes sent again are a new packet (new sequence number) and arrive
+        TEST_CHECK(pump(*a, *b, addrB, first, 0.3) == 1);
+        // Raw bytes written straight to b's socket that look like a data packet but carry no valid MAC are dropped
+        std::vector<u8> forged(1 + 4 + 16 + 8, 0x11);
+        forged[0] = 0xE3;
+        ra->send(addrB, forged.data(), static_cast<u32>(forged.size()));
+        u8 buffer[1500];
+        net::Address source;
+        const f64 until = nowSeconds() + 0.3;
+        u32 got = 0;
+        while (nowSeconds() < until) {
+            while (b->receive(source, buffer, sizeof(buffer)) >= 0) ++got;
+            sleepSeconds(0.002);
+        }
+        TEST_CHECK(got == 0);
+    }
+    { // lockstep sessions: both with encryption (same secret) connect and see each other; with different secrets they never do
+        net::LockstepSession host, client;
+        host.setRoomSecret("abc");
+        client.setRoomSecret("abc");
+        TEST_CHECK(host.encryption() && host.host(27944, 2, 3, true));
+        net::Address address;
+        TEST_CHECK(net::resolveAddress("127.0.0.1", 27944, address) && client.join(address));
+        const f64 deadline = nowSeconds() + 5.0;
+        while (nowSeconds() < deadline && host.lobbyPlayerCount() < 2) {
+            host.update(nowSeconds());
+            client.update(nowSeconds());
+            sleepSeconds(0.001);
+        }
+        TEST_CHECK(host.lobbyPlayerCount() == 2);
+    }
+    {
+        net::LockstepSession host, client;
+        host.setRoomSecret("abc");
+        client.setRoomSecret("xyz");
+        TEST_CHECK(host.host(27945, 2, 3, true));
+        net::Address address;
+        TEST_CHECK(net::resolveAddress("127.0.0.1", 27945, address) && client.join(address));
+        const f64 until = nowSeconds() + 1.5;
+        while (nowSeconds() < until) {
+            host.update(nowSeconds());
+            client.update(nowSeconds());
+            sleepSeconds(0.001);
+        }
+        TEST_CHECK(host.lobbyPlayerCount() == 1);
+    }
+    {
+        net::LockstepSession host, client;
+        client.setEncryption(false);
+        TEST_CHECK(host.host(27946, 2, 3, true));
+        net::Address address;
+        TEST_CHECK(net::resolveAddress("127.0.0.1", 27946, address) && client.join(address));
+        const f64 until = nowSeconds() + 1.5;
+        while (nowSeconds() < until) {
+            host.update(nowSeconds());
+            client.update(nowSeconds());
+            sleepSeconds(0.001);
+        }
+        TEST_CHECK(host.lobbyPlayerCount() == 1);
+    }
+    net::cleanup();
 }
 
 // Network condition simulation: even with delay/jitter/loss, lockstep reaches the end with the same inputs (retransmit/redundant send paths)

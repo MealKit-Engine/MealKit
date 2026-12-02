@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.15; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.16; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -42,6 +42,7 @@ struct MatchServiceConfig {
     u64 contentHash = 0;
     bool acceptOtherBuilds = false; // for tests (--any-build)
     bool sameInputOnly = false;     // host: only players with the host's input kind (project setting mixInputKinds off)
+    bool encrypt = true;            // direct UDP packets are encrypted (project setting netEncrypt)
     std::string gameName;           // LAN room announcements (only the same game shows in the list)
     u16 defaultPort = 27015;        // when host/join don't give a port (game project setting)
     u32 defaultMaxPlayers = 4;

@@ -1,0 +1,11 @@
+# MealKit third-party metadata ("key value" lines). tools\gen_notices.ps1 builds third_party/VERSIONS.txt and
+# THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "외부 라이브러리 두기".
+name Monocypher
+version 4.0.2
+license BSD-2-Clause OR CC0-1.0
+licenseFile LICENSE
+source https://github.com/LoupVaillant/Monocypher
+usedIn engine (packet encryption for direct UDP, modules/net Secure.cpp)
+inGame yes
+kept monocypher.c, monocypher.h
+why small audited public-domain crypto library (X25519 key exchange, XChaCha20-Poly1305, BLAKE2b) for the encrypted handshake and per-packet authentication of direct UDP connections; two files, no allocation, no dependencies.

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.15; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.16; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
