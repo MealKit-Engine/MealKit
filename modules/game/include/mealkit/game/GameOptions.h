@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.17; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.18; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -40,6 +40,8 @@ struct MatchOptions {
     std::string scenePath, tuningPath;
     std::string hashLogPath, recordInputsPath;
     std::string replayInputsPath; // headless --replay-inputs (hash comparison), windowed --replay (viewing)
+    std::string verifyJobPath;    // headless --verify-job: replay one upload from its inputs alone and print one VERIFY line (game/Headless.h)
+    u32 verifyMaxTicks = 216000;  // --verify-max-ticks: longer recordings are rejected, not cut (one hour at 60 Hz)
     std::string testPath;         // headless --test: scenario file (game/Scenario.h)
     bool gym = false;             // --gym: headless learning-agent environment on stdin/stdout (game/Gym.h)
     bool finalState = false;      // --final-state: print the numbers of the state at the last tick ("STATE path value")
