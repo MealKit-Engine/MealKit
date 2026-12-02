@@ -4,6 +4,7 @@
 #include "mealkit/platform/Input.h"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace mealkit {
@@ -85,6 +86,18 @@ public:
     void setPlacement(const WindowPlacement& placement);
 
     Input& input() { return m_input; }
+    // A text input widget is being typed in (the game sets this from its UI every frame). `current` is the field's text and
+    // maxChars its character limit, read once when active turns on. Where the person has no keyboard (Android) the window asks
+    // for the text in a system dialog and answers through input(): backspaces for `current`, the new text, then Enter (OK) or
+    // Esc (cancel), as if it was typed. Other platforms type on the keyboard and ignore this
+    void setTextInput(bool active, const std::string& current, u32 maxChars) {
+        if (active && !m_textActive) {
+            m_textCurrent = current;
+            m_textMax = maxChars;
+        }
+        m_textActive = active;
+    }
+    bool textInputActive() const { return m_textActive; }
     void setMessageHook(MessageHook hook, void* user);
 
     // Called from WndProc (Linux: for each XEvent, macOS: for each NSEvent).
@@ -103,6 +116,9 @@ private:
     bool m_captured = false;
     u32 m_highSurrogate = 0; // WM_CHAR: the first half of a UTF-16 character arriving in two parts
     WindowMode m_mode = WindowMode::Windowed;
+    bool m_textActive = false; // setTextInput
+    std::string m_textCurrent;
+    u32 m_textMax = 0;
     Input m_input;
     MessageHook m_hook = nullptr;
     void* m_hookUser = nullptr;

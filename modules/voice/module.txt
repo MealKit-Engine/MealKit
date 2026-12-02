@@ -3,9 +3,10 @@
 @format module 1
 type engine
 name voice
-version 0.2.0
+version 0.4.0
 engine 0.9
 kind view
 layer framework
+optional audio 0.1
 tags voice net audio
 summary Voice chat: Opus codec, noise gate, packet format, jitter buffer, channel, loopback harness (view side, never in the simulation)

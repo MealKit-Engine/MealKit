@@ -1,4 +1,4 @@
-// Vendored copy of module-settings v0.1.5; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-settings v0.1.6; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Reflect.h"
@@ -71,6 +71,15 @@ MEALKIT_STRUCT(AudioSettings) {
     MEALKIT_FIELD(bool, muteUnfocused, true, "Mute when the window is in the background");
 };
 
+MEALKIT_ENUM(VoiceModeSetting, u8, Off, PushToTalk, Activation); // voice::TalkMode order
+
+// Voice chat (the voice module). Off by default: nothing is captured or sent until the player turns it on
+MEALKIT_STRUCT(VoiceSettings) {
+    MEALKIT_FIELD(VoiceModeSetting, mode, VoiceModeSetting::Off, "Voice chat (Off, Push to talk, Voice activation)");
+    MEALKIT_FIELD(std::string, inputDevice, {}, "Microphone (empty is the system default)");
+    MEALKIT_FIELD(f32, micVolume, 1.0f, "Microphone volume");
+};
+
 MEALKIT_STRUCT(ControlSettings) {
     MEALKIT_FIELD(f32, mouseSensitivity, 1.0f, "Mouse sensitivity");
     MEALKIT_FIELD(bool, invertY, false, "Invert mouse Y");
@@ -94,6 +103,7 @@ MEALKIT_STRUCT(GameplaySettings) {
 MEALKIT_STRUCT(Settings) {
     MEALKIT_FIELD(DisplaySettings, display, {}, "Display");
     MEALKIT_FIELD(AudioSettings, audio, {}, "Audio");
+    MEALKIT_FIELD(VoiceSettings, voice, {}, "Voice chat");
     MEALKIT_FIELD(ControlSettings, controls, {}, "Controls");
     MEALKIT_FIELD(GameplaySettings, gameplay, {}, "Gameplay");
 };

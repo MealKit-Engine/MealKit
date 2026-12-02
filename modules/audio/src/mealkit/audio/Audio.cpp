@@ -295,6 +295,10 @@ bool Engine::peaks(const std::string& file, u32 bins, std::vector<f32>& out, f64
 const EventDef* Engine::event(std::string_view name) const { return m->mixer.event(name); }
 
 void Engine::voices(std::vector<VoiceInfo>& out) const { m->mixer.voices(out); }
+u32 Engine::openStream(std::string_view bus, u32 sampleRate) { return m->mixer.openStream(bus, sampleRate); }
+u32 Engine::pushStream(u32 stream, const f32* mono, u32 frames) { return m->mixer.pushStream(stream, mono, frames); }
+u32 Engine::streamBuffered(u32 stream) const { return m->mixer.streamBuffered(stream); }
+void Engine::closeStream(u32 stream) { m->mixer.closeStream(stream); }
 
 const std::deque<CullInfo>& Engine::culls() const { return m->mixer.culls(); }
 

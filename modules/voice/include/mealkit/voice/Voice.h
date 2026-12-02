@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.2.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.4.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // Voice chat, step V1 (docs/ROADMAP.md "Voice chat design"): the codec side. A microphone frame goes through a noise gate and an energy
@@ -47,11 +47,13 @@ public:
     bool speaking() const { return m_open; }  // the gate is open (voice activity, including the hang time)
     float level() const { return m_level; }   // RMS of the last frame, for a speaking indicator and input meter
     u32 lookaheadSamples() const { return m_lookahead; }
+    void setForceOpen(bool force) { m_force = force; }  // push-to-talk: the gate is open while true, whatever the level
 
 private:
     void* m_enc = nullptr;
     EncoderConfig m_config;
     bool m_open = false;
+    bool m_force = false;
     u32 m_hang = 0;
     float m_level = 0.0f;
     u32 m_lookahead = 0;
@@ -153,6 +155,24 @@ private:
     u32 countAhead() const;
 };
 
+// How the microphone is used. Off is the default: nothing is captured or sent unless the player turned voice on
+enum class TalkMode : u8 { Off, PushToTalk, Activation };
+
+// People the player never wants to hear, kept in a text file in the user folder (one key per line, "#" starts a comment). The key is
+// whatever identifies a person for the game: the platform user id, or the name when there is none
+class BlockList {
+public:
+    bool load(const std::string& path);        // false if the file does not exist (the list is then empty)
+    bool save(const std::string& path) const;
+    bool blocked(const std::string& key) const;
+    void block(const std::string& key);
+    void unblock(const std::string& key);
+    const std::vector<std::string>& keys() const { return m_keys; }
+
+private:
+    std::vector<std::string> m_keys;
+};
+
 // Everything a game needs for one voice connection: the microphone side (gate, encoder, packets out through `send`) and the speakers
 // side (one JitterBuffer per talker slot, mixed into one frame). Transport is a callback, so it rides the session (net) or anything else.
 class Channel {
@@ -163,8 +183,16 @@ public:
     explicit Channel(const EncoderConfig& config = {});
     ~Channel();
     void setSend(Send send) { m_send = std::move(send); }
-    // A 20 ms microphone frame. true if a packet went out (the gate is open and the transport took it)
-    bool pushMic(const float* pcm);
+    // A 20 ms microphone frame; talkHeld = the voice_talk action is down. true if a packet went out. Nothing is encoded in TalkMode::Off;
+    // PushToTalk opens the gate while talkHeld (and keeps the 200 ms tail); Activation lets the level decide
+    bool pushMic(const float* pcm, bool talkHeld = false);
+    void setMode(TalkMode mode) { m_mode = mode; }
+    TalkMode mode() const { return m_mode; }
+    void setMicVolume(float volume);   // 0..2, applied before the gate and the encoder
+    void setOutVolume(float volume);   // 0..2, the whole mix (settings audio.voice also scales the voice bus)
+    void setSlotVolume(u32 slot, float volume);  // per talker, 0..2
+    float slotVolume(u32 slot) const;
+    bool localSpeaking() const { return m_mode != TalkMode::Off && m_encoder.speaking(); }  // for the speaking indicator
     // A packet from the transport: [slot][seq][payload]. now = seconds on any steady clock
     void receive(const u8* packet, u32 size, f64 now);
     // Plays one 20 ms frame: mixes every talking slot into out (kFrameSamples). Returns how many slots were talking
@@ -179,10 +207,35 @@ public:
 private:
     Encoder m_encoder;
     Send m_send;
+    TalkMode m_mode = TalkMode::Off;
+    float m_micVolume = 1.0f, m_outVolume = 1.0f;
+    std::array<float, kMaxSlots> m_slotVolume{};
     u16 m_seq = 0;
     u32 m_sent = 0, m_bytes = 0;
     std::array<std::unique_ptr<JitterBuffer>, kMaxSlots> m_slots;
     std::array<bool, kMaxSlots> m_muted{};
+};
+
+// Moves audio between a microphone and speakers (any source, any sink) and a Channel, once per frame. The device glue (Device.h) fills in the
+// functions with a real microphone and the audio engine; tests fill them with a file and a buffer.
+class Pump {
+public:
+    struct Io {
+        std::function<u32(float* out, u32 maxFrames)> readMic;       // captured frames, oldest first; returns how many
+        std::function<void(const float* mono, u32 frames)> play;     // queue frames for the speakers
+        std::function<u32()> playBuffered;                           // frames queued and not yet played
+    };
+    Pump(Channel& channel, Io io) : m_channel(channel), m_io(std::move(io)) {}
+    // talkHeld = the voice_talk action is down. Sends every full microphone frame, then tops the speaker queue up to 3 frames
+    // with the mix of everyone talking (silence when nobody is)
+    void update(bool talkHeld);
+    u32 micFrames() const { return m_micFrames; }
+
+private:
+    Channel& m_channel;
+    Io m_io;
+    std::vector<float> m_pending;
+    u32 m_micFrames = 0;
 };
 
 }  // namespace mealkit::voice

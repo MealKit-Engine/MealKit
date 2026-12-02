@@ -96,6 +96,12 @@ public:
     // Value used when an event looks up an unknown parameter (e.g. "music_intensity"); also music stem parameters (e.g. "tension")
     void setGlobalParam(std::string_view name, f32 value);
 
+    // PCM streams for sound the game makes itself (voice chat): mono floats played on a bus. See mkaudio::Mixer::openStream
+    u32 openStream(std::string_view bus, u32 sampleRate = 48000);
+    u32 pushStream(u32 stream, const f32* mono, u32 frames);
+    u32 streamBuffered(u32 stream) const;
+    void closeStream(u32 stream);
+
     // Music (assets/sounds.events "music <name>"): switches at the track's transition point (next bar by default) with a short crossfade
     void playMusic(std::string_view track);
     void playMusic(std::string_view track, Quantize at);

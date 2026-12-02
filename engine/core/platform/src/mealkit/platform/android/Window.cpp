@@ -5,16 +5,45 @@
 // button is Esc. The window goes away when the app goes to the background and is made anew when it comes back or the screen
 // turns: in between the window counts as minimized (nothing is drawn), then consumeWindowChange tells the game loop to move the
 // renderer to the new one (Renderer::setWindow). The game keeps running in the background like a minimized desktop window.
+// Text: there is no keyboard to type into. While a text input widget is edited (Window::setTextInput) the activity
+// (cmake/android/MealKitActivity.java, the one Java class of the APK) shows a dialog with an EditText, which has the system
+// keyboard and the Korean IME; its answer comes back through nativeTextAnswer on the UI thread and is typed into Input.
 #include "mealkit/platform/Window.h"
 
 #include "Android.h"
 #include "mealkit/core/Log.h"
 
 #include <android/input.h>
+#include <jni.h>
 #include <android/native_window.h>
 #include <android_native_app_glue.h>
 
+#include <mutex>
+#include <string>
 #include <vector>
+
+namespace {
+
+// The dialog's answer (written on the Java UI thread, taken by pumpMessages)
+struct TextAnswer {
+    bool pending = false, ok = false;
+    std::string text;
+};
+std::mutex g_answerMutex;
+TextAnswer g_answer;
+
+} // namespace
+
+// com.mealkit.MealKitActivity.nativeTextAnswer(byte[] utf8, boolean ok)
+extern "C" JNIEXPORT void JNICALL Java_com_mealkit_MealKitActivity_nativeTextAnswer(JNIEnv* env, jclass, jbyteArray utf8, jboolean ok) {
+    std::string text;
+    if (utf8) {
+        text.resize(static_cast<size_t>(env->GetArrayLength(utf8)));
+        env->GetByteArrayRegion(utf8, 0, static_cast<jsize>(text.size()), reinterpret_cast<jbyte*>(text.data()));
+    }
+    std::lock_guard<std::mutex> lock(g_answerMutex);
+    g_answer = {true, ok != JNI_FALSE, std::move(text)};
+}
 
 namespace mealkit {
 namespace {
@@ -32,6 +61,8 @@ struct AndroidState {
     std::vector<Event> events;
     i32 primaryPointer = -1, secondPointer = -1;
     f32 lastX = 0.0f, lastY = 0.0f;
+    bool dialogOpen = false, wasActive = false; // the text dialog is up / the game wanted text last frame
+    std::string shownText;                       // the field's text the dialog was opened with
 };
 
 AndroidState* g_state = nullptr; // the window the glue callbacks feed (one per process)
@@ -96,6 +127,35 @@ int32_t onInputEvent(android_app*, AInputEvent* event) {
     return 1;
 }
 
+// Asks the activity to show the text dialog (MealKitActivity.showTextInput). False if this APK has no such activity (older
+// builds with no Java code): the field then can't be typed into, as before
+bool showTextDialog(const std::string& current, u32 maxChars) {
+    android_app* app = android::app();
+    if (!app || !app->activity || !app->activity->vm) return false;
+    JavaVM* vm = app->activity->vm;
+    JNIEnv* env = nullptr;
+    bool attached = false;
+    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK) return false;
+        attached = true;
+    }
+    bool shown = false;
+    jclass cls = env->GetObjectClass(app->activity->clazz);
+    jmethodID method = cls ? env->GetMethodID(cls, "showTextInput", "([BI)V") : nullptr;
+    if (method) {
+        jbyteArray bytes = env->NewByteArray(static_cast<jsize>(current.size()));
+        env->SetByteArrayRegion(bytes, 0, static_cast<jsize>(current.size()), reinterpret_cast<const jbyte*>(current.data()));
+        env->CallVoidMethod(app->activity->clazz, method, bytes, static_cast<jint>(maxChars));
+        env->DeleteLocalRef(bytes);
+        shown = !env->ExceptionCheck();
+    }
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (cls) env->DeleteLocalRef(cls);
+    if (attached) vm->DetachCurrentThread();
+    if (!shown) MEALKIT_WARN("Android: no MealKitActivity.showTextInput in this APK (text fields can't be typed into)");
+    return shown;
+}
+
 // One pass over the looper: wait (timeout -1) or not (0) for the first event
 bool pollLooper(android_app* app, int timeout) {
     android_poll_source* source = nullptr;
@@ -132,6 +192,7 @@ bool Window::create(const WindowDesc&) {
     m_hwnd = app->window;
     m_width = static_cast<u32>(ANativeWindow_getWidth(app->window));
     m_height = static_cast<u32>(ANativeWindow_getHeight(app->window));
+    m_input.setTouch(true);
     MEALKIT_INFO("Android window %ux%u", m_width, m_height);
     return true;
 }
@@ -152,6 +213,39 @@ bool Window::pumpMessages() {
             m_width = w;
             m_height = h;
             m_resized = true;
+        }
+    }
+    // The text dialog: opened when a text input starts being edited, its answer typed in as if from a keyboard
+    if (m_textActive && !s->wasActive && !s->dialogOpen) s->dialogOpen = showTextDialog(s->shownText = m_textCurrent, m_textMax);
+    s->wasActive = m_textActive;
+    TextAnswer answer;
+    {
+        std::lock_guard<std::mutex> lock(g_answerMutex);
+        if (g_answer.pending) {
+            answer = std::move(g_answer);
+            g_answer = {};
+        }
+    }
+    if (answer.pending) {
+        s->dialogOpen = false;
+        if (m_textActive) {
+            if (answer.ok) { // replace the field: erase what it had, type the answer, confirm
+                for (size_t i = 0; i < s->shownText.size(); ++i)
+                    if ((static_cast<u8>(s->shownText[i]) & 0xC0) != 0x80) m_input.addText(8);
+                for (size_t i = 0; i < answer.text.size();) {
+                    const u8 c = static_cast<u8>(answer.text[i]);
+                    const size_t len = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+                    u32 cp = len == 1 ? c : c & (0xFFu >> (len + 1));
+                    for (size_t k = 1; k < len && i + k < answer.text.size(); ++k) cp = (cp << 6) | (static_cast<u8>(answer.text[i + k]) & 0x3F);
+                    m_input.addText(cp);
+                    i += len;
+                }
+                s->events.push_back({EventKind::Key, true, key::Enter});
+                s->events.push_back({EventKind::Key, false, key::Enter});
+            } else {
+                s->events.push_back({EventKind::Key, true, key::Escape});
+                s->events.push_back({EventKind::Key, false, key::Escape});
+            }
         }
     }
     std::vector<Event> events;

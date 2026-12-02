@@ -50,6 +50,8 @@ public:
     // Text typed this frame (UTF-8, including characters finished composing in the Korean IME, no control characters) and backspace count (including key repeat). For text input widgets
     const std::string& text() const { return m_text; }
     u32 backspaces() const { return m_backspaces; }
+    // The pointer is a finger (Android): UI scroll areas scroll by dragging, and there may be no hardware keyboard
+    bool touch() const { return m_touch; }
 
     // --- Used internally by Window ---
     void beginFrame() {
@@ -82,6 +84,7 @@ public:
             m_text += static_cast<char>(0x80 | (codepoint & 0x3F));
         }
     }
+    void setTouch(bool touch) { m_touch = touch; }
     void setKey(u8 vk, bool down) { m_keys[vk] = down; }
     void setMouse(MouseButton b, bool down) { m_mouse[static_cast<u8>(b)] = down; }
     void addMouseDelta(f32 dx, f32 dy) {
@@ -107,6 +110,7 @@ private:
     f32 m_dx = 0.0f, m_dy = 0.0f, m_wheel = 0.0f;
     f32 m_x = -1.0f, m_y = -1.0f;
     bool m_moved = false;
+    bool m_touch = false;
     std::string m_text;
     u32 m_backspaces = 0;
 };

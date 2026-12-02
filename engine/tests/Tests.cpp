@@ -3932,6 +3932,126 @@ TEST_CASE(voice, voice_loopback) {
     TEST_CHECK(none.packetsSent == 0 && none.bytes == 0);
 }
 
+// Talk modes, volumes and the block list
+TEST_CASE(voice, voice_talk_modes) {
+    const std::vector<float> mic = voiceTestSignal(1);
+    std::vector<float> quiet(voice::kFrameSamples, 0.0f);
+    int sent = 0;
+    voice::Channel ch;
+    ch.setSend([&](const u8*, u32) {
+        ++sent;
+        return true;
+    });
+    TEST_CHECK(ch.mode() == voice::TalkMode::Off); // nothing is sent until the player turns voice on
+    for (u32 f = 0; f < 20; ++f) TEST_CHECK(!ch.pushMic(&mic[static_cast<size_t>(f) * voice::kFrameSamples], true));
+    TEST_CHECK(sent == 0 && !ch.localSpeaking());
+
+    ch.setMode(voice::TalkMode::PushToTalk);
+    for (u32 f = 0; f < 20; ++f) ch.pushMic(&mic[static_cast<size_t>(f) * voice::kFrameSamples], false); // loud but the key is up
+    TEST_CHECK(sent == 0);
+    for (u32 f = 0; f < 10; ++f) ch.pushMic(quiet.data(), true); // key down in a silent room: the gate is forced open
+    TEST_CHECK(sent > 0 && ch.localSpeaking());
+    const int afterTalk = sent;
+    for (u32 f = 0; f < 30; ++f) ch.pushMic(quiet.data(), false); // released: a 200 ms tail, then nothing
+    TEST_CHECK(sent >= afterTalk && sent <= afterTalk + 12 && !ch.localSpeaking());
+    const int settled = sent;
+    for (u32 f = 0; f < 10; ++f) ch.pushMic(quiet.data(), false);
+    TEST_CHECK(sent == settled);
+
+    ch.setMode(voice::TalkMode::Activation);
+    sent = 0;
+    for (u32 f = 0; f < 20; ++f) ch.pushMic(&mic[static_cast<size_t>(f) * voice::kFrameSamples], false);
+    TEST_CHECK(sent > 10);
+    ch.setMicVolume(0.0f); // a muted microphone sends nothing once the tail is over
+    for (u32 f = 0; f < 30; ++f) ch.pushMic(&mic[static_cast<size_t>(f) * voice::kFrameSamples], false);
+    const int muted = sent;
+    for (u32 f = 0; f < 10; ++f) ch.pushMic(&mic[static_cast<size_t>(f) * voice::kFrameSamples], false);
+    TEST_CHECK(sent == muted);
+
+    // Playback volume per talker and overall
+    voice::Channel rx;
+    voice::Encoder enc;
+    u8 payload[voice::kMaxPayload], packet[voice::kMaxPacket];
+    for (u16 q = 0; q < 6; ++q) {
+        const u32 n = enc.encode(&mic[static_cast<size_t>(q) * voice::kFrameSamples], payload);
+        TEST_CHECK(n > 0);
+        TEST_CHECK(voice::writePacket(4, q, payload, n, packet, sizeof(packet)) > 0);
+        rx.receive(packet, voice::writePacket(4, q, payload, n, packet, sizeof(packet)), q * 0.02);
+    }
+    auto rms = [&](float* pcm) {
+        double e = 0.0;
+        for (u32 i = 0; i < voice::kFrameSamples; ++i) e += static_cast<double>(pcm[i]) * pcm[i];
+        return std::sqrt(e / voice::kFrameSamples);
+    };
+    float frame[voice::kFrameSamples];
+    for (int i = 0; i < 3; ++i) rx.pull(frame);
+    const double full = rms(frame);
+    TEST_CHECK(rx.talking(4) && full > 0.01);
+    rx.setSlotVolume(4, 0.5f);
+    rx.pull(frame);
+    TEST_CHECK(rms(frame) < full * 0.9);
+    rx.muteSlot(4, true); // a muted talker is dropped and forgotten
+    TEST_CHECK(!rx.talking(4));
+    rx.receive(packet, voice::writePacket(4, 99, payload, 20, packet, sizeof(packet)), 1.0);
+    TEST_CHECK(rx.pull(frame) == 0);
+
+    // Block list file: round trip, comments and duplicates ignored
+    voice::BlockList list;
+    list.block("alice");
+    list.block("steam:1234");
+    list.block("alice");
+    TEST_CHECK(list.keys().size() == 2 && list.blocked("alice") && !list.blocked("bob"));
+    const std::string path = "voice_test_blocklist.txt";
+    TEST_CHECK(list.save(path));
+    voice::BlockList back;
+    TEST_CHECK(back.load(path) && back.keys().size() == 2 && back.blocked("steam:1234"));
+    back.unblock("alice");
+    TEST_CHECK(!back.blocked("alice") && back.keys().size() == 1);
+    std::remove(path.c_str());
+    TEST_CHECK(!back.load("voice_no_such_file.txt") && back.keys().empty());
+}
+
+// Pump: a fake microphone (the test signal) and fake speakers, two channels wired to each other: what one says, the other plays
+TEST_CASE(voice, voice_pump) {
+    const std::vector<float> mic = voiceTestSignal(2);
+    voice::Channel talker, listener;
+    talker.setMode(voice::TalkMode::Activation);
+    double clock = 0.0;
+    talker.setSend([&](const u8* p, u32 n) {
+        listener.receive(p, n, clock);
+        return true;
+    });
+    size_t micPos = 0;
+    size_t micBudget = 0; // samples the microphone delivers before the next update
+    std::vector<float> heard;
+    u32 queued = 0; // frames the "speakers" still have to play
+    voice::Pump talkPump(talker, {[&](float* out, u32 n) {
+                                      const u32 k = static_cast<u32>(std::min<size_t>(std::min<size_t>(n, micBudget), mic.size() - micPos));
+                                      micBudget -= k;
+                                      std::copy(mic.begin() + static_cast<std::ptrdiff_t>(micPos), mic.begin() + static_cast<std::ptrdiff_t>(micPos + k), out);
+                                      micPos += k;
+                                      return k;
+                                  }, nullptr, nullptr});
+    voice::Pump listenPump(listener, {nullptr, [&](const float* mono, u32 n) {
+                                          heard.insert(heard.end(), mono, mono + n);
+                                          queued += n;
+                                      }, [&]() { return queued; }});
+    // 100 frames of 20 ms: the microphone delivers 960 samples per frame (in uneven chunks), the speakers play 960 per frame
+    for (int frame = 0; frame < 100; ++frame) {
+        clock = frame * 0.02;
+        micBudget = voice::kFrameSamples;
+        talkPump.update(false);
+        listenPump.update(false);
+        queued = queued > voice::kFrameSamples ? queued - voice::kFrameSamples : 0;
+    }
+    TEST_CHECK(talkPump.micFrames() >= 99); // every frame went through the gate
+    TEST_CHECK(talker.packetsSent() > 40 && talker.packetsSent() < 100); // the silent third was not sent
+    TEST_CHECK(heard.size() >= 100 * voice::kFrameSamples);
+    double energy = 0.0;
+    for (float v : heard) energy += static_cast<double>(v) * v;
+    TEST_CHECK(energy / static_cast<double>(heard.size()) > 1e-4); // voice came out of the speakers
+}
+
 // The jitter buffer: reordering, a lost packet rebuilt from FEC, a talk burst that ends, sequence wrap
 TEST_CASE(voice, voice_jitter) {
     const std::vector<float> mic = voiceTestSignal(2);
@@ -4021,6 +4141,7 @@ TEST_CASE(voice, voice_session) {
     wire(host, chHost, seenHost);
     wire(a, chA, seenA);
     wire(b, chB, seenB);
+    chA.setMode(voice::TalkMode::Activation);
 
     // A talks: ten voiced frames. A's slot is A's player index no matter what the packet says
     const std::vector<float> mic = voiceTestSignal(1);
@@ -4049,6 +4170,23 @@ TEST_CASE(voice, voice_session) {
     const size_t before = seenB.size();
     TEST_CHECK(pump([&] { return seenB.size() > before; }, 5.0));
     TEST_CHECK(seenB.back().first == seenHost[0].first && seenB.back().second == 500);
+
+    // The host mutes A: nothing of A reaches the host or B, A's sendVoice refuses once the notice arrives, and unmuting works by itself
+    const u8 aId = static_cast<u8>(seenHost[0].first);
+    host.setVoiceMuted(aId, true);
+    TEST_CHECK(host.voiceMuted(aId));
+    TEST_CHECK(pump([&] { return a.voiceMuted(0); }, 5.0));
+    TEST_CHECK(!a.sendVoice(forged, total));
+    host.setVoiceMuted(aId, false);
+    TEST_CHECK(pump([&] { return !a.voiceMuted(0); }, 8.0)); // the client stops believing it after 3.5 s without a notice
+    const size_t beforeMuteCheck = seenB.size();
+    host.setVoiceMuted(aId, true);
+    pump([&] { return false; }, 0.1);
+    b.sendVoice(forged, total); // B talks while A is muted: A hears it, the host does too (only A is muted)
+    TEST_CHECK(pump([&] { return seenA.size() >= 1; }, 5.0));
+    TEST_CHECK(seenB.size() == beforeMuteCheck);
+    host.setVoiceMuted(aId, false);
+    TEST_CHECK(pump([&] { return !a.voiceMuted(0); }, 8.0));
 
     // Not sent offline or before the lobby; at most 64 wait in the queue
     net::LockstepSession idle;
