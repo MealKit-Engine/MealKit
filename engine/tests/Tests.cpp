@@ -30,6 +30,9 @@
 #include "mealkit/net/Lockstep.h"
 #include "mealkit/net/Secure.h"
 #include <opus.h>
+#if MEALKIT_TEST_VOICE
+#include "mealkit/voice/Voice.h"
+#endif
 #include "mealkit/net/Rooms.h"
 #include "mealkit/platform/Socket.h"
 #include "mealkit/core/Reflect.h"
@@ -3840,6 +3843,95 @@ TEST_CASE(audio, audio_opus_decoder_fuzz) {
     opus_encoder_destroy(enc);
     opus_decoder_destroy(dec);
 }
+
+#if MEALKIT_TEST_VOICE
+// Voice chat V1 (modules/voice): packet format, gate, and the file-as-microphone loopback through Opus (docs/ROADMAP.md "Voice chat design")
+namespace {
+std::vector<float> voiceTestSignal(u32 seconds) {
+    std::vector<float> pcm(static_cast<size_t>(seconds) * voice::kSampleRate, 0.0f);
+    u32 noise = 7;
+    for (size_t i = 0; i < pcm.size(); ++i) {
+        const float t = static_cast<float>(i) / 48000.0f;
+        if (std::fmod(t, 1.0f) > 0.7f) continue; // 0.3 s of silence every second
+        const float env = 0.5f + 0.5f * std::sin(6.2831853f * 3.0f * t);
+        float v = 0.0f;
+        for (int h = 1; h <= 8; ++h) v += std::sin(6.2831853f * 140.0f * static_cast<float>(h) * t) / static_cast<float>(h);
+        noise ^= noise << 13;
+        noise ^= noise >> 17;
+        noise ^= noise << 5;
+        pcm[i] = 0.25f * env * v + (static_cast<float>(noise & 0xFFFF) / 32768.0f - 1.0f) * 0.01f;
+    }
+    return pcm;
+}
+double voiceCorrelation(const std::vector<float>& in, const std::vector<float>& out, size_t lag, size_t from, size_t to) {
+    double xy = 0.0, xx = 0.0, yy = 0.0;
+    for (size_t i = from; i < to; ++i) {
+        const double x = in[i - lag], y = out[i];
+        xy += x * y;
+        xx += x * x;
+        yy += y * y;
+    }
+    return xx > 0.0 && yy > 0.0 ? xy / std::sqrt(xx * yy) : 0.0;
+}
+} // namespace
+
+TEST_CASE(voice, voice_packet) {
+    u8 payload[40], packet[voice::kMaxPacket], big[voice::kMaxPayload + 1] = {};
+    for (int i = 0; i < 40; ++i) payload[i] = static_cast<u8>(i * 7);
+    TEST_CHECK(voice::writePacket(3, 0xBEEF, payload, 40, packet, sizeof(packet)) == voice::kHeaderBytes + 40);
+    voice::Packet p;
+    TEST_CHECK(voice::readPacket(packet, voice::kHeaderBytes + 40, p));
+    TEST_CHECK(p.slot == 3 && p.seq == 0xBEEF && p.size == 40 && std::memcmp(p.payload, payload, 40) == 0);
+    TEST_CHECK(voice::writePacket(1, 1, big, sizeof(big), packet, sizeof(packet)) == 0); // oversized payload
+    TEST_CHECK(voice::writePacket(1, 1, payload, 40, packet, 10) == 0);                // buffer too small
+    TEST_CHECK(!voice::readPacket(packet, 3, p) && !voice::readPacket(packet, voice::kMaxPacket + 1, p) && !voice::readPacket(nullptr, 10, p));
+    // Any bytes decode without crashing
+    voice::Decoder dec;
+    float pcm[voice::kFrameSamples];
+    u32 rng = 99;
+    for (int i = 0; i < 2000; ++i) {
+        u8 junk[120];
+        const u32 n = 1 + rng % 120;
+        for (u32 k = 0; k < n; ++k) {
+            rng ^= rng << 13;
+            rng ^= rng >> 17;
+            rng ^= rng << 5;
+            junk[k] = static_cast<u8>(rng);
+        }
+        dec.decode(junk, n, pcm);
+        for (u32 k = 0; k < voice::kFrameSamples; ++k) TEST_CHECK(std::isfinite(pcm[k]));
+    }
+}
+
+TEST_CASE(voice, voice_loopback) {
+    const std::vector<float> micOriginal = voiceTestSignal(4);
+    const std::string wavPath = "voice_test_mic.wav";
+    TEST_CHECK(voice::saveWav(wavPath, micOriginal));
+    std::vector<float> mic;
+    TEST_CHECK(voice::loadWav(wavPath, mic) && mic.size() == micOriginal.size()); // the file as a fake microphone
+    std::remove(wavPath.c_str());
+
+    std::vector<float> out;
+    const voice::LoopbackStats clean = voice::loopback(mic, out);
+    TEST_CHECK(clean.frames == 200 && clean.packetsLost == 0);
+    TEST_CHECK(clean.latencyMs > 0.0 && clean.latencyMs + voice::kFrameMs + 3 * voice::kFrameMs < 150.0); // codec delay + capture frame + a 3-frame jitter buffer, against the 150 ms budget
+    const size_t lag = static_cast<size_t>(clean.latencyMs * 48.0 + 0.5);
+    TEST_CHECK(voiceCorrelation(mic, out, lag, 48000, 160000) > 0.7); // decoded audio matches the input
+    // About 3 KB/s per active talker (ROADMAP bandwidth row); silence between words is not sent, so the average is lower
+    TEST_CHECK(clean.packetsSent > 0 && clean.packetsSent < clean.frames);
+    TEST_CHECK(clean.bytes / 4 < 3000);
+    MEALKIT_INFO("voice loopback: %u of %u frames sent, %u bytes in 4 s, codec delay %.1f ms", clean.packetsSent, clean.frames, clean.bytes, clean.latencyMs);
+    // 10% of the packets lost: the same signal still comes through, and lost frames are rebuilt from FEC
+    const voice::LoopbackStats lossy = voice::loopback(mic, out, {}, 10, 5);
+    TEST_CHECK(lossy.packetsLost > 0 && lossy.concealed > 0);
+    TEST_CHECK(voiceCorrelation(mic, out, lag, 48000, 160000) > 0.6);
+    // Silence and a very quiet room send nothing: the gate stays closed
+    std::vector<float> quiet(48000, 0.0f);
+    for (size_t i = 0; i < quiet.size(); ++i) quiet[i] = 0.001f * std::sin(static_cast<float>(i) * 0.05f);
+    const voice::LoopbackStats none = voice::loopback(quiet, out);
+    TEST_CHECK(none.packetsSent == 0 && none.bytes == 0);
+}
+#endif
 
 #if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
 // Audio glue: the smallest reverb zone around the listener is picked (rotated boxes too). Skipped without an output device

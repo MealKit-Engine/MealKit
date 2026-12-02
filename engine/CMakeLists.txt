@@ -695,10 +695,22 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     endif()
 endif()
 
+# --- Voice chat module (opt-in: a separate library, linked by games that use voice and by mealkit_tests; modules/voice is vendored) ---
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/voice/module.txt)
+    add_library(mealkit_voice STATIC ../modules/voice/src/mealkit/voice/Voice.cpp ../modules/voice/include/mealkit/voice/Voice.h)
+    target_include_directories(mealkit_voice PUBLIC ../modules/voice/include)
+    target_link_libraries(mealkit_voice PUBLIC ${mealkit_core_target} PRIVATE mealkit_opus)
+    set_target_properties(mealkit_voice PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
+
 # --- Engine unit tests: engine repo build only (tools\check.ps1 runs them in Release and Editor builds). Uses only the core, no front end ---
 if(MEALKIT_IS_ENGINE)
     add_executable(mealkit_tests tests/Tests.cpp tests/TestRegistry.h)
     target_link_libraries(mealkit_tests PRIVATE ${mealkit_core_target} mealkit_opus)
+    if(TARGET mealkit_voice)
+        target_link_libraries(mealkit_tests PRIVATE mealkit_voice)
+        target_compile_definitions(mealkit_tests PRIVATE MEALKIT_TEST_VOICE=1)
+    endif()
     mealkit_device_path(mealkit_tests_engine_dir "${MEALKIT_ENGINE_DIR}" engine)
     target_compile_definitions(mealkit_tests PRIVATE MEALKIT_ENGINE_DIR="${mealkit_tests_engine_dir}") # Penpot plugin expected files
     if(NOT MEALKIT_HEADLESS_ONLY AND NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
