@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.41; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.42; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/project/ModulesPanel.h"
 
 #include "mealkit/core/Log.h"
@@ -116,7 +116,7 @@ constexpr IconGlyph kIconGlyphs[] = {
     {"session", "\xEF\x96\xA8"},  // people
     {"sim", "\xEE\x91\x93"},      // (icon::kState)
 };
-constexpr const char* kPuzzle = "\xEE\xA2\xBD"; // puzzle_piece puzzle piece
+constexpr const char* kPuzzle = icon::kModule; // puzzle piece
 
 ImU32 textColor(bool disabled) { return ImGui::GetColorU32(disabled ? ImGuiCol_TextDisabled : ImGuiCol_Text); }
 

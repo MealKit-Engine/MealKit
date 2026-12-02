@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.41; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.42; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -188,7 +188,7 @@ void Editor::drawMenuBar() {
         commandMenuItem("Assets", &m_assetsOpen, icon::kFolder);
         commandMenuItem("Data", &m_dataOpen, icon::kData); // tuning, tables, feedback and sounds are its pages (their commands stay in the palette)
         commandMenuItem("Previews", &m_previewOpen, icon::kPreview); // look dev and cutscenes are its pages
-        commandMenuItem("Modules", &m_modulesOpen, "\xEE\xA2\xBD"); // puzzle piece, as in the window title; engine and source modules of the project, and the registry
+        commandMenuItem("Modules", &m_modulesOpen, icon::kModule); // puzzle piece, as in the window title; engine and source modules of the project, and the registry
         ImGui::SeparatorText(tr("Diagnostics"));
         commandMenuItem("Console", &m_consoleOpen, icon::kLog);
         commandMenuItem("Build Output", &m_buildOutputOpen, icon::kBuild);

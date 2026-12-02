@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.41; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.42; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/panels/TestsPanel.h"
 
 #include "mealkit/editor/FieldEditor.h"

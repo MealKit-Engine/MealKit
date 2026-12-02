@@ -1076,3 +1076,6 @@ Open with System Program = 시스템 기본 프로그램으로 열기
 Find a field = 필드 찾기
 Unpin the preview = 미리보기 고정 해제
 Pin the preview (it stays while you pick other files) = 미리보기 고정 (다른 파일을 골라도 유지됩니다)
+Open text assets in the code editor = 텍스트 에셋을 코드 편집기로 열기
+Double-clicking a text file in [Assets] opens it in the code editor above instead of the [Text] window = [에셋]에서 텍스트 파일을 더블클릭하면 [텍스트] 창 대신 위의 코드 편집기로 엽니다
+Open in Code Editor = 코드 편집기로 열기

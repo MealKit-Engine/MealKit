@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.41; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.42; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -16,6 +16,7 @@ struct Preferences {
     f32 uiScale = 1.0f;               // text size scale (multiplied on top of the DPI scale)
     u32 autosaveSeconds = 90;         // interval for writing unsaved changes to <scene>.autosave (0 = off)
     std::string externalEditor = "code"; // editor used for opening code (VS Code style "-g file:line")
+    bool textInCodeEditor = false;    // double-click on a text asset opens it in the code editor above instead of the [Text] window
     bool projectLayout = true;        // keep the window layout per project in build\editor\layout.ini
     f32 snapMove = 0.5f;              // gizmo snap: move (m, also the floor grid spacing)
     f32 snapRotate = 15.0f;           // rotate (degrees)
