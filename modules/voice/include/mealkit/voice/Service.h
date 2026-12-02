@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.8.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.8.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // What a game holds for voice chat: one object, updated once per frame, that joins the session, the settings, the microphone and the audio

@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.8.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.8.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/voice/Device.h"
 
 #include "mealkit/audio/Audio.h"
@@ -10,11 +10,13 @@ struct Device::Impl {
     audio::Engine* audio = nullptr;
     u32 stream = 0;
     bool micOpen = false;
+    u32 micWait = 0; // updates until the next try while the Android permission prompt is open
     bool proximity = false;
     float maxDistance = 25.0f;
     u32 slotStream[Channel::kMaxSlots] = {};
     Vec3 slotPosition[Channel::kMaxSlots];
     bool slotPlaced[Channel::kMaxSlots] = {};
+    std::string inputDevice;
     std::unique_ptr<Pump> pump;
 };
 
@@ -23,7 +25,9 @@ Device::~Device() { stop(); }
 
 bool Device::start(audio::Engine& audio, Channel& channel, const std::string& inputDevice) {
     stop();
+    m->inputDevice = inputDevice;
     m->micOpen = audio.openCapture(inputDevice); // without a microphone the player can still listen
+    m->micWait = 60;
     m->stream = audio.openStream("voice", kSampleRate);
     if (m->stream == 0) {
         audio.closeCapture();
@@ -71,6 +75,10 @@ void Device::setSpeakerPosition(u32 slot, Vec3 position) {
 }
 void Device::update(bool talkHeld, bool teamHeld) {
     if (!m->pump) return;
+    if (!m->micOpen && m->audio->microphonePending() && m->micWait-- == 0) { // the person has the permission prompt open
+        m->micOpen = m->audio->openCapture(m->inputDevice);
+        m->micWait = 60;
+    }
     m->pump->setPerTalker(m->proximity);
     m->pump->update(talkHeld, teamHeld);
     if (m->proximity)

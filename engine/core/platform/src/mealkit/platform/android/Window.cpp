@@ -9,6 +9,7 @@
 // (cmake/android/MealKitActivity.java, the one Java class of the APK) shows a dialog with an EditText, which has the system
 // keyboard and the Korean IME; its answer comes back through nativeTextAnswer on the UI thread and is typed into Input.
 #include "mealkit/platform/Window.h"
+#include "mealkit/platform/System.h"
 
 #include "Android.h"
 #include "mealkit/core/Log.h"
@@ -18,6 +19,7 @@
 #include <android/native_window.h>
 #include <android_native_app_glue.h>
 
+#include <atomic>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -32,6 +34,9 @@ struct TextAnswer {
 std::mutex g_answerMutex;
 TextAnswer g_answer;
 
+// RECORD_AUDIO: 0 not asked, 1 asked (waiting), 2 granted, 3 denied
+std::atomic<int> g_micState{0};
+
 } // namespace
 
 // com.mealkit.MealKitActivity.nativeTextAnswer(byte[] utf8, boolean ok)
@@ -43,6 +48,11 @@ extern "C" JNIEXPORT void JNICALL Java_com_mealkit_MealKitActivity_nativeTextAns
     }
     std::lock_guard<std::mutex> lock(g_answerMutex);
     g_answer = {true, ok != JNI_FALSE, std::move(text)};
+}
+
+// com.mealkit.MealKitActivity.nativeMicAnswer(boolean granted)
+extern "C" JNIEXPORT void JNICALL Java_com_mealkit_MealKitActivity_nativeMicAnswer(JNIEnv*, jclass, jboolean granted) {
+    g_micState = granted != JNI_FALSE ? 2 : 3;
 }
 
 namespace mealkit {
@@ -337,6 +347,51 @@ std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, 
         break;
     }
     return 0;
+}
+
+// Calls a no-argument method of MealKitActivity (boolean result when isBool). false if this APK has no such method
+static bool callActivity(const char* name, const char* signature, bool& result) {
+    android_app* app = android::app();
+    if (!app || !app->activity || !app->activity->vm) return false;
+    JavaVM* vm = app->activity->vm;
+    JNIEnv* env = nullptr;
+    bool attached = false;
+    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (vm->AttachCurrentThread(&env, nullptr) != JNI_OK) return false;
+        attached = true;
+    }
+    bool called = false;
+    jclass cls = env->GetObjectClass(app->activity->clazz);
+    jmethodID method = cls ? env->GetMethodID(cls, name, signature) : nullptr;
+    if (method) {
+        if (signature[2] == 'Z') result = env->CallBooleanMethod(app->activity->clazz, method) != JNI_FALSE;
+        else env->CallVoidMethod(app->activity->clazz, method);
+        called = !env->ExceptionCheck();
+    }
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (cls) env->DeleteLocalRef(cls);
+    if (attached) vm->DetachCurrentThread();
+    return called;
+}
+
+MicrophonePermission microphonePermission(bool request) {
+    int state = g_micState.load();
+    if (state == 2) return MicrophonePermission::Granted;
+    if (state == 3) return MicrophonePermission::Denied;
+    if (state == 1) return MicrophonePermission::Pending;
+    bool granted = false;
+    if (!callActivity("hasMicrophonePermission", "()Z", granted)) return MicrophonePermission::Granted; // an APK without the activity: let the device open decide
+    if (granted) {
+        g_micState = 2;
+        return MicrophonePermission::Granted;
+    }
+    if (!request) return MicrophonePermission::Pending;
+    int expected = 0;
+    if (g_micState.compare_exchange_strong(expected, 1)) {
+        bool unused = false;
+        if (!callActivity("requestMicrophonePermission", "()V", unused)) g_micState = 3;
+    }
+    return g_micState.load() == 3 ? MicrophonePermission::Denied : MicrophonePermission::Pending;
 }
 
 } // namespace mealkit

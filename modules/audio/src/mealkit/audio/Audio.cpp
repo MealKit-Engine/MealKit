@@ -8,6 +8,7 @@
 #include "mealkit/physics/PhysicsWorld.h"
 #include "mealkit/platform/Pack.h"
 #include "mealkit/platform/Paths.h"
+#include "mealkit/platform/System.h"
 #include "mealkit/scene/Scene.h"
 
 #include <mkaudio/Events.h>
@@ -46,6 +47,7 @@ std::string tableToEvents(const std::string& table) {
 struct Engine::Impl {
     mkaudio::Mixer mixer;
     mkaudio::Capture capture;
+    bool micPending = false;
     mkaudio::EventFile file; // definitions returned by event() (clip files are resolved paths)
     std::vector<std::string> missingClips; // clips already warned about (not repeated on reload)
     f64 time = 0.0;
@@ -308,11 +310,19 @@ void Engine::closeStream(u32 stream) { m->mixer.closeStream(stream); }
 
 std::vector<std::string> Engine::captureDevices() { return mkaudio::Capture::devices(); }
 bool Engine::openCapture(const std::string& device) {
+    m->micPending = false;
+    const MicrophonePermission permission = microphonePermission(true);
+    if (permission != MicrophonePermission::Granted) {
+        m->micPending = permission == MicrophonePermission::Pending;
+        if (!m->micPending) MEALKIT_WARN("Microphone: not allowed");
+        return false;
+    }
     mkaudio::CaptureDesc desc;
     desc.device = device;
     desc.log = [](mkaudio::LogLevel, const std::string& text) { MEALKIT_WARN("Microphone: %s", text.c_str()); };
     return m->capture.open(desc);
 }
+bool Engine::microphonePending() const { return m->micPending; }
 u32 Engine::readCapture(f32* out, u32 maxFrames) { return m->capture.read(out, maxFrames); }
 void Engine::closeCapture() { m->capture.close(); }
 

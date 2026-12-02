@@ -50,4 +50,10 @@ std::string environmentVariable(const char* name);
 // This computer's user name (default player name). Empty string if unknown.
 std::string userName();
 
+// Microphone permission. Android asks the person once (RECORD_AUDIO, through MealKitActivity) when request is true and the answer is
+// not known yet; Pending until they answer, then Granted or Denied for the rest of the run. Everywhere else Granted: Windows and
+// Linux need no permission, and the browser asks inside the device open itself (getUserMedia).
+enum class MicrophonePermission : u8 { Granted, Pending, Denied };
+MicrophonePermission microphonePermission(bool request);
+
 } // namespace mealkit

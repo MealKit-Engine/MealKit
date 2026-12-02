@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.8.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.8.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // Voice chat, step V1 (docs/ROADMAP.md "Voice chat design"): the codec side. A microphone frame goes through a noise gate and an energy

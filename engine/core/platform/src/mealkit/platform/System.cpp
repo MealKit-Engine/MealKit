@@ -39,4 +39,8 @@ std::string cpuName() {
 #endif
 }
 
+#ifndef __ANDROID__
+MicrophonePermission microphonePermission(bool) { return MicrophonePermission::Granted; } // Android: platform/android/Window.cpp
+#endif
+
 } // namespace mealkit

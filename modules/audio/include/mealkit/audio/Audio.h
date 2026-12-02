@@ -105,7 +105,10 @@ public:
     void closeStream(u32 stream);
     // Microphone (mkaudio::Capture): mono 48 kHz floats. Opens only when asked, and closeCapture() stops the device
     static std::vector<std::string> captureDevices();
+    // False if there is no microphone or the person has not allowed it yet: on Android the first call shows the permission prompt
+    // and microphonePending() stays true until they answer, so the caller tries again later (voice::Device does, once a second)
     bool openCapture(const std::string& device = {});
+    bool microphonePending() const;
     u32 readCapture(f32* out, u32 maxFrames);
     void closeCapture();
 
