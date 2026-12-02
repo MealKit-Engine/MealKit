@@ -1,5 +1,7 @@
 #include "mealkit/audio/Audio.h"
 
+#include <mkaudio/Capture.h>
+
 #include "mealkit/core/Log.h"
 #include "mealkit/core/Profile.h"
 #include "mealkit/live/Server.h"
@@ -43,6 +45,7 @@ std::string tableToEvents(const std::string& table) {
 
 struct Engine::Impl {
     mkaudio::Mixer mixer;
+    mkaudio::Capture capture;
     mkaudio::EventFile file; // definitions returned by event() (clip files are resolved paths)
     std::vector<std::string> missingClips; // clips already warned about (not repeated on reload)
     f64 time = 0.0;
@@ -299,6 +302,16 @@ u32 Engine::openStream(std::string_view bus, u32 sampleRate) { return m->mixer.o
 u32 Engine::pushStream(u32 stream, const f32* mono, u32 frames) { return m->mixer.pushStream(stream, mono, frames); }
 u32 Engine::streamBuffered(u32 stream) const { return m->mixer.streamBuffered(stream); }
 void Engine::closeStream(u32 stream) { m->mixer.closeStream(stream); }
+
+std::vector<std::string> Engine::captureDevices() { return mkaudio::Capture::devices(); }
+bool Engine::openCapture(const std::string& device) {
+    mkaudio::CaptureDesc desc;
+    desc.device = device;
+    desc.log = [](mkaudio::LogLevel, const std::string& text) { MEALKIT_WARN("Microphone: %s", text.c_str()); };
+    return m->capture.open(desc);
+}
+u32 Engine::readCapture(f32* out, u32 maxFrames) { return m->capture.read(out, maxFrames); }
+void Engine::closeCapture() { m->capture.close(); }
 
 const std::deque<CullInfo>& Engine::culls() const { return m->mixer.culls(); }
 

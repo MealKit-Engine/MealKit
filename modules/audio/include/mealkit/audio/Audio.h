@@ -101,6 +101,11 @@ public:
     u32 pushStream(u32 stream, const f32* mono, u32 frames);
     u32 streamBuffered(u32 stream) const;
     void closeStream(u32 stream);
+    // Microphone (mkaudio::Capture): mono 48 kHz floats. Opens only when asked, and closeCapture() stops the device
+    static std::vector<std::string> captureDevices();
+    bool openCapture(const std::string& device = {});
+    u32 readCapture(f32* out, u32 maxFrames);
+    void closeCapture();
 
     // Music (assets/sounds.events "music <name>"): switches at the track's transition point (next bar by default) with a short crossfade
     void playMusic(std::string_view track);

@@ -32,6 +32,9 @@
 #include <opus.h>
 #if MEALKIT_TEST_VOICE
 #include "mealkit/voice/Voice.h"
+#if MEALKIT_TEST_FRONT
+#include "mealkit/voice/Service.h"
+#endif
 #endif
 #include "mealkit/net/Rooms.h"
 #include "mealkit/platform/Socket.h"
@@ -4051,6 +4054,64 @@ TEST_CASE(voice, voice_pump) {
     for (float v : heard) energy += static_cast<double>(v) * v;
     TEST_CHECK(energy / static_cast<double>(heard.size()) > 1e-4); // voice came out of the speakers
 }
+
+#if MEALKIT_TEST_FRONT
+// voice::Service: Off sends nothing even with the key down, the session handler is connected, and a blocked name is not heard
+TEST_CASE(voice, voice_service) {
+    constexpr u16 kPort = 27943;
+    net::LockstepSession host, guest;
+    host.setLocalName("Host");
+    guest.setLocalName("Guest");
+    TEST_CHECK(host.host(kPort, 4, 2, true));
+    net::Address address;
+    net::startup();
+    TEST_CHECK(net::resolveAddress("127.0.0.1", kPort, address));
+    net::cleanup();
+    TEST_CHECK(guest.join(address));
+    net::LockstepSession* sessions[2] = {&host, &guest};
+    voice::Service svcHost, svcGuest;
+    settings::VoiceSettings off, listen;
+    listen.mode = settings::VoiceModeSetting::Activation;
+    auto pump = [&](auto&& done, f64 seconds) {
+        const f64 until = nowSeconds() + seconds;
+        while (nowSeconds() < until && !done()) {
+            for (net::LockstepSession* x : sessions) x->update(nowSeconds());
+            svcHost.update(host, nullptr, off, false, "");
+            svcGuest.update(guest, nullptr, off, true, "");
+            sleepSeconds(0.001);
+        }
+        return done();
+    };
+    TEST_CHECK(pump([&] { return host.lobbyMembers().size() == 2 && guest.lobbyMembers().size() == 2; }, 5.0));
+    // Voice off: the key is down but the channel stays closed, no packet is made
+    const std::vector<float> mic = voiceTestSignal(1);
+    TEST_CHECK(!svcGuest.channel().pushMic(&mic[0], true));
+    TEST_CHECK(!svcGuest.micOpen() && !svcGuest.listening() && guest.voiceBytesSent() == 0);
+    // A packet from the guest reaches the host's service through the session handler
+    voice::Encoder enc;
+    u8 payload[voice::kMaxPayload], packet[voice::kMaxPacket];
+    u16 seq = 0;
+    auto sendFrame = [&](u32 f) {
+        const u32 n = enc.encode(&mic[static_cast<size_t>(f) * voice::kFrameSamples], payload);
+        TEST_CHECK(n > 0);
+        TEST_CHECK(guest.sendVoice(packet, voice::writePacket(0, seq++, payload, n, packet, sizeof(packet))));
+    };
+    for (u32 f = 0; f < 4; ++f) sendFrame(f);
+    TEST_CHECK(pump([&] { return svcHost.channel().stats(1) != nullptr && svcHost.channel().stats(1)->received >= 4; }, 5.0));
+    const u32 beforeBlock = svcHost.channel().stats(1)->received;
+    // Blocking the name drops that talker, and what they send afterwards
+    svcHost.block("Guest", "");
+    TEST_CHECK(svcHost.blockList().blocked("Guest"));
+    pump([&] { return false; }, 0.05); // one update applies the block
+    for (u32 f = 4; f < 8; ++f) sendFrame(f);
+    pump([&] { return false; }, 0.3);
+    TEST_CHECK(svcHost.channel().stats(1)->received == beforeBlock && !svcHost.channel().talking(1)); // nothing new was stored
+    const std::string text = svcHost.debugText();
+    TEST_CHECK(text.find("mode off") != std::string::npos && text.find("talker 1") != std::string::npos && text.find("session voice bytes") != std::string::npos);
+    svcHost.unblock("Guest", "");
+    TEST_CHECK(!svcHost.blockList().blocked("Guest"));
+}
+#endif
 
 // The jitter buffer: reordering, a lost packet rebuilt from FEC, a talk burst that ends, sequence wrap
 TEST_CASE(voice, voice_jitter) {

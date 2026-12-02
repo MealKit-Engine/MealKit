@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.4.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.6.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // Voice chat, step V1 (docs/ROADMAP.md "Voice chat design"): the codec side. A microphone frame goes through a noise gate and an energy
@@ -201,6 +201,7 @@ public:
     void muteSlot(u32 slot, bool muted);  // drops a talker's packets (per-player mute, V3 adds the UI)
     const JitterStats* stats(u32 slot) const;
     Encoder& encoder() { return m_encoder; }
+    const Encoder& encoder() const { return m_encoder; }
     u32 packetsSent() const { return m_sent; }
     u32 bytesSent() const { return m_bytes; }
 

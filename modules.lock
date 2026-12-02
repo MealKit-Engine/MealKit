@@ -20,7 +20,7 @@ module render https://github.com/MealKit-Engine/module-render v0.7.3 fc775583eb1
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.0 90d67cf79329c2ebd79dbb685974ffe18edf13a2 .
 module scene https://github.com/MealKit-Engine/module-scene v0.3.7 2ea1e14965778d8d89e0d4beee2c549d6e01442b .
 module session https://github.com/MealKit-Engine/module-session v0.1.3 15acf6555291b36648c31b412164a2d7aade7b1b .
-module settings https://github.com/MealKit-Engine/module-settings v0.1.6 12573b5a4fc17e93b09a1a37b3d0c44efa877c06 .
+module settings https://github.com/MealKit-Engine/module-settings v0.1.8 95d8ab812593482fd75ebe522c8b61096bc45cee .
 module sim https://github.com/MealKit-Engine/module-sim v0.2.0 3ba5d121c7f3a14ea6c2b999ec332f1b2e105816 .
 module ui https://github.com/MealKit-Engine/module-ui v0.1.18 8491732ea6cd071b1fec9657f9146f555db0c3b0 .
-module voice https://github.com/MealKit-Engine/module-voice v0.4.0 cc2c62674bf46403c99e06430effd256e4663d0e .
+module voice https://github.com/MealKit-Engine/module-voice v0.6.1 e14fdeebf813254c574defd6f814745193d59aba .

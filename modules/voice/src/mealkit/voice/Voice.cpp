@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.4.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.6.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/voice/Voice.h"
 
 #include <opus.h>
