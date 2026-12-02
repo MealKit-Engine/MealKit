@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.7; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.8; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -59,15 +59,15 @@ MEALKIT_STRUCT(TerrainFields) {
 // Fields of sprite objects: one image (or one cell of a sheet) on the object's x/y plane, facing -z with no rotation.
 // Size: the object's x/y scale in meters, or, with pixelsPerUnit, the cell's pixels divided by it (times the scale).
 MEALKIT_STRUCT(SpriteFields) {
-    MEALKIT_FIELD(std::string, image, {}, "Image (PNG relative to assets)");
+    MEALKIT_FIELD(std::string, image, {}, "Image (PNG relative to assets)|group=Image");
     MEALKIT_FIELD(i32, columns, 1, "Sheet columns");
     MEALKIT_FIELD(i32, rows, 1, "Sheet rows");
     MEALKIT_FIELD(i32, cell, 0, "Cell (from the top left, row by row)");
     MEALKIT_FIELD(std::string, clip, {}, "Flipbook clip (row of tables/sprite_clips.table; replaces image, columns, rows and cell)");
-    MEALKIT_FIELD(f32, pivotX, 0.5f, "Pivot x (0 left .. 1 right)");
+    MEALKIT_FIELD(f32, pivotX, 0.5f, "Pivot x (0 left .. 1 right)|group=Size and pivot");
     MEALKIT_FIELD(f32, pivotY, 0.5f, "Pivot y (0 bottom .. 1 top)");
     MEALKIT_FIELD(f32, pixelsPerUnit, 0.0f, "Pixels per meter (0: size from the scale)");
-    MEALKIT_FIELD(i32, layer, 0, "Layer (higher draws over lower)");
+    MEALKIT_FIELD(i32, layer, 0, "Layer (higher draws over lower)|group=Drawing");
     MEALKIT_FIELD(bool, flipX, false, "Flip horizontally");
     MEALKIT_FIELD(bool, flipY, false, "Flip vertically");
     MEALKIT_FIELD(bool, pixelArt, false, "Pixel art (nearest texel, no filtering)");
@@ -105,12 +105,12 @@ MEALKIT_STRUCT(PathFields) {
 // Hinge limits are in degrees, slider limits in meters, both from the placed pose; 0 and 0 = free. Read with readJoint
 MEALKIT_ENUM(JointKind, u8, Hinge, Slider, Spring, Fixed, Rope);
 MEALKIT_STRUCT(JointFields) {
-    MEALKIT_FIELD(JointKind, kind, JointKind::Hinge, "Kind");
+    MEALKIT_FIELD(JointKind, kind, JointKind::Hinge, "Kind|group=Bodies");
     MEALKIT_FIELD(std::string, bodyA, {}, "Body A (object name, empty: the world)");
     MEALKIT_FIELD(std::string, bodyB, {}, "Body B (object name, empty: the world)");
     MEALKIT_FIELD(bool, dynamicA, false, "Body A is dynamic");
     MEALKIT_FIELD(bool, dynamicB, true, "Body B is dynamic");
-    MEALKIT_FIELD(f32, limitMin, 0.0f, "Lower limit (degrees for hinge, m for slider)");
+    MEALKIT_FIELD(f32, limitMin, 0.0f, "Lower limit (degrees for hinge, m for slider)|group=Limits and spring");
     MEALKIT_FIELD(f32, limitMax, 0.0f, "Upper limit (degrees for hinge, m for slider)");
     MEALKIT_FIELD(f32, length, 0.0f, "Spring rest / rope max length (m, 0: as placed)");
     MEALKIT_FIELD(f32, frequency, 2.0f, "Spring frequency (Hz)");
@@ -138,13 +138,13 @@ MEALKIT_ENUM(CameraEase, u8, EaseInOut, Linear, Cut);
 
 // Fields of virtual camera objects. The brain shows the active camera with the highest priority; game code only changes active/priority
 MEALKIT_STRUCT(VirtualCameraFields) {
-    MEALKIT_FIELD(CameraBody, body, CameraBody::ThirdPerson, "Body kind");
+    MEALKIT_FIELD(CameraBody, body, CameraBody::ThirdPerson, "Body kind|group=Basics");
     MEALKIT_FIELD(i32, priority, 10, "Priority (highest active one is shown)");
     MEALKIT_FIELD(bool, active, true, "Active at start");
-    MEALKIT_FIELD(std::string, follow, {}, "Follow target (object name, empty: the possessed Pawn)");
+    MEALKIT_FIELD(std::string, follow, {}, "Follow target (object name, empty: the possessed Pawn)|group=Target");
     MEALKIT_FIELD(std::string, lookAt, {}, "Look-at target (object name, empty: the follow point)");
     MEALKIT_FIELD(f32, height, 0.8f, "Follow point above the target (m)");
-    MEALKIT_FIELD(f32, distance, 18.0f, "Distance (m)");
+    MEALKIT_FIELD(f32, distance, 18.0f, "Distance (m)|group=Distance and angles");
     MEALKIT_FIELD(f32, minDistance, 4.0f, "Closest zoom (m)");
     MEALKIT_FIELD(f32, maxDistance, 80.0f, "Farthest zoom (m)");
     MEALKIT_FIELD(f32, yaw, 45.0f, "Start direction (degrees)");
@@ -152,13 +152,13 @@ MEALKIT_STRUCT(VirtualCameraFields) {
     MEALKIT_FIELD(f32, minPitch, -6.0f, "Lowest height angle (degrees)");
     MEALKIT_FIELD(f32, maxPitch, 83.0f, "Highest height angle (degrees)");
     MEALKIT_FIELD(f32, orbitSpeed, 5.0f, "Orbit speed (degrees/s, Orbit body)");
-    MEALKIT_FIELD(f32, fov, 0.0f, "Vertical field of view (degrees, 0: player setting)");
+    MEALKIT_FIELD(f32, fov, 0.0f, "Vertical field of view (degrees, 0: player setting)|group=Lens and follow feel");
     MEALKIT_FIELD(f32, deadZone, 0.0f, "Dead zone (m, the follow point stays while the target moves inside it)");
     MEALKIT_FIELD(f32, damping, 0.0f, "Follow damping (s, 0: immediately)");
     MEALKIT_FIELD(f32, collisionRadius, 0.3f, "Wall margin of the spring arm (m)");
-    MEALKIT_FIELD(f32, blendSeconds, 0.8f, "Blend time when this camera takes over (s)");
+    MEALKIT_FIELD(f32, blendSeconds, 0.8f, "Blend time when this camera takes over (s)|group=Blend");
     MEALKIT_FIELD(CameraEase, ease, CameraEase::EaseInOut, "Blend easing");
-    MEALKIT_FIELD(std::string, rail, {}, "Rail path (object names in order, Rail body)");
+    MEALKIT_FIELD(std::string, rail, {}, "Rail path (object names in order, Rail body)|group=Rail and free");
     MEALKIT_FIELD(f32, moveSpeed, 10.0f, "Move speed (m/s, Free body)");
 };
 
@@ -190,14 +190,14 @@ struct Entity {
 // Post-processing values (moved into render::PostParams, editor [Environment] panel). View only, so not in the content hash.
 // In scene files as "post <field> <value>" lines (all of them, even when equal to defaults)
 MEALKIT_STRUCT(PostFields) {
-    MEALKIT_FIELD(bool, toneMapping, true, "Tone mapping (AgX)");
+    MEALKIT_FIELD(bool, toneMapping, true, "Tone mapping (AgX)|group=Tone");
     MEALKIT_FIELD(bool, punchy, true, "Punchy look (contrast, saturation)");
     MEALKIT_FIELD(f32, exposure, 0.0f, "Exposure (EV)");
     MEALKIT_FIELD(std::string, lut, {}, "Color LUT (.cube)");
-    MEALKIT_FIELD(f32, bloomIntensity, 0.25f, "Bloom intensity");
+    MEALKIT_FIELD(f32, bloomIntensity, 0.25f, "Bloom intensity|group=Bloom");
     MEALKIT_FIELD(f32, bloomThreshold, 1.0f, "Bloom threshold");
     MEALKIT_FIELD(Vec3, bloomTint, (Vec3{1.0f, 1.0f, 1.0f}), "Bloom tint");
-    MEALKIT_FIELD(f32, vignette, 0.0f, "Vignette");
+    MEALKIT_FIELD(f32, vignette, 0.0f, "Vignette|group=Lens");
     MEALKIT_FIELD(f32, vignetteSmoothness, 0.5f, "Vignette start");
     MEALKIT_FIELD(f32, grain, 0.0f, "Film grain");
     MEALKIT_FIELD(f32, chromaticAberration, 0.0f, "Chromatic aberration");
