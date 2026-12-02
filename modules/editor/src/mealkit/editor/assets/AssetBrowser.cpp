@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.38; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.40; change it in that repo (tools\module.ps1 update), not here.
 // [Assets] window: assets/ folder tree and files, drag models into the scene view, rename/move (references fixed too), broken reference list.
 // Assets are referenced by paths relative to assets ("models/tree.glb") (docs/CODING_MODEL.md "Asset references and loading").
 #include "mealkit/editor/app/Editor.h"
@@ -266,22 +266,40 @@ void Editor::drawAssetBrowser() {
         m_assetAll.clear(); // read again below only while searching
     }
     if (!m_assetListsLoaded) loadAssetLists();
-    // Left: favorites, recent, then folders
-    if (beginListPane("##folders", ImGui::GetFontSize() * 13.0f)) {
-        if (ImGui::Selectable((std::string(icon::kStarFilled) + "  " + tr("Favorites")).c_str(), m_assetView == AssetView::Favorites)) m_assetView = AssetView::Favorites;
-        if (ImGui::Selectable((std::string(icon::kLog) + "  " + tr("Recent")).c_str(), m_assetView == AssetView::Recent)) m_assetView = AssetView::Recent;
+    // Left: favorites, recent, then folders. A narrow panel keeps two columns (the list and its details): the folder pane gives way to a
+    // view combo above the files, and the path bar still goes up folder by folder
+    const bool narrow = ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 36.0f;
+    if (!narrow && beginListPane("##folders", ImGui::GetFontSize() * 13.0f)) {
+        if (selectableRow((std::string(icon::kStarFilled) + "  " + tr("Favorites")).c_str(), m_assetView == AssetView::Favorites)) m_assetView = AssetView::Favorites;
+        if (selectableRow((std::string(icon::kLog) + "  " + tr("Recent")).c_str(), m_assetView == AssetView::Recent)) m_assetView = AssetView::Recent;
         ImGui::Separator();
-        if (ImGui::Selectable((std::string(icon::kFolder) + "  assets").c_str(), m_assetView == AssetView::Folder && m_assetFolder.empty())) {
+        if (selectableRow((std::string(icon::kFolder) + "  assets").c_str(), m_assetView == AssetView::Folder && m_assetFolder.empty())) {
             m_assetFolder.clear();
             m_assetView = AssetView::Folder;
         }
         drawAssetFolder(root, {});
     }
-    ImGui::EndChild();
-    ImGui::SameLine();
+    if (!narrow) {
+        ImGui::EndChild();
+        ImGui::SameLine();
+    }
     // Right: files (drag models/prefabs into the scene view, double-click scenes to open)
     if (ImGui::BeginChild("##files")) {
         const std::string folder = m_assetFolder.empty() ? root : root + MEALKIT_SEP + toNative(m_assetFolder);
+        if (narrow) {
+            const char* views[] = {tr("Favorites"), tr("Recent"), "assets"};
+            const int current = m_assetView == AssetView::Favorites ? 0 : m_assetView == AssetView::Recent ? 1 : 2;
+            ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);
+            if (beginCombo("##assetView", views[current])) {
+                if (ImGui::Selectable(views[0], current == 0)) m_assetView = AssetView::Favorites;
+                if (ImGui::Selectable(views[1], current == 1)) m_assetView = AssetView::Recent;
+                if (ImGui::Selectable(views[2], current == 2)) {
+                    m_assetView = AssetView::Folder;
+                    m_assetFolder.clear();
+                }
+                ImGui::EndCombo();
+            }
+        }
         // Path bar: every part is a button that goes up to that folder
         if (m_assetView == AssetView::Folder) {
             if (ImGui::SmallButton("assets")) m_assetFolder.clear();
@@ -380,7 +398,7 @@ void Editor::drawAssetBrowser() {
             const f32 textHeight = ImGui::GetTextLineHeight();
             const ImVec2 cellPos = ImGui::GetCursorScreenPos(); // the Selectable's rectangle reaches past this by half the item spacing
             const std::string shownLabel = cell > 0.0f ? "##cell" : label;
-            if (ImGui::Selectable(shownLabel.c_str(), m_assetSelected == relative, ImGuiSelectableFlags_AllowDoubleClick,
+            if (selectableRow(shownLabel.c_str(), m_assetSelected == relative, ImGuiSelectableFlags_AllowDoubleClick,
                                   cell > 0.0f ? ImVec2(cell, cell + textHeight) : ImVec2(0.0f, 0.0f))) {
                 m_assetSelected = relative;
                 if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {

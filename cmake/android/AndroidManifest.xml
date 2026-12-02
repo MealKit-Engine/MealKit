@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- APK manifest of a MealKit game (cmake/AndroidApk.cmake fills the @...@ values). A NativeActivity with no Java code loads
-     lib@GAME_NAME@.so, whose android_main is platform/android/Activity.cpp. Landscape only, the whole screen, Vulkan 1.1.
+<!-- APK manifest of a MealKit game (cmake/AndroidApk.cmake fills the @...@ values). MealKitActivity (cmake/android/MealKitActivity.java,
+     a NativeActivity plus a text dialog) loads lib@GAME_NAME@.so, whose android_main is platform/android/Activity.cpp. Landscape only, the whole screen, Vulkan 1.1.
      configChanges keeps the activity (and the game) alive through rotation, keyboard and size changes. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="@PACKAGE@"
@@ -11,15 +11,18 @@
     <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Voice chat microphone; asked at run time, only when a game turns the microphone on -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <application
         android:label="@LABEL@"
-        android:hasCode="false"
+        android:hasCode="true"
         android:extractNativeLibs="false"
         android:appCategory="game"
         android:isGame="true">
         <activity
-            android:name="android.app.NativeActivity"
+            android:name="com.mealkit.MealKitActivity"
             android:exported="true"
             android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
             android:screenOrientation="sensorLandscape"

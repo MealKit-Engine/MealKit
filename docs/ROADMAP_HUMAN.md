@@ -10,7 +10,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **A real gamepad**: XInput is untested with a pad; gamepad rumble (E2) is built and checked with it.
 - [ ] **Real Steam connection tests** (assumed passed, 2026-10-18), **PIX capture** (code only).
 - [ ] **Steam login on Linux** (ROADMAP item 1 A).
-- [ ] **Cross-platform determinism between real devices**: Windows ↔ Linux/Steam Deck, Windows ↔ macOS ARM64 with `mp_test.ps1 -Peer host|join -Remote <address>`; record the results, then merge the passing groups. Windows ↔ Linux can start now that the Linux game exe exists. If it fails: revisit "Fixed-point gameplay math" in the `docs/DECISIONS.md` deferred table.
+- [ ] **Cross-platform determinism between real devices**: Windows ↔ Linux/Steam Deck, Windows ↔ macOS ARM64 with `mp_test.ps1 -Peer host|join -Remote <address>`; record the results, then merge the passing groups. Windows ↔ Linux can start now that the Linux game exe exists. If it fails: start "Fixed-point gameplay math" (`docs/ROADMAP.md` "Deferred features, now planned" #32) earlier.
 - [ ] **Crossplay**: a Windows ↔ Linux/macOS match over EOS on real devices.
 - [ ] **A Mac** for the macOS editor and Metal backend (stage 5); signing and notarization need an Apple developer account. The Vulkan 1.1 path (CHANGELOG "Android") makes MoltenVK an option before Metal.
 - [ ] **Android on a device** (CHANGELOG "Android"): play a match with on-screen touch controls, check sound and a gamepad, measure frame time for an Android budget table.
@@ -50,6 +50,19 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Outside feedback** on the contracts (`docs/CONTRACTS.md`) and the first-run experience: needs people other than the user.
 - [ ] **When to start** each tool-suite split and each Modules ⑨ module ("whenever the user wants one").
 - [ ] **Whether to publish MkRender as a product of its own.**
+
+## Deferred features (`docs/ROADMAP.md` "Deferred features, now planned", 2026-12-02)
+
+What the planned items need from a person. The code side stays in `ROADMAP.md`.
+
+- [ ] **Voice chat (#3)**: a two-PC call with real microphones (echo, push-to-talk, latency by ear), the Android `RECORD_AUDIO` permission prompt on the phone (first start asks, allow turns the microphone on within a second, refuse stays listen-only; the APK build has never run with the new Java methods), a Steam and an EOS call between two accounts, and the browser microphone prompt. Agents check the codec, the jitter buffer and the hashes with the loopback test.
+- [ ] **D3D12MA (#6), Forward+ (#9), GPU-driven rendering (#10), mesh shaders (#12), ray tracing (#13)**: the DX12 side is written on Linux, so each needs a Windows build and run; ray tracing and mesh shaders also need a GPU that supports them (DXR, mesh shader tier).
+- [ ] **Basis / KTX2 or ASTC (#7)**: the Galaxy M44 for the measurement that picks the format.
+- [ ] **Account servers (#26)**: a machine to host Nakama (or a PlayFab account), and the decision which one comes first.
+- [ ] **Module market (#27)**: GitHub OAuth app and Pages/Releases settings under the user's account.
+- [ ] **Figma plugin (#29)**: a Figma account to test and publish the plugin.
+- [ ] **Rollback netcode (#24), server verification (#25)**: two PCs with a real lag link for the feel of rollback and for a replay upload to a real verifier.
+- [ ] **Scripting, fixed-point, general ECS, plugin structure (#31~#34)**: each needs its DECISIONS row decided with the user first (how the ECS structure and determinism are kept).
 
 ## Blocked on a decision, an account or a device (code work waiting)
 

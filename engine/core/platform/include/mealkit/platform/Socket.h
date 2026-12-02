@@ -77,7 +77,8 @@ public:
     TcpListener(const TcpListener&) = delete;
     TcpListener& operator=(const TcpListener&) = delete;
 
-    bool open(u16 port, bool loopbackOnly); // port 0 = any port
+    // port 0 = any port. backlog: connections the OS holds before accept() (more waiting than this get SYN retries, about a second late)
+    bool open(u16 port, bool loopbackOnly, int backlog = 16);
     void close();
     bool isOpen() const;
     bool accept(TcpStream& out); // if a connection is waiting, as a non-blocking connection

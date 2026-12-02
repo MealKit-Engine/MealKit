@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.38; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.40; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <imgui.h>
@@ -111,6 +111,9 @@ f32& colorPickerSize();
 // Left page/folder list of a window: resizable, no border, the selection bar has room around its text. Close with ImGui::EndChild()
 // It never takes more than 40% of the window width, so the pane on its right keeps room when the window is narrow or the list is dragged wide
 bool beginListPane(const char* id, f32 width);
+
+// A list row: ImGui::Selectable, with strong text and the accent bar at its left edge while selected
+bool selectableRow(const char* label, bool selected, ImGuiSelectableFlags flags = 0, const ImVec2& size = ImVec2(0.0f, 0.0f));
 
 // Next item on the same row when `width` still fits there, else on the next row (toolbars that wrap instead of overlapping in a narrow window)
 void sameLineOrWrap(f32 width);

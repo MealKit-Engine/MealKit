@@ -10,11 +10,12 @@ Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (
 1. **2D on the 3D engine**: what is left is only the "Later" items (2D lights, parallax).
 2. **Game-facing gaps that FuseTag hits when game work resumes**: none left (designer independence D4 is done).
 3. **UI 2**: MkUI's XAML-like layer, one piece at a time. Named styles are done (`docs/CHANGELOG.md` "UI 2: named styles"); left, each with its syntax decided first: converters and two-way binding, control templates, triggers and state animations, resource dictionaries.
-4. **The pool** below, picked before work starts.
+4. **Deferred features, now planned** (2026-12-02): voice chat first (#3 `voice`; #1 packet encryption and #2 Opus are done: `docs/CHANGELOG.md` "Packet encryption for direct UDP", "Opus and the stb_vorbis review"), then the rest in the order of "Deferred features, now planned" below.
+5. **The pool** below, picked before work starts.
 
 Moved to `docs/ROADMAP_HUMAN.md` because they need a person, a device, an account or a decision (2026-11-24): the first beta release (its code side is done), shipped sound size and streaming (Ogg encoder choice), gamepad rumble E2 (a pad), multiplayer modes with the lobby browser, quick match and spectator slots (EOS, two PCs, Dedicated design questions), E6 (dev console vs `--query`), and stage 5.
 
-**Pool, picked before work starts** (suggested order when nothing above is blocked): technical artist T2 → AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps G1 (proposed 2026-11-25) → Modules ⑨ (`health` first) → the rest of the tool suite rows → optimization #5~#7 only after a measured bottleneck.
+**Pool, picked before work starts** (suggested order when nothing above is blocked; the "Deferred features" tiers 2~7 are worked in their own order and interleave with this pool when the user picks): technical artist T2 → AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps G1 (proposed 2026-11-25) → Modules ⑨ (`health` first) → the rest of the tool suite rows → optimization #5~#7 only after a measured bottleneck.
 
 ## Decision criteria
 
@@ -92,7 +93,7 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 - **Determinism**: only the slot count changes. A "two players on one peer" scenario in `mp_test`. **Cost**: medium to large.
 
 ### [ ] Optimization candidates (proposed 2026-10-29) — wait for a measured bottleneck
-#1~#4 and #9 are done, #8 (PGO) was measured with no gain and moved to the deferred table. The rest is done only when a measurement shows the cost it removes (`--benchmark` before and after); one that saves nothing is dropped and moved to the deferred table. On `coop --benchmark 15` (2026-11-02) the frame was 2.29 ms, GPU-bound at 2.26 of 8 ms, shadow pass 0.53 of 1.50 ms, so #5 and #7 keep waiting.
+#1~#4 and #9 are done, #8 (PGO) was measured with no gain and moved to the deferred table (now planned #30, gated). The rest is done only when a measurement shows the cost it removes (`--benchmark` before and after); one that saves nothing is dropped and moved to the deferred table. On `coop --benchmark 15` (2026-11-02) the frame was 2.29 ms, GPU-bound at 2.26 of 8 ms, shadow pass 0.53 of 1.50 ms, so #5 and #7 keep waiting.
 
 | # | Technique | Where | What it saves | Cost / risk |
 |---|---|---|---|---|
@@ -135,8 +136,8 @@ Items, in suggested order:
   - **Manager screens**: a left navigation instead of the top tabs; a project details pane (module summary with `Update all`, engine and folder under a collapsed "Details"), so the Modules tab is not the only place to see updates.
 - [ ] **MkQA next candidates**: running `tests/*.scenario` with results, turning a report's recording into a scenario, `mp_test` runs.
 - [ ] **UI 3 leftovers**: the old preview-tool proposal is covered by MkUI Designer; check whether it still lacks a gamepad focus walk and `--ui-check` box differences, and add them to MkUI if so.
-- [ ] **UI features** (one at a time as games need them, each with its cost measured against the default preset's budget): virtualized long lists, UI cost numbers (quads, layout ms) in the benchmark budget, keyframe timeline animation (deferred table), per-player focus for local multiplayer, right-to-left and complex-script shaping.
-- [ ] **Audio features** (in MkAudio, runtime + tool together, one at a time): master limiter + loudness meter (LUFS), bus effect chains (EQ, compressor/limiter, delay) and sidechain compression in place of volume-only ducking, clip sets loaded/unloaded per scene with a memory budget warning, a voice/profiler timeline over the live `audio/` state, dialogue lines (queue, priority, tied to subtitles), Steam Audio HRTF (deferred table).
+- [ ] **UI features** (one at a time as games need them, each with its cost measured against the default preset's budget): virtualized long lists, UI cost numbers (quads, layout ms) in the benchmark budget, keyframe timeline animation (planned #17), per-player focus for local multiplayer, right-to-left and complex-script shaping.
+- [ ] **Audio features** (in MkAudio, runtime + tool together, one at a time): master limiter + loudness meter (LUFS), bus effect chains (EQ, compressor/limiter, delay) and sidechain compression in place of volume-only ducking, clip sets loaded/unloaded per scene with a memory budget warning, a voice/profiler timeline over the live `audio/` state, dialogue lines (queue, priority, tied to subtitles), Steam Audio HRTF (planned #19).
 
 ---
 
@@ -173,13 +174,89 @@ Aimed at a technical artist (TA) who owns a game's look: writing shaders, checki
 ### Keeping a look under control
 - [ ] T10. **Project look tests** (M). `--render-golden` for a game project's own shots (`tests/golden/`, `shots.txt`, an update button in [Debug] > [Tests]) on both backends. Works with style presets alone.
 
+## Deferred features, now planned (decided 2026-12-02, order and approaches proposed)
+
+Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECISIONS.md` 2026-12-02), in the order below; the row's `#N` is its place here. **Voice chat comes first** (after the two items it needs). The approaches are proposals: before an item starts, its design questions become a `docs/DECISIONS.md` row decided with the user (CLAUDE.md "design questions"). Everything stays opt-in with no cost when off, view-side unless a row says otherwise, and keeps the two fixed rules (ECS structure, determinism). Items needing a person, a device or an account have their line in `docs/ROADMAP_HUMAN.md` "Deferred features". Sizes: S ≤ 1 day, M a few days, L a week or more. Done items are removed here and described in `docs/CHANGELOG.md`.
+
+**Gates** (finished only if the measurement says so; otherwise the row goes back to "Not included" with the numbers): #10 GPU-driven rendering (`--benchmark` shows CPU render preparation as the bottleneck), #24 rollback netcode (8 ticks of re-simulation fit the 4 ms tick budget), #30 PGO (a CPU-bound case gains).
+
+### Tier 1: voice chat and what it needs
+| # | Item | Proposed approach | Needs | Size |
+|---|---|---|---|---|
+| 3 | **Voice chat** | New engine module `voice` (own repo `module-voice`). Design below | #1, #2 | L (V1, V2 done 2026-12-02, V3, V4 done; V5: the Android microphone permission is written, not built or run on a phone; the browser microphone is not built) |
+
+#### Voice chat design (#3)
+- **Where it lives**: view/net side only. Nothing enters `sim/`, the state hash, snapshots or the tick; a lost or late voice packet never touches the match. Opt-in module: a game without it pays nothing in size or bandwidth.
+- **Pipeline**: miniaudio capture (48 kHz mono, 20 ms frames) → noise gate and energy VAD → Opus (about 24 kbps, in-band FEC and DTX, so silence costs nearly nothing) → packet (slot u8, seq u16, 1–3 frames, 60–90 bytes) → adaptive jitter buffer (about 3 frames) → decode with loss concealment → the audio `voice` bus (music ducks under it). RNNoise (BSD-3) noise suppression is a later option.
+- **Transport**: a separate unreliable channel beside the input channel, with its own queue so input packets always go first. Direct UDP: the same socket, packet type `voice`, encrypted by #1. Steam: `ISteamNetworkingMessages` unreliable, not `ISteamUser` voice (one codec for every backend). EOS: unreliable P2P socket "voice" (EOS RTC voice is not used). Browser: the relay server forwards `voice` packets (later step). Topology: full mesh up to 4 players; above that the host forwards (each peer uploads one stream).
+- **Bandwidth**: about 3 KB/s per active talker. Reported as its own budget row ("voice, per active talker"), not added to the 10 KB/s input budget of the default preset; the benchmark prints it.
+- **Player side**: push-to-talk (input action `voice_talk`) or voice activation, input device and volume in [Settings], per-player mute and volume, a block list in the user data folder, a speaking indicator in the UI, host mute through a net control message (not a sim command). Nothing is recorded or stored, and nothing is sent unless the player turned it on.
+- **Spatial and channels**: done 2026-12-02 (V4): all / team channels and optional proximity, `docs/CHANGELOG.md` "Voice chat V4".
+- **Platforms**: Windows and Linux through miniaudio; Android needs the `RECORD_AUDIO` permission asked from `MealKitActivity` (the one Java class); browser through `getUserMedia` and an AudioWorklet.
+- **Steps**: ~~V1 codec and loopback (a file as fake microphone, so an agent can check it)~~ (done: `docs/CHANGELOG.md` "Voice chat V1") → ~~V2 transport with the jitter buffer~~ (done: "Voice chat V2"; the Steam and EOS paths are not checked yet) → ~~V3 settings, push-to-talk, mute, speaking icon, debug numbers~~ (done: "Voice chat V3" and "Voice chat V3: settings screen, push-to-talk and coop") → V2 transport on UDP, Steam and EOS with the jitter buffer → V3 settings, push-to-talk, mute, speaking icon, [Debug] voice page (levels, loss, jitter) → ~~V4 channels and proximity~~ (done: "Voice chat V4") → V5 Android and browser capture (done in code: Android `RECORD_AUDIO` prompt, "Voice chat V5"; left: building the APK and the web build, and trying both on a phone and in a browser).
+- **Done when**: `samples/coop` uses it; `mp_test` with voice on keeps the per-tick hashes equal; a loopback test checks that decoded audio matches the input and the latency stays under 150 ms; the bandwidth row is measured (done 2026-12-02: "Voice chat manual and bandwidth"); the docs page "Introduction > Voice chat" is rewritten in English and Korean (done 2026-12-02); the two-PC and Android microphone checks are in `docs/ROADMAP_HUMAN.md`.
+
+### Tier 2: small library and format items
+| # | Item | Proposed approach | Needs | Size |
+|---|---|---|---|---|
+| 5 | **Editor language packs** | First step: scan `res/strings/*.txt` instead of the fixed `kLanguages` list, so a dropped-in file adds a language. Then a "language" package type in the Manager (installed like modules) | none | S |
+| 6 | **D3D12 Memory Allocator** | D3D12MA (MIT) replaces the 11 `CreateCommittedResource` calls in `rhi/dx12/Dx12Device.cpp`, same allocation shape as VMA on Vulkan. Written on Linux, so it needs the DX12 hand check on Windows | none | M |
+| 7 | **Basis Universal / KTX2** | Measure two ways on the Android test phone and pick one: (a) the cook writes ASTC per platform (astc-encoder), (b) one KTX2 UASTC file transcoded at load to BC7, ASTC or ETC (transcoder only in the exe). Replaces the CPU BC decode (`docs/DECISIONS.md` 2026-12-01) | Android phone (see `docs/ROADMAP_HUMAN.md`) | M |
+| 8 | **zstd** | Decompress-only zstd (amalgamation) for pack files, compressed at cook time; snapshots stay LZ4. Kept only if the pack gets clearly smaller and the exe stays inside 5 MB | none (#4 LZ4 HC was measured and dropped, `docs/DECISIONS.md`) | S–M |
+
+### Tier 3: rendering opt-ins (continues "Opt-in rendering features" above; each measured with `--benchmark`, DX12 and Vulkan together)
+| # | Item | Proposed approach | Needs | Size |
+|---|---|---|---|---|
+| 9 | **Forward+** | Compute light culling (tiles or clusters) on the RHI compute; hundreds of point lights; replaces the per-instance light list while on | G1 DX12 hand check | L |
+| 10 | **GPU-driven rendering** (gated) | Compute frustum + Hi-Z culling, then `ExecuteIndirect` / `vkCmdDrawIndexedIndirectCount`; first cull in compute only, indirect draws after | #9 | L |
+| 11 | **Real-time GI** | Prototype and measure before choosing: DDGI-style irradiance probe volumes (extends the existing light probes, updated by compute) against voxel or SDF GI. Default stays baked SH and probes | #9, #13 for ray-traced probes | L |
+| 12 | **Mesh shaders** | Meshlet path for static meshes (meshoptimizer is already vendored), DX12 mesh shaders and `VK_EXT_mesh_shader`; off on devices without them | #10 | L |
+| 13 | **Ray tracing** | RHI acceleration structures (DXR, `VK_KHR_ray_query`); first user is probe tracing for #11, then shadows and reflections; off without hardware | RHI work, a DXR GPU | L |
+| 14 | **Deferred rendering** | A G-buffer path for a "High" preset only; shares the project surface functions; goldens double. Built last because it doubles every material feature | #9~#13 | XL |
+
+### Tier 4: gameplay, animation, UI and audio
+| # | Item | Proposed approach | Needs | Size |
+|---|---|---|---|---|
+| 15 | **Sim-side root motion** | A per-clip curve baked into whole millimeters per tick (like `path`), sampled by the animation state's tick; per-clip flag, so existing clips keep the visual-offset path. Changes the simulation version: regenerate replays | none | M |
+| 16 | **Recast navmesh** | Recast only at bake time in the editor; the baked polygons are stored in integer millimeters and the runtime A* is our own integer code, so no float navmesh library runs in the simulation. Compare the result on all CI platforms | none | L |
+| 17 | **UI keyframe animation** | MkUI timeline: tracks (property, keys, easing), played from a state or a trigger; a timeline panel in the Designer. View only | none | M–L |
+| 18 | **Text shaping** | HarfBuzz (MIT) plus a bidi pass as an opt-in module for projects whose languages need it (Arabic, Thai, Hindi); off for Korean, English, Japanese | MkUI font path check | M–L |
+| 19 | **Steam Audio** | An opt-in MkAudio spatializer: HRTF first, then occlusion from scene geometry; recheck the Apache-2.0 license and report the exe size | none | L |
+| 20 | **MkAnim** | A separate repo: 2D skeletal runtime plus a DragonBones-compatible subset importer; view only | a 2D game that needs it | M–L |
+| 21 | **Genre templates** (racing) | A `sample-racing` repo and a genre list in "New Project", after the samples settle (the cost is upkeep) | #15 helps | M |
+
+### Tier 5: network, online and content delivery
+| # | Item | Proposed approach | Needs | Size |
+|---|---|---|---|---|
+| 22 | **Async asset streaming** | On the shared Job System: pack reads and decompression on workers, GPU upload within a frame budget, a placeholder until ready. View assets only; tables and scenes the simulation reads still load at match start | #8 | L |
+| 23 | **DLC and mod packs** | Overlay `.pak` list with a manifest (id, version, content hash). The pack set joins the determinism key and the join handshake; packs marked view-only (skins, sound) are exempt | #22 | M–L |
+| 24 | **Rollback netcode** (gated) | An opt-in `net.mode = rollback` for 2~4 players and few objects, built on the existing snapshot and rewind (`--rewind-test`): small input delay, re-simulate up to N ticks. A small versus sample proves it | a versus sample | L |
+| 25 | **Server verification** | Determinism makes it cheap: the client uploads its input replay and claimed result, a headless verifier re-simulates and compares the final hash; progress files are signed with a server key | #1, #26 | M–L |
+| 26 | **Account servers and game DB** | No own backend: a backend-agnostic interface in `online` (sign-in, storage, leaderboard) with a self-hosted Nakama adapter first, PlayFab later, as game modules | a server to host (`docs/ROADMAP_HUMAN.md`) | M–L |
+| 27 | **Module upload server and market** | Keep the registry repo as the source; add a submission flow (GitHub sign-in, release zips on GitHub Releases, ratings through stars and Discussions) before any server of our own | publishing accounts | L |
+
+### Tier 6: tools
+| # | Item | Proposed approach | Needs | Size |
+|---|---|---|---|---|
+| 28 | **Own IDE** | Step 1, external IDE integration: open file:line in VS Code, Visual Studio or Rider, generate the `.vscode` / compile database setup, send build errors to the editor's problem list, attach the debugger to the game DLL. Step 2 (a code tool in the suite with clangd) only after step 1 | none | M, then L |
+| 29 | **Figma integration** | A Figma plugin (runs inside Figma, so no REST rate limit) that exports frames to the `.ui` intermediate format | a Figma account | M |
+| 30 | **PGO** (gated) | Repeat on Linux clang (`-fprofile-use`) and MSVC when a CPU-bound case exists; keep only a measured gain | a CPU-bound case | S |
+
+### Tier 7: changes that touch the two fixed rules (last; the DECISIONS row must say how the ECS structure and determinism are kept)
+| # | Item | Proposed approach | Needs | Size |
+|---|---|---|---|---|
+| 31 | **Scripting** | WebAssembly through a small interpreter (wasm3 or WAMR) as an opt-in `script` module, not Lua (floats and a garbage collector can't be hashed). View-side scripts first (UI, feedback); simulation scripts later as an integer-only subset with a fuel limit per tick and their state inside the hashed `WorldState`; SimCheck learns the wasm imports | #23 for mods | L |
+| 32 | **Fixed-point gameplay math** | A `Fixed` type in `core/DetMath.h` and a SimCheck rule that lets a project require it in its gameplay code. Jolt stays float. Compare on every CI platform | cross-platform runs (`docs/ROADMAP_HUMAN.md`) | M |
+| 33 | **General ECS** | An opt-in archetype storage for a kind, with the same id-order iteration and `MEALKIT_FIELD` hashing, and systems still listed in explicit order. The flat arrays stay the default | #32 not required | L |
+| 34 | **Plugin structure** (microkernel) | Engine modules as separate DLLs only in dev and editor builds (a module interface plus a load list; the module repos already match), shipping builds still link statically | none | M–L |
+
 ## Gaps against common engine features (proposed 2026-11-25, not scheduled)
 
 From a review of terms in other teams' engine talks (Unreal, Unity, own engines) against MealKit. **Nothing here is decided yet**; pick items before work starts. Everything stays opt-in and keeps the two fixed rules, ECS and determinism (`docs/DECISIONS.md` 2026-11-25). Already present or deliberately left out (OpenGL/DX11, deferred rendering, general ECS, shader graph, particle editor, own DB/backend) aren't repeated here.
 
 **Suggested order**: G1; G9 when a game asks; G6 only after the genre question is answered.
 
-Re-reviewed 2026-11-25 against a second term list (Unreal 5, Unity 6, GAS, Niagara, MetaHuman, froxel fog, mesh shaders, IOCP, FlatBuffers, StateTree, ONNX, MCP and so on). Most of it was already present or decided: the gameplay ability pieces (`cooldown`, `health`, the combat set), gameplay tags (G8, done as the `tags` source module: hierarchical names with parent matching, `docs/CHANGELOG.md` "Combat framework"), IK, root motion and motion warping, ragdoll, terrain, PCG (`procgen`), `ai` (utility + states; behavior trees only as data if a game finds it too flat), RenderDoc/PIX/Tracy, glTF with FBX through Blender (G5), `--gym` (G7, ONNX left out on purpose), compute (G1), post and outline passes, froxel fog, mesh shaders and ray tracing (later opt-ins under "Visual feedback proposals"), and `--query` / MCP-style asking (A6, `docs/ROADMAP_HUMAN.md`). Left out by design: IOCP (UDP lockstep, no MMO server), FlatBuffers (input-only packets of 8 bytes per player), a DB/cache/message queue backend, StateTree-style graphs, a MetaHuman-class character creator, Substance and modeling tools (criterion ④). What is genuinely missing:
+Re-reviewed 2026-11-25 against a second term list (Unreal 5, Unity 6, GAS, Niagara, MetaHuman, froxel fog, mesh shaders, IOCP, FlatBuffers, StateTree, ONNX, MCP and so on). Most of it was already present or decided: the gameplay ability pieces (`cooldown`, `health`, the combat set), gameplay tags (G8, done as the `tags` source module: hierarchical names with parent matching, `docs/CHANGELOG.md` "Combat framework"), IK, root motion and motion warping, ragdoll, terrain, PCG (`procgen`), `ai` (utility + states; behavior trees only as data if a game finds it too flat), RenderDoc/PIX/Tracy, glTF with FBX through Blender (G5), `--gym` (G7, ONNX left out on purpose), compute (G1), post and outline passes, froxel fog, mesh shaders and ray tracing (later opt-ins under "Visual feedback proposals"), and `--query` / MCP-style asking (A6, `docs/ROADMAP_HUMAN.md`). Left out by design: IOCP for the UDP lockstep path (no MMO server; a TCP server on IOCP is proposed separately, `docs/IOCP_SERVER_DESIGN.md`, `docs/DECISIONS.md` 2026-12-02), FlatBuffers (input-only packets of 8 bytes per player), a DB/cache/message queue backend, StateTree-style graphs, a MetaHuman-class character creator, Substance and modeling tools (criterion ④). What is genuinely missing:
 
 - [ ] G9. **Fracture and destruction** (M~L; DECISIONS row first). A pre-fractured model (pieces cut in Blender) that is swapped for rigid bodies on a hit, with pieces created in a fixed order and removed after a tick budget so the simulation stays bounded and deterministic. Not Chaos-style runtime fracturing. Open: sim-side bodies (hashed) or view-side debris only; the piece cap.
 - [ ] G10. **Network relevance filtering** is not needed for lockstep (every peer holds the full state), so it belongs to G6 only; nothing to build before the genre question.
@@ -240,7 +317,7 @@ A pass over every game development role, applying criterion ④ role by role. **
 | Level design | Scenes, terrain brushes, prefabs, D9 triggers, platforms, timers, `path` objects for AI patrols, `joint` objects | |
 | Narrative | No dialogue system | R4, when a game needs it |
 | Texture art | Texture cache, [Look Dev] [Materials] page | — |
-| Animation | State table, animation events, 2D blend spaces, two-bone IK, visual root motion, motion warping | Sim-side root motion when a game asks (deferred table) |
+| Animation | State table, animation events, 2D blend spaces, two-bone IK, visual root motion, motion warping | Sim-side root motion (planned #15) |
 | Technical art | [Look Dev] [Materials] page, proposals | T1, T2, T6~T8 |
 | VFX | Own particle runtime | Mesh and GPU particles as opt-ins |
 | UI/UX | MkUI Designer; Penpot optional | Nothing (Figma when designers can only use Figma) |

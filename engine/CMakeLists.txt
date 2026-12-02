@@ -185,6 +185,8 @@ set(MEALKIT_CORE_SOURCES
 set(MEALKIT_FRONT_SOURCES
     core/platform/include/mealkit/platform/Window.h
     core/platform/include/mealkit/platform/Process.h
+    core/platform/include/mealkit/platform/ProcessPool.h
+    core/platform/src/mealkit/platform/ProcessPool.cpp
     core/platform/include/mealkit/platform/DynamicLibrary.h
     core/platform/include/mealkit/platform/FileDialog.h
     core/platform/include/mealkit/platform/Image.h
@@ -678,6 +680,18 @@ endif()
 set_target_properties(mealkit_imagecompare PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tools)
 if(EMSCRIPTEN)
     target_link_options(mealkit_imagecompare PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
+endif()
+
+# Verification server supervisor: runs <game>_headless --verify-job over recordings in a process pool (docs/IOCP_SERVER_DESIGN.md section 8)
+if(TARGET mealkit)
+    add_executable(mealkit_verify_server tools/VerifyServer.cpp)
+    target_link_libraries(mealkit_verify_server PRIVATE mealkit)
+    if(MSVC)
+        target_compile_options(mealkit_verify_server PRIVATE /W4 /permissive- /utf-8)
+    else()
+        target_compile_options(mealkit_verify_server PRIVATE -Wall -Wextra)
+    endif()
+    set_target_properties(mealkit_verify_server PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tools)
 endif()
 
 # Whether all characters in the string tables exist in the fonts (before the game build, mealkit_add_game). Windowed builds only (headless draws no text)

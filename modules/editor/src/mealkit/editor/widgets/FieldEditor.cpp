@@ -1,5 +1,8 @@
-// Vendored copy of module-editor v0.2.38; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.40; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/FieldEditor.h"
+
+#include <mkkit/Controls.h>
+#include <mkkit/Style.h>
 #include "mealkit/editor/app/EditorColors.h"
 #include "mealkit/editor/widgets/Oklab.h"
 
@@ -770,6 +773,15 @@ std::string propertyRow(const char* label, const char* tooltip) {
         storage->SetInt(frameKey, frame);
     }
     const f32 needed = left - start + size.x + style.ItemInnerSpacing.x + style.ItemSpacing.x;
+    // A name that would be cut by the half-window cap goes above its value instead (full width for both); it stays out of the
+    // shared column so one long name doesn't widen every other row
+    if (needed > std::max(font * 5.0f, region * 0.5f)) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(label, end);
+        if (tooltip && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tooltip);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        return std::string("##") + label;
+    }
     storage->SetFloat(thisKey, std::max(storage->GetFloat(thisKey, 0.0f), needed));
     const f32 longest = std::max(storage->GetFloat(lastKey, 0.0f), needed);
     const f32 column = std::clamp(longest, font * 5.0f, std::max(font * 5.0f, region * 0.5f));
@@ -1088,6 +1100,16 @@ bool colorEdit(const char* label, f32* color, bool alpha, int flags) {
     }
     ImGui::PopID();
     return changed;
+}
+
+bool selectableRow(const char* label, bool selected, ImGuiSelectableFlags flags, const ImVec2& size) {
+    if (selected) ImGui::PushStyleColor(ImGuiCol_Text, mkkit::textStrong());
+    const bool clicked = ImGui::Selectable(label, selected, flags, size);
+    if (selected) {
+        ImGui::PopStyleColor();
+        mkkit::selectionBar(ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
+    }
+    return clicked;
 }
 
 bool beginListPane(const char* id, f32 width) {

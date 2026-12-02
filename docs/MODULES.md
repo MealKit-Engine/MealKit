@@ -20,7 +20,7 @@ There are no modules in the engine repo. Only copies of modules used by the refe
 | Prefabs only | They hold only data (placement, values) and can't carry `sim/` logic |
 | Binary plugins (DLLs) | The shipping exe is a static single file, and `sim/` must pass SimCheck |
 | Package managers (dependency resolution at install, vcpkg/npm style) | Doesn't fit the offline, version-pinned, source-included principles, and games couldn't modify module code |
-| Upload server (asset store style: accounts, file uploads, review) | Costs accounts, storage, and operations, and nobody would use it yet. Revisit when the registry isn't enough (deferred table) |
+| Upload server (asset store style: accounts, file uploads, review) | Costs accounts, storage, and operations, and nobody would use it yet. Planned as `docs/ROADMAP.md` "Deferred features, now planned" #27, starting with a submission flow on the registry, not a server of our own |
 
 Copying source has benefits. Cloning one project repo is enough to build, and games freely modify modules. SimCheck, hashes, snapshots, and desync diagnosis apply as is.
 The cost is that modified files must be merged by hand on update (`.new`).

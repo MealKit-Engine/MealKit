@@ -231,7 +231,7 @@ i32 TcpStream::send(const void* data, u32 size) {
 
 TcpListener::~TcpListener() { close(); }
 
-bool TcpListener::open(u16 port, bool loopbackOnly) {
+bool TcpListener::open(u16 port, bool loopbackOnly, int backlog) {
     close();
     SOCKET s = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     if (s == INVALID_SOCKET) return false;
@@ -243,7 +243,7 @@ bool TcpListener::open(u16 port, bool loopbackOnly) {
     addr.sin_family = AF_INET;
     addr.sin_addr.s_addr = htonl(loopbackOnly ? INADDR_LOOPBACK : INADDR_ANY);
     addr.sin_port = htons(port);
-    if (bind(s, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR || listen(s, 16) == SOCKET_ERROR) {
+    if (bind(s, reinterpret_cast<const sockaddr*>(&addr), sizeof(addr)) == SOCKET_ERROR || listen(s, backlog) == SOCKET_ERROR) {
         MEALKIT_WARN("TCP listen on port %u failed (%d)", port, WSAGetLastError());
         closesocket(s);
         return false;

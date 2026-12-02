@@ -17,6 +17,9 @@
 #include "mealkit/game/Scenario.h"
 #if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
 #include "mealkit/game/BugReport.h"
+#include "mealkit/platform/ProcessPool.h"
+#include <chrono>
+#include <thread>
 #endif
 #include "mealkit/core/Zip.h"
 #include "mealkit/game/Loadout.h"
@@ -956,6 +959,39 @@ TEST_CASE(core, zip_files) {
     removeFile(path);
     TEST_CHECK(!readZip(path, out, error));
 }
+
+#if MEALKIT_TEST_FRONT // ProcessPool lives in the front end library (platform/Process.cpp)
+TEST_CASE(platform, process_pool) {
+    // Output and exit codes come back per job, at most `workers` run at once, and a job past its time limit is killed
+#if defined(_WIN32)
+    const char* const slow = "ping -n 30 127.0.0.1 >nul";
+#else
+    const char* const slow = "sleep 30";
+#endif
+    ProcessPool pool(2);
+    const u64 a = pool.submit({"echo hello", "", 10});
+    const u64 b = pool.submit({"exit 3", "", 10});
+    const u64 c = pool.submit({slow, "", 0.3});
+    const u64 d = pool.submit({"echo last", "", 10});
+    pool.update();
+    TEST_CHECK(pool.active() == 2 && pool.queued() == 2);
+    std::vector<PoolResult> results;
+    for (int i = 0; i < 4000 && results.size() < 4; ++i) {
+        pool.update();
+        for (PoolResult r; pool.take(r);) results.push_back(std::move(r));
+        if (results.size() < 4) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    TEST_CHECK(results.size() == 4 && pool.idle());
+    auto find = [&](u64 id) -> const PoolResult* {
+        for (const PoolResult& r : results) if (r.id == id) return &r;
+        return nullptr;
+    };
+    TEST_CHECK(find(a) && find(a)->exitCode == 0 && find(a)->output.find("hello") != std::string::npos && !find(a)->timedOut);
+    TEST_CHECK(find(b) && find(b)->exitCode == 3 && !find(b)->timedOut);
+    TEST_CHECK(find(c) && find(c)->timedOut && find(c)->exitCode != 0 && find(c)->seconds < 10);
+    TEST_CHECK(find(d) && find(d)->exitCode == 0 && find(d)->output.find("last") != std::string::npos);
+}
+#endif
 
 TEST_CASE(platform, pack_files) {
     // Writer → mount: paths under the pack's folder read from the pack, findAsset sees only the pack, unmount restores the disk

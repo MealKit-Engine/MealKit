@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.38; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.40; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/project/ModulesPanel.h"
 
 #include "mealkit/core/Log.h"
@@ -456,7 +456,7 @@ void ModulesPanel::drawRow(const Item& item) {
     const float height = m_compact ? line : line * 2.0f + ImGui::GetStyle().ItemSpacing.y * 0.5f;
     const ImVec2 start = ImGui::GetCursorScreenPos();
     ImGui::PushID(item.name.c_str());
-    if (ImGui::Selectable("##row", m_selected == item.name, ImGuiSelectableFlags_None, ImVec2(0.0f, height))) m_selected = item.name;
+    if (selectableRow("##row", m_selected == item.name, ImGuiSelectableFlags_None, ImVec2(0.0f, height))) m_selected = item.name;
     if (ImGui::IsItemHovered() && !item.summary.empty() && m_compact) ImGui::SetTooltip("%s", item.summary.c_str());
     ImGui::PopID();
     const ImVec2 end(ImGui::GetItemRectMax().x, start.y + height);

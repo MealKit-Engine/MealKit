@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.38; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.40; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -95,7 +95,7 @@ void Editor::drawSceneList() {
         const std::string relative = "scenes/" + name;
         const bool start = relative == m_project.settings.scene;
         const std::string label = std::string(start ? "★ " : "   ") + name + (path == m_scenePath ? std::string("  ") + tr("(open)") : "");
-        if (ImGui::Selectable(label.c_str(), picked == path, ImGuiSelectableFlags_AllowDoubleClick)) {
+        if (selectableRow(label.c_str(), picked == path, ImGuiSelectableFlags_AllowDoubleClick)) {
             picked = path;
             if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) open = path;
         }

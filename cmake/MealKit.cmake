@@ -985,8 +985,8 @@ function(mealkit_add_game name)
         # Only the entry point is exported (the rest stays local, so unused code is dropped and the symbol table is small);
         # 16 KB pages for Android 15+ devices
         set(android_exports "${CMAKE_CURRENT_BINARY_DIR}/${name}_android_exports.map")
-        file(CONFIGURE OUTPUT "${android_exports}" CONTENT "{ global: ANativeActivity_onCreate; local: *; };\n" @ONLY)
-        target_link_options(${name} PRIVATE -u ANativeActivity_onCreate "-Wl,--version-script=${android_exports}" -Wl,-z,max-page-size=16384)
+        file(CONFIGURE OUTPUT "${android_exports}" CONTENT "{ global: ANativeActivity_onCreate; Java_com_mealkit_MealKitActivity_nativeTextAnswer; local: *; };\n" @ONLY)
+        target_link_options(${name} PRIVATE -u ANativeActivity_onCreate -Wl,-u,Java_com_mealkit_MealKitActivity_nativeTextAnswer "-Wl,--version-script=${android_exports}" -Wl,-z,max-page-size=16384)
         set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS "${android_exports}")
     else()
         add_executable(${name} ${ARG_GAME_MAIN} ${game_sources})

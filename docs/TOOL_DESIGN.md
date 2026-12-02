@@ -97,27 +97,29 @@ Kind icons (module keywords, scene object kinds) are listed with their code: `mk
 
 Every size and color comes from these tables. Pick by the step's job, never a color by eye.
 
-**Neutral scale** (Spectrum 2 dark `gray-25`..`gray-900`), **accent** (Spectrum 2 `blue`). Steps keep the numbering 1..12 so code picks a step by its job:
+**Colors are chosen in OKLCH** (L lightness, C chroma, h hue): change a token's OKLCH value and convert it to sRGB, never nudge a hex by eye. The **neutral scale** is one blue-gray hue (260) with chroma rising from 0.008 to 0.018 and lightness in even steps, so panels are not dead gray and the steps stay evenly spaced (look taken from Defold, measured in `notes/EDITOR_VISUAL_VS_DEFOLD_2026-12-02.md`). **Text has two levels**: gray 12 for everything, text strong only for the active tab, the selected row and panel titles. The **accent** is one blue and marks "where you are": the active tab's 2 px underline and the selected row's left bar. Steps keep the numbering 1..12 so code picks a step by its job:
 
-| Step | Value | Job | ImGui |
-|---|---|---|---|
-| gray 1 | `#111111` | background base: behind panels, tab strip, status bar, title bar (DWM) | `WindowBg` of the outer window, `MenuBarBg`, `TitleBg*` |
-| gray 2 | `#1B1B1B` | layer 1: panels, cards | `ChildBg` / panel `WindowBg`, `TabSelected` |
-| gray 3 | `#222222` | layer 2: popups | `PopupBg` |
-| gray 4 | `#2C2C2C` | controls at rest (fields and buttons share it, so a combo and its arrow read as one), hover of clear rows | `FrameBg`, `Button`, `HeaderHovered`, `TabHovered` |
-| gray 5 | `#323232` | selected row, hovered field | `Header`, `FrameBgHovered` |
-| gray 6 | `#393939` | hovered button, borders | `ButtonHovered`, `Border`, table borders |
-| gray 7 | `#444444` | pressed button, scrollbar grab hovered | `ButtonActive`, `ScrollbarGrabHovered` |
-| gray 8 | `#6D6D6D` | disabled text | `TextDisabled` in tools without secondary text |
-| gray 9 | `#8A8A8A` | outline of an unchecked checkbox or radio button, slider grab (about 5:1 on gray 2) | checkbox helper, `SliderGrab` |
-| gray 11 | `#AFAFAF` | secondary text: dates, hints | `TextDisabled` |
-| gray 12 | `#EBEBEB` | text | `Text` |
-| accent | `#3B63FB` (hover `#4B75FF`, down `#274DEA`) | the one primary button, check marks, the selection bar | primary button, `CheckMark`, `SliderGrabActive` |
-| focus | `#5D89FF` | keyboard focus ring | `NavCursor` |
+| Step | OKLCH (L C h) | Value | Job | ImGui |
+|---|---|---|---|---|
+| gray 1 | 0.250 0.008 260 | `#1F2226` | background base: behind panels, tab strip, status bar, title bar (DWM) | `WindowBg` of the outer window, `MenuBarBg`, `TitleBg*` |
+| gray 2 | 0.300 0.010 260 | `#2B2E33` | layer 1: panels, cards | `ChildBg` / panel `WindowBg`, `TabSelected` |
+| gray 3 | 0.325 0.011 260 | `#31343A` | layer 2: popups | `PopupBg` |
+| gray 4 | 0.345 0.012 260 | `#363940` | controls at rest (fields, filled buttons), hover of flat buttons and clear rows | `FrameBg`, `HeaderHovered`, `ButtonHovered`, `TabHovered` |
+| gray 5 | 0.375 0.013 260 | `#3D4148` | selected row, hovered field, pressed flat button | `Header`, `FrameBgHovered`, `ButtonActive` |
+| gray 6 | 0.410 0.014 260 | `#464B52` | hovered filled button, borders | `Border`, table borders |
+| gray 7 | 0.450 0.015 260 | `#50565E` | pressed filled button, scrollbar grab hovered | `ScrollbarGrabHovered` |
+| gray 8 | 0.530 0.016 260 | `#666C75` | disabled text | `TextDisabled` in tools without secondary text |
+| gray 9 | 0.620 0.017 260 | `#808791` | outline of an unchecked checkbox or radio button, slider grab (3.8:1 on gray 2) | checkbox helper, `SliderGrab` |
+| gray 10 | 0.640 0.017 260 | `#868D97` | placeholder | |
+| gray 11 | 0.700 0.018 260 | `#989FAA` | secondary text: dates, hints (5.1:1 on gray 2) | `TextDisabled` |
+| gray 12 | 0.840 0.016 260 | `#C5CBD5` | text (8.4:1 on gray 2) | `Text` |
+| text strong | 0.960 0.006 255 | `#EFF2F6` | active tab, selected row, panel title (12:1 on gray 2) | `textStrong()` |
+| accent | 0.567 0.230 267 (hover 0.620 0.200, down 0.500 0.220) | `#3B63FB` (hover `#507AFD`, down `#2D4FDE`) | the one primary button, check marks, tab underline, selection bar | primary button, `CheckMark`, `TabSelectedOverline`, `SliderGrabActive` |
+| focus | 0.657 0.180 266 | `#5D89FE` | keyboard focus ring | `NavCursor` |
 
-State colors stay as text and icon colors (Spectrum 2 semantic): notice orange `#F29423` (needs an action), negative red `#FF6250` (error, missing), positive green `#2DB574` (done).
+State colors stay as text and icon colors: notice orange `#F39523` (oklch 0.750 0.160 64, needs an action), negative red `#FE6555` (0.700 0.190 29, error, missing), positive green `#2EB675` (0.690 0.150 157, done).
 
-**Shape**: fields 8 px rounding, cards, panels and popups 10 px, **buttons are pills** (rounding half the height). Layers are told apart by color, not outlines: no border on panels and fields; tables have no header band and no zebra rows, only a line under the header and between rows.
+**Shape**: nearly square: fields 4 px rounding, cards, panels and popups 3 px; pills (rounding half the height) only for round buttons such as the editor play button. **Boxes are few**: text and icons sit on the panel; toolbar icons, filter badges and path chips have no fill at rest and fill gray 4 on hover or while on. Only inputs and real buttons (`actionButton`) carry a box. The modal dim is black at 45%. Layers are told apart by color, not outlines: no border on panels and fields; tables have no header band and no zebra rows, only a line under the header and between rows.
 
 **Type ramp** (Spectrum 2 desktop scale, one step up for Korean; Segoe UI + Malgun Gothic, Semibold = Segoe UI Semibold + Malgun Gothic Bold):
 
@@ -138,11 +140,11 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
 
 - **Neutral dark layers**: a background base (gray 1, also the window title bar color through DWM) behind panels (gray 2). Panels are set apart by space and the darker base, not by lines.
 - **Tabs are flat**: no fill and no underline. The selected tab joins its panel. The tab strip and the status bar sit on the gutter.
-- **The accent is only for selection, focus, active states and the one primary button of an occasional screen** (section 1). No other colored button fills. Other buttons are neutral pills (gray 4).
+- **The accent is only for selection, focus, active states and the one primary button of an occasional screen** (section 1). No other colored button fills. Other buttons are neutral (gray 4).
 - **State colors**: notice orange for "needs an action" (upgrade, not installed), negative red for errors and missing things (values in 3.1). Use them for text and icons (the output icon of a failed job is red), never as button fills.
 - **Secondary text is gray 11** (`TextDisabled`): paths, dates, authors, hints. Readable, just quieter.
 - **Checkboxes and radio buttons** are the one exception to "no outlines": a gray 4 box on a gray 2 panel is about 1.25:1 and reads as an empty gap, so an unchecked box gets a 1 px (at scale) gray 9 outline, and a checked box is filled with the accent and carries a gray 12 mark (an accent mark on gray 4 is under 3:1). Hover raises the outline to gray 11; disabled dims it like every other control (`DisabledAlpha`). Every control's edge or fill is at least 3:1 against its layer (WCAG 2.1 1.4.11). ImGui has no checkbox colors of its own, so they are drawn through one helper (MkKit's `checkbox`, `radioButton`, which the editor uses too) that pushes `FrameBorderSize`, `Border`, `FrameBg` and `CheckMark`; no direct `ImGui::Checkbox` calls.
-- **Hover is one neutral step up**, never the accent. A selected row is gray 5 with a 3 px accent bar on its left.
+- **Hover is one neutral step up**, never the accent. A selected row is gray 5 with a 2 px accent bar on its left (`selectionBar`) and strong text.
 - **Show what identifies a row, nothing more** (GNOME HIG): icon, name, one summary line. Paths, folders and sizes go to tooltips, the details of the selection, or `More`. Status shows only when something needs attention (an update, a missing folder, a failed build); a healthy state shows nothing, and no column repeats the same value on every row.
 - **Actions sit on the row they act on**: a launcher list opens its row by double-click or Enter, with no Open button on the row; a row's favorite star is always shown, first on the row; an action that fixes a state (`Install Engine 0.9`, `Upgrade`) replaces the state text. No action bar below a list that acts on "the selection".
 - **Font**: section 3.1 ramp, before DPI scale. Files per OS (MkKit `Fonts.cpp`): Windows Segoe UI + Malgun Gothic (Semibold: Segoe UI Semibold + Malgun Gothic Bold), macOS Arial + Apple SD Gothic Neo, Linux Noto Sans (else DejaVu Sans) + Nanum Gothic (else Noto Sans CJK KR) with their bold faces as Semibold.

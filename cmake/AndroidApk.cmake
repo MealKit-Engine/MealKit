@@ -2,7 +2,8 @@
 #   OUT_DIR/lib<GAME_NAME>.so      -> lib/arm64-v8a/ (stored uncompressed and 16 KB aligned: the system maps it straight from the APK)
 #   every other file in OUT_DIR    -> assets/ (android_main copies them to the app's files folder, platform/android/Activity.cpp)
 # Output: <OUT_DIR>/../<GAME_NAME>.apk, signed with the debug key (~/.local/share/MealKit/tools/android-debug.keystore, made by
-# keytool on first use like Android Studio's). No Gradle: aapt2 links the manifest, the JDK's jar adds the files, zipalign and
+# keytool on first use like Android Studio's). No Gradle: aapt2 links the manifest, javac and the SDK's d8 turn the one Java class
+# (cmake/android/MealKitActivity.java, the text dialog) into classes.dex, the JDK's jar adds the files, zipalign and
 # apksigner from the SDK's build-tools finish it. A store release needs its own key and an app bundle (not done here).
 foreach(var OUT_DIR GAME_NAME ANDROID_SDK ANDROID_JDK ENGINE_DIR)
     if(NOT ${var})
@@ -27,7 +28,8 @@ string(REGEX MATCH "[0-9]+$" target_sdk "${platform}")
 set(java "${ANDROID_JDK}/bin/java")
 set(jar "${ANDROID_JDK}/bin/jar")
 set(keytool "${ANDROID_JDK}/bin/keytool")
-if(NOT EXISTS "${jar}")
+set(javac "${ANDROID_JDK}/bin/javac")
+if(NOT EXISTS "${jar}" OR NOT EXISTS "${javac}")
     message(FATAL_ERROR "AndroidApk: no JDK at ${ANDROID_JDK}")
 endif()
 
@@ -81,9 +83,16 @@ function(run)
     endif()
 endfunction()
 
+# The activity: class files, then one classes.dex at the APK's root (the manifest says hasCode)
+file(MAKE_DIRECTORY "${work}/classes" "${work}/files")
+run("${javac}" --release 8 -Xlint:-options -classpath "${platform}/android.jar" -d "${work}/classes" "${ENGINE_DIR}/cmake/android/MealKitActivity.java")
+file(GLOB_RECURSE class_files "${work}/classes/*.class")
+run("${java}" -cp "${build_tools}/lib/d8.jar" com.android.tools.r8.D8 --release --min-api ${MIN_SDK} --lib "${platform}/android.jar"
+    --output "${work}/files" ${class_files})
+
 run("${build_tools}/aapt2" link -o "${work}/unaligned.apk" --manifest "${work}/AndroidManifest.xml" -I "${platform}/android.jar")
 # 0: stored, not compressed (the library is mapped from the APK; assets are copied once, and packs are compressed already)
-run("${jar}" uf0M "${work}/unaligned.apk" -C "${work}/files" lib -C "${work}/files" assets)
+run("${jar}" uf0M "${work}/unaligned.apk" -C "${work}/files" lib -C "${work}/files" assets -C "${work}/files" classes.dex)
 run("${build_tools}/zipalign" -f -P 16 4 "${work}/unaligned.apk" "${work}/aligned.apk")
 
 # Debug signing key, made once (the same kind Android Studio makes: self-signed, "android" passwords, only for installing on devices)

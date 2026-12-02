@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.38; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.40; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/builds/BuildPanel.h"
 
 #include "mealkit/core/Log.h"
@@ -495,7 +495,7 @@ bool BuildPanel::drawSettings(bool* open, bool editing, const ProjectInfo& proje
             const bool active = profile.id == m_activeId;
             if (!profile.buildsHere()) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
             const std::string label = std::string(active ? icon::kStarFilled : "   ") + "  " + profile.title() + "###" + profile.id;
-            if (ImGui::Selectable(label.c_str(), profile.id == m_viewId, ImGuiSelectableFlags_AllowDoubleClick)) {
+            if (selectableRow(label.c_str(), profile.id == m_viewId, ImGuiSelectableFlags_AllowDoubleClick)) {
                 m_viewId = profile.id;
                 if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left) && profile.buildsHere()) m_activeId = profile.id;
             }
