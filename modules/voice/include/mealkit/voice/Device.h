@@ -1,8 +1,9 @@
-// Vendored copy of module-voice v0.6.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.7.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // The real microphone and speakers for a Channel: mkaudio::Capture in, the audio engine's "voice" bus out (music ducks under it through the
 // bus settings). Needs the front end (audio); a headless game uses Pump with its own functions or none at all.
+#include "mealkit/core/Math.h"
 #include "mealkit/voice/Voice.h"
 
 #include <memory>
@@ -26,7 +27,11 @@ public:
     void stop();
     bool running() const;
     bool micOpen() const;
-    void update(bool talkHeld);  // once per frame
+    // Proximity voice: every talker plays from their own place in the world (heard through the audio engine's listener, so call
+    // audio.setListener every frame), quieter and panned with distance, silent beyond maxDistance. Off = one flat mix. Set before update
+    void setProximity(bool on, float maxDistance = 25.0f);
+    void setSpeakerPosition(u32 slot, Vec3 position);  // where the player in that slot stands (world position, like audio events)
+    void update(bool talkHeld, bool teamHeld = false);  // once per frame
     static std::vector<std::string> inputDevices();
 
 private:

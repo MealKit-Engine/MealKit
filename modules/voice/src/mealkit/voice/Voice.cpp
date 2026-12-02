@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.6.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.7.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/voice/Voice.h"
 
 #include <opus.h>
@@ -82,11 +82,12 @@ void Decoder::reset() {
     if (m_dec) opus_decoder_ctl(static_cast<OpusDecoder*>(m_dec), OPUS_RESET_STATE);
 }
 
-u32 writePacket(u8 slot, u16 seq, const u8* payload, u32 size, u8* out, u32 cap) {
+u32 writePacket(u8 slot, u16 seq, const u8* payload, u32 size, u8* out, u32 cap, u8 channel) {
     if (!out || (size && !payload) || size > kMaxPayload || cap < kHeaderBytes + size) return 0;
     out[0] = slot;
     out[1] = static_cast<u8>(seq & 0xFF);
     out[2] = static_cast<u8>(seq >> 8);
+    out[3] = channel;
     if (size) std::memcpy(out + kHeaderBytes, payload, size);
     return kHeaderBytes + size;
 }
@@ -95,6 +96,8 @@ bool readPacket(const u8* data, u32 size, Packet& out) {
     if (!data || size <= kHeaderBytes || size > kMaxPacket) return false;
     out.slot = data[0];
     out.seq = static_cast<u16>(data[1] | (data[2] << 8));
+    out.channel = data[3];
+    if (out.channel > kChannelTeam) return false;
     out.payload = data + kHeaderBytes;
     out.size = size - kHeaderBytes;
     return true;
@@ -409,7 +412,7 @@ void BlockList::unblock(const std::string& key) { m_keys.erase(std::remove(m_key
 Channel::Channel(const EncoderConfig& config) : m_encoder(config) { m_slotVolume.fill(1.0f); }
 Channel::~Channel() = default;
 
-bool Channel::pushMic(const float* pcm, bool talkHeld) {
+bool Channel::pushMic(const float* pcm, bool talkHeld, u8 channel) {
     if (m_mode == TalkMode::Off || !pcm) return false;
     float scaled[kFrameSamples];
     for (u32 i = 0; i < kFrameSamples; ++i) scaled[i] = std::clamp(pcm[i] * m_micVolume, -1.0f, 1.0f);
@@ -418,7 +421,7 @@ bool Channel::pushMic(const float* pcm, bool talkHeld) {
     u8 payload[kMaxPayload], packet[kMaxPacket];
     const u32 n = m_encoder.encode(scaled, payload);
     if (n == 0 || !m_send) return false;
-    const u32 total = writePacket(0, m_seq, payload, n, packet, sizeof(packet));
+    const u32 total = writePacket(0, m_seq, payload, n, packet, sizeof(packet), channel);
     if (total == 0 || !m_send(packet, total)) return false;
     ++m_seq;
     ++m_sent;
@@ -439,6 +442,7 @@ void Channel::receive(const u8* packet, u32 size, f64 now) {
     auto& slot = m_slots[p.slot];
     if (!slot) slot = std::make_unique<JitterBuffer>();
     slot->push(p.seq, p.payload, p.size, now);
+    m_team[p.slot] = p.channel == kChannelTeam;
 }
 
 u32 Channel::pull(float* out) {
@@ -455,6 +459,17 @@ u32 Channel::pull(float* out) {
     return talkers;
 }
 
+bool Channel::pullSlot(u32 slot, float* out) {
+    if (slot >= kMaxSlots || !m_slots[slot]) {
+        std::fill(out, out + kFrameSamples, 0.0f);
+        return false;
+    }
+    const bool talking = m_slots[slot]->pull(out);
+    const float gain = m_slotVolume[slot] * m_outVolume;
+    for (u32 i = 0; i < kFrameSamples; ++i) out[i] = std::clamp(out[i] * gain, -1.0f, 1.0f);
+    return talking;
+}
+
 bool Channel::talking(u32 slot) const { return slot < kMaxSlots && m_slots[slot] && m_slots[slot]->talking(); }
 
 void Channel::muteSlot(u32 slot, bool muted) {
@@ -466,7 +481,7 @@ void Channel::muteSlot(u32 slot, bool muted) {
 const JitterStats* Channel::stats(u32 slot) const { return slot < kMaxSlots && m_slots[slot] ? &m_slots[slot]->stats() : nullptr; }
 
 
-void Pump::update(bool talkHeld) {
+void Pump::update(bool talkHeld, bool teamHeld) {
     float chunk[kFrameSamples];
     if (m_io.readMic) {
         for (u32 n; (n = m_io.readMic(chunk, kFrameSamples)) > 0;) {
@@ -475,12 +490,20 @@ void Pump::update(bool talkHeld) {
         }
         size_t used = 0;
         for (; used + kFrameSamples <= m_pending.size(); used += kFrameSamples) {
-            m_channel.pushMic(&m_pending[used], talkHeld);
+            m_channel.pushMic(&m_pending[used], talkHeld || teamHeld, teamHeld ? kChannelTeam : kChannelAll);
             ++m_micFrames;
         }
         m_pending.erase(m_pending.begin(), m_pending.begin() + static_cast<std::ptrdiff_t>(used));
     }
-    if (m_io.play && m_io.playBuffered) {
+    if (m_perTalker && m_io.playSlot && m_io.slotBuffered) {
+        for (u32 slot = 0; slot < Channel::kMaxSlots; ++slot) {
+            if (!m_channel.hasSlot(slot)) continue;
+            for (int guard = 0; guard < 8 && m_io.slotBuffered(slot) < kFrameSamples * 3; ++guard) {
+                if (!m_channel.pullSlot(slot, chunk)) break; // not talking: the queue plays dry, nothing to feed
+                m_io.playSlot(slot, chunk, kFrameSamples);
+            }
+        }
+    } else if (m_io.play && m_io.playBuffered) {
         for (int guard = 0; guard < 8 && m_io.playBuffered() < kFrameSamples * 3; ++guard) {
             m_channel.pull(chunk);
             m_io.play(chunk, kFrameSamples);

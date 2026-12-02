@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.6.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.7.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/voice/Service.h"
 
 #include "mealkit/net/Lockstep.h"
@@ -11,7 +11,7 @@ Service::Service() = default;
 Service::~Service() = default;
 
 void Service::update(net::LockstepSession& session, audio::Engine* audio, const settings::VoiceSettings& settings, bool talkHeld,
-                     const std::string& userFolder) {
+                     const std::string& userFolder, bool teamHeld) {
     m_clock += 1.0 / 60.0; // only spaces out retries of a microphone that would not open
     if (m_userFolder != userFolder) {
         m_userFolder = userFolder;
@@ -37,7 +37,7 @@ void Service::update(net::LockstepSession& session, audio::Engine* audio, const 
     }
     if (!wanted) m_device.stop();
     // Speakers still run with voice off, so everyone else can be heard only if the player chose to talk too: nothing opens without a choice
-    if (m_device.running()) m_device.update(talkHeld);
+    if (m_device.running()) m_device.update(talkHeld, teamHeld);
 
     // People the player blocked, by name (the lobby list in player index order)
     const auto& members = session.lobbyMembers();

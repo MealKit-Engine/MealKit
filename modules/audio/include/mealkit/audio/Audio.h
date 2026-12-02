@@ -97,7 +97,9 @@ public:
     void setGlobalParam(std::string_view name, f32 value);
 
     // PCM streams for sound the game makes itself (voice chat): mono floats played on a bus. See mkaudio::Mixer::openStream
-    u32 openStream(std::string_view bus, u32 sampleRate = 48000);
+    // spatial: placed with setStreamPosition and heard through the listener (setListener), like a 3D sound
+    u32 openStream(std::string_view bus, u32 sampleRate = 48000, bool spatial = false);
+    void setStreamPosition(u32 stream, Vec3 position, f32 minDistance = 1.0f, f32 maxDistance = 25.0f);
     u32 pushStream(u32 stream, const f32* mono, u32 frames);
     u32 streamBuffered(u32 stream) const;
     void closeStream(u32 stream);

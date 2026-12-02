@@ -4113,6 +4113,103 @@ TEST_CASE(voice, voice_service) {
 }
 #endif
 
+// Team chat: the host forwards channel 1 only to the sender's group (groups are the host game's decision), channel 0 to everyone
+TEST_CASE(voice, voice_team) {
+    constexpr u16 kPort = 27947;
+    net::LockstepSession host, a, b;
+    TEST_CHECK(host.host(kPort, 4, 2, true));
+    net::Address address;
+    net::startup();
+    TEST_CHECK(net::resolveAddress("127.0.0.1", kPort, address));
+    net::cleanup();
+    TEST_CHECK(a.join(address));
+    net::LockstepSession* sessions[3] = {&host, &a, &b};
+    auto pump = [&](auto&& done, f64 seconds) {
+        const f64 until = nowSeconds() + seconds;
+        while (nowSeconds() < until && !done()) {
+            for (net::LockstepSession* x : sessions) x->update(nowSeconds());
+            sleepSeconds(0.001);
+        }
+        return done();
+    };
+    TEST_CHECK(pump([&] { return host.lobbyMembers().size() == 2; }, 5.0));
+    TEST_CHECK(b.join(address));
+    TEST_CHECK(pump([&] { return host.lobbyMembers().size() == 3 && b.lobbyMembers().size() == 3; }, 5.0));
+    // host and A are team 1, B is team 2
+    host.setVoiceGroup(0, 1);
+    host.setVoiceGroup(1, 1);
+    host.setVoiceGroup(2, 2);
+    std::vector<voice::Packet> seenHost, seenA, seenB;
+    auto listen = [](net::LockstepSession& s, std::vector<voice::Packet>& seen) {
+        s.setVoiceHandler([&seen](const u8* p, u32 n) {
+            voice::Packet pk;
+            if (voice::readPacket(p, n, pk)) seen.push_back(pk);
+        });
+    };
+    listen(host, seenHost);
+    listen(a, seenA);
+    listen(b, seenB);
+    u8 body[20] = {}, packet[voice::kMaxPacket];
+    auto say = [&](net::LockstepSession& s, u16 seq, u8 channel) {
+        TEST_CHECK(s.sendVoice(packet, voice::writePacket(0, seq, body, sizeof(body), packet, sizeof(packet), channel)));
+    };
+    say(a, 1, voice::kChannelTeam);  // A to the team: only the host is in it
+    say(a, 2, voice::kChannelAll);   // A to everyone: the host and B
+    TEST_CHECK(pump([&] { return seenHost.size() >= 2 && seenB.size() >= 1; }, 5.0));
+    pump([&] { return false; }, 0.2);
+    TEST_CHECK(seenHost.size() == 2 && seenB.size() == 1);
+    TEST_CHECK(seenB[0].seq == 2 && seenB[0].channel == voice::kChannelAll); // B never got the team packet
+    TEST_CHECK(seenHost[0].seq == 1 && seenHost[0].channel == voice::kChannelTeam);
+    say(host, 3, voice::kChannelTeam); // the host to its team: A only
+    say(b, 4, voice::kChannelTeam);    // B to a team of one: nobody
+    pump([&] { return false; }, 0.4);
+    TEST_CHECK(seenA.size() == 1 && seenA[0].seq == 3 && seenA[0].channel == voice::kChannelTeam); // A hears the host's team packet, nothing of its own or of B
+    TEST_CHECK(seenB.size() == 1 && seenHost.size() == 2);
+    // The channel flag reaches the jitter side: a talker on the team channel is marked
+    voice::Channel ch;
+    ch.receive(packet, voice::writePacket(1, 9, body, sizeof(body), packet, sizeof(packet), voice::kChannelTeam), 0.0);
+    TEST_CHECK(ch.teamTalk(1) && !ch.teamTalk(2));
+    // A packet with an unknown channel is refused
+    packet[3] = 7;
+    voice::Packet bad;
+    TEST_CHECK(!voice::readPacket(packet, voice::kHeaderBytes + 20, bad));
+}
+
+// Per-talker playback (proximity voice): each talking slot gets its own queue, nothing is fed for a silent slot
+TEST_CASE(voice, voice_pump_per_talker) {
+    const std::vector<float> mic = voiceTestSignal(1);
+    voice::Encoder enc;
+    voice::Channel rx;
+    u8 payload[voice::kMaxPayload], packet[voice::kMaxPacket];
+    for (u16 q = 0; q < 8; ++q) {
+        const u32 n = enc.encode(&mic[static_cast<size_t>(q) * voice::kFrameSamples], payload);
+        TEST_CHECK(n > 0);
+        for (u8 slot : {u8(2), u8(5)}) {
+            const u32 total = voice::writePacket(slot, q, payload, n, packet, sizeof(packet));
+            rx.receive(packet, total, q * 0.02);
+        }
+    }
+    rx.setSlotVolume(5, 0.0f); // slot 5 is silenced by its volume
+    u32 queued[voice::Channel::kMaxSlots] = {};
+    u32 fed[voice::Channel::kMaxSlots] = {};
+    double energy[voice::Channel::kMaxSlots] = {};
+    voice::Pump pump(rx, {nullptr, nullptr, nullptr,
+                          [&](u32 slot, const float* mono, u32 n) {
+                              queued[slot] += n;
+                              fed[slot] += n;
+                              for (u32 i = 0; i < n; ++i) energy[slot] += static_cast<double>(mono[i]) * mono[i];
+                          },
+                          [&](u32 slot) { return queued[slot]; }});
+    pump.setPerTalker(true);
+    for (int frame = 0; frame < 20; ++frame) {
+        pump.update(false);
+        for (u32& q : queued) q = q > voice::kFrameSamples ? q - voice::kFrameSamples : 0;
+    }
+    TEST_CHECK(fed[2] >= 8 * voice::kFrameSamples && fed[5] >= 8 * voice::kFrameSamples);
+    TEST_CHECK(energy[2] > 1.0 && energy[5] == 0.0); // slot 2 is audible, slot 5 is at volume 0
+    TEST_CHECK(fed[0] == 0 && fed[1] == 0); // nobody else was fed
+}
+
 // The jitter buffer: reordering, a lost packet rebuilt from FEC, a talk burst that ends, sequence wrap
 TEST_CASE(voice, voice_jitter) {
     const std::vector<float> mic = voiceTestSignal(2);
