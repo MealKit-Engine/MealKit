@@ -4210,6 +4210,18 @@ TEST_CASE(voice, voice_pump_per_talker) {
     TEST_CHECK(fed[0] == 0 && fed[1] == 0); // nobody else was fed
 }
 
+// Bandwidth of one active talker, measured (docs/ROADMAP.md "Voice chat design": about 3 KB/s)
+TEST_CASE(voice, voice_bandwidth) {
+    const voice::BandwidthReport r = voice::measureBandwidth();
+    MEALKIT_INFO("voice bandwidth: %.0f packets/s, %.0f B per packet, %.2f KB/s voice, %.2f KB/s on the wire", r.packetsPerSecond, r.bytesPerPacket,
+                 r.voiceBytesPerSecond / 1000.0, r.wireBytesPerSecond / 1000.0);
+    TEST_CHECK(r.packetsPerSecond > 45.0 && r.packetsPerSecond <= 50.5); // 20 ms frames, one per packet
+    TEST_CHECK(r.voiceBytesPerSecond > 1000.0 && r.voiceBytesPerSecond < 4000.0); // the ROADMAP's "about 3 KB/s"
+    TEST_CHECK(r.wireBytesPerSecond > r.voiceBytesPerSecond);
+    TEST_CHECK(voice::measureBandwidth({}, false).wireBytesPerSecond < r.wireBytesPerSecond); // encryption costs 21 bytes a packet
+    TEST_CHECK(voice::bandwidthText(r).find("per active talker") != std::string::npos);
+}
+
 // The jitter buffer: reordering, a lost packet rebuilt from FEC, a talk burst that ends, sequence wrap
 TEST_CASE(voice, voice_jitter) {
     const std::vector<float> mic = voiceTestSignal(2);

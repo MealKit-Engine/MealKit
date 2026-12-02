@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.7.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.8.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/voice/Service.h"
 
 #include "mealkit/net/Lockstep.h"

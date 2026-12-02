@@ -1,11 +1,14 @@
-// Vendored copy of module-game v0.2.16; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.17; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Benchmark.h"
+#include "mealkit/game/BenchmarkExtras.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <format>
+#include <utility>
+#include <vector>
 
 namespace mealkit::game {
 namespace {
@@ -94,6 +97,22 @@ BenchmarkResult Benchmark::result() const {
     return r;
 }
 
+namespace {
+std::vector<std::pair<std::string, std::function<std::string()>>>& sections() {
+    static std::vector<std::pair<std::string, std::function<std::string()>>> list;
+    return list;
+}
+} // namespace
+
+void addBenchmarkSection(const std::string& name, std::function<std::string()> make) {
+    for (auto& entry : sections())
+        if (entry.first == name) {
+            entry.second = std::move(make);
+            return;
+        }
+    sections().emplace_back(name, std::move(make));
+}
+
 std::string Benchmark::report(const BenchmarkInfo& info, const BenchmarkResult& r) {
     std::string out;
     const std::string date =
@@ -119,6 +138,7 @@ std::string Benchmark::report(const BenchmarkInfo& info, const BenchmarkResult& 
     if (r.hasAllocations)
         appendf(out, "allocations %.2f per frame avg | %llu max | %llu of %u frames (render + UI, main thread)\n", r.allocationsPerFrame,
                 static_cast<unsigned long long>(r.allocationsMax), static_cast<unsigned long long>(r.allocationFrames), r.frames);
+    for (const auto& entry : sections()) out += entry.second();
     out += "\n";
 
     if (!r.hasGpuTime) {

@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.7.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.8.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/voice/Voice.h"
 
 #include <opus.h>
@@ -509,6 +509,49 @@ void Pump::update(bool talkHeld, bool teamHeld) {
             m_io.play(chunk, kFrameSamples);
         }
     }
+}
+
+
+BandwidthReport measureBandwidth(const EncoderConfig& config, bool encrypted, u32 seconds) {
+    BandwidthReport r;
+    Encoder enc(config);
+    if (!enc.ok() || seconds == 0) return r;
+    enc.setForceOpen(true); // the talker never pauses
+    u32 noise = 7;
+    const u32 frames = seconds * 1000 / kFrameMs;
+    std::vector<float> pcm(kFrameSamples);
+    u8 payload[kMaxPayload];
+    u64 packets = 0, bytes = 0;
+    for (u32 f = 0; f < frames; ++f) {
+        for (u32 i = 0; i < kFrameSamples; ++i) { // voiced speech-like signal with a syllable swell and a little noise
+            const float t = static_cast<float>(f * kFrameSamples + i) / static_cast<float>(kSampleRate);
+            const float env = 0.5f + 0.5f * std::sin(6.2831853f * 3.0f * t);
+            float v = 0.0f;
+            for (int h = 1; h <= 8; ++h) v += std::sin(6.2831853f * 140.0f * static_cast<float>(h) * t) / static_cast<float>(h);
+            noise ^= noise << 13;
+            noise ^= noise >> 17;
+            noise ^= noise << 5;
+            pcm[i] = 0.25f * env * v + (static_cast<float>(noise & 0xFFFF) / 32768.0f - 1.0f) * 0.01f;
+        }
+        const u32 n = enc.encode(pcm.data(), payload);
+        if (n == 0) continue;
+        ++packets;
+        bytes += kHeaderBytes + n;
+    }
+    const double secs = static_cast<double>(frames) * kFrameMs / 1000.0;
+    r.packetsPerSecond = static_cast<double>(packets) / secs;
+    r.voiceBytesPerSecond = static_cast<double>(bytes) / secs;
+    r.bytesPerPacket = packets ? static_cast<double>(bytes) / static_cast<double>(packets) : 0.0;
+    const double overhead = 5.0 + (encrypted ? 21.0 : 0.0) + 28.0;
+    r.wireBytesPerSecond = r.voiceBytesPerSecond + overhead * r.packetsPerSecond;
+    return r;
+}
+
+std::string bandwidthText(const BandwidthReport& r) {
+    char line[200];
+    std::snprintf(line, sizeof(line), "voice       per active talker: %.2f KB/s voice packets (%.0f B x %.0f/s), %.2f KB/s on the wire; the host forwards each talker to every other player\n",
+                  r.voiceBytesPerSecond / 1000.0, r.bytesPerPacket, r.packetsPerSecond, r.wireBytesPerSecond / 1000.0);
+    return line;
 }
 
 }  // namespace mealkit::voice
