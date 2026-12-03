@@ -1,4 +1,4 @@
-// Vendored copy of module-settings v0.1.8; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-settings v0.1.9; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Reflect.h"
