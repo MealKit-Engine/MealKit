@@ -7,6 +7,12 @@
 
 namespace mealkit::systems {
 
+namespace {
+thread_local std::vector<FlowTrace> t_trace;
+}
+
+const std::vector<FlowTrace>& flowTrace() { return t_trace; }
+
 bool parseComposition(std::string_view source, const std::string& path, Composition& out, std::vector<std::string>& errors) {
     out = {};
     text::LineReader reader(source, text::kCompose, path);
@@ -208,6 +214,7 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
     m_links.clear();
     m_wires.clear();
     m_tags.clear();
+    t_trace.clear();
     m_used.clear();
     m_hasFlowStep = false;
     m_visitorKind.clear();
@@ -347,6 +354,7 @@ bool Runner::setFlowRows(const std::vector<const FlowRow*>& rows, const std::vec
         resolve(row.run, &Info::actions, "action", link.run, link.action);
         link.target = row.target;
         link.from = row.from;
+        link.row = ids[r];
         link.amount = row.amount;
         link.duration = row.duration.value;
         if (!row.from.empty()) { // FNV-1a
@@ -405,11 +413,19 @@ void Runner::runFlow(ComponentStore& store, u32 tick) {
                     for (size_t i = 0; i < store.m_columns.size(); ++i) {
                         ComponentStore::Column& c = store.m_columns[i];
                         if (c.info != link.run || c.kind != kind) continue;
-                        if (!c.info->act || slot >= c.capacity() || !c.live[slot]) return;
+                        const auto trace = [&](const char* note) {
+                            if (t_trace.size() == kFlowTraceLines) t_trace.erase(t_trace.begin());
+                            t_trace.push_back({tick, link.row + ": " + link.when->name + "." + link.when->events[link.event] + " " +
+                                                         fired.kind + " #" + std::to_string(fired.event.slot) + " -> " + link.run->name +
+                                                         "." + link.run->actions[link.action] + " " + kind + " #" + std::to_string(slot) +
+                                                         note});
+                        };
+                        if (!c.info->act || slot >= c.capacity() || !c.live[slot]) return trace(" (not attached)");
                         Context context = this->context(i, tick);
                         context.duration = link.duration;
                         context.source = source;
-                        c.info->act(context, c.at(slot), slot, link.action, link.amount * fired.event.value);
+                        const bool done = c.info->act(context, c.at(slot), slot, link.action, link.amount * fired.event.value);
+                        trace(done ? "" : " (nothing happened)");
                         collect(store, i);
                         return;
                     }
@@ -480,6 +496,7 @@ bool Runner::actOn(ComponentStore& store, const char* kind, u32 slot, u32 genera
 }
 
 void Runner::step(ComponentStore& store, u32 tick) {
+    std::erase_if(t_trace, [&](const FlowTrace& line) { return line.tick >= tick; });
     for (const size_t i : m_order) {
         if (i == kFlowStep) {
             runFlow(store, tick);

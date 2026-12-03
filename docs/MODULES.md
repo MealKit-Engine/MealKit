@@ -148,11 +148,12 @@ order
 
 - Comments are whole lines only. A setting is a field of the system's tuning, written as in `.tuning`. Every used system is in `order` once.
 - The game: reads the file in `app/` (`systems::loadComposition`) and passes it to `World::reset`; keeps `systems::ComponentStore parts` as a `WorldState` field and a `systems::Runner` beside it; calls `setup` at reset, `sync(parts, "Kind", pool, tick)` after reset and after each `Pool::endTick`, `step` once per tick, and `act` where game code makes something happen. The view reads components with `parts.find<T>(kind, slot, system)`.
-- Components are in the state hash, snapshots (rewind, late join) and desync dumps like other state. The editor's [State] panel shows their slots but not their fields yet.
-- The file is in the content hash and always cooked into the pack. A peer with a different one is refused (the reason is reported as the "dialogue" content part for now).
+- Components are in the state hash, snapshots (rewind, late join) and desync dumps like other state. The editor's [State] panel shows their fields.
+- The file is in the content hash and always cooked into the pack. A peer with a different one is refused (reported as the `Dialogue` content part, which games and the `screens` module name `content.simFiles`: "dialogue or module composition").
 - Mistakes (unknown system, kind or setting, order mismatch) leave nothing attached. The editor does not start Play on them; a game exe or headless run logs them and runs without the systems.
 - A system can limit how it is composed (`Info::kinds`: object kinds it attaches to; `Info::after`: systems that must be earlier in `order` when also composed). Both are checked like other mistakes. MkRender doesn't filter its list by `kinds` yet.
 - Settings are fixed for the match: editing the file takes effect on the next play, and there is no [Tuning] panel for them yet.
+- The editor's [State] panel also lists the last 64 flow actions (`systems::flowTrace`).
 - Events are collected per tick in `Runner::events()`; flow rows act on them (below).
 - A **value wire** feeds one system from another of the same object: under a `use`, `<input> @<system>.<output>` (`maxHealth @effects.maxHealth`). Systems declare `outputs` and `inputs`; the input is set before every step of its system, so put the source earlier in `order`.
 - `parts[N]` in scenario tests and [State] counts all columns in a row (kinds in file order, their systems in file order), so adding a system to a kind moves the indices after it.

@@ -50,6 +50,15 @@ MEALKIT_STRUCT(FlowRow) {
 
 struct Composition;
 
+// What the flow rows did lately, newest last, for the editor's [State] panel. Not state: filled by Runner::step on the thread
+// that steps the match; a replayed tick replaces what it and later ticks wrote.
+struct FlowTrace {
+    u32 tick = 0;
+    std::string text; // "<row>: <when> <kind> #<slot> -> <run> <kind> #<slot>"
+};
+inline constexpr size_t kFlowTraceLines = 64;
+const std::vector<FlowTrace>& flowTrace();
+
 // The source with its `order` section rewritten to `order`, for editors. Comment lines stay with the name below them;
 // a name that was not there is added, one not in `order` is dropped.
 std::string withOrder(std::string_view source, const std::vector<std::string>& order);
@@ -221,6 +230,7 @@ private:
         u32 action = 0;
         FlowTarget target = FlowTarget::Self;
         std::string from;
+        std::string row; // its id, for the trace
         f32 amount = 0;
         u32 duration = 0;
         u32 source = 0; // from the tag; 0 = from the object that reported the event

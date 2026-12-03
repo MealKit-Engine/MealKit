@@ -592,6 +592,13 @@ TEST_CASE(core, composition_flow) {
     TEST_CHECK(runner.events().size() == 4); // two "entered", "added", "zeroed"
     TEST_CHECK(state.parts.find<RoundState>("Thing", 1, "test.count")->score == 0);
     TEST_CHECK(state.parts.find<RoundState>("Thing", 0, "test.count")->score == 1);
+    // One trace line per action, and stepping the same tick again (a rewind) replaces them
+    // (events are cleared first, as a game does each tick)
+    const auto& trace = systems::flowTrace();
+    TEST_CHECK(trace.size() == 2 && trace[0].text == "in: test.area.entered Zone #1 -> test.count.add Thing #1");
+    runner.clearEvents();
+    runner.step(state.parts, 0);
+    TEST_CHECK(std::all_of(trace.begin(), trace.end(), [](const systems::FlowTrace& l) { return l.tick == 0; }) && trace.size() <= 2);
 
     // The editor's check: same messages without a game, and rewriting the order keeps comments with their names
     std::vector<std::string> checked;

@@ -3,6 +3,11 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Module composition: component fields and flow trace in [State] (2026-12-04; core, editor module)
+- `systems::flowTrace()`: what flow rows did lately (not state; per sim thread). editor: the [State] panel shows each component's fields (`ContainerOps::element`) and the trace.
+- A composition mismatch is named on rejection by `screens` 0.1.2 and FuseTag (`content.simFiles`); before, it showed an empty list.
+- Checked on Linux: Editor build, `mealkit_tests --only core`, `check_strings.ps1`; FuseTag on the 0.9.41 modules: Editor and Headless builds, its five scenarios. Not run: `check.ps1`, Windows, the [State] panel on screen, a networked rejection.
+
 ## Module composition: system limits and refusing to play (2026-12-04; core, editor, game modules; game library API 29)
 - `systems::Info::kinds` and `after`, checked by `Runner::setup` and `check`. No shipped system declares them yet.
 - editor: Play does not start while the composition has errors (`Editor::compositionRefusal`).
