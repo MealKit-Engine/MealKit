@@ -3,6 +3,10 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Module composition: scene objects as parts (2026-12-04; scene module 0.3.10)
+- `MEALKIT_SCENE_PART` and `scene::placeParts` read scene objects into components, so a game needs no scene-loading branch for them. FuseTag's `RuleZone` and `RuleTimer` use it.
+- Checked on Linux: `mealkit_tests` (new `composition_scene_parts`); FuseTag: its five scenarios and identical per-tick hashes before and after (graybox and rules scene, seeds 3 and 7, 3000 ticks). Not run: `check.ps1`, Windows, editor play or a screen check.
+
 ## Module composition: flow target Inside (2026-12-04; core; objects module 0.4.0)
 - `FlowTarget::Inside` applies a row to the visitors inside the reporting object's area (`Info::members`, `onMembers`; `objects.trigger`). Rows with it are refused when no composed system has an area.
 - Checked on Linux: `mealkit_tests --only core` (`composition_inside`), the `objects` tests, `check_strings.ps1`. Not run: `check.ps1`, Windows.

@@ -54,6 +54,7 @@
 #include "mealkit/platform/Pack.h"
 #include "mealkit/platform/Paths.h"
 #include "mealkit/scene/Scene.h"
+#include "mealkit/scene/SceneParts.h"
 #include "mealkit/sim/Commands.h"
 #include "mealkit/sim/Movement.h"
 #include "mealkit/sim/Pool.h"
@@ -589,6 +590,38 @@ TEST_CASE(core, composition_inside) {
     runner.step(state.parts, 0);
     TEST_CHECK(state.parts.find<RoundState>("Thing", 0, "test.sink")->score == 0);
     TEST_CHECK(state.parts.find<RoundState>("Thing", 1, "test.sink")->score == 3); // row amount 1 x event value 3
+}
+
+MEALKIT_OBJECT(ScenePad) {
+    MEALKIT_FIELD(std::string, rule, "", "Rule");
+    MEALKIT_FIELD(u32, hits, 1, "Hits");
+};
+MEALKIT_SCENE_PART(scenePad, ScenePad, "test.count", RoundState) {
+    part.hits = object.hits;
+    return object.rule;
+}
+
+// Scene objects with parts: scene order gives the slots, the object's fields fill the component, other objects are skipped
+TEST_CASE(core, composition_scene_parts) {
+    systems::Composition composition;
+    std::vector<std::string> errors;
+    TEST_CHECK(systems::parseComposition("kind ScenePad\n  use test.count\norder\n  test.count\n", "t", composition, errors));
+    PartsState state;
+    systems::Runner runner;
+    std::vector<const char*> kinds;
+    scene::addPartKinds(kinds);
+    TEST_CHECK(runner.setup(composition, kinds, state.parts, errors) && errors.empty());
+    scene::Scene level;
+    for (const char* hits : {"7", "", "9"}) {
+        scene::Entity e;
+        e.type = *hits ? "ScenePad" : scene::kTypeSpawn;
+        if (*hits) e.fields.push_back({"hits", hits});
+        level.entities.push_back(e);
+    }
+    const scene::PartCounts placed = scene::placeParts(runner, state.parts, level);
+    TEST_CHECK(placed.of("ScenePad") == 2 && placed.of("none") == 0);
+    TEST_CHECK(state.parts.find<RoundState>("ScenePad", 0, "test.count")->hits == 7);
+    TEST_CHECK(state.parts.find<RoundState>("ScenePad", 1, "test.count")->hits == 9);
 }
 
 // Flow rows: a zone's enter and exit events start and stop something on whoever it is, and a chained event runs too

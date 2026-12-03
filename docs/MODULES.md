@@ -182,6 +182,19 @@ duration 0
 - Objects that are not in a `Pool` (scene objects, player slots) get components with `runner.place(...)` once at match start.
 - Not in yet: AND conditions.
 
+### Scene objects as parts
+
+A scene object kind whose name is a composition kind fills a system's component, declared once in a `sim/` .cpp (`mealkit/scene/SceneParts.h`, `scene` 0.3.10) instead of a branch in the game's scene loading:
+
+```cpp
+MEALKIT_SCENE_PART(ruleTimer, RuleTimer, "objects.timer", objects::Timer) { // (object, entity, part)
+    part.period = object.period;
+    return object.rule; // the flow tag (`from`), "" = none
+}
+```
+
+After `setup` and `setFlow`, `scene::placeParts(runner, parts, scene)` places every such object in scene order (slots 0, 1, 2 ... per kind) and returns the counts; add the kind names to `setup` (`scene::addPartKinds`, or by hand). Other systems the composition gives the kind are attached with their defaults.
+
 ### In the editor
 
 - **[Data] > Composition** (shown when the project has `assets/game.compose`): the kinds and their systems (read only), the step order (arrows write the file; comments stay with their names), and what a match would refuse, checked with the game library's systems (`Runner::check`). The same errors go to [Problems]. Object kind names are not checked there: only the game knows which it has.
