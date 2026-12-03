@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.43; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.44; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <imgui.h>
@@ -35,7 +35,7 @@ struct FieldContext {
 //   gizmo  "radius" on an f32 field of a scene object: rings with a handle in MkRender's viewport (passed on in build/editor/kinds.txt)
 //   showIf "teams>0", "teams" or "sound": hides the field unless the other top-level field passes (> < = !, or not zero/empty)
 //   required  an empty string is marked and goes to the [Problems] list
-//   pick   searchable list for a string field: "sound" (sound events) or "<folder under assets>:<extension>" (file names without the extension)
+//   pick   searchable list for a string field: "sound" (sound events), "list:<name>" (setPickLists) or "<folder under assets>:<extension>" (file names without the extension)
 struct FieldLabel {
     std::string name;
     std::string tooltip;
@@ -58,6 +58,8 @@ bool drawValueWidget(const char* label, const char* name, const reflect::ValueIn
 
 // Where pick=sound gets its names (the editor's audio engine). Empty function = typed by hand.
 void setSoundEventSource(std::function<std::vector<std::string>()> source);
+// Where pick=list:<name> gets its names (the composition's events and actions, flow.table's `from` names)
+void setPickLists(std::function<std::vector<std::string>(const std::string& name)> source);
 // The play button next to a pick= field: (pick, value). Empty function = no button.
 void setPickPreview(std::function<void(const std::string&, const std::string&)> preview);
 // Field right-click "Find in Code": (type name, field name) opens the declaration. Empty function = no menu item.

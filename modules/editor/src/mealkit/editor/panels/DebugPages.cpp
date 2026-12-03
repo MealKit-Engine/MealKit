@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.43; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.44; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -319,6 +319,9 @@ void Editor::updateProblems(f64 dt) {
     required.clear();
     if (m_uiPanel) m_uiPanel->collectBindingProblems(m_mode == Mode::Edit ? nullptr : m_gameUi, required);
     for (const std::string& text : required) m_problems.push_back({false, trf("UI binding has no field: %s", text.c_str()), DataPage::Sounds, -1, 0});
+
+    readComposition();
+    for (const std::string& text : m_composition.errors) m_problems.push_back({true, text, DataPage::Composition, 0, 0});
 
     const data::TableIndexList& index = rowIndex();
     if (index.empty()) return; // no tables panel, or no tables open

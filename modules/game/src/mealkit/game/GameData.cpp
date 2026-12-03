@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.19; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.20; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/GameData.h"
 
 #include "mealkit/asset/ModelCache.h"
@@ -125,6 +125,14 @@ u64 hashSimFiles() {
             h.add(static_cast<u64>(text.size()));
             h.bytes(text.data(), text.size());
         }
+    // assets/game.compose (module composition): only when there is one, so other projects' hashes don't change
+    if (const std::string path = findAssetFile("game.compose"); !path.empty()) {
+        std::string text;
+        readTextFile(path, text);
+        text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+        h.add(static_cast<u64>(text.size()));
+        h.bytes(text.data(), text.size());
+    }
     return h.value;
 }
 

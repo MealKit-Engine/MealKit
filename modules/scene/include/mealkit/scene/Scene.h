@@ -1,6 +1,7 @@
-// Vendored copy of module-scene v0.3.8; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.9; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
+#include "mealkit/core/SystemRegistry.h"
 #include "mealkit/core/Math.h"
 #include "mealkit/core/Reflect.h"
 
@@ -350,6 +351,11 @@ bool save(const Scene& scene, const std::string& path);
 // "Object kinds"). Written to build/editor/kinds.txt by the editor when it loads the game code and by <game>_headless --write-kinds.
 std::string objectKindsText(const TypeList* gameTypes);
 bool writeObjectKinds(const std::string& path, const TypeList* gameTypes);
+
+// The same for module composition (core Composition.h): the registered systems with their events, actions and tuning fields, so
+// MkRender can edit assets/game.compose. Format "systems 1" (MealKit-Contract "Composition systems"). Written beside kinds.txt.
+std::string systemsText(const std::vector<systems::Info>& list);
+bool writeSystems(const std::string& path, const std::vector<systems::Info>* list); // nullptr: none registered
 bool load(Scene& scene, const std::string& path, std::string* error = nullptr);
 
 // ---------------------------------------------------------------- Prefabs (assets/prefabs/*.prefab)

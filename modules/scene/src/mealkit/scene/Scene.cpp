@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.8; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.9; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/scene/Scene.h"
 
 #include "mealkit/core/Hash.h"
@@ -484,15 +484,7 @@ const reflect::FieldInfo* topField(const reflect::TypeInfo& type, const std::str
     return nullptr;
 }
 
-void appendKind(std::string& out, const reflect::TypeInfo& type, bool game) {
-    out += std::string("\nkind ") + type.name + "\n";
-    out += std::string("label ") + (type.label ? type.label : type.name) + "\n";
-    if (game) out += "game\n";
-    std::string flags;
-    if (type.flags & reflect::kObjectMarker) flags += " marker";
-    if (type.flags & reflect::kObjectArea) flags += " area";
-    if (type.flags & reflect::kObjectCosmetic) flags += " cosmetic";
-    if (!flags.empty()) out += "flags" + flags + "\n";
+void appendFields(std::string& out, const reflect::TypeInfo& type) {
     if (type.fields.empty() || !type.create) return;
     reflect::Instance instance(type);
     reflect::TextFields lines;
@@ -518,6 +510,18 @@ void appendKind(std::string& out, const reflect::TypeInfo& type, bool game) {
     }
 }
 
+void appendKind(std::string& out, const reflect::TypeInfo& type, bool game) {
+    out += std::string("\nkind ") + type.name + "\n";
+    out += std::string("label ") + (type.label ? type.label : type.name) + "\n";
+    if (game) out += "game\n";
+    std::string flags;
+    if (type.flags & reflect::kObjectMarker) flags += " marker";
+    if (type.flags & reflect::kObjectArea) flags += " area";
+    if (type.flags & reflect::kObjectCosmetic) flags += " cosmetic";
+    if (!flags.empty()) out += "flags" + flags + "\n";
+    appendFields(out, type);
+}
+
 } // namespace
 
 std::string objectKindsText(const TypeList* gameTypes) {
@@ -529,17 +533,43 @@ std::string objectKindsText(const TypeList* gameTypes) {
     return out;
 }
 
-bool writeObjectKinds(const std::string& path, const TypeList* gameTypes) {
-    const std::string text = objectKindsText(gameTypes);
+namespace {
+
+// Writes text if it changed (an unchanged file keeps its time: MkRender reloads on change)
+bool writeDescription(const std::string& path, const std::string& text) {
     const size_t slash = path.find_last_of("/\\");
     if (slash != std::string::npos) createDirectories(path.substr(0, slash));
     std::string old;
-    if (readTextFile(path, old) && old == text) return true; // unchanged: keep the file time (MkRender reloads on change)
+    if (readTextFile(path, old) && old == text) return true;
     if (!writeTextFile(path, text)) {
-        MEALKIT_ERROR("Cannot write object kinds: %s", path.c_str());
+        MEALKIT_ERROR("Cannot write: %s", path.c_str());
         return false;
     }
     return true;
+}
+
+} // namespace
+
+bool writeObjectKinds(const std::string& path, const TypeList* gameTypes) { return writeDescription(path, objectKindsText(gameTypes)); }
+
+std::string systemsText(const std::vector<systems::Info>& list) {
+    std::string out = "# MealKit composition systems (written by the editor and <game>_headless --write-kinds, read by MkRender; don't edit)\n"
+                      "@format systems 1\n";
+    for (const systems::Info& info : list) {
+        out += std::string("\nsystem ") + info.name + "\n";
+        if (info.state) out += "component\n";
+        for (const char* event : info.events) out += std::string("event ") + event + "\n";
+        for (const char* action : info.actions) out += std::string("action ") + action + "\n";
+        for (const char* input : info.inputs) out += std::string("input ") + input + "\n";
+        for (const char* output : info.outputs) out += std::string("output ") + output + "\n";
+        if (info.tuning) appendFields(out, *info.tuning);
+    }
+    return out;
+}
+
+bool writeSystems(const std::string& path, const std::vector<systems::Info>* list) {
+    static const std::vector<systems::Info> kNone;
+    return writeDescription(path, systemsText(list ? *list : kNone));
 }
 
 bool save(const Scene& scene, const std::string& path) {

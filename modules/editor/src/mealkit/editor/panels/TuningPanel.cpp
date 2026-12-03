@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.43; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.44; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/panels/TuningPanel.h"
 #include "mealkit/editor/app/EditorColors.h"
 
