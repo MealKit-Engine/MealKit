@@ -260,18 +260,20 @@
 +core/SystemRegistry.h:87 Info::void (*init)(Context&, void* state, u32 slot) = nullptr
 +core/SystemRegistry.h:88 Info::void (*step)(Context&, void* states, const u8* live, u32 count) = nullptr  // a component was attached
 +core/SystemRegistry.h:89 Info::bool (*act)(Context&, void* state, u32 slot, u32 action, f32 amount) = nullptr  // once per tick
-+core/SystemRegistry.h:95 Info::f32 (*output)(const void* state, u32 output) = nullptr  // systems that step before it when both are composed
-+core/SystemRegistry.h:96 Info::void (*input)(void* state, u32 input, f32 value) = nullptr
-+core/SystemRegistry.h:98 template <class T> void Info::component()
-+core/SystemRegistry.h:107 template <class T> void Info::tuningType()
-+core/SystemRegistry.h:111 template <class T, Info::void (*F)(Context&, T&, u32)> void onInit()
-+core/SystemRegistry.h:115 template <class T, Info::void (*F)(Context&, Components<T>)> void onStep()
-+core/SystemRegistry.h:119 template <class T, Info::f32 (*F)(const T&, u32)> void onOutput()
-+core/SystemRegistry.h:123 template <class T, Info::void (*F)(T&, u32, f32)> void onInput()
-+core/SystemRegistry.h:127 template <class T, Info::bool (*F)(Context&, T&, u32, u32, f32)> void onAct()
-+core/SystemRegistry.h:135 inline std::vector<Info>& moduleSystems()  // Systems declared in this binary (game exe or game DLL), sorted by name: static initiali...
-+core/SystemRegistry.h:140 inline const Info* find(const char* name)
-+core/SystemRegistry.h:146 inline bool registerSystem(const char* name, void (*describe)(Info&))
++core/SystemRegistry.h:95 Info::u64 (*members)(const void* state) = nullptr  // systems that step before it when both are composed
++core/SystemRegistry.h:96 Info::f32 (*output)(const void* state, u32 output) = nullptr  // areas: who is inside, one bit per visitor slot (flow target Inside)
++core/SystemRegistry.h:97 Info::void (*input)(void* state, u32 input, f32 value) = nullptr
++core/SystemRegistry.h:99 template <class T> void Info::component()
++core/SystemRegistry.h:108 template <class T> void Info::tuningType()
++core/SystemRegistry.h:112 template <class T, Info::void (*F)(Context&, T&, u32)> void onInit()
++core/SystemRegistry.h:116 template <class T, Info::void (*F)(Context&, Components<T>)> void onStep()
++core/SystemRegistry.h:120 template <class T, Info::u64 (*F)(const T&)> void onMembers()
++core/SystemRegistry.h:124 template <class T, Info::f32 (*F)(const T&, u32)> void onOutput()
++core/SystemRegistry.h:128 template <class T, Info::void (*F)(T&, u32, f32)> void onInput()
++core/SystemRegistry.h:132 template <class T, Info::bool (*F)(Context&, T&, u32, u32, f32)> void onAct()
++core/SystemRegistry.h:140 inline std::vector<Info>& moduleSystems()  // Systems declared in this binary (game exe or game DLL), sorted by name: static initiali...
++core/SystemRegistry.h:145 inline const Info* find(const char* name)
++core/SystemRegistry.h:151 inline bool registerSystem(const char* name, void (*describe)(Info&))
  core/TextFormat.h:18 struct Format
  core/TextFormat.h:43 std::string formatLine(const Format& format)  // "@format <kind> <N>" (no newline)
  core/TextFormat.h:47 bool readFormatLine(std::string_view line, const Format& expected, const std::string& path, u32& version)  // If line (trimmed) starts with "@", reads it as a format line and returns true.

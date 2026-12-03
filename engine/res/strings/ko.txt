@@ -1118,7 +1118,7 @@ This game code may be older than the project: ask a programmer to publish a new 
 system.event = 시스템.이벤트
 Action = 동작
 system.action = 시스템.동작
-For (the object, the other one, all visitors) = 대상 (그 오브젝트, 상대, 방문자 모두)
+For (the object, the other one, all visitors, those inside) = 대상 (그 오브젝트, 상대, 방문자 모두, 안에 있는 모두)
 Amount (times the event's value, 1 for most) = 크기 (이벤트 값을 곱함, 대부분 1)
 Only from objects with this tag (empty: any) = 이 이름의 오브젝트만 (비우면 모두)
 Lasts (s, 0: until stopped) = 지속 (초, 0: 멈출 때까지)

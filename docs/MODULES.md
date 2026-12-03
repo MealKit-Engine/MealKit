@@ -176,11 +176,11 @@ duration 0
 
 - `when` is `<system>.<event>`, `run` is `<system>.<action>`, both of systems the composition uses (checked in `setFlow`).
 - `from` limits the row to objects the game named with `runner.tag(kind, slot, name)` (a zone's scene field). Rows with the same `from` act as one source, so a start and a stop match.
-- `target`: `Self` (the object that reported), `Other` (the second object of the event), `All` (every visitor). Visitors are what `runner.setVisitors(kind, slots, points, count)` passed this tick; zone systems see the same list. The target must already have the component.
+- `target`: `Self` (the object that reported), `Other` (the second object of the event), `All` (every visitor), `Inside` (the visitors inside the reporting object's area: a system with `Info::members`, such as `objects.trigger` from `objects` 0.4.0). Visitors are what `runner.setVisitors(kind, slots, points, count)` passed this tick; zone systems see the same list. The target must already have the component.
 - Rows run in table order over the tick's events so far; events their actions report run in the next wave, at most `kMaxFlowWaves` (4) deep. Events reported after the `flow` step are not handled.
 - `amount` and `duration` reach the action (`Context::duration`, `Context::source`). The amount is the row's times the event's value (`Event::value`: 1 for most, the points of a periodic tick).
 - Objects that are not in a `Pool` (scene objects, player slots) get components with `runner.place(...)` once at match start.
-- Not in yet: AND conditions, "everyone inside the zone" as a target.
+- Not in yet: AND conditions.
 
 ### In the editor
 

@@ -35,15 +35,15 @@
 namespace mealkit::systems {
 
 // Who a flow row's action is for: the object that reported the event, the other object in it (who entered a zone),
-// or every visitor of this tick (Runner::setVisitors)
-MEALKIT_ENUM(FlowTarget, mealkit::u8, Self, Other, All);
+// every visitor of this tick (Runner::setVisitors), or the visitors inside the reporting object's area (Info::members)
+MEALKIT_ENUM(FlowTarget, mealkit::u8, Self, Other, All, Inside);
 
 // One row of the event -> action table
 MEALKIT_STRUCT(FlowRow) {
     MEALKIT_FIELD(std::string, when, "", "Event|system.event|pick=list:flow.when");
     MEALKIT_FIELD(std::string, from, "", "Only from objects with this tag (empty: any)");
     MEALKIT_FIELD(std::string, run, "", "Action|system.action|pick=list:flow.run");
-    MEALKIT_FIELD(FlowTarget, target, FlowTarget::Self, "For (the object, the other one, all visitors)");
+    MEALKIT_FIELD(FlowTarget, target, FlowTarget::Self, "For (the object, the other one, all visitors, those inside)");
     MEALKIT_FIELD(mealkit::f32, amount, 1.0f, "Amount (times the event's value, 1 for most)");
     MEALKIT_FIELD(mealkit::Ticks, duration, {}, "Lasts (s, 0: until stopped)");
 };

@@ -439,6 +439,14 @@ MEALKIT_SYSTEM(testSink, "test.sink") {
     system.onAct<RoundState, &sinkAct>();
 }
 
+static u64 membersOf(const RoundState&) { return 1u << 1; } // visitor slot 1 is inside
+MEALKIT_SYSTEM(testMembers, "test.members") {
+    system.component<RoundState>();
+    system.events = {"went"};
+    system.actions = {"go"};
+    system.onAct<RoundState, &sinkAct>();
+    system.onMembers<RoundState, &membersOf>();
+}
 TEST_CASE(core, composition_wires) {
     systems::Composition composition;
     std::vector<std::string> errors;
@@ -553,6 +561,34 @@ TEST_CASE(core, composition) {
     TEST_CHECK(refused("kind Thing\n  use test.picky\norder\n  test.picky\n") == 0); // test.count not composed
     TEST_CHECK(refused("kind Other\n  use test.picky\norder\n  test.picky\n") == 1);
     TEST_CHECK(refused("kind Thing\n  use test.count\n  use test.picky\norder\n  test.picky\n  test.count\n") == 1);
+}
+
+// Target Inside: only the visitors the reporting object's area holds
+TEST_CASE(core, composition_inside) {
+    systems::Composition composition;
+    std::vector<std::string> errors;
+    TEST_CHECK(systems::parseComposition(
+        "kind Zone\n  use test.members\n  use test.source\nkind Thing\n  use test.sink\norder\n  test.source\n  test.members\n  test.sink\n  flow\n",
+        "t", composition, errors));
+    PartsState state;
+    systems::Runner runner;
+    TEST_CHECK(runner.setup(composition, {"Zone", "Thing"}, state.parts, errors));
+    sim::Table<systems::FlowRow> rows;
+    rows.ids = {"all"};
+    rows.rows.resize(1);
+    rows.rows[0].when = "test.source.ticked";
+    rows.rows[0].run = "test.sink.add";
+    rows.rows[0].target = systems::FlowTarget::Inside;
+    TEST_CHECK(runner.setFlow(rows, errors) && errors.empty());
+    runner.place(state.parts, "Zone", 0, 0);
+    runner.place(state.parts, "Thing", 0, 0);
+    runner.place(state.parts, "Thing", 1, 0);
+    const u32 slots[] = {0, 1};
+    const Vec3 points[] = {{}, {}};
+    runner.setVisitors("Thing", slots, points, 2);
+    runner.step(state.parts, 0);
+    TEST_CHECK(state.parts.find<RoundState>("Thing", 0, "test.sink")->score == 0);
+    TEST_CHECK(state.parts.find<RoundState>("Thing", 1, "test.sink")->score == 3); // row amount 1 x event value 3
 }
 
 // Flow rows: a zone's enter and exit events start and stop something on whoever it is, and a chained event runs too

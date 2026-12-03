@@ -3,6 +3,10 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Module composition: flow target Inside (2026-12-04; core; objects module 0.4.0)
+- `FlowTarget::Inside` applies a row to the visitors inside the reporting object's area (`Info::members`, `onMembers`; `objects.trigger`). Rows with it are refused when no composed system has an area.
+- Checked on Linux: `mealkit_tests --only core` (`composition_inside`), the `objects` tests, `check_strings.ps1`. Not run: `check.ps1`, Windows.
+
 ## Module composition: component fields and flow trace in [State] (2026-12-04; core, editor module)
 - `systems::flowTrace()`: what flow rows did lately (not state; per sim thread). editor: the [State] panel shows each component's fields (`ContainerOps::element`) and the trace.
 - A composition mismatch is named on rejection by `screens` 0.1.2 and FuseTag (`content.simFiles`); before, it showed an empty list.

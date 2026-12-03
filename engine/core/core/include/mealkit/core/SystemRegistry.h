@@ -92,6 +92,7 @@ struct Info {
     std::vector<const char*> inputs;
     std::vector<const char*> kinds; // object kinds it may attach to (empty = any)
     std::vector<const char*> after; // systems that step before it when both are composed
+    u64 (*members)(const void* state) = nullptr; // areas: who is inside, one bit per visitor slot (flow target Inside)
     f32 (*output)(const void* state, u32 output) = nullptr;
     void (*input)(void* state, u32 input, f32 value) = nullptr; // before every step of this system
 
@@ -115,6 +116,10 @@ struct Info {
     template <class T, void (*F)(Context&, Components<T>)>
     void onStep() {
         step = [](Context& c, void* s, const u8* live, u32 count) { F(c, {static_cast<T*>(s), live, count}); };
+    }
+    template <class T, u64 (*F)(const T&)>
+    void onMembers() {
+        members = [](const void* s) { return F(*static_cast<const T*>(s)); };
     }
     template <class T, f32 (*F)(const T&, u32)>
     void onOutput() {

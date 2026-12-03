@@ -353,6 +353,9 @@ bool Runner::setFlowRows(const std::vector<const FlowRow*>& rows, const std::vec
         resolve(row.when, &Info::events, "event", link.when, link.event);
         resolve(row.run, &Info::actions, "action", link.run, link.action);
         link.target = row.target;
+        if (link.target == FlowTarget::Inside && link.when &&
+            std::none_of(m_used.begin(), m_used.end(), [](const Info* info) { return info->members != nullptr; }))
+            errors.push_back(where + "no area system in game.compose, so nothing is Inside");
         link.from = row.from;
         link.row = ids[r];
         link.amount = row.amount;
@@ -438,6 +441,17 @@ void Runner::runFlow(ComponentStore& store, u32 tick) {
                 case FlowTarget::All:
                     for (const u32 slot : m_visitorSlots) apply(m_visitorKind, slot);
                     break;
+                case FlowTarget::Inside: {
+                    u64 inside = 0; // of the areas the reporting object has
+                    for (const ComponentStore::Column& c : store.m_columns) {
+                        const u32 slot = fired.event.slot;
+                        if (c.info->members && c.kind == fired.kind && slot < c.capacity() && c.live[slot])
+                            inside |= c.info->members(c.at(slot));
+                    }
+                    for (const u32 slot : m_visitorSlots)
+                        if (slot < 64 && (inside >> slot & 1)) apply(m_visitorKind, slot);
+                    break;
+                }
                 }
             }
         }
