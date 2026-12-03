@@ -24,6 +24,9 @@
 //       system.outputs = {"ratio"};                  // values others of the same object can be fed from, with onOutput;
 //   }                                                // `inputs` with onInput for values this system can be fed
 //
+// Two lists restrict how it is composed (checked when the match is set up): `kinds` (object kinds it may attach to,
+// empty = any) and `after` (systems that must be earlier in `order` when the composition also uses them).
+//
 // The functions see only their own state and the context, never the game. mealkit/core/Composition.h runs them.
 namespace mealkit::systems {
 
@@ -87,6 +90,8 @@ struct Info {
     // Values other systems of the same object can read, and ones that can be fed from them (game.compose "input @system.output")
     std::vector<const char*> outputs;
     std::vector<const char*> inputs;
+    std::vector<const char*> kinds; // object kinds it may attach to (empty = any)
+    std::vector<const char*> after; // systems that step before it when both are composed
     f32 (*output)(const void* state, u32 output) = nullptr;
     void (*input)(void* state, u32 input, f32 value) = nullptr; // before every step of this system
 

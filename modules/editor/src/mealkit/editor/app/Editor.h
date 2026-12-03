@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.44; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.45; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <mkkit/Commands.h>
@@ -104,6 +104,11 @@ public:
     // Opens the [Project Settings] window (for automated tests)
     void openProjectSettings() { openSettingsPage(SettingsPage::Project); m_settingsFrontFrames = 30; }
     // Systems of the game DLL (MEALKIT_SYSTEM) for the [Data] Composition page (nullptr before unloading the DLL)
+    // Why a match would be refused its composition (empty: it wouldn't). Play doesn't start then.
+    std::string compositionRefusal() {
+        readComposition();
+        return m_composition.errors.empty() ? std::string() : m_composition.errors.front();
+    }
     void setSystems(const std::vector<systems::Info>* list) {
         m_systems = list;
         m_composition.dirty = true;

@@ -229,6 +229,9 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
                 errors.push_back("game.compose: no system '" + use.system + "' with a component in this build");
                 continue;
             }
+            if (!info->kinds.empty() &&
+                std::none_of(info->kinds.begin(), info->kinds.end(), [&](const char* k) { return kind.name == k; }))
+                errors.push_back("game.compose: '" + use.system + "' can't be attached to '" + kind.name + "'");
             reflect::Instance tuning = info->tuning ? reflect::Instance(*info->tuning) : reflect::Instance();
             for (const auto& [field, value] : use.settings)
                 if (value.empty() || value[0] != '@') // "@system.output" is a wire, resolved below
@@ -291,6 +294,18 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
     for (const std::string& name : used)
         if (std::find(composition.order.begin(), composition.order.end(), name) == composition.order.end())
             errors.push_back("game.compose: '" + name + "' is used but missing from the order");
+    const auto position = [&](const std::string& name) {
+        return std::find(composition.order.begin(), composition.order.end(), name);
+    };
+    for (const Info* info : m_used) {
+        const auto own = position(info->name);
+        for (const char* first : info->after) {
+            const auto other = position(first);
+            if (own == composition.order.end() || other == composition.order.end() || other < own) continue;
+            const std::string error = std::string("game.compose: '") + first + "' must be before '" + info->name + "' in the order";
+            if (std::find(errors.begin(), errors.end(), error) == errors.end()) errors.push_back(error); // used by several kinds
+        }
+    }
 
     if (errors.size() == before) return true;
     store.m_columns.clear();

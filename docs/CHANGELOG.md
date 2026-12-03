@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Module composition: system limits and refusing to play (2026-12-04; core, editor, game modules; game library API 29)
+- `systems::Info::kinds` and `after`, checked by `Runner::setup` and `check`. No shipped system declares them yet.
+- editor: Play does not start while the composition has errors (`Editor::compositionRefusal`).
+- `Info` grew, so game libraries must be rebuilt and published again (`kApiVersion` 29).
+- Checked on Linux: Editor build, `mealkit_tests --only core`, sandbox Play with a wrong system name refused. Not run: `check.ps1`, Windows.
+
 ## Module composition stage 5, value wires and the combat kit (2026-12-03; core, scene; effects and health modules; MkRender)
 - core: `Info::inputs`/`outputs` with `onInput`/`onOutput`, `<input> @<system>.<output>` settings in `game.compose`, `Event::value` (a flow row's amount is multiplied by it). `systems.txt` lists inputs and outputs.
 - effects 0.2.0: registered system `effects` (its stats and effect list in one component, four effects set in `game.compose`); health 0.3.0: inputs `maxHealth`, `damageTaken`. `tags` and `stats` are used inside `effects` and register no system of their own.

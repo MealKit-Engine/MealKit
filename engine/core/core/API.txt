@@ -245,30 +245,30 @@
  core/Services.h:66 std::string_view nameAt(u32 i)
  core/Services.h:73 template <class T>class ServiceScope  // Provides a service for one scope.
  core/Services.h:76 explicit ServiceScope::ServiceScope(T& object)
-+core/SystemRegistry.h:30 inline constexpr u32 kNoObject
-+core/SystemRegistry.h:32 struct Event
-+core/SystemRegistry.h:40 struct Context  // What the caller hands a system.
-+core/SystemRegistry.h:53 template <class T> const T& Context::tuningAs() const
-+core/SystemRegistry.h:57 void Context::emit(u32 event, u32 slot, u32 other = kNoObject, f32 value = 1.0f)
-+core/SystemRegistry.h:63 template <class T>struct Components  // One system's components: items[slot], used only where live[slot] is not 0
-+core/SystemRegistry.h:69 template <class F> void Components::forEach(F&& f) const
-+core/SystemRegistry.h:76 struct Info
-+core/SystemRegistry.h:80 Info::void (*construct)(void* at) = nullptr  // the same type, as a value
-+core/SystemRegistry.h:84 Info::void (*init)(Context&, void* state, u32 slot) = nullptr
-+core/SystemRegistry.h:85 Info::void (*step)(Context&, void* states, const u8* live, u32 count) = nullptr  // a component was attached
-+core/SystemRegistry.h:86 Info::bool (*act)(Context&, void* state, u32 slot, u32 action, f32 amount) = nullptr  // once per tick
-+core/SystemRegistry.h:90 Info::f32 (*output)(const void* state, u32 output) = nullptr
-+core/SystemRegistry.h:91 Info::void (*input)(void* state, u32 input, f32 value) = nullptr
-+core/SystemRegistry.h:93 template <class T> void Info::component()
-+core/SystemRegistry.h:102 template <class T> void Info::tuningType()
-+core/SystemRegistry.h:106 template <class T, Info::void (*F)(Context&, T&, u32)> void onInit()
-+core/SystemRegistry.h:110 template <class T, Info::void (*F)(Context&, Components<T>)> void onStep()
-+core/SystemRegistry.h:114 template <class T, Info::f32 (*F)(const T&, u32)> void onOutput()
-+core/SystemRegistry.h:118 template <class T, Info::void (*F)(T&, u32, f32)> void onInput()
-+core/SystemRegistry.h:122 template <class T, Info::bool (*F)(Context&, T&, u32, u32, f32)> void onAct()
-+core/SystemRegistry.h:130 inline std::vector<Info>& moduleSystems()  // Systems declared in this binary (game exe or game DLL), sorted by name: static initiali...
-+core/SystemRegistry.h:135 inline const Info* find(const char* name)
-+core/SystemRegistry.h:141 inline bool registerSystem(const char* name, void (*describe)(Info&))
++core/SystemRegistry.h:33 inline constexpr u32 kNoObject
++core/SystemRegistry.h:35 struct Event
++core/SystemRegistry.h:43 struct Context  // What the caller hands a system.
++core/SystemRegistry.h:56 template <class T> const T& Context::tuningAs() const
++core/SystemRegistry.h:60 void Context::emit(u32 event, u32 slot, u32 other = kNoObject, f32 value = 1.0f)
++core/SystemRegistry.h:66 template <class T>struct Components  // One system's components: items[slot], used only where live[slot] is not 0
++core/SystemRegistry.h:72 template <class F> void Components::forEach(F&& f) const
++core/SystemRegistry.h:79 struct Info
++core/SystemRegistry.h:83 Info::void (*construct)(void* at) = nullptr  // the same type, as a value
++core/SystemRegistry.h:87 Info::void (*init)(Context&, void* state, u32 slot) = nullptr
++core/SystemRegistry.h:88 Info::void (*step)(Context&, void* states, const u8* live, u32 count) = nullptr  // a component was attached
++core/SystemRegistry.h:89 Info::bool (*act)(Context&, void* state, u32 slot, u32 action, f32 amount) = nullptr  // once per tick
++core/SystemRegistry.h:95 Info::f32 (*output)(const void* state, u32 output) = nullptr  // systems that step before it when both are composed
++core/SystemRegistry.h:96 Info::void (*input)(void* state, u32 input, f32 value) = nullptr
++core/SystemRegistry.h:98 template <class T> void Info::component()
++core/SystemRegistry.h:107 template <class T> void Info::tuningType()
++core/SystemRegistry.h:111 template <class T, Info::void (*F)(Context&, T&, u32)> void onInit()
++core/SystemRegistry.h:115 template <class T, Info::void (*F)(Context&, Components<T>)> void onStep()
++core/SystemRegistry.h:119 template <class T, Info::f32 (*F)(const T&, u32)> void onOutput()
++core/SystemRegistry.h:123 template <class T, Info::void (*F)(T&, u32, f32)> void onInput()
++core/SystemRegistry.h:127 template <class T, Info::bool (*F)(Context&, T&, u32, u32, f32)> void onAct()
++core/SystemRegistry.h:135 inline std::vector<Info>& moduleSystems()  // Systems declared in this binary (game exe or game DLL), sorted by name: static initiali...
++core/SystemRegistry.h:140 inline const Info* find(const char* name)
++core/SystemRegistry.h:146 inline bool registerSystem(const char* name, void (*describe)(Info&))
  core/TextFormat.h:18 struct Format
  core/TextFormat.h:43 std::string formatLine(const Format& format)  // "@format <kind> <N>" (no newline)
  core/TextFormat.h:47 bool readFormatLine(std::string_view line, const Format& expected, const std::string& path, u32& version)  // If line (trimmed) starts with "@", reads it as a format line and returns true.

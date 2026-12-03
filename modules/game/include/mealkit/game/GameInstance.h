@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.20; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.21; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -40,7 +40,8 @@ namespace mealkit::game {
 // 25: asset::ModelCache without renderer parts (setGpu, render/ModelDraw.h draws models, terrain, scatter),
 // 26: MatchService::quit (the game's [Quit]: the exe closes its window, editor play stops),
 // 27: reflect::TypeInfo::validate (types the game DLL hands the editor grew a field; source compatible, rebuild only)
-inline constexpr u32 kApiVersion = 28;
+// 29: systems::Info grew `kinds` and `after` (composition checks)
+inline constexpr u32 kApiVersion = 29;
 
 struct PlayOptions {
     bool bot = false;    // scripted input (automated tests)

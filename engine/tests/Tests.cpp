@@ -405,6 +405,11 @@ MEALKIT_SYSTEM(testCount, "test.count") {
     system.onAct<RoundState, &actCount>();
 }
 MEALKIT_STRUCT(PartsState) { MEALKIT_FIELD(systems::ComponentStore, parts, {}, "parts"); };
+MEALKIT_SYSTEM(testPicky, "test.picky") {
+    system.component<RoundState>();
+    system.kinds = {"Thing"};
+    system.after = {"test.count"};
+}
 
 // A source with an output and an event that carries a value, and a sink with an input
 static f32 sourceOutput(const RoundState& s, u32) { return static_cast<f32>(s.score); }
@@ -536,6 +541,18 @@ TEST_CASE(core, composition) {
     TEST_CHECK(!runner.setup(composition, {"Thing"}, state.parts, errors));
     TEST_CHECK(errors.size() == 4 && reflect::typeOf<PartsState>().fields[0].value->ops->capacity(&state.parts) == 0);
     TEST_CHECK(!systems::parseComposition("kinds Thing\n", "t", composition, errors));
+
+    // A system's own limits: the kinds it attaches to, and what steps before it
+    const auto refused = [&](const char* text) {
+        errors.clear();
+        systems::parseComposition(text, "t", composition, errors);
+        runner.setup(composition, {"Thing", "Other"}, state.parts, errors);
+        return errors.size();
+    };
+    TEST_CHECK(refused("kind Thing\n  use test.count\n  use test.picky\norder\n  test.count\n  test.picky\n") == 0);
+    TEST_CHECK(refused("kind Thing\n  use test.picky\norder\n  test.picky\n") == 0); // test.count not composed
+    TEST_CHECK(refused("kind Other\n  use test.picky\norder\n  test.picky\n") == 1);
+    TEST_CHECK(refused("kind Thing\n  use test.count\n  use test.picky\norder\n  test.picky\n  test.count\n") == 1);
 }
 
 // Flow rows: a zone's enter and exit events start and stop something on whoever it is, and a chained event runs too

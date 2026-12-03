@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.44; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.45; change it in that repo (tools\module.ps1 update), not here.
 // MealKitEditor: the general-purpose editor. Opens a project folder, loads that project's game DLL, and plays it.
 //
 //   MealKitEditor.exe                         project manager (recent projects, open, new project)
@@ -451,8 +451,8 @@ int main(int argc, char** argv) {
             config.projectDir = project.directory;
             config.replayPath = editor.takeReplayPath();
             if (!config.replayPath.empty()) config.players = 1;
-            std::string playError;
-            if (play.start(config, editor, host, models, audio, feedback, now, playError)) {
+            std::string playError = editor.compositionRefusal(); // fixed on the [Data] Composition page ([Problems] lists all)
+            if (playError.empty() && play.start(config, editor, host, models, audio, feedback, now, playError)) {
                 if (config.players > 1 && renderer.vsync()) {
                     renderer.setVsync(false);
                     restoreVsync = true;
