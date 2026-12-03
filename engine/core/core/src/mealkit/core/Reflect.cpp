@@ -197,6 +197,7 @@ bool resolve(const TypeInfo& type, void* data, const char* path, const ValueInfo
     const ValueInfo* v = field->value;
     void* p = at(data, field->offset);
     while (*end == '[') {
+        const ValueInfo* itemType = nullptr;
         if (v->kind != Kind::Array && v->kind != Kind::Container) return false;
         char* close = nullptr;
         const unsigned long index = std::strtoul(end + 1, &close, 10);
@@ -207,9 +208,10 @@ bool resolve(const TypeInfo& type, void* data, const char* path, const ValueInfo
         } else { // pool slot: only live items
             const u32 slot = static_cast<u32>(index);
             if (index >= v->ops->capacity(p) || !v->ops->live(p, slot)) return false;
+            if (v->ops->element) itemType = v->ops->element(p, slot);
             p = const_cast<void*>(v->ops->item(p, slot));
         }
-        v = v->element;
+        v = itemType ? itemType : v->element;
         end = close + 1;
     }
     if (*end == '.') {
@@ -255,7 +257,7 @@ void diffValue(const ValueInfo& v, const void* a, const void* b, const std::stri
             const bool la = ops.live(a, slot), lb = ops.live(b, slot);
             const std::string itemPath = path + "#" + std::to_string(slot);
             if (la != lb) out.push_back(itemPath + (la ? ": alive -> free" : ": free -> alive"));
-            else if (la) diffValue(*v.element, ops.item(a, slot), ops.item(b, slot), itemPath, out, maxLines);
+            else if (la) diffValue(ops.element ? *ops.element(a, slot) : *v.element, ops.item(a, slot), ops.item(b, slot), itemPath, out, maxLines);
         }
         if (out.size() == before) {
             Hasher ha, hb;
@@ -348,7 +350,8 @@ void hashValue(const ValueInfo& v, const void* data, Hasher& h, u32 skipFlags) {
         v.ops->hashSlots(data, h);
         const u32 capacity = v.ops->capacity(data);
         for (u32 slot = 0; slot < capacity; ++slot)
-            if (v.ops->live(data, slot)) hashValue(*v.element, v.ops->item(data, slot), h, skipFlags);
+            if (v.ops->live(data, slot))
+                hashValue(v.ops->element ? *v.ops->element(data, slot) : *v.element, v.ops->item(data, slot), h, skipFlags);
         break;
     }
     case Kind::String: {

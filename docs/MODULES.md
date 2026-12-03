@@ -118,7 +118,104 @@ void World::step(...) {
 
 - **Tuning**: a module only provides its own `Tuning` struct with defaults. It's a nested field of the game's `Tuning`, so there's no separate file. `game.tuning`, the [Tuning] panel, and the content hash use it as now (Reflect already supports nested `MEALKIT_STRUCT`s and `a.b` paths). View values go in `view.tuning` the same way.
 - **Tables**: if a module needs a definition data table, it points to the example table in the module folder. e.g. `MEALKIT_TABLE(ItemDef, "modules/inventory/tables/items.table", 0)`. If the game edits that table, it becomes a modified file.
-- **No automatic registration or calls.** The order must be visible in game code as is for determinism debugging. The glue code is put verbatim in the module docs' "How to add".
+- **No automatic calls** unless the game uses module composition (see "Composition"). The order must be visible in game code as is for determinism debugging. The glue code is put verbatim in the module docs' "How to add".
+
+## Registered systems (module composition, 2026-12-03)
+
+A module may also describe itself to the engine with `MEALKIT_SYSTEM` (`mealkit/core/SystemRegistry.h`) in a `sim/*System.cpp`: component type, tuning type, event names, action names, and `init`/`step`/`act` functions that see only their own state and the context. Composition data will pick systems by name (`health`, `objects.itemSpawn`; a module's names start with the module name). `health`, `cooldown` and `objects` register today.
+
+The runner that calls them is described under "Composition".
+
+- Event and action indices are the position in `events`/`actions`. Only add at the end: composition data and flow rows will use the names, code uses the indices.
+- Components are plain simulation state (no strings); `step` walks them in slot order.
+- A module with a `*System.cpp` needs an engine that has `SystemRegistry.h` (newer than 0.9.40), and its `tests/CMakeLists.txt` adds the `.cpp` to the test executable.
+
+## Composition
+
+`assets/game.compose` says which object kind has which system, with which settings, and the step order (`mealkit/core/Composition.h`):
+
+```
+@format compose 1
+
+kind Pawn
+  # push cooldown
+  use cooldown
+    length 0.5
+
+order
+  cooldown
+```
+
+- Comments are whole lines only. A setting is a field of the system's tuning, written as in `.tuning`. Every used system is in `order` once.
+- The game: reads the file in `app/` (`systems::loadComposition`) and passes it to `World::reset`; keeps `systems::ComponentStore parts` as a `WorldState` field and a `systems::Runner` beside it; calls `setup` at reset, `sync(parts, "Kind", pool, tick)` after reset and after each `Pool::endTick`, `step` once per tick, and `act` where game code makes something happen. The view reads components with `parts.find<T>(kind, slot, system)`.
+- Components are in the state hash, snapshots (rewind, late join) and desync dumps like other state. The editor's [State] panel shows their slots but not their fields yet.
+- The file is in the content hash and always cooked into the pack. A peer with a different one is refused (the reason is reported as the "dialogue" content part for now).
+- Mistakes (unknown system, kind or setting, order mismatch) are logged as errors and leave nothing attached; the match still starts.
+- Settings are fixed for the match: editing the file takes effect on the next play, and there is no [Tuning] panel for them yet.
+- Events are collected per tick in `Runner::events()`; flow rows act on them (below).
+- A **value wire** feeds one system from another of the same object: under a `use`, `<input> @<system>.<output>` (`maxHealth @effects.maxHealth`). Systems declare `outputs` and `inputs`; the input is set before every step of its system, so put the source earlier in `order`.
+- `parts[N]` in scenario tests and [State] counts all columns in a row (kinds in file order, their systems in file order), so adding a system to a kind moves the indices after it.
+
+`samples/sandbox` runs the Pawns' push cooldown this way.
+
+### Flow rows: event → action
+
+`assets/tables/flow.table` links systems: one row is one event → one action. The game declares it (`using mealkit::systems::FlowRow; MEALKIT_TABLE(FlowRow, "tables/flow.table", 0);`), loads it like other tables, calls `runner.setFlow(rows, errors)` after `setup`, and `order` says `flow` where the rows run.
+
+```
+row mud_in
+when objects.trigger.enter
+from mud
+run game.speed.start
+target Other
+amount 0.6
+duration 0
+```
+
+- `when` is `<system>.<event>`, `run` is `<system>.<action>`, both of systems the composition uses (checked in `setFlow`).
+- `from` limits the row to objects the game named with `runner.tag(kind, slot, name)` (a zone's scene field). Rows with the same `from` act as one source, so a start and a stop match.
+- `target`: `Self` (the object that reported), `Other` (the second object of the event), `All` (every visitor). Visitors are what `runner.setVisitors(kind, slots, points, count)` passed this tick; zone systems see the same list. The target must already have the component.
+- Rows run in table order over the tick's events so far; events their actions report run in the next wave, at most `kMaxFlowWaves` (4) deep. Events reported after the `flow` step are not handled.
+- `amount` and `duration` reach the action (`Context::duration`, `Context::source`). The amount is the row's times the event's value (`Event::value`: 1 for most, the points of a periodic tick).
+- Objects that are not in a `Pool` (scene objects, player slots) get components with `runner.place(...)` once at match start.
+- Not in yet: AND conditions, "everyone inside the zone" as a target.
+
+### In the editor
+
+- **[Data] > Composition** (shown when the project has `assets/game.compose`): the kinds and their systems (read only), the step order (arrows write the file; comments stay with their names), and what a match would refuse, checked with the game library's systems (`Runner::check`). The same errors go to [Problems]. Object kind names are not checked there: only the game knows which it has.
+- In [Tables], a flow row's `when` and `run` are lists of the events and actions of the composed systems. A string field with `pick=list:flow.from` in its label lists the table's `from` names, here and in MkRender (where a new name can also be typed).
+- **MkRender, Composition window** (shown when the project has `assets/game.compose`): add a system to a kind or take it off, and set its settings; the file is written at once and only the edited lines change. A system joins the order before `flow` when first used (reorder in the editor). The systems offered come from `build/editor/systems.txt`, written by the editor when it loads the game code and by `<game>_headless --write-kinds`. A new object kind still needs game code.
+
+FuseTag's mud zone and cold snap run this way (its system `game.speed` in `sim/Rules.cpp`).
+
+## Kits
+
+A kit adds modules already connected: their systems and settings on one object kind, value wires and flow rows.
+
+```bash
+pwsh tools/kit.ps1 list
+pwsh tools/kit.ps1 add combat -Project <folder> -Kind <object kind>
+```
+
+- It adds the modules the project lacks, then merges `tools/kits/<kit>/game.compose` and `flow.table` into the project's. A system the kind already uses and a row id already there are left as they are, so running it again changes nothing. `-ModulesFrom <folder>` takes the modules from `module-<name>` checkouts instead of the registry.
+- The game code still has to run the composition for that kind (above) and declare the flow table, then be built.
+- **combat** (`tags`, `stats`, `effects`, `health`): four effects (1 slow, 2 vulnerable, 3 poison, 4 tough) whose changes to max health and damage taken feed `health`; poison ticks damage; death clears effects and respawns after the tuned wait. Something has to apply an effect or damage: add a flow row such as `when objects.trigger.enter` → `run effects.apply`, `amount 3`, `target Other`, or call `runner.act`. Speed is read by the game's movement (`effects::speedOf`).
+- A new kit is a folder with `kit.txt` (`title`, `summary`, `modules`), `game.compose` with `kind @`, and `flow.table`.
+
+## Designer surface
+
+A module is finished when a designer can use it without code (`docs/DECISIONS.md` 2026-12-03). Its `docs/index.md` has a "Designer surface" table with these rows, saying "none" where it has nothing:
+
+| Row | What a designer gets | Where they edit it |
+|---|---|---|
+| Attaches to | Which object kinds can take it | the object kind (MkRender) |
+| Numbers | Tuning fields | [Tuning] |
+| Rows | Tables | [Tables] |
+| Scene objects | Kinds to place | MkRender |
+| Events | What can be reacted to (sound, shake, flow rows) | [Feedback], flow table |
+| Actions | What a flow row can do | flow table |
+| UI bindings | View model names | MkUI `.ui` |
+| Rule conditions and effects | Rule row choices | rule tables |
 
 ## Asset paths
 

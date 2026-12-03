@@ -10,6 +10,8 @@
 core/Types.h
 core/Math.h
 core/Reflect.h
+core/SystemRegistry.h
+core/Composition.h
 core/DetMath.h
 core/Random.h
 core/Hash.h

@@ -5,6 +5,8 @@
 #include <limits>
 #include <atomic>
 
+#include "mealkit/core/SystemRegistry.h"
+#include "mealkit/core/Composition.h"
 #include "mealkit/core/DetMath.h"
 #include "mealkit/core/Hash.h"
 #include "mealkit/core/Log.h"
@@ -324,6 +326,268 @@ MEALKIT_OBJECT(TestPad) {
     static constexpr u32 kObjectFlags = reflect::kObjectMarker;
     MEALKIT_FIELD(f32, power, 12.0f, "힘");
 };
+
+MEALKIT_STRUCT(RoundState) {
+    MEALKIT_ROUND_FIELD(u32, hits, 3, "hits");
+    MEALKIT_FIELD(u32, score, 0, "score");
+    MEALKIT_ROUND_FIELD(Vec3, position, (Vec3{1, 2, 3}), "position");
+};
+
+TEST_CASE(core, reflect_round_fields) {
+    RoundState s;
+    s.hits = 9;
+    s.score = 5;
+    s.position = Vec3{};
+    reflect::resetRoundFields(s);
+    TEST_CHECK(s.hits == 3 && s.score == 5);
+    TEST_CHECK(s.position.x == 1 && s.position.y == 2 && s.position.z == 3);
+}
+
+void stepCounter(systems::Context& c, systems::Components<RoundState> states) {
+    states.forEach([&](RoundState& s, u32 slot) {
+        ++s.hits;
+        c.emit(0, slot);
+    });
+}
+MEALKIT_SYSTEM(testZeta, "test.zeta") {}
+MEALKIT_SYSTEM(testAlpha, "test.alpha") {
+    system.component<RoundState>();
+    system.events = {"counted"};
+    system.onStep<RoundState, &stepCounter>();
+}
+
+TEST_CASE(core, system_registry) {
+    const systems::Info* alpha = systems::find("test.alpha");
+    TEST_CHECK(alpha && systems::find("test.zeta") && !systems::find("test.none"));
+    TEST_CHECK(alpha < systems::find("test.zeta")); // sorted by name, not by declaration order
+    TEST_CHECK(alpha->state == &reflect::typeOf<RoundState>() && !alpha->tuning && !alpha->act);
+    RoundState states[3];
+    const u8 live[3] = {1, 0, 1};
+    std::vector<systems::Event> events;
+    systems::Context context;
+    context.events = &events;
+    alpha->step(context, states, live, 3);
+    TEST_CHECK(states[0].hits == 4 && states[1].hits == 3 && states[2].hits == 4);
+    TEST_CHECK(events.size() == 2 && events[0].slot == 0 && events[1].slot == 2);
+}
+
+MEALKIT_STRUCT(CountTuning) { MEALKIT_FIELD(u32, by, 1, "by"); };
+void addCount(systems::Context& c, systems::Components<RoundState> states) {
+    states.forEach([&](RoundState& s, u32) { s.score += c.tuningAs<CountTuning>().by; });
+}
+bool zeroCount(systems::Context& c, RoundState& s, u32 slot, u32, f32) {
+    s.score = 0;
+    c.emit(0, slot);
+    return true;
+}
+bool actCount(systems::Context& c, RoundState& s, u32 slot, u32 action, f32 amount) {
+    if (action == 0) return zeroCount(c, s, slot, action, amount);
+    s.score += 10;
+    c.emit(1, slot);
+    return true;
+}
+void stepArea(systems::Context& c, systems::Components<RoundState> zones) { // every visitor "enters" every zone
+    zones.forEach([&](RoundState&, u32 zone) {
+        for (u32 i = 0; i < c.pointCount; ++i) c.emit(0, zone, c.pointSlots[i]);
+    });
+}
+MEALKIT_SYSTEM(testArea, "test.area") {
+    system.component<RoundState>();
+    system.events = {"entered"};
+    system.onStep<RoundState, &stepArea>();
+}
+MEALKIT_SYSTEM(testCount, "test.count") {
+    system.component<RoundState>();
+    system.tuningType<CountTuning>();
+    system.events = {"zeroed", "added"};
+    system.actions = {"zero", "add"};
+    system.onStep<RoundState, &addCount>();
+    system.onAct<RoundState, &actCount>();
+}
+MEALKIT_STRUCT(PartsState) { MEALKIT_FIELD(systems::ComponentStore, parts, {}, "parts"); };
+
+// A source with an output and an event that carries a value, and a sink with an input
+static f32 sourceOutput(const RoundState& s, u32) { return static_cast<f32>(s.score); }
+static void sourceStep(systems::Context& c, systems::Components<RoundState> all) {
+    all.forEach([&](RoundState& s, u32 slot) {
+        s.score += 1;
+        c.emit(0, slot, systems::kNoObject, 3.0f);
+    });
+}
+static void sinkInput(RoundState& s, u32, f32 value) { s.hits = static_cast<u32>(value) * 10; }
+static bool sinkAct(systems::Context&, RoundState& s, u32, u32, f32 amount) {
+    s.score += static_cast<u32>(amount);
+    return true;
+}
+MEALKIT_SYSTEM(testSource, "test.source") {
+    system.component<RoundState>();
+    system.events = {"ticked"};
+    system.outputs = {"score"};
+    system.onStep<RoundState, &sourceStep>();
+    system.onOutput<RoundState, &sourceOutput>();
+}
+MEALKIT_SYSTEM(testSink, "test.sink") {
+    system.component<RoundState>();
+    system.actions = {"add"};
+    system.inputs = {"hits"};
+    system.onInput<RoundState, &sinkInput>();
+    system.onAct<RoundState, &sinkAct>();
+}
+
+TEST_CASE(core, composition_wires) {
+    systems::Composition composition;
+    std::vector<std::string> errors;
+    TEST_CHECK(systems::parseComposition(
+        "@format compose 1\nkind Thing\n  use test.source\n  use test.sink\n    hits @test.source.score\norder\n  test.source\n  test.sink\n  flow\n",
+        "t", composition, errors));
+    PartsState state;
+    const RoundState start = {};
+    systems::Runner runner;
+    TEST_CHECK(runner.setup(composition, {"Thing"}, state.parts, errors) && errors.empty());
+    struct Rows {
+        std::vector<std::string> ids{"a"};
+        systems::FlowRow row;
+        u32 size() const { return 1; }
+        const systems::FlowRow& operator[](u32) const { return row; }
+    } rows;
+    rows.row.when = "test.source.ticked";
+    rows.row.run = "test.sink.add";
+    rows.row.amount = 2.0f;
+    TEST_CHECK(runner.setFlow(rows, errors));
+    runner.place(state.parts, "Thing", 0, 0);
+    runner.step(state.parts, 0);
+    const RoundState* sink = state.parts.find<RoundState>("Thing", 0, "test.sink");
+    TEST_CHECK(sink && sink->hits == (start.score + 1) * 10);       // fed before the sink's step
+    TEST_CHECK(sink && sink->score == start.score + 6);             // row amount 2 x event value 3
+
+    for (const char* bad : {"hits @test.source.none", "hits @test.sink.score", "nothing @test.source.score"}) {
+        systems::Composition wrong = composition;
+        const std::string text = bad;
+        wrong.kinds[0].uses[1].settings = {{text.substr(0, text.find(' ')), text.substr(text.find(' ') + 1)}};
+        errors.clear();
+        TEST_CHECK(!runner.setup(wrong, {"Thing"}, state.parts, errors) && errors.size() == 1);
+    }
+}
+
+TEST_CASE(core, composition) {
+    systems::Composition composition;
+    std::vector<std::string> errors;
+    TEST_CHECK(systems::parseComposition("@format compose 1\nkind Thing\n  use test.count\n    by 5\norder\n  test.count\n",
+                                         "t", composition, errors));
+    TEST_CHECK(composition.kinds.size() == 1 && composition.kinds[0].uses[0].settings.size() == 1 && composition.order.size() == 1);
+
+    PartsState state;
+    systems::Runner runner;
+    TEST_CHECK(runner.setup(composition, {"Thing"}, state.parts, errors) && errors.empty());
+    sim::Pool<Inner> pool;
+    pool.init(3);
+    const sim::Id<Inner> a = pool.create(), b = pool.create();
+    pool.endTick();
+    runner.sync(state.parts, "Thing", pool, 0);
+    runner.step(state.parts, 0);
+    const RoundState* first = state.parts.find<RoundState>("Thing", a.slot, "test.count");
+    TEST_CHECK(first && first->score == 5 && first->hits == 3 && !state.parts.find<RoundState>("Thing", 2, "test.count"));
+    TEST_CHECK(!state.parts.find<Inner>("Thing", a.slot, "test.count")); // wrong type
+
+    // Hash, snapshot and restore go through the state's field declaration
+    const u64 saved = reflect::hashOf(state);
+    reflect::ByteWriter writer;
+    reflect::saveStruct(reflect::typeOf<PartsState>(), &state, writer);
+    TEST_CHECK(runner.act(state.parts, "Thing", a, "test.count", "zero", 0.0f, 1));
+    TEST_CHECK(runner.events().size() == 1 && runner.events()[0].event.slot == a.slot);
+    TEST_CHECK(!runner.act(state.parts, "Thing", a, "test.count", "nothing", 0.0f, 1));
+    TEST_CHECK(reflect::hashOf(state) != saved);
+    const PartsState changed = state;
+    std::vector<std::string> diff;
+    reflect::ByteReader reader(writer.data().data(), writer.data().size());
+    TEST_CHECK(reflect::loadStruct(reflect::typeOf<PartsState>(), &state, reader) && reader.atEnd());
+    TEST_CHECK(reflect::hashOf(state) == saved);
+    reflect::diffStruct(reflect::typeOf<PartsState>(), &state, &changed, diff);
+    TEST_CHECK(diff.size() == 1 && diff[0].find("score: 5 -> 0") != std::string::npos);
+
+    // A destroyed object loses its component; a new one in the same slot starts fresh
+    pool.destroy(b);
+    pool.endTick();
+    runner.sync(state.parts, "Thing", pool, 2);
+    TEST_CHECK(!state.parts.find<RoundState>("Thing", b.slot, "test.count"));
+    pool.create();
+    pool.endTick();
+    runner.sync(state.parts, "Thing", pool, 3);
+    TEST_CHECK(state.parts.find<RoundState>("Thing", b.slot, "test.count")->score == 0);
+
+    // A grown Pool grows the column; an object not iterated yet gets its component on its first action; a snapshot restores the size
+    pool.grow(5);
+    const sim::Id<Inner> d = pool.create();
+    TEST_CHECK(runner.act(state.parts, "Thing", d, "test.count", "zero", 0.0f, 4));
+    TEST_CHECK(state.parts.find<RoundState>("Thing", d.slot, "test.count") != nullptr);
+    pool.endTick();
+    runner.sync(state.parts, "Thing", pool, 4);
+    reflect::ByteWriter grown;
+    reflect::saveStruct(reflect::typeOf<PartsState>(), &state, grown);
+    PartsState joiner;
+    systems::Runner other;
+    TEST_CHECK(other.setup(composition, {"Thing"}, joiner.parts, errors));
+    reflect::ByteReader again(grown.data().data(), grown.data().size());
+    TEST_CHECK(reflect::loadStruct(reflect::typeOf<PartsState>(), &joiner, again) && reflect::hashOf(joiner) == reflect::hashOf(state));
+
+    // Mistakes are refused and leave nothing set up
+    TEST_CHECK(systems::parseComposition("kind Thing\n  use test.none\n  use test.count\n    size 1\norder\n  other\n", "t",
+                                         composition, errors));
+    TEST_CHECK(!runner.setup(composition, {"Thing"}, state.parts, errors));
+    TEST_CHECK(errors.size() == 4 && reflect::typeOf<PartsState>().fields[0].value->ops->capacity(&state.parts) == 0);
+    TEST_CHECK(!systems::parseComposition("kinds Thing\n", "t", composition, errors));
+}
+
+// Flow rows: a zone's enter and exit events start and stop something on whoever it is, and a chained event runs too
+TEST_CASE(core, composition_flow) {
+    systems::Composition composition;
+    std::vector<std::string> errors;
+    TEST_CHECK(systems::parseComposition("kind Zone\n  use test.area\nkind Thing\n  use test.count\norder\n  test.count\n  test.area\n  flow\n",
+                                         "t", composition, errors));
+    PartsState state;
+    systems::Runner runner;
+    TEST_CHECK(runner.setup(composition, {"Zone", "Thing"}, state.parts, errors) && errors.empty());
+
+    sim::Table<systems::FlowRow> rows;
+    const auto add = [&](const char* id, const char* when, const char* from, const char* run, systems::FlowTarget target) {
+        systems::FlowRow row;
+        row.when = when;
+        row.from = from;
+        row.run = run;
+        row.target = target;
+        rows.ids.push_back(id);
+        rows.rows.push_back(row);
+    };
+    add("in", "test.area.entered", "red", "test.count.add", systems::FlowTarget::Other);
+    add("chain", "test.count.added", "", "test.count.zero", systems::FlowTarget::Self);
+    TEST_CHECK(runner.setFlow(rows, errors) && errors.empty() && runner.listens("red") && !runner.listens("blue"));
+
+    runner.place(state.parts, "Zone", 0, 0);
+    runner.place(state.parts, "Zone", 1, 0);
+    runner.place(state.parts, "Thing", 0, 0);
+    runner.place(state.parts, "Thing", 1, 0);
+    runner.tag("Zone", 1, "red");
+    const u32 slots[] = {1};
+    const Vec3 points[] = {{}};
+    runner.setVisitors("Thing", slots, points, 1);
+    runner.step(state.parts, 0);
+    // Only zone 1 is red: one "add" on thing 1, whose "added" event zeroes it again in the same tick
+    TEST_CHECK(runner.events().size() == 4); // two "entered", "added", "zeroed"
+    TEST_CHECK(state.parts.find<RoundState>("Thing", 1, "test.count")->score == 0);
+    TEST_CHECK(state.parts.find<RoundState>("Thing", 0, "test.count")->score == 1);
+
+    // The editor's check: same messages without a game, and rewriting the order keeps comments with their names
+    std::vector<std::string> checked;
+    systems::Runner::check(systems::moduleSystems(), composition, {&rows.rows[0], &rows.rows[1]}, rows.ids, checked);
+    TEST_CHECK(checked.empty());
+    systems::Runner::check({}, composition, {}, {}, checked);
+    TEST_CHECK(checked.size() >= 2); // neither system is there
+    const std::string source = "kind A\n  use x\norder\n  # first\n  x\n  flow\n";
+    TEST_CHECK(systems::withOrder(source, {"flow", "x"}) == "kind A\n  use x\norder\n  flow\n  # first\n  x\n");
+
+    add("bad", "test.area.left", "", "test.none.add", systems::FlowTarget::All);
+    TEST_CHECK(!runner.setFlow(rows, errors) && errors.size() == 2);
+}
 
 TEST_CASE(core, reflect) {
     using reflect::Kind;

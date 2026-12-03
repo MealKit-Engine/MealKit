@@ -3,6 +3,45 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Module composition stage 5, value wires and the combat kit (2026-12-03; core, scene; effects and health modules; MkRender)
+- core: `Info::inputs`/`outputs` with `onInput`/`onOutput`, `<input> @<system>.<output>` settings in `game.compose`, `Event::value` (a flow row's amount is multiplied by it). `systems.txt` lists inputs and outputs.
+- effects 0.2.0: registered system `effects` (its stats and effect list in one component, four effects set in `game.compose`); health 0.3.0: inputs `maxHealth`, `damageTaken`. `tags` and `stats` are used inside `effects` and register no system of their own.
+- `tools/kit.ps1` and `tools/kits/combat`. MkRender: a source list for each input.
+- Checked on Linux: `mealkit_tests` (new `composition_wires`), the tests of `effects` (new combat kit case over the kit's own files), `health`, `stats`, `tags`, `cooldown`, `objects`, MkRender; the kit applied twice to a FuseTag copy (second run changes nothing), its Release and Editor builds, mud → poison → health in a headless scenario, the Composition window on screen; FuseTag's five scenarios, `check_modules`, `check_strings`. Not run: `check.ps1`, Windows, adding the modules from the registry (not published), a networked match with the kit.
+
+## Module composition stage 5, MkRender and the shared folder (2026-12-03; scene, editor, game modules; MkRender)
+- scene: `systemsText`/`writeSystems` write `build/editor/systems.txt` (`@format systems 1`, MealKit-Contract "Composition systems") beside `kinds.txt`; the editor writes it on loading game code, `<game>_headless --write-kinds` too (a game with its own `modules/` once it has the new `game` and `scene` modules).
+- MkRender: Composition window (`tool/ComposeFile.*`, `tests/ComposeTest.cpp`), and a name list beside fields with `pick=list:flow.from` (a rule zone's `rule`).
+- Checked on Linux: Release and Editor builds of the engine and FuseTag, `mealkit_tests`, MkRender's tests; on screen with a FuseTag copy: adding and removing a system, undo, a setting's default and a typed value, the zone's name list (input injected by a temporary test hook). Shared folder: published from the copy, fetched by a second copy with `MEALKIT_NO_COMPILER=1`, which added a system to `game.compose` and started a 3-player match with no errors logged. Not run: `check.ps1`, Windows, publishing from a second machine.
+
+## Module composition stage 5, editor screens (2026-12-03; core, editor, game modules; game library API 28)
+- Decided with the user: designers keep receiving game code through the shared folder (`sharedBuildFolder`); the editor screens come first, MkRender, kits and the rest later.
+- `GameModule::moduleSystems` (API version 27 → 28, so game libraries must be rebuilt and published again); `Runner::check`, `systems::withOrder`; `FlowRow` labels carry `pick=list:`.
+- editor: [Data] > Composition (`panels/CompositionPage.cpp`, listed in `engine/CMakeLists.txt`), [Problems] entries, `setPickLists` for `pick=list:<name>`, `--composition` for captures. When the check fails on a PC without a compiler it asks for a newer published build.
+- FuseTag: the zone and timer `rule` fields have `pick=list:flow.from`.
+- Checked: Linux Release and Editor builds, all `mealkit_tests`, FuseTag scenarios, `check_strings.ps1`, `check_modules.ps1`; on screen with a FuseTag copy: the Composition page with a wrong system name, an order arrow rewriting the file, the event list in `flow.table`. Not run: `check.ps1`, Windows (game DLL system list), publishing and fetching a shared build, the Korean editor on screen.
+
+## Module composition stage 4: event → action table (2026-12-03; core; no version change)
+- `mealkit/core/Composition.h`: `FlowRow`/`FlowTarget`, `flow` in the order, `Runner::setFlow`, `place`, `tag`, `listens`, `setVisitors`; `ComponentStore::edit`. `Context` got `duration` and `source`.
+- FuseTag (uncommitted): `tables/rules.table` → `tables/flow.table` + `assets/game.compose`; `RuleZone`/`RuleTimer` `rule` is now a name the rows' `from` picks (scene files unchanged, no row combo box until stage 5); new system `game.speed`; zones are no longer capped at 16; its `objects` module copied from 0.3.0; `rule_rows.scenario` reads `parts[...]`.
+- Checked: Release and Editor builds of the engine and FuseTag, all `mealkit_tests`, FuseTag's five scenarios, identical per-tick physics hashes before and after (rules scene and graybox, seeds 3/7/11, 9000 ticks), shadow, replay, `mp_test` 3 clients. `mp_test -LateJoin` fails on FuseTag both before and after (the rejoining client loses the host; the other peers match). Not run: `check.ps1`, Windows, clang-cl, cross-platform hashes, editor play or a screen check.
+
+## Module composition stage 3: runner and assets/game.compose (2026-12-03; core, game module; no version change)
+- `mealkit/core/Composition.h`: `parseComposition`/`loadComposition` (`@format compose 1`), `ComponentStore` (a reflected container whose columns differ in type: `ContainerOps::element`), `Runner` (`setup`, `sync`, `act`, `step`, `events`). Columns follow the Pool's capacity; an object made this tick gets its component on its first `act`. `setup` is inline so an editor game DLL's own systems are found.
+- game module (`module-game`, uncommitted, same edit in the vendored copy): `game.compose` in the content hash (only when present) and always cooked. LayoutCheck allows the file.
+- sandbox (`sample-sandbox`, uncommitted): the Pawn push cooldown is a `cooldown` component; `Tuning::pushCooldown` moved to `game.compose` `length 0.5`; replay re-recorded.
+- Checked: Editor and Headless engine builds, all `mealkit_tests`, sandbox copy as a project: five scenarios, same physics hash as before (single player, seed 7, 3600 ticks; seed 3 up to 18000), `mp_test` 3 clients and late join, shadow/rewind, replay, a cooked pack, editor play (shadow in sync), layout check. 4-player physics hashes vary between runs before and after, so they were not compared. Not run: `check.ps1`, Windows, clang-cl, cross-platform hashes, a HUD or editor screen check of the cooldown bar.
+
+## Module composition stage 2: system registry (2026-12-03; core, no version change)
+- `mealkit/core/SystemRegistry.h` (public header): `MEALKIT_SYSTEM(id, name)`, `systems::Info` (component and tuning types, events, actions, init/step/act), `Context`, `Components<T>`, list sorted by name so static initialization order doesn't show. Nothing calls the systems yet.
+- Modules (their repos, uncommitted): health 0.3.0, cooldown 0.2.0, objects 0.3.0 (`objects.itemSpawn`, `objects.trigger`, `objects.timer`), each with `sim/*System.cpp`, a designer `Tuning` where it has numbers, tests and a "Designer surface" table. Paths and rule effects are not systems yet.
+- Checked: `check_module.ps1` for the three modules (tests and SimCheck), Headless build, `mealkit_tests --only core`, `check_modules.ps1`, and a throwaway FuseTag copy with the three new modules (builds, five systems linked, same final hash). Not run: `check.ps1`, `mp_test`, Editor build, Windows.
+
+## Module composition stage 1: round-reset fields (2026-12-03; core, no version change)
+- `MEALKIT_ROUND_FIELD(Type, name, def, label)` (flag `reflect::kFieldResetRound`) and `reflect::resetRoundFields(value)`: a round's reset puts every flagged field back to its declared default. Values that start from tuning are set after the call; only the struct's own fields are reset. Hash, snapshots and files are unchanged.
+- FuseTag `resetRound` uses it (29 `PlayerSlot` fields). Same final hash before and after (seed 7, 3 players, 1800 ticks) and all five scenarios pass.
+- Checked: Headless engine build, `mealkit_tests --only core`, FuseTag Release build. Not run: `check.ps1`, `mp_test`, Editor build, Windows. FuseTag `replays/graybox_3p_seed7.rec` already desynced at tick 0 without this change.
+
 ## LZ4 HC measured and dropped (2026-12-02; no version change)
 - ROADMAP #4. Added `compressBytesHC` (`LZ4_compress_HC` level 9, `lz4hc.c/h` from the v1.10.0 tag) and used it for the join snapshot; the decompressor was untouched.
 - **Measured** with `mp_test -Headless -Clients 2 -Ticks 3000 -LateJoin` (two joins, Headless build, both compressors on the same snapshot): 472,873 -> 441,720 bytes (-6.6%, 1.15 -> 18.09 ms) and 437,751 -> 409,517 bytes (-6.4%, 0.54 -> 13.90 ms).

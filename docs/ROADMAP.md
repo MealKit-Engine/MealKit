@@ -105,6 +105,15 @@ None touches `sim/`.
 
 ---
 
+## Module composition: designers compose games without code (decided 2026-12-03)
+
+Design: workspace `notes/MODULE_COMPOSITION_PROPOSAL_2026-12-03.md`; decisions in `docs/DECISIONS.md` 2026-12-03. Done: round-reset fields (stage 1), `MEALKIT_SYSTEM` with `health`, `cooldown` and `objects` (stage 2), the runner and `assets/game.compose` with sandbox's push cooldown on it (stage 3; `docs/MODULES.md` "Composition"), the event → action table with FuseTag's rule rows on it (stage 4; `docs/MODULES.md` "Flow rows"), the editor's Composition page and event/action lists, and MkRender's Composition window and zone `rule` list (stage 5; designers keep the shared folder for game code, tried on Linux with a composed game). Left from stage 3: scene objects read into components, kinds a system may attach to and order dependencies, not starting a match on a bad composition, a content-part name for the connection rejection, component fields in the editor's [State] panel, the user manual. Left from stage 4: AND conditions, "everyone inside" as a target, a flow trace in [State]. In order:
+
+5. Left: more kits (match: `screens`, `matchflow`, `camrig`; dialogue), which first need those modules registered as systems; publishing `effects` 0.2.0 and `health` 0.3.0 to the registry; adding a kit from the editor or MkRender; a health bar and speed wired without game code.
+6. Designer feedback loop (data hot reload, errors with fix buttons, balance runs), a designer starter guide, and the code-free task tests.
+
+---
+
 ## Modules ⑨: the remaining first modules (one at a time, whenever the user wants one)
 
 The source module system is done (`docs/MODULES.md`); `cooldown`, `objects`, `procgen`, `ai` and the combat set exist. One module = one git repo (`KingProtea99/module-<name>`, MIT), registered in `MealKit-Modules`. Suggested order: `inventory`, `minimap` (`health` is done with G2, `docs/CHANGELOG.md` "Combat framework").
@@ -330,4 +339,4 @@ A pass over every game development role, applying criterion ④ role by role. **
 Gameplay, engine and network programming, concept art, modeling and rigging, cinematics (no sequencer, decided), QA and production need nothing from us.
 
 - Later, when a game asks: R5 translation exchange (string files to and from a translation tool's format, missing keys, overflowing text); R6 store upload script around `steamcmd` after Export; R7 analytics module (needs a server, stays outside the engine).
-- **Not to build**: scheduling, issue tracking and document tools; modeling, texture painting and composing tools; visual scripting and a sequencer.
+- **Not to build**: scheduling, issue tracking and document tools; modeling, texture painting and composing tools; visual scripting (the module composition event → action table has no branches or loops, `docs/DECISIONS.md` 2026-12-03) and a sequencer.

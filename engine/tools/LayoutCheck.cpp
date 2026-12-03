@@ -54,7 +54,7 @@ const std::vector<Kind> kKinds = {
     {"probes", {".mkprobe"}},
     {"terrain", {".png", ".scatter"}},
 };
-const std::vector<std::string> kSingleFiles = {"game.tuning", "view.tuning", "input.bindings", "game.feedback", "sounds.events"};
+const std::vector<std::string> kSingleFiles = {"game.tuning", "view.tuning", "input.bindings", "game.feedback", "game.compose", "sounds.events"};
 const std::vector<std::string> kSourceFormats = {".blend", ".blend1", ".psd", ".psb", ".kra", ".xcf", ".penpot", ".fig", ".spp",
                                                  ".sbs", ".sbsar", ".max", ".ma", ".mb", ".fbx", ".obj", ".aup3", ".rpp",
                                                  ".flp", ".als", ".efkproj", ".drp", ".zip", ".7z"};
@@ -67,7 +67,7 @@ const std::vector<std::string> kModuleTop = {"module.txt", "module.files", "sim"
                                              "tests", ".github", ".gitignore", ".gitattributes", "license", "license.md",
                                              "license.txt", "readme.md"};
 const std::vector<std::string> kTextExts = {".scene", ".prefab", ".ui", ".table", ".tuning", ".bindings", ".events",
-                                            ".feedback", ".anim", ".cutscene", ".dialogue", ".cpp", ".h", ".hpp"};
+                                            ".feedback", ".anim", ".cutscene", ".dialogue", ".compose", ".cpp", ".h", ".hpp"};
 const std::vector<std::string> kVendorHeaderExts = {".h", ".hpp", ".cpp", ".c", ".inl"}; // tools/vendor_header.ps1
 
 // ---------------------------------------------------------------- Strings

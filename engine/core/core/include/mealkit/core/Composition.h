@@ -1,0 +1,255 @@
+#pragma once
+
+#include "mealkit/core/SystemRegistry.h"
+
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+// Module composition (docs/MODULES.md "Composition", docs/DECISIONS.md 2026-12-03): assets/game.compose says which object kind
+// has which registered system, with which settings, and in what order the systems step. The Runner executes it.
+//
+//   @format compose 1
+//   kind Pawn
+//     use cooldown
+//       length 0.5          # a field of the system's tuning, as written in .tuning
+//   kind Fighter
+//     use effects
+//     use health
+//       maxHealth @effects.maxHealth   # an input fed from another system of the same object, before every step
+//   order
+//     cooldown
+//     flow                # where the flow rows run (only needed with rows)
+//
+// Flow rows (assets/tables/flow.table, one event -> one action) link systems: the game declares the table with
+// MEALKIT_TABLE(FlowRow, "tables/flow.table", 0) and hands the loaded rows to Runner::setFlow.
+//
+// The game keeps a ComponentStore in its WorldState (MEALKIT_FIELD), so components are hashed, snapshotted and shown like other
+// state, and a Runner beside it (not state: set up the same way on every peer when the match starts):
+//   runner.setup(composition, {"Pawn"}, state.parts, errors);          // World::reset: the kinds the game has
+//   runner.sync(state.parts, "Pawn", state.pawns, tick);               // at match start and after Pool::endTick
+//   runner.act(state.parts, "Pawn", id, "cooldown", "use", 0, tick);   // from game code (a new object gets its component here too)
+//   runner.step(state.parts, tick);                                         // once per tick
+// Objects that are not in a Pool (scene objects, player slots) get their components with place, once at match start.
+namespace mealkit::systems {
+
+// Who a flow row's action is for: the object that reported the event, the other object in it (who entered a zone),
+// or every visitor of this tick (Runner::setVisitors)
+MEALKIT_ENUM(FlowTarget, mealkit::u8, Self, Other, All);
+
+// One row of the event -> action table
+MEALKIT_STRUCT(FlowRow) {
+    MEALKIT_FIELD(std::string, when, "", "Event|system.event|pick=list:flow.when");
+    MEALKIT_FIELD(std::string, from, "", "Only from objects with this tag (empty: any)");
+    MEALKIT_FIELD(std::string, run, "", "Action|system.action|pick=list:flow.run");
+    MEALKIT_FIELD(FlowTarget, target, FlowTarget::Self, "For (the object, the other one, all visitors)");
+    MEALKIT_FIELD(mealkit::f32, amount, 1.0f, "Amount (times the event's value, 1 for most)");
+    MEALKIT_FIELD(mealkit::Ticks, duration, {}, "Lasts (s, 0: until stopped)");
+};
+
+struct Composition;
+
+// The source with its `order` section rewritten to `order`, for editors. Comment lines stay with the name below them;
+// a name that was not there is added, one not in `order` is dropped.
+std::string withOrder(std::string_view source, const std::vector<std::string>& order);
+
+// Events reported by flow actions are handled in the same tick, at most this many steps deep
+inline constexpr u32 kMaxFlowWaves = 4;
+
+struct Composition {
+    struct Use {
+        std::string system;
+        std::vector<std::pair<std::string, std::string>> settings; // tuning field, value text
+    };
+    struct Kind {
+        std::string name;
+        std::vector<Use> uses;
+    };
+    std::vector<Kind> kinds;
+    std::vector<std::string> order;
+};
+
+// false with "path(line): message" lines in errors
+bool parseComposition(std::string_view source, const std::string& path, Composition& out, std::vector<std::string>& errors);
+// Reads the project's assets/game.compose. A missing file is an error.
+bool loadComposition(Composition& out, std::vector<std::string>& errors);
+
+// What the reflection system sees a component as when it can't ask per slot (the editor's [State] panel)
+MEALKIT_STRUCT(AnyComponent) {};
+
+// The components of a match: one column per (kind, system) with a component, indexed by the object's Pool slot
+class ComponentStore {
+public:
+    static const reflect::ContainerOps& reflectOps();
+    using value_type = AnyComponent;
+
+    // The component of the object in `slot`, nullptr if it has none (or T is not the system's component type)
+    template <class T>
+    const T* find(const char* kind, u32 slot, const char* system) const {
+        return static_cast<const T*>(find(kind, slot, system, reflect::typeOf<T>()));
+    }
+    // The same, to change it from game code (a round reset)
+    template <class T>
+    T* edit(const char* kind, u32 slot, const char* system) {
+        return const_cast<T*>(find<T>(kind, slot, system));
+    }
+
+private:
+    friend class Runner;
+    struct Column {
+        const Info* info = nullptr;
+        std::string kind;
+        std::vector<u8> items;       // capacity * info->state->size
+        std::vector<u8> live;        // 1 = attached
+        std::vector<u32> generation; // of the object it is attached to
+        u32 capacity() const { return static_cast<u32>(live.size()); }
+        void resize(u32 capacity) {
+            items.resize(static_cast<size_t>(capacity) * info->state->size, 0);
+            live.resize(capacity, 0);
+            generation.resize(capacity, 0);
+        }
+        void* at(u32 slot) { return items.data() + static_cast<size_t>(slot) * info->state->size; }
+        const void* at(u32 slot) const { return items.data() + static_cast<size_t>(slot) * info->state->size; }
+    };
+    const void* find(const char* kind, u32 slot, const char* system, const reflect::TypeInfo& type) const;
+    const Column* columnOf(u32& slot) const; // flat slot (all columns in a row) → column and slot inside it
+
+    std::vector<Column> m_columns;
+};
+
+class Runner {
+public:
+    // An event a system reported this tick
+    struct Fired {
+        const Info* system;
+        const char* kind;
+        Event event;
+    };
+
+    // Checks the composition against the systems of this binary and makes empty columns in store. On false (errors say why)
+    // the store and the runner are left empty. kinds: the object kinds the game syncs.
+    // Inline so the systems looked up are the ones of the calling binary: in the editor they are registered in the game DLL,
+    // not in mealkit.dll (like reflect::moduleObjectTypes).
+    bool setup(const Composition& composition, const std::vector<const char*>& kinds, ComponentStore& store,
+               std::vector<std::string>& errors) {
+        return setupWith(moduleSystems(), composition, kinds, store, errors);
+    }
+
+    // For editors: what would be refused at match start, with the systems of a game binary. The object kinds are taken
+    // from the composition (only the game knows which it has). Flow rows are checked once the composition passes.
+    static void check(const std::vector<Info>& systems, const Composition& composition, const std::vector<const FlowRow*>& rows,
+                      const std::vector<std::string>& ids, std::vector<std::string>& errors);
+
+    // Attaches components to objects that appeared in the kind's Pool and removes those of objects that are gone.
+    // Columns follow the Pool's capacity (it may grow). Call after Pool::endTick (and once at match start).
+    template <class PoolT>
+    void sync(ComponentStore& store, const char* kind, const PoolT& pool, u32 tick) {
+        for (size_t c = 0; c < store.m_columns.size(); ++c) {
+            ComponentStore::Column& column = store.m_columns[c];
+            if (column.kind != kind) continue;
+            if (column.capacity() < pool.capacity()) column.resize(pool.capacity());
+            u32 next = 0;
+            for (const auto entry : pool) { // slot order
+                for (; next < entry.id.slot && next < column.capacity(); ++next) column.live[next] = 0;
+                attach(store, c, entry.id.slot, entry.id.generation, tick);
+                next = entry.id.slot + 1;
+            }
+            for (; next < column.capacity(); ++next) column.live[next] = 0;
+        }
+    }
+
+    // The flow rows (a Table<FlowRow>), checked against what setup attached; call after setup. false (errors say why)
+    // leaves no rows.
+    template <class TableT>
+    bool setFlow(const TableT& table, std::vector<std::string>& errors) {
+        std::vector<const FlowRow*> rows;
+        for (u32 i = 0; i < table.size(); ++i) rows.push_back(&table[i]);
+        return setFlowRows(rows, table.ids, errors);
+    }
+
+    // Gives the object in `slot` the kind's components, once at match start (for objects that are not in a Pool)
+    void place(ComponentStore& store, const char* kind, u32 slot, u32 tick);
+    // The same, then sets one system's component to `value` (a zone's area from its scene object). false if the kind
+    // doesn't use the system.
+    template <class T>
+    bool place(ComponentStore& store, const char* kind, u32 slot, const char* system, const T& value, u32 tick) {
+        place(store, kind, slot, tick);
+        T* at = store.edit<T>(kind, slot, system);
+        if (at) *at = value;
+        return at != nullptr;
+    }
+    // Names an object for flow rows with `from`. Like the composition, the same on every peer (not state).
+    void tag(const char* kind, u32 slot, const std::string& name);
+    // true if a flow row has this `from`
+    bool listens(const std::string& from) const;
+
+    // What can enter areas this tick (Context::points) and what flow targets Other and All mean: objects of `kind`
+    // with their slots (below 64 for zones). Call before step.
+    void setVisitors(const char* kind, const u32* slots, const Vec3* points, u32 count);
+
+    // Performs a system's action on one object (id: its Pool id, still alive). An object made this tick, which Pool iteration
+    // doesn't show yet, gets its component first. false if the kind doesn't use the system or nothing happened.
+    template <class IdT>
+    bool act(ComponentStore& store, const char* kind, IdT id, const char* system, const char* action, f32 amount, u32 tick) {
+        return actOn(store, kind, id.slot, id.generation, system, action, amount, tick);
+    }
+    // Steps the systems in the composition's order, and runs the flow rows where the order says `flow`
+    void step(ComponentStore& store, u32 tick);
+
+    // Events of this tick's step and act calls, in order. Cleared by clearEvents (start of the tick). Not state.
+    const std::vector<Fired>& events() const { return m_events; }
+    void clearEvents() { m_events.clear(); }
+
+private:
+    bool setupWith(const std::vector<Info>& systems, const Composition& composition, const std::vector<const char*>& kinds,
+                   ComponentStore& store, std::vector<std::string>& errors);
+    bool actOn(ComponentStore& store, const char* kind, u32 slot, u32 generation, const char* system, const char* action, f32 amount,
+               u32 tick);
+    void attach(ComponentStore& store, size_t column, u32 slot, u32 generation, u32 tick);
+    bool setFlowRows(const std::vector<const FlowRow*>& rows, const std::vector<std::string>& ids,
+                     std::vector<std::string>& errors);
+    void runFlow(ComponentStore& store, u32 tick);
+    Context context(size_t column, u32 tick);
+    void collect(const ComponentStore& store, size_t column);
+
+    static constexpr size_t kFlowStep = static_cast<size_t>(-1);
+    struct Link {
+        const Info* when = nullptr;
+        u32 event = 0;
+        const Info* run = nullptr;
+        u32 action = 0;
+        FlowTarget target = FlowTarget::Self;
+        std::string from;
+        f32 amount = 0;
+        u32 duration = 0;
+        u32 source = 0; // from the tag; 0 = from the object that reported the event
+    };
+    // `to`'s input is `from`'s output, for the same object
+    struct Wire {
+        size_t from = 0, to = 0; // columns
+        u32 output = 0, input = 0;
+    };
+    void feed(ComponentStore& store, size_t column);
+
+    struct Tag {
+        std::string kind;
+        u32 slot = 0;
+        std::string name;
+    };
+
+    std::vector<Link> m_links;
+    std::vector<Wire> m_wires;
+    std::vector<Tag> m_tags;
+    std::vector<const Info*> m_used; // systems the composition attaches
+    bool m_hasFlowStep = false;
+    std::string m_visitorKind;
+    std::vector<u32> m_visitorSlots;
+    std::vector<Vec3> m_visitorPoints;
+    std::vector<reflect::Instance> m_tuning; // per column (empty for systems without tuning)
+    std::vector<size_t> m_order;             // columns in step order (kFlowStep = the flow rows)
+    std::vector<Event> m_scratch;
+    std::vector<Fired> m_events;
+};
+
+} // namespace mealkit::systems

@@ -18,6 +18,7 @@
 //   MEALKIT_STRUCT(Tuning) {                       // struct with fields (tuning, simulation state)
 //       MEALKIT_FIELD(f32, playerSpeed, 7.0f, "Move speed");
 //       MEALKIT_ARRAY(Player, 8, players, "Players");  // std::array<Player, 8>
+//       MEALKIT_ROUND_FIELD(u32, hits, 0, "Hits");       // back to its default by resetRoundFields
 //   };
 //   MEALKIT_OBJECT(JumpPad) {                      // scene object kind shown in the editor [Add] menu
 //       static constexpr const char* kObjectLabel = "Jump pad";
@@ -109,6 +110,7 @@ enum class Kind : u8 {
 enum FieldFlags : u32 {
     kFieldView = 1u << 0,     // display-only value: excluded from the content hash (MEALKIT_VIEW_FIELD)
     kFieldReadOnly = 1u << 1, // value not edited in the editor (written by tools): shows the value instead of a widget
+    kFieldResetRound = 1u << 2, // simulation state that lasts one round: resetRoundFields restores the declared default
 };
 
 enum TypeFlags : u32 {
@@ -168,6 +170,8 @@ struct ContainerOps {
     void (*hashSlots)(const void* container, Hasher& h); // slot state (excluding items)
     void (*save)(const void* container, ByteWriter& w);
     bool (*load)(void* container, ByteReader& r);
+    // Containers whose items differ in type (systems::ComponentStore): the item's type per slot. nullptr = all are ValueInfo::element
+    const ValueInfo* (*element)(const void* container, u32 slot) = nullptr;
 };
 
 struct ValueInfo {
@@ -323,6 +327,17 @@ const TypeInfo& typeOf();
 
 template <class V>
 const ValueInfo& valueOf();
+
+// Restores every MEALKIT_ROUND_FIELD of value to its declared default (call it where the game starts a round).
+// Only the struct's own fields: for array or Pool items, call it on each item. Values that start from tuning are set after it.
+template <class T>
+void resetRoundFields(T& value) {
+    static_assert(isReflected<T>, "declare the type with MEALKIT_STRUCT or MEALKIT_OBJECT");
+    const T fresh{};
+    forEachField<T>([&](auto decl) {
+        if (decl.flags & kFieldResetRound) value.*decl.member = fresh.*decl.member;
+    });
+}
 
 // "Push, Bounce, Spawn" → {"Push", "Bounce", "Spawn"} (MEALKIT_ENUM)
 std::vector<std::string> splitEnumNames(const char* text);
@@ -534,6 +549,11 @@ bool registerViewModel() {
 #define MEALKIT_VIEW_FIELD(Type, name, def, label)                                                                     \
     Type name = def;                                                                                                   \
     MEALKIT_DETAIL_DECL(name, label, ::mealkit::reflect::kFieldView)
+
+// Simulation state that lasts one round: reflect::resetRoundFields puts it back to def
+#define MEALKIT_ROUND_FIELD(Type, name, def, label)                                                                    \
+    Type name = def;                                                                                                   \
+    MEALKIT_DETAIL_DECL(name, label, ::mealkit::reflect::kFieldResetRound)
 
 // Field with explicit flags (reflect::kFieldView | reflect::kFieldReadOnly etc.)
 #define MEALKIT_FIELD_FLAGS(Type, name, def, label, flags)                                                             \

@@ -68,6 +68,9 @@ set(MEALKIT_CORE_SOURCES
     core/core/include/mealkit/core/Math.h
     core/core/include/mealkit/core/DetMath.h
     core/core/include/mealkit/core/Reflect.h
+    core/core/include/mealkit/core/SystemRegistry.h
+    core/core/include/mealkit/core/Composition.h
+    core/core/src/mealkit/core/Composition.cpp
     core/core/src/mealkit/core/Reflect.cpp
     core/core/include/mealkit/core/TextFormat.h
     core/core/src/mealkit/core/TextFormat.cpp
@@ -1021,6 +1024,7 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor")
         ../modules/editor/src/mealkit/editor/project/SceneFiles.cpp
         ../modules/editor/src/mealkit/editor/builds/EditorBuild.cpp
         ../modules/editor/src/mealkit/editor/panels/Hubs.cpp
+        ../modules/editor/src/mealkit/editor/panels/CompositionPage.cpp
         ../modules/editor/src/mealkit/editor/panels/DebugPages.cpp
         ../modules/editor/src/mealkit/editor/app/TestInput.cpp
         ../modules/editor/src/mealkit/editor/app/EditorShared.h

@@ -1,0 +1,4 @@
+# MealKit module kit (docs/MODULES.md "Kits"). Added with tools/kit.ps1.
+title Combat
+summary Health, status effects on max health, speed and damage taken, poison ticks, respawn after death
+modules tags stats effects health

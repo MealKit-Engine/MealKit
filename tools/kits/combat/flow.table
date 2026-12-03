@@ -1,0 +1,16 @@
+# Combat kit rows
+@format table 1
+
+row combat_poison
+when effects.tick
+run health.damage
+amount 1
+
+row combat_death_clears
+when health.died
+run effects.clear
+
+row combat_death_respawns
+when health.died
+run health.respawn
+amount 0
