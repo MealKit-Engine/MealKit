@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.47; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.48; change it in that repo (tools\module.ps1 update), not here.
 // Editor command table and command palette (Ctrl+P). Menus, shortcuts, palette, and F1 help all use this one table.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -62,7 +62,7 @@ void Editor::buildCommands() {
         {"Preferences...", 0, 0, always, [this] { openSettingsPage(SettingsPage::Preferences); }},
         {"Keyboard Shortcuts", ImGuiKey_F1, 0, always, [this] { openSettingsPage(SettingsPage::Shortcuts); }},
         {"Command Palette", ImGuiMod_Ctrl | ImGuiKey_P, 0, always, [this] { m_palette.open(); }},
-        {"Data", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_4, 0, always, [this] { m_dataOpen = !m_dataOpen; }},
+        {"Inspector", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_4, 0, always, [this] { m_dataOpen = !m_dataOpen; }},
         {"Tests", 0, 0, always, [this] { toggleDebugPage(DebugPage::Tests); }},
         {"Balance", 0, 0, always, [this] { toggleDebugPage(DebugPage::Balance); }},
         {"Run Bot Matches", 0, 0, always, [this] {

@@ -45,6 +45,7 @@ if ((Test-Path $dest) -and (Get-ChildItem $dest -Force | Select-Object -First 1)
 # 1) Build files: copy templates/project with tokens replaced and record hashes
 $manifest = @{}
 foreach ($entry in (Get-RenderedTemplate $Name).GetEnumerator()) {
+    if ($Template -eq "empty2d" -and (Test-Unused2dFolder $entry.Key)) { continue }
     $text = $entry.Value
     if ($entry.Key -eq "mealkit.project") { # the start scene and the template (tools\upgrade_project.ps1 -Source reads it)
         if (Test-FolderTemplate $Template) { $text = $text.Replace("scene scenes/arena.scene", "scene scenes/main.scene") }

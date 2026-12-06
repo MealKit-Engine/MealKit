@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.47; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.48; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/editor/project/Project.h"
@@ -116,6 +116,7 @@ private:
     bool m_confirmUpdateAll = false;
     bool m_changed = false;
     std::string m_status;
+    float m_listWidth = 0.0f; // the list beside the details, dragged by the gap between them (0 = 20 em at first)
 };
 
 } // namespace mealkit::editor

@@ -31,6 +31,9 @@ function Get-TemplateTokens([string]$name) {
 }
 
 # Filled-in template file contents: project-relative path → text
+# Empty asset folders of templates/project that a 2D project (mealkit.project view2d) has no use for: 3D models, look-up tables, light probes, terrain, skeletal animation
+function Test-Unused2dFolder([string]$key) { return $key -match '^assets[\\/](models|lut|probes|terrain|animation)[\\/]' }
+
 function Get-RenderedTemplate([string]$name) {
     $tokens = Get-TemplateTokens $name
     $template = Join-Path $MealKitEngine "templates/project"

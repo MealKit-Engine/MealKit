@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.47; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.48; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/ModelCache.h"
@@ -64,6 +64,12 @@ public:
 
     // owner: window for file dialogs (Window::nativeHandle)
     virtual void drawContent(int which, void* owner, bool editing) = 0;
+    // The editor's inspector: the selected row's fields (false = no row selected). While it is shown there, the table leaves out its own row pane
+    virtual bool drawSelectedRow(int which, bool editing) {
+        (void)which, (void)editing;
+        return false;
+    }
+    virtual void setRowPaneShown(bool shown) { (void)shown; }
     virtual int docCount() const = 0;
     virtual std::string docName(int which) const = 0;
     virtual bool docDirty(int which) const = 0;

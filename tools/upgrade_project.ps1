@@ -52,6 +52,7 @@ function Report([string]$status, [string]$rel, [ConsoleColor]$color = "Gray") {
 
 # ---------------------------------------------------------------- Template files
 foreach ($entry in (Get-RenderedTemplate $name).GetEnumerator()) {
+    if ($info["view2d"] -eq "true" -and (Test-Unused2dFolder $entry.Key)) { continue }
     $rel = $entry.Key
     $new = $entry.Value
     $target = Join-Rel $Project $rel

@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.14; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.15; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/data/editor/TablesPanel.h"
 
 #include <memory>

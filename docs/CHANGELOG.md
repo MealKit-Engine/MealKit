@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Quieter defaults (2026-12-06; MkKit 0.7.2; module-feedback 0.2.3)
+- [Assets]: every file is one text line; the picture of a model or image is drawn in the inspector under the file name (no tall rows in the tree).
+- [Feedback] panel: the kind list on the left is resizable (drag its right edge), its default width follows the font size.
+- Shortcut labels show punctuation keys as the key's symbol (`Ctrl+,` instead of `Ctrl+Comma`) in every Mk tool; `shortcuts.txt` files with either spelling load.
+- 2D projects (`view2d`): the IK chain table (`ik.table`) is not listed in [Tables]; `new_project.ps1 -Template empty2d` and `upgrade_project.ps1` no longer add the empty `models`, `lut`, `probes`, `terrain` and `animation` asset folders (`Test-Unused2dFolder`).
+
 ## Editor UX overhaul (2026-12-06; editor module 0.2.47; MkKit 0.7.0)
 - Layout after Rider and Godot: [Assets] left, the viewport with [Modules] behind it in the middle, [Console] and diagnostics below, [Data] right. Window titles are text only; no accent line over tabs; 1 px splitters that turn gray on hover; square borderless tooltips and menus (MkKit 0.7.0 `applyStyle`).
 - Double-click any tab maximizes it (its own dock space over the work area; restoring reads back the saved layout). Maximize Viewport, the Scenes window and the UI / Previews windows left the menus (UI and Previews stay for `--ui` / `--lookdev`; MkUI and MkRender do that work). The Look Dev and UI layout presets are gone.

@@ -53,6 +53,7 @@ game/Headless.h
 game/Loadout.h
 game/MatchService.h
 game/Save.h
+game/BenchmarkExtras.h
 
 # View side (view/, app/)
 platform/Window.h
@@ -69,4 +70,5 @@ feedback/Feedback.h
 ui/Ui.h
 loc/Strings.h
 settings/Settings.h
+voice/Service.h
 debug/DebugDraw.h
