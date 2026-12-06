@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.46; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.47; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/FieldEditor.h"
 
 #include <mkkit/Controls.h>
@@ -1223,7 +1223,8 @@ void sameLineAt(f32 x) {
     if (ImGui::GetCursorPosX() < x) ImGui::SameLine(x);
 }
 
-std::string iconTitle(const char* glyph, const char* label) { return std::string(glyph) + "  " + trl(label); }
+// Window titles are text only: a glyph on every tab made the strip busy (the glyph stays in the signature for callers)
+std::string iconTitle(const char*, const char* label) { return trl(label); }
 
 void drawFieldsReadOnly(const TypeInfo& type, const void* data, const std::function<void(const std::string&)>& watch) {
     const ImGuiTableFlags flags = ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable | ImGuiTableFlags_RowBg;

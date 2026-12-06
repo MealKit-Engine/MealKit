@@ -63,14 +63,16 @@
  platform/Input.h:49 bool Input::mouseMoved() const
  platform/Input.h:51 const std::string& Input::text() const  // Text typed this frame (UTF-8, including characters finished composing in the Korean IME...
  platform/Input.h:52 u32 Input::backspaces() const
- platform/Input.h:55 void Input::beginFrame()  // --- Used internally by Window ---
- platform/Input.h:63 void Input::addText(u32 codepoint)
- platform/Input.h:85 void Input::setKey(u8 vk, bool down)
- platform/Input.h:86 void Input::setMouse(MouseButton b, bool down)
- platform/Input.h:87 void Input::addMouseDelta(f32 dx, f32 dy)
- platform/Input.h:91 void Input::addWheel(f32 notches)
- platform/Input.h:92 void Input::setMousePosition(f32 x, f32 y)
- platform/Input.h:97 void Input::clear()
+ platform/Input.h:54 bool Input::touch() const  // The pointer is a finger (Android): UI scroll areas scroll by dragging, and there may be...
+ platform/Input.h:57 void Input::beginFrame()  // --- Used internally by Window ---
+ platform/Input.h:65 void Input::addText(u32 codepoint)
+ platform/Input.h:87 void Input::setTouch(bool touch)
+ platform/Input.h:88 void Input::setKey(u8 vk, bool down)
+ platform/Input.h:89 void Input::setMouse(MouseButton b, bool down)
+ platform/Input.h:90 void Input::addMouseDelta(f32 dx, f32 dy)
+ platform/Input.h:94 void Input::addWheel(f32 notches)
+ platform/Input.h:95 void Input::setMousePosition(f32 x, f32 y)
+ platform/Input.h:100 void Input::clear()
  platform/Pack.h:26 class PackWriter  // Builds a pack (cook step).
  platform/Pack.h:29 void PackWriter::add(const std::string& path, std::string_view bytes, bool compress = true, u32 chunk = 0)  // chunk 0: in the pack itself; n > 0: in chunk file n (packChunkFile)
  platform/Pack.h:31 bool PackWriter::write(const std::string& file, std::string& error) const  // Also writes the chunk files and removes older <stem>.*.chunk files beside it
@@ -134,6 +136,17 @@
  platform/Process.h:55 bool hasCppCompiler()  // Can this PC compile game code?
  platform/Process.h:58 void openInExplorer(const std::string& path)  // Opens a folder in Explorer.
  platform/Process.h:61 bool launchDetached(const std::string& exe, const std::string& arguments, const std::string& workingDirectory)  // Runs a program as a new process without waiting.
+ platform/ProcessPool.h:14 struct PoolJob  // Runs queued commands in at most `workers` child processes at a time, one fresh process...
+ platform/ProcessPool.h:20 struct PoolResult
+ platform/ProcessPool.h:29 class ProcessPool
+ platform/ProcessPool.h:31 static constexpr std::size_t ProcessPool::kMaxOutputBytes
+ platform/ProcessPool.h:33 explicit ProcessPool::ProcessPool(unsigned workers)
+ platform/ProcessPool.h:36 std::uint64_t ProcessPool::submit(PoolJob job)
+ platform/ProcessPool.h:38 void ProcessPool::update()  // Starts queued jobs, collects output, enforces time limits.
+ platform/ProcessPool.h:40 bool ProcessPool::take(PoolResult& out)  // Next finished job, in the order they finished.
+ platform/ProcessPool.h:42 std::size_t ProcessPool::queued() const
+ platform/ProcessPool.h:43 std::size_t ProcessPool::active() const
+ platform/ProcessPool.h:44 bool ProcessPool::idle() const
  platform/Socket.h:9 inline constexpr u32 kBroadcastIp
  platform/Socket.h:10 inline constexpr u32 kLoopbackIp  // 255.255.255.255 (the whole network)
  platform/Socket.h:11 inline constexpr u32 kLoopbackBroadcastIp  // 127.0.0.1
@@ -160,11 +173,11 @@
  platform/Socket.h:65 i32 TcpStream::receive(void* buffer, u32 capacity)  // 0 still connecting, 1 connected, -1 failed or closed
  platform/Socket.h:66 i32 TcpStream::send(const void* data, u32 size)  // bytes received, 0 if none yet, -1 if disconnected or error
  platform/Socket.h:73 class TcpListener
- platform/Socket.h:80 bool TcpListener::open(u16 port, bool loopbackOnly)
- platform/Socket.h:81 void TcpListener::close()  // port 0 = any port
- platform/Socket.h:82 bool TcpListener::isOpen() const
- platform/Socket.h:83 bool TcpListener::accept(TcpStream& out)
- platform/Socket.h:84 u16 TcpListener::localPort() const  // if a connection is waiting, as a non-blocking connection
+ platform/Socket.h:81 bool TcpListener::open(u16 port, bool loopbackOnly, int backlog = 16)  // port 0 = any port.
+ platform/Socket.h:82 void TcpListener::close()
+ platform/Socket.h:83 bool TcpListener::isOpen() const
+ platform/Socket.h:84 bool TcpListener::accept(TcpStream& out)
+ platform/Socket.h:85 u16 TcpListener::localPort() const  // if a connection is waiting, as a non-blocking connection
  platform/System.h:10 std::string cpuName()  // CPU name (e.g.
  platform/System.h:13 void debugOutput(const char* text)  // One line to the debugger output window (Windows OutputDebugString).
  platform/System.h:14 bool debuggerAttached()
@@ -181,6 +194,8 @@
  platform/System.h:45 ProcessMemory processMemory()
  platform/System.h:48 std::string environmentVariable(const char* name)  // Environment variable (UTF-8).
  platform/System.h:51 std::string userName()  // This computer's user name (default player name).
+ platform/System.h:56 enum class MicrophonePermission : u8  // Microphone permission.
+ platform/System.h:57 MicrophonePermission microphonePermission(bool request)
  platform/WebSocket.h:13 class WebSocket
  platform/WebSocket.h:15 WebSocket::enum class State : u8
  platform/WebSocket.h:22 bool WebSocket::open(const std::string& url)
@@ -191,32 +206,34 @@
  platform/WebSocket.h:28 bool WebSocket::receive(std::vector<u8>& data, bool& isText)  // The oldest waiting message.
  platform/WebSocket.h:37 bool pageIsLocal()  // true if the page itself came from this computer (localhost, 127.0.0.1): where a develop...
  platform/WebSocket.h:40 void showRoomCode(u64 code)  // A small box over the page with the room's code; clicking it copies the page address wit...
-+platform/Window.h:11 constexpr u32 kDefaultCaptionColor
-+platform/Window.h:13 struct WindowDesc
-+platform/Window.h:22 enum class WindowMode : u8  // Window mode (settings screen).
-+platform/Window.h:24 struct DisplaySize
-+platform/Window.h:29 struct WindowPlacement  // Position and size of the restored window plus the maximized flag (width 0 = none saved)
-+platform/Window.h:35 struct XlibWindowHandle  // Native window handle for the RHI on Linux (X11): nativeHandle() points at this
-+platform/Window.h:41 struct WebCanvasHandle  // Native window handle for the RHI in a browser: the page's canvas (same layout as mkrhi:...
-+platform/Window.h:47 using MessageHook = std::intptr_t (*)(void* user, void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Hook letting other modules (editor UI etc.) see window messages first.
-+platform/Window.h:49 class Window
-+platform/Window.h:56 bool Window::create(const WindowDesc& desc)
-+platform/Window.h:59 bool Window::pumpMessages()  // Processes messages and updates input state.
-+platform/Window.h:61 void* Window::nativeHandle() const
-+platform/Window.h:62 u32 Window::width() const  // Windows: HWND, Linux: XlibWindowHandle*, macOS: CAMetalLayer*, Android: ANativeWindow*,...
-+platform/Window.h:63 u32 Window::height() const
-+platform/Window.h:64 bool Window::minimized() const
-+platform/Window.h:65 bool Window::focused() const
-+platform/Window.h:66 bool Window::consumeResize()
-+platform/Window.h:69 bool Window::consumeWindowChange()  // true only once after the size changes true only once after nativeHandle() became a new...
-+platform/Window.h:74 void Window::close()
-+platform/Window.h:76 void Window::setTitle(const char* utf8)
-+platform/Window.h:77 void Window::setCursorCaptured(bool captured)
-+platform/Window.h:79 void Window::setMode(WindowMode mode, u32 width, u32 height)  // hide cursor + confine to the window (for camera rotation) Change window mode/size.
-+platform/Window.h:80 WindowMode Window::mode() const
-+platform/Window.h:82 std::vector<DisplaySize> Window::displaySizes() const  // Resolutions supported by the monitor the window is on (largest first, no duplicates)
-+platform/Window.h:84 WindowPlacement Window::placement() const  // Saved and restored between runs.
-+platform/Window.h:85 void Window::setPlacement(const WindowPlacement& placement)
-+platform/Window.h:87 Input& Window::input()
-+platform/Window.h:88 void Window::setMessageHook(MessageHook hook, void* user)
-+platform/Window.h:91 std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Called from WndProc (Linux: for each XEvent, macOS: for each NSEvent).
++platform/Window.h:12 constexpr u32 kDefaultCaptionColor
++platform/Window.h:14 struct WindowDesc
++platform/Window.h:23 enum class WindowMode : u8  // Window mode (settings screen).
++platform/Window.h:25 struct DisplaySize
++platform/Window.h:30 struct WindowPlacement  // Position and size of the restored window plus the maximized flag (width 0 = none saved)
++platform/Window.h:36 struct XlibWindowHandle  // Native window handle for the RHI on Linux (X11): nativeHandle() points at this
++platform/Window.h:42 struct WebCanvasHandle  // Native window handle for the RHI in a browser: the page's canvas (same layout as mkrhi:...
++platform/Window.h:48 using MessageHook = std::intptr_t (*)(void* user, void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Hook letting other modules (editor UI etc.) see window messages first.
++platform/Window.h:50 class Window
++platform/Window.h:57 bool Window::create(const WindowDesc& desc)
++platform/Window.h:60 bool Window::pumpMessages()  // Processes messages and updates input state.
++platform/Window.h:62 void* Window::nativeHandle() const
++platform/Window.h:63 u32 Window::width() const  // Windows: HWND, Linux: XlibWindowHandle*, macOS: CAMetalLayer*, Android: ANativeWindow*,...
++platform/Window.h:64 u32 Window::height() const
++platform/Window.h:65 bool Window::minimized() const
++platform/Window.h:66 bool Window::focused() const
++platform/Window.h:67 bool Window::consumeResize()
++platform/Window.h:70 bool Window::consumeWindowChange()  // true only once after the size changes true only once after nativeHandle() became a new...
++platform/Window.h:75 void Window::close()
++platform/Window.h:77 void Window::setTitle(const char* utf8)
++platform/Window.h:78 void Window::setCursorCaptured(bool captured)
++platform/Window.h:80 void Window::setMode(WindowMode mode, u32 width, u32 height)  // hide cursor + confine to the window (for camera rotation) Change window mode/size.
++platform/Window.h:81 WindowMode Window::mode() const
++platform/Window.h:83 std::vector<DisplaySize> Window::displaySizes() const  // Resolutions supported by the monitor the window is on (largest first, no duplicates)
++platform/Window.h:85 WindowPlacement Window::placement() const  // Saved and restored between runs.
++platform/Window.h:86 void Window::setPlacement(const WindowPlacement& placement)
++platform/Window.h:88 Input& Window::input()
++platform/Window.h:93 void Window::setTextInput(bool active, const std::string& current, u32 maxChars)  // A text input widget is being typed in (the game sets this from its UI every frame).
++platform/Window.h:100 bool Window::textInputActive() const
++platform/Window.h:101 void Window::setMessageHook(MessageHook hook, void* user)
++platform/Window.h:104 std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Called from WndProc (Linux: for each XEvent, macOS: for each NSEvent).

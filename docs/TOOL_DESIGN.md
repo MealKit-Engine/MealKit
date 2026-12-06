@@ -97,7 +97,7 @@ Kind icons (module keywords, scene object kinds) are listed with their code: `mk
 
 Every size and color comes from these tables. Pick by the step's job, never a color by eye.
 
-**Colors are chosen in OKLCH** (L lightness, C chroma, h hue): change a token's OKLCH value and convert it to sRGB, never nudge a hex by eye. The **neutral scale** is one blue-gray hue (260) with chroma rising from 0.008 to 0.018 and lightness in even steps, so panels are not dead gray and the steps stay evenly spaced (look taken from Defold, measured in `notes/EDITOR_VISUAL_VS_DEFOLD_2026-12-02.md`). **Text has two levels**: gray 12 for everything, text strong only for the active tab, the selected row and panel titles. The **accent** is one blue and marks "where you are": the active tab's 2 px underline and the selected row's left bar. Steps keep the numbering 1..12 so code picks a step by its job:
+**Colors are chosen in OKLCH** (L lightness, C chroma, h hue): change a token's OKLCH value and convert it to sRGB, never nudge a hex by eye. The **neutral scale** is one blue-gray hue (260) with chroma rising from 0.008 to 0.018 and lightness in even steps, so panels are not dead gray and the steps stay evenly spaced (look taken from Defold, measured in `notes/EDITOR_VISUAL_VS_DEFOLD_2026-12-02.md`). **Text has two levels**: gray 12 for everything, text strong only for the active tab, the selected row and panel titles. The **accent** is one blue and marks "where you are": the selected row's left bar (tabs carry no accent line; the selected tab joins its panel by color). Steps keep the numbering 1..12 so code picks a step by its job:
 
 | Step | OKLCH (L C h) | Value | Job | ImGui |
 |---|---|---|---|---|
@@ -114,12 +114,12 @@ Every size and color comes from these tables. Pick by the step's job, never a co
 | gray 11 | 0.700 0.018 260 | `#989FAA` | secondary text: dates, hints (5.1:1 on gray 2) | `TextDisabled` |
 | gray 12 | 0.840 0.016 260 | `#C5CBD5` | text (8.4:1 on gray 2) | `Text` |
 | text strong | 0.960 0.006 255 | `#EFF2F6` | active tab, selected row, panel title (12:1 on gray 2) | `textStrong()` |
-| accent | 0.567 0.230 267 (hover 0.620 0.200, down 0.500 0.220) | `#3B63FB` (hover `#507AFD`, down `#2D4FDE`) | the one primary button, check marks, tab underline, selection bar | primary button, `CheckMark`, `TabSelectedOverline`, `SliderGrabActive` |
+| accent | 0.567 0.230 267 (hover 0.620 0.200, down 0.500 0.220) | `#3B63FB` (hover `#507AFD`, down `#2D4FDE`) | the one primary button, check marks, selection bar | primary button, `CheckMark`, `SliderGrabActive` |
 | focus | 0.657 0.180 266 | `#5D89FE` | keyboard focus ring | `NavCursor` |
 
 State colors stay as text and icon colors: notice orange `#F39523` (oklch 0.750 0.160 64, needs an action), negative red `#FE6555` (0.700 0.190 29, error, missing), positive green `#2EB675` (0.690 0.150 157, done).
 
-**Shape**: nearly square: fields 4 px rounding, cards, panels and popups 3 px; pills (rounding half the height) only for round buttons such as the editor play button. **Boxes are few**: text and icons sit on the panel; toolbar icons, filter badges and path chips have no fill at rest and fill gray 4 on hover or while on. Only inputs and real buttons (`actionButton`) carry a box. The modal dim is black at 45%. Layers are told apart by color, not outlines: no border on panels and fields; tables have no header band and no zebra rows, only a line under the header and between rows.
+**Shape**: nearly square: fields 4 px rounding, cards and panels 3 px, tooltips and menus square with no outline and tight padding (8x6 px, the Manager 8x5); pills (rounding half the height) only for round buttons such as the editor play button. **Boxes are few**: text and icons sit on the panel; toolbar icons, filter badges and path chips have no fill at rest and fill gray 4 on hover or while on. Only inputs and real buttons (`actionButton`) carry a box. The modal dim is black at 45%. Docked panels are one pixel apart; a splitter keeps the gutter color and turns gray 6 (gray 7 while dragged) under the mouse, and the docking preview is white at 12%. Layers are told apart by color, not outlines: no border on panels and fields; tables have no header band and no zebra rows, only a line under the header and between rows.
 
 **Type ramp** (Spectrum 2 desktop scale, one step up for Korean; Segoe UI + Malgun Gothic, Semibold = Segoe UI Semibold + Malgun Gothic Bold):
 

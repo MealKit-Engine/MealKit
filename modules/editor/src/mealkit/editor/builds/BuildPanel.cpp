@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.46; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.47; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/builds/BuildPanel.h"
 
 #include "mealkit/core/Log.h"
@@ -466,7 +466,7 @@ void BuildPanel::drawBuildState(const ProjectInfo& project, const BuildProfile* 
 bool BuildPanel::drawSettings(bool* open, bool editing, const ProjectInfo& project, f64 now, BuildWindowRequest* out) {
     const f32 font = ImGui::GetFontSize();
     ImGui::SetNextWindowSize(ImVec2(font * 46.0f, font * 30.0f), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin((std::string(icon::kBuild) + "  " + tr("Build Profiles") + "###BuildProfiles").c_str(), open)) {
+    if (!ImGui::Begin((std::string(tr("Build Profiles")) + "###BuildProfiles").c_str(), open)) {
         ImGui::End();
         return false;
     }

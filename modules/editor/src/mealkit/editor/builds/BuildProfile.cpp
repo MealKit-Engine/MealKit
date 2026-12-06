@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.46; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.47; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/builds/BuildProfile.h"
 
 #include "mealkit/editor/project/Project.h"

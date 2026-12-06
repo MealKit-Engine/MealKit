@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Editor UX overhaul (2026-12-06; editor module 0.2.47; MkKit 0.7.0)
+- Layout after Rider and Godot: [Assets] left, the viewport with [Modules] behind it in the middle, [Console] and diagnostics below, [Data] right. Window titles are text only; no accent line over tabs; 1 px splitters that turn gray on hover; square borderless tooltips and menus (MkKit 0.7.0 `applyStyle`).
+- Double-click any tab maximizes it (its own dock space over the work area; restoring reads back the saved layout). Maximize Viewport, the Scenes window and the UI / Previews windows left the menus (UI and Previews stay for `--ui` / `--lookdev`; MkUI and MkRender do that work). The Look Dev and UI layout presets are gone.
+- Status bar without scene name, object count and game code text. Console: no problem count or Problems list (a problem is logged once as a warning or error), lines can be drag-selected and copied.
+- Docking under the notice toast or other viewport overlays failed (they took the hover): they let the mouse through while a window is dragged.
+- [Assets]: one folder/file tree at any panel shape with picture thumbnails for models and images, the selected file's details under it; text files open in the system's app; right-click Open With and per-type defaults (`editor_settings.txt` `openWith`, Preferences > Open files with).
+- [Modules]: one line per module always, list on the left at any width, icons for voice, dialogue and objects, Steam and EOS marks. Player count only for projects with `net`. The Project Manager menu item is gone.
+- Checked on Linux: Editor build, `check_strings.ps1`, `mealkit_tests --only editor`, screen captures of the layout, maximize/restore and docking under the toast, `check.ps1 -Changed` (43 passed; failed: platform API index stale, coop public headers, new project layout warning from the cooldown module copy, none from this change; the API index is regenerated here). Not run: Windows.
+
 ## Module composition: scene objects as parts (2026-12-04; scene module 0.3.10)
 - `MEALKIT_SCENE_PART` and `scene::placeParts` read scene objects into components, so a game needs no scene-loading branch for them. FuseTag's `RuleZone` and `RuleTimer` use it.
 - Checked on Linux: `mealkit_tests` (new `composition_scene_parts`); FuseTag: its five scenarios and identical per-tick hashes before and after (graybox and rules scene, seeds 3 and 7, 3000 ticks). Not run: `check.ps1`, Windows, editor play or a screen check.
