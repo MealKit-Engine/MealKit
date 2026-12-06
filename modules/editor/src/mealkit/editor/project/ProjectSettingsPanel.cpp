@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.48; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.49; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/project/ProjectSettingsPanel.h"
 
 #include "mealkit/core/Log.h"

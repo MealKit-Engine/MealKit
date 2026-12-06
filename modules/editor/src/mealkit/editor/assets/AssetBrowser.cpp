@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.48; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.49; change it in that repo (tools\module.ps1 update), not here.
 // [Assets] window: assets/ folder tree and files, drag models into the scene view, rename/move (references fixed too), broken reference list.
 // Assets are referenced by paths relative to assets ("models/tree.glb") (docs/CODING_MODEL.md "Asset references and loading").
 #include "../play/CodeLink.h"
@@ -597,7 +597,12 @@ void Editor::drawAssetPreview(const std::string& root) {
         const ImVec2 max(min.x + side, min.y + side);
         ImDrawList* pictureDraw = ImGui::GetWindowDrawList();
         pictureDraw->AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_FrameBg));
-        if (picture) pictureDraw->AddImage(ImTextureRef(static_cast<ImTextureID>(picture)), min, max);
+        if (picture) { // an image is an ImTextureData the backend uploads (assetImageThumb); a model's render is a ready texture id
+            ImTextureRef ref;
+            if (isModel(name)) ref._TexID = static_cast<ImTextureID>(picture);
+            else ref._TexData = reinterpret_cast<ImTextureData*>(picture);
+            pictureDraw->AddImage(ref, min, max);
+        }
         else {
             const char* glyph = assetIcon(name);
             const ImVec2 g = ImGui::CalcTextSize(glyph);
