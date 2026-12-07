@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.50; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.51; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/editor/project/Project.h"

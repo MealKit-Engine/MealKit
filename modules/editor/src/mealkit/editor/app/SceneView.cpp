@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.50; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.51; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -133,7 +133,7 @@ void Editor::drawSceneWindow(unsigned int dockId) {
                 ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - toggleWidth - 6.0f, pos.y + (m_toolbarHeight - ImGui::GetFrameHeight()) * 0.5f));
                 const bool maximized = !m_maximized.empty();
                 if (iconButton(maximized ? icon::kRestore : icon::kMaximize, maximized ? tr("Restore the layout (double-click the tab)") : tr("Maximize (double-click the tab)")))
-                    toggleMaximized(ImGui::GetCurrentWindow()->Name);
+                    toggleMaximized(ImGui::GetCurrentContext()->CurrentWindow->Name);
                 ImGui::SetCursorScreenPos(back);
             }
             if (m_mode == Mode::Play) {
@@ -239,7 +239,7 @@ void Editor::drawViewportToolbar() {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f, 4.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     if (ImGui::Begin("##ViewportToolbar", nullptr, flags | overlayDragFlags())) {
-        if (!m_maximized.empty()) ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow()); // over the maximized host
+        if (!m_maximized.empty()) ImGui::BringWindowToDisplayFront(ImGui::GetCurrentContext()->CurrentWindow); // over the maximized host
         auto tip = [](const char* text) {
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", text);
         };
@@ -318,7 +318,7 @@ void Editor::drawViewportToolbar() {
                                            ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDocking |
                                            ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs;
         if (ImGui::Begin("##ViewportStats", nullptr, statFlags | overlayDragFlags())) {
-        if (!m_maximized.empty()) ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow()); // over the maximized host
+        if (!m_maximized.empty()) ImGui::BringWindowToDisplayFront(ImGui::GetCurrentContext()->CurrentWindow); // over the maximized host
             ImGui::Text("%.0f fps  %.2f ms", s.fps, s.frameMs);
             if (s.hasRenderer) ImGui::Text("%s %u", tr("Draw calls"), s.drawCalls);
             if (s.hasGame) ImGui::Text("%s %.2f ms  #%u", tr("Tick"), s.simMsPerTick, s.tick);
@@ -402,7 +402,7 @@ void Editor::drawPixelInspector() {
                                    ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoMove |
                                    ImGuiWindowFlags_NoInputs;
     if (ImGui::Begin("##PixelReadout", nullptr, flags | overlayDragFlags())) {
-        if (!m_maximized.empty()) ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow()); // over the maximized host
+        if (!m_maximized.empty()) ImGui::BringWindowToDisplayFront(ImGui::GetCurrentContext()->CurrentWindow); // over the maximized host
         m_lookdev->drawReadout(m_pixelRead ? m_renderer->pixelInspect() : render::PixelInspect{});
     }
     ImGui::End();
@@ -606,7 +606,7 @@ void Editor::drawEmptyViewport() {
     ImGui::SetNextWindowPos(ImVec2(m_viewport.x + m_viewport.width * 0.5f, m_viewport.y + 12.0f), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
     ImGui::SetNextWindowBgAlpha(0.9f);
     if (ImGui::Begin("##NoGameCode", nullptr, flags | overlayDragFlags())) {
-        if (!m_maximized.empty()) ImGui::BringWindowToDisplayFront(ImGui::GetCurrentWindow()); // over the maximized host
+        if (!m_maximized.empty()) ImGui::BringWindowToDisplayFront(ImGui::GetCurrentContext()->CurrentWindow); // over the maximized host
         // Close at the right end of the first row; it stays closed until the project is opened again
         const auto closeButton = [this] {
             ImGui::SameLine();
