@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.51; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.52; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/play/PlaySession.h"
 
 #include "mealkit/debug/DebugDrawRender.h"
