@@ -3394,3 +3394,14 @@ Principle: **what, where, and how much are handled in the editor (data); how it 
 - Verified (Windows): MkUI tests 170 checks (new `testAnimate`: loop shapes and easing, a theme animation, a color running between two values and ending, `play none` in a `when` line, playing again from the start, a theme animation on a node of a screen with none, bad lines, the Source round trip); engine Release build and `mealkit_tests --only ui`; MealKit-Docs `build.py check` passes except the 52 sentences of the uncommitted `composing_a_game.po`.
 - Not verified: a running game, the Designer's preview of a playing animation (it uses the same runtime, so it should play) and its Source page with an `animate` block (the round trip is unit-tested only), a component's animations in a real project, Linux, `tools\check.ps1`.
 - UI 2 left: converters and two-way binding (a DECISIONS row says "not included"), control templates.
+
+## UI 2: value conversions (2026-12-07; MkUI 0.19.0, pinned in `third_party/mkui`; VERSION unchanged)
+- Decided with the user (`docs/DECISIONS.md` 2026-12-07 "MkUI value conversions", questions in `notes/UI2_BINDING_QUESTIONS_2026-12-07.md`): the converters row of the deferred table is now "included in a limited form". Three pieces, all view-side and read-only.
+- **`range`**: `widthRatio <field> range <min> <max>` and `opacityField <field> range <min> <max>` map the number to 0..1 (cut at both ends) before use (`FieldRange`, `Node::widthRatioRange/opacityRange`).
+- **`map`**: `map <name> <value> <result>` lines in `ui/theme.ui` (`Theme::maps`, `MapEntry`), used as `{field:map name}` in a text: the result goes through the strings table; `*` takes any other value; a value no line holds shows as it is; a map the theme lacks is a binding error. Numbers match as written, bools as `1`/`0`, texts and enum names as they are. A repeated value or a short line is a theme error.
+- **`{field|text}`**: shows `text` when the view model has no such field, without a binding error (works with a format: `{score:n0|0}`).
+- **Also**: `System::textOf(screen, nodeName)` returns the text a node shows after the last layout (tests, tools).
+- **Manual**: the `map` row and bullet in Resources, the two rows in the binding table of `manual/ui.md`, English and Korean; `tools\update_mkui.ps1 -Ref v0.19.0` pins it.
+- Verified (Windows): MkUI tests 180 checks (new `testBindingConversions`: map entries, `*`, word values, unknown map, fallback only for missing fields, range on width and opacity, bad lines); engine Release build and `mealkit_tests --only ui`; MealKit-Docs `build.py check` passes except the 52 sentences of the uncommitted `composing_a_game.po`.
+- Not verified: the engine's reflection binder with `map` (the tests use `ValueModel`, whose enum and bool values print the same way), the Designer's text preview with a map (it reads the same function), Linux, `tools\check.ps1`.
+- UI 2 left: control templates.
