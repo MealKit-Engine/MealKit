@@ -3403,7 +3403,8 @@ Principle: **what, where, and how much are handled in the editor (data); how it 
 - **Designer**: the Library's Slider got a thumb and the Scroll area got a bar. Parameter rows in Properties (proposed) were not built.
 - **Manual**: new section "Components with parameters, slots and parts" in `manual/ui.md`, English and Korean.
 - Verified (Windows): MkUI tests 209 checks (new `testParams`, `testThumbs`, `testSlots`: substitution, defaults, required, error cases, thumb positions at 0, middle and end, the scroll thumb at the end and hidden while content fits, children under the slot with parents, depths and layout); engine Release build and `mealkit_tests --only ui`; MealKit-Docs `build.py check` passes except the 52 sentences of the uncommitted `composing_a_game.po`.
-- Not verified: the Designer's Library entries rendered on screen (no capture taken), Source round trip of `param`/`with` lines beyond the existing text-preserving behaviour, Linux, `tools\check.ps1`.
+- Designer capture (`MkUI.exe --project ... --file ui/shot.ui --frames 5 --capture`, a screen holding the new Library Slider and Scroll area text): the slider thumb sits at the sample value on the fill's end, the scroll bar thumb is about half the track at the top, and the Problems panel was empty. The scrolled state was checked by the unit test only.
+- Not verified: inserting the Library entries by clicking (the same text was rendered from a file), Source round trip of `param`/`with` lines beyond the existing text-preserving behaviour, Linux, `tools\check.ps1`.
 - Left: Designer rows for parameters, dragging the scroll bar's thumb, named slots.
 
 ## UI 2: value conversions (2026-12-07; MkUI 0.19.0, pinned in `third_party/mkui`; VERSION unchanged)
