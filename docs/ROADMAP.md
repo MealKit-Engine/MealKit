@@ -15,7 +15,7 @@ Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (
 
 Moved to `docs/ROADMAP_HUMAN.md` because they need a person, a device, an account or a decision (2026-11-24): the first beta release (its code side is done), shipped sound size and streaming (Ogg encoder choice), gamepad rumble E2 (a pad), multiplayer modes with the lobby browser, quick match and spectator slots (EOS, two PCs, Dedicated design questions), E6 (dev console vs `--query`), and stage 5.
 
-**Pool, picked before work starts** (suggested order when nothing above is blocked; the "Deferred features" tiers 2~7 are worked in their own order and interleave with this pool when the user picks): technical artist T2 → AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps G1 (proposed 2026-11-25) → Modules ⑨ (`health` first) → the rest of the tool suite rows → optimization #5~#7 only after a measured bottleneck.
+**Pool, picked before work starts** (suggested order when nothing above is blocked; the "Deferred features" tiers 2~7 are worked in their own order and interleave with this pool when the user picks): technical artist T2 → AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps (proposed 2026-11-25) → the rest of the tool suite rows → optimization #5~#7 only after a measured bottleneck.
 
 ## Decision criteria
 
@@ -107,22 +107,10 @@ None touches `sim/`.
 
 ## Module composition: designers compose games without code (decided 2026-12-03)
 
-Design: workspace `notes/MODULE_COMPOSITION_PROPOSAL_2026-12-03.md`; decisions in `docs/DECISIONS.md` 2026-12-03. Done: round-reset fields (stage 1), `MEALKIT_SYSTEM` with `health`, `cooldown` and `objects` (stage 2), the runner and `assets/game.compose` with sandbox's push cooldown on it (stage 3; `docs/MODULES.md` "Composition"), the event → action table with FuseTag's rule rows on it (stage 4; `docs/MODULES.md` "Flow rows"), the editor's Composition page and event/action lists, and MkRender's Composition window and zone `rule` list (stage 5; designers keep the shared folder for game code, tried on Linux with a composed game). Left from stage 3: MkRender offering only systems that may attach to the kind, the user manual. The samples' `screens` copies need `screens` 0.1.2 to name a composition mismatch. Left from stage 4: AND conditions. In order:
+Design: workspace `notes/MODULE_COMPOSITION_PROPOSAL_2026-12-03.md`; decisions in `docs/DECISIONS.md` 2026-12-03. Done: round-reset fields (stage 1), `MEALKIT_SYSTEM` with `health`, `cooldown` and `objects` (stage 2), the runner and `assets/game.compose` with sandbox's push cooldown on it (stage 3; `docs/MODULES.md` "Composition"), the event → action table with FuseTag's rule rows on it (stage 4; `docs/MODULES.md` "Flow rows"), the editor's Composition page and event/action lists, and MkRender's Composition window and zone `rule` list (stage 5; designers keep the shared folder for game code, tried on Linux with a composed game). Left from stage 3: MkRender offering only systems that may attach to the kind, the user manual. The samples' `screens` copies need `screens` 0.1.2 to name a composition mismatch. Left from stage 4: AND conditions. Stage 5 added match and view systems and the `match` kit (`docs/CHANGELOG.md` "Module composition: match and view systems"). In order:
 
-5. Left: more kits (match: `screens`, `matchflow`, `camrig`; dialogue), which first need those modules registered as systems; publishing `effects` 0.2.0 and `health` 0.3.0 to the registry; adding a kit from the editor or MkRender; a health bar and speed wired without game code.
-6. Designer feedback loop (data hot reload, errors with fix buttons, balance runs), a designer starter guide, and the code-free task tests.
-
----
-
-## Modules ⑨: the remaining first modules (one at a time, whenever the user wants one)
-
-The source module system is done (`docs/MODULES.md`); `cooldown`, `objects`, `procgen`, `ai` and the combat set exist. One module = one git repo (`KingProtea99/module-<name>`, MIT), registered in `MealKit-Modules`. Suggested order: `inventory`, `minimap` (`health` is done with G2, `docs/CHANGELOG.md` "Combat framework").
-
-| Module | sim | view/UI | Notes |
-|---|---|---|---|
-| `health` health/damage | hit queries (sphere, capsule, ray), damage (attacker, amount, kind), health, invulnerability ticks, death → remove Pawn → respawn wait → possess a new Pawn | health bar and damage number `.ui` | Uses the game flow framework. Hit results are processed in id order |
-| `inventory` inventory | fixed-array slots, item definitions in a `.table` | grid `.ui` | Connected to saves and match start data |
-| `minimap` minimap | none | top-down render or icons | View only |
+5. Left: the `dialogue` kit, which first needs `dialogue` registered as a system; publishing (tags `matchflow`/`screens`/`camrig` 0.2.0 and `effects` 0.2.0 exist locally, nothing is pushed; the registry list is rebuilt by CI from the tags); adding a kit from the editor or MkRender; a health bar and speed wired without game code; a game or sample that runs `matchflow` through composition (FuseTag calls `advanceMatch` itself).
+6. Designer feedback loop: data hot reload, balance runs, and errors with fix buttons beyond the two order mistakes (the other messages only say what to change); the code-free task tests (a designer starter guide exists: manual "Composing a game from modules").
 
 ---
 
@@ -216,7 +204,7 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 ### Tier 3: rendering opt-ins (continues "Opt-in rendering features" above; each measured with `--benchmark`, DX12 and Vulkan together)
 | # | Item | Proposed approach | Needs | Size |
 |---|---|---|---|---|
-| 9 | **Forward+** | Compute light culling (tiles or clusters) on the RHI compute; hundreds of point lights; replaces the per-instance light list while on | G1 DX12 hand check | L |
+| 9 | **Forward+** | Compute light culling (tiles or clusters) on the RHI compute; hundreds of point lights; replaces the per-instance light list while on | RHI compute (done, `docs/CHANGELOG.md`) | L |
 | 10 | **GPU-driven rendering** (gated) | Compute frustum + Hi-Z culling, then `ExecuteIndirect` / `vkCmdDrawIndexedIndirectCount`; first cull in compute only, indirect draws after | #9 | L |
 | 11 | **Real-time GI** | Prototype and measure before choosing: DDGI-style irradiance probe volumes (extends the existing light probes, updated by compute) against voxel or SDF GI. Default stays baked SH and probes | #9, #13 for ray-traced probes | L |
 | 12 | **Mesh shaders** | Meshlet path for static meshes (meshoptimizer is already vendored), DX12 mesh shaders and `VK_EXT_mesh_shader`; off on devices without them | #10 | L |
@@ -263,14 +251,23 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 
 From a review of terms in other teams' engine talks (Unreal, Unity, own engines) against MealKit. **Nothing here is decided yet**; pick items before work starts. Everything stays opt-in and keeps the two fixed rules, ECS and determinism (`docs/DECISIONS.md` 2026-11-25). Already present or deliberately left out (OpenGL/DX11, deferred rendering, general ECS, shader graph, particle editor, own DB/backend) aren't repeated here.
 
-**Suggested order**: G1; G9 when a game asks; G6 only after the genre question is answered.
+**Suggested order**: G11 (its DECISIONS row is stale since 1.0 was dropped); G14 → G12 for designers; G9 when a game asks; G6 only after the genre question is answered.
 
 Re-reviewed 2026-11-25 against a second term list (Unreal 5, Unity 6, GAS, Niagara, MetaHuman, froxel fog, mesh shaders, IOCP, FlatBuffers, StateTree, ONNX, MCP and so on). Most of it was already present or decided: the gameplay ability pieces (`cooldown`, `health`, the combat set), gameplay tags (G8, done as the `tags` source module: hierarchical names with parent matching, `docs/CHANGELOG.md` "Combat framework"), IK, root motion and motion warping, ragdoll, terrain, PCG (`procgen`), `ai` (utility + states; behavior trees only as data if a game finds it too flat), RenderDoc/PIX/Tracy, glTF with FBX through Blender (G5), `--gym` (G7, ONNX left out on purpose), compute (G1), post and outline passes, froxel fog, mesh shaders and ray tracing (later opt-ins under "Visual feedback proposals"), and `--query` / MCP-style asking (A6, `docs/ROADMAP_HUMAN.md`). Left out by design: IOCP for the UDP lockstep path (no MMO server; a TCP server on IOCP is proposed separately, `docs/IOCP_SERVER_DESIGN.md`, `docs/DECISIONS.md` 2026-12-02), FlatBuffers (input-only packets of 8 bytes per player), a DB/cache/message queue backend, StateTree-style graphs, a MetaHuman-class character creator, Substance and modeling tools (criterion ④). What is genuinely missing:
 
 - [ ] G9. **Fracture and destruction** (M~L; DECISIONS row first). A pre-fractured model (pieces cut in Blender) that is swapped for rigid bodies on a hit, with pieces created in a fixed order and removed after a tick budget so the simulation stays bounded and deterministic. Not Chaos-style runtime fracturing. Open: sim-side bodies (hashed) or view-side debris only; the piece cap.
 - [ ] G10. **Network relevance filtering** is not needed for lockstep (every peer holds the full state), so it belongs to G6 only; nothing to build before the genre question.
 
-- [ ] G1. **RHI compute**, DX12 hand check (Vulkan part done, `docs/CHANGELOG.md` "RHI compute"). Left: build and run the DX12 backend on Windows (`mkrender_compute` from the MkRender repo plus `mealkit_tests --only render`); the DX12 code was written on Linux and has not been built or run.
+Re-reviewed 2026-12-07 for features common in Unity and Unreal that appear nowhere in this roadmap or in `docs/DECISIONS.md`. Each needs a DECISIONS row decided with the user before code starts. Looked at and left out: level streaming / World Partition (every lockstep peer holds the full simulation state; view-side streaming is planned #22), occlusion culling (CHANGELOG says no plans; GPU-driven culling is planned #10, gated), a sequencer and visual scripting (decided not to build, "Roles and tools review").
+
+- [ ] G11. **Achievements, stats and leaderboards** (M). `docs/DECISIONS.md` 2026-11-02 moved them to "after v1.0", but 2026-11-23 dropped 1.0, so they have no place in the plan. An interface in `online` with Steam and EOS backends (both exist), unlocked from view/app code only, so the simulation is untouched. Open: a new DECISIONS row replacing the 2026-11-02 one; whether stats come from `SaveData` fields; console trophies stay in private repos.
+- [ ] G12. **Vehicle physics** (M). Jolt's `VehicleConstraint` (wheeled, inside Jolt, so the cross-platform determinism build covers it) as a scene kind or a source module; suits physics party games and is the base for the racing template (planned #21). Open: a built-in scene kind like `joint` or a source module; input mapping to the 8-byte tick input.
+- [ ] G13. **Water and buoyancy** (M). View: a water surface shader (uses the distortion pass D of "Visual feedback proposals" for refraction). Simulation: buoyancy volumes with integer depth and fixed forces applied in body order. Open: whether water volumes are a scene kind, the drag model.
+- [ ] G14. **Splines for `path`** (S–M). `path` is a polyline only (`docs/DECISIONS.md` 2026-11-25 "E1 paths"); a smooth option (Catmull-Rom sampled into integer millimeters at load, so the simulation still walks points), plus `objects` platforms and the virtual camera Rail following a path. Lets designers build moving platforms, camera rails and tracks without code.
+- [ ] G15. **Quest and objective source module** (M). Objectives with counters and states driven by the module composition event → action table, shown by `screens`; designer-facing like `dialogue`. Open: simulation or view state (same question as R4 for dialogue), saving progress through `SaveData`.
+- [ ] G16. **Cloth, view-side** (M). Capes, flags and banners as view-only Verlet or Jolt soft bodies outside the simulation world, so nothing is hashed. Open: Jolt soft body versus our own Verlet (size and cost), how the cloth is authored in Blender.
+- [ ] G17. **Photo mode** (S). Free camera, hidden UI, paused or stepped time and a high-resolution capture; mostly R3 (free camera in replays, waiting on its decision in `docs/ROADMAP_HUMAN.md`) shipped to players.
+
 - [ ] G6. **Server-authoritative networking** (snapshot interpolation, dead reckoning, client prediction, dedicated server): "Not included" in the deferred table. Only if the target genre needs competitive PvP with many players or MO/MMO; the dedicated server questions are answered and the dedicated server is built (`docs/CHANGELOG.md` "Dedicated server"), so what is left is only the genre question.
 
 ## AI agents and game developer ease (proposed 2026-11-18, not scheduled)
@@ -281,8 +278,8 @@ A review of how well an AI agent (and a developer new to MealKit) can read the e
 
 **Suggested order**: A5. A6 waits on its open questions (`docs/ROADMAP_HUMAN.md`).
 
-- [ ] A5. **More cookbook recipes** (S each). Done: "A new kind from a table row" (`docs/CHANGELOG.md` "Cookbook: a new kind from a table row"). Left: add a weapon and add an enemy kind (the samples have no weapon or enemy table yet, so the recipes wait for a sample that has one: the check compares code with sample files), add a game mode, add a map gimmick with `objects`. Each one is also the pattern an agent copies. English and Korean together.
-- Higher-level building blocks (Modules ⑨: `inventory`, `minimap`; `health` and `ai` exist) help game developers and agents the most, and stay in that section.
+- [ ] A5. **More cookbook recipes** (S each). Done: "A new kind from a table row" (`docs/CHANGELOG.md` "Cookbook: a new kind from a table row") and "A map gimmick with scene objects" (`docs/CHANGELOG.md` "Cookbook: a map gimmick"). Left: add a weapon and add an enemy kind (the samples have no weapon or enemy table yet, so the recipes wait for a sample that has one: the check compares code with sample files), add a game mode (the samples have one mode only, so it waits for a sample with two). Each one is also the pattern an agent copies. English and Korean together.
+- Higher-level building blocks (source modules: `health`, `ai`, `inventory` and `minimap` exist; more are written when a game asks) help game developers and agents the most.
 
 ## Visual feedback proposals (drafted 2026-10-29, not scheduled)
 
@@ -299,7 +296,7 @@ Goal: **a designer adds light and glow to an event with one `game.feedback` reac
 | # | Technique | What it gives | Rough cost | Notes |
 |---|---|---|---|---|
 | A | Decals (projected boxes) | Scorch marks, footprints, blob shadows; events leave traces | 0.2–0.5 ms | Also a `decal` feedback column. Box projection in the forward pass via a per-instance decal list like point lights. Open: feedback-only or also placed scene objects |
-| C | Soft particles | Particles stop cutting lines into surfaces | ~0.1 ms | Depth fade in the particle shader (check what `.fx` `softness` does) |
+| C | Soft particles | Particles stop cutting lines into surfaces | ~0.1 ms | Renderer and RHI done in MkRender (`docs/CHANGELOG.md` "Soft particles in MkRender"; `.fx` `softness` was only the edge blur). Left: the engine side (pull MkRender, `.fx` `softDepth` column → `particleSoftFlags`, project setting and quality preset → `Renderer::setSoftParticles`, check `softParticlesSupported`), the DX12 hand check, `--benchmark` cost on the reference PC |
 | F | Animated emissive (glTF `extras`) | Glowing runes, screens, lava without keys | ~0 | Material feature like rim; Blender add-on field |
 | B | SSAO (half-res GTAO/SAO) | Objects sit on the ground | 0.6–1.0 ms | Needs scene depth; Toon can use it as a band darkener |
 | D | Screen distortion pass | Heat haze, shockwaves, water refraction | 0.2 ms | A small distortion target sampled in the uber pass |
