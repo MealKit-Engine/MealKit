@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.10; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.11; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -94,10 +94,13 @@ MEALKIT_STRUCT(TilemapFields) {
 };
 
 // Fields of path objects (docs/DECISIONS.md 2026-11-25 "E1 paths"): a polyline of points in the object's own space ("x y z; x y z; ..."), so
-// moving, turning or scaling the object moves the path. closed joins the last point back to the first. Read with readPath
+// moving, turning or scaling the object moves the path. closed joins the last point back to the first. smooth bends the line into a Catmull-Rom
+// curve (docs/DECISIONS.md 2026-12-07 "G14 splines"), sampled into smoothSteps polyline pieces per segment at readPath. Read with readPath
 MEALKIT_STRUCT(PathFields) {
     MEALKIT_FIELD(bool, closed, false, "Closed loop (the last point joins the first)");
     MEALKIT_FIELD(std::string, points, {}, "Points (x y z; x y z; ... in the object's space)");
+    MEALKIT_FIELD(bool, smooth, false, "Smooth (a Catmull-Rom curve through the points instead of straight lines)");
+    MEALKIT_FIELD(i32, smoothSteps, 8, "Smooth steps per segment (2 to 32)");
 };
 
 // Fields of joint objects (docs/DECISIONS.md 2026-11-25 "E7 joints"): a physics link between two scene objects named by bodyA and bodyB (`solid`
@@ -159,7 +162,7 @@ MEALKIT_STRUCT(VirtualCameraFields) {
     MEALKIT_FIELD(f32, collisionRadius, 0.3f, "Wall margin of the spring arm (m)");
     MEALKIT_FIELD(f32, blendSeconds, 0.8f, "Blend time when this camera takes over (s)|group=Blend");
     MEALKIT_FIELD(CameraEase, ease, CameraEase::EaseInOut, "Blend easing");
-    MEALKIT_FIELD(std::string, rail, {}, "Rail path (object names in order, Rail body)|group=Rail and free");
+    MEALKIT_FIELD(std::string, rail, {}, "Rail path (a path object, or object names in order, Rail body)|group=Rail and free");
     MEALKIT_FIELD(f32, moveSpeed, 10.0f, "Move speed (m/s, Free body)");
 };
 
@@ -311,6 +314,9 @@ struct ScenePath {
     u32 length = 0;            // millimeters (the loop for a closed path)
     bool valid() const { return points.size() >= 2 && length > 0; }
 };
+// The points of a curve through `control` (Catmull-Rom, uniform, ends repeated when open), `steps` pieces per segment: control points are kept
+// and only multiply/add is used, so the result is the same on every platform. Used by readPath when PathFields::smooth is on
+std::vector<Vec3> smoothPathPoints(const std::vector<Vec3>& control, bool closed, int steps);
 ScenePath readPath(const Entity& e);
 
 // A joint object read for the simulation: names, kind and values with the anchor and axis in world space. Limits are radians for a hinge

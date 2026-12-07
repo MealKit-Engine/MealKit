@@ -2404,6 +2404,20 @@ TEST_CASE(scene, scene_paths) {
     const u64 base = s.contentHash();
     e.fields[0].second = "0 0 0; 4 0 0; 4 0 4";
     TEST_CHECK(s.contentHash() != base);
+    // G14: a smooth path passes through every control point, is finite, close to the straight length and stays integer-measured
+    scene::Entity& curve = s.add(scene::kTypePath, "Curve");
+    curve.fields = {{"points", "0 0 0; 4 0 0; 4 0 4; 0 0 4"}, {"closed", "true"}};
+    const scene::ScenePath straight = scene::readPath(curve);
+    curve.fields.emplace_back("smooth", "true");
+    curve.fields.emplace_back("smoothSteps", "4");
+    const scene::ScenePath smooth = scene::readPath(curve);
+    TEST_CHECK(smooth.valid() && smooth.closed && smooth.points.size() == 16 && smooth.distance.size() == 17);
+    TEST_CHECK(smooth.points[0].x == 0.0f && smooth.points[4].x == 4.0f && smooth.points[4].z == 0.0f && smooth.points[8].z == 4.0f);
+    TEST_CHECK(smooth.length != straight.length && smooth.length > straight.length * 9 / 10 && smooth.length < straight.length * 12 / 10); // the curve bulges past the square
+    const Vec3 mid = scene::pathPoint(smooth, smooth.length / 2);
+    TEST_CHECK(std::isfinite(mid.x) && std::isfinite(mid.z));
+    curve.fields[0].second = "0 0 0; 8 0 0"; // two points stay a straight line
+    TEST_CHECK(scene::readPath(curve).points.size() == 2);
     TEST_CHECK(!scene::readPath(s.add(scene::kTypePath, "Empty")).valid());
 }
 
@@ -2509,6 +2523,29 @@ TEST_CASE(asset, camera_clip) {
     TEST_CHECK(events.size() == 2 && events[0] == "A" && events[1] == "B" && brain.cutscenePlaying());
     for (int i = 0; i < 3; ++i) brain.update(in, &events);
     TEST_CHECK(!brain.cutscenePlaying() && !brain.blocksInput() && brain.currentName().empty());
+}
+
+// G14: a Rail camera whose rail names one `path` object runs along that (smooth) path
+TEST_CASE(camera, brain_rail_path) {
+    scene::Scene s;
+    scene::Entity& track = s.add(scene::kTypePath, "Track");
+    track.fields = {{"points", "0 5 0; 5 5 2; 10 5 0"}, {"smooth", "true"}, {"smoothSteps", "8"}};
+    scene::Entity& rail = s.add(scene::kTypeVirtualCamera, "rail");
+    rail.fields = scene::defaultFields(*scene::findType(scene::kTypeVirtualCamera, nullptr));
+    rail.fields.emplace_back("body", "Rail");
+    rail.fields.emplace_back("rail", "Track");
+    camera::Brain brain;
+    brain.load(s);
+    camera::BrainInput in;
+    in.dt = 0.1f;
+    in.hasTarget = true;
+    in.target = {5.0f, 0.0f, 0.0f};
+    brain.update(in);
+    const Vec3 at = brain.pose().position;
+    TEST_CHECK(brain.currentName() == "rail" && std::fabs(at.y - 5.0f) < 1e-4f && at.x > 3.0f && at.x < 7.0f && at.z > 0.5f);
+    in.target = {-20.0f, 0.0f, 0.0f}; // far past the start: the closest point is the first one
+    brain.update(in);
+    TEST_CHECK(length(brain.pose().position - Vec3{0.0f, 5.0f, 0.0f}) < 1e-3f);
 }
 
 TEST_CASE(camera, brain) {

@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Splines for `path` (2026-12-07; ROADMAP G14; module scene 0.3.11, camera 0.1.4; engine 0.9.47)
+- Decided with the user (`docs/DECISIONS.md` 2026-12-07 "G14 splines"): an opt-in `smooth` column, fixed samples per segment at read time, and the camera Rail follows a path; `objects` platforms wait for a game.
+- **Fields** (`scene::PathFields`): `smooth` (default false, so no existing scene or hash changes) and `smoothSteps` (default 8, clamped to 2..32).
+- **Reading** (`scene::readPath`): with `smooth` on, the world control points go through `scene::smoothPathPoints` (uniform Catmull-Rom; the ends repeat when open, a closed path wraps; `steps` pieces per segment; the curve passes through every control point). The sampled points then go through the same millimeter length table as before, so `pathPoint`, `pathClosest` and `ai::Patrol` work unchanged. Only add and multiply per sample (no trig), then the existing one `sqrt` per piece. Fewer than 3 points stay a straight line.
+- **Camera** (`camera::Brain`): `Brain::load` keeps the points of every named `path` object; a Rail camera whose `rail` is one name that matches a path follows the closest point of it (a closed path closes the loop). A list of object names works as before.
+- **MkRender**: the selected path is drawn as the curve (handles stay on the control points); the inspector has a smooth checkbox and the step count. `smoothPathPoints` is a copy of the engine formula there (the tool doesn't link the engine).
+- Tests: `scene_paths` (passes through control points, integer length table, two points stay straight) and `brain_rail_path`.
+- Not included: `objects` platforms following a path (ROADMAP G14 keeps it), tangent or Bezier handles, per-point tension.
+
 ## Achievements, stats and leaderboards (2026-12-07; ROADMAP G11; module-online 0.2.0; engine 0.9.46)
 - Decision (`docs/DECISIONS.md` 2026-12-07, replaces the 2026-11-02 "after v1.0" row): called from view/app code only, stats are `SaveData` fields the app copies, conditions are simulation events watched from view code, everything also works without a platform.
 - **API** (`online::Service`, `mealkit/online/Online.h`): `setProgressFile`, `setProgressEnabled`, `unlockAchievement` (true only the first time), `achievementUnlocked`, `syncAchievements`, `setStat` / `stat` (32-bit ints), `submitScore` (best only), `requestLeaderboard(board, count)` and `leaderboard(board)` (`Leaderboard`: state `None/Loading/Ready/Failed`, entries best first, own rank and score). Names are one word without spaces.

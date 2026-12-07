@@ -134,7 +134,7 @@ Follow damping (s, 0: immediately) = 따라가기 감쇠 (초, 0이면 바로)
 Wall margin of the spring arm (m) = 스프링 암 벽 여유 (m)
 Blend time when this camera takes over (s) = 이 카메라로 넘어올 때 섞는 시간 (초)
 Blend easing = 섞기 곡선
-Rail path (object names in order, Rail body) = 레일 경로 (물체 이름 순서대로, Rail)
+Rail path (a path object, or object names in order, Rail body) = 레일 경로 (path 물체, 또는 물체 이름 순서대로, Rail)
 Move speed (m/s, Free body) = 이동 속도 (m/s, Free)
 Reflection probe = 반사 프로브
 
@@ -1022,6 +1022,8 @@ Started %s = %s 실행
 Save or revert [Project Settings] first = [프로젝트 설정]을 먼저 저장하거나 되돌리세요
 Browser build: PNG folders or files under assets packed at half size (separated by spaces) = 브라우저 빌드: 절반 크기로 묶을 assets 아래 PNG 폴더나 파일 (공백으로 구분)
 Closed loop (the last point joins the first) = 닫힌 경로 (마지막 점이 첫 점과 이어짐)
+Smooth (a Catmull-Rom curve through the points instead of straight lines) = 부드럽게 (점을 직선 대신 Catmull-Rom 곡선으로 이음)
+Smooth steps per segment (2 to 32) = 구간당 곡선 분할 수 (2~32)
 Kind = 종류
 Body A (object name, empty: the world) = 몸체 A (물체 이름, 비우면 월드)
 Body B (object name, empty: the world) = 몸체 B (물체 이름, 비우면 월드)

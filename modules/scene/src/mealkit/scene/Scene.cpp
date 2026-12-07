@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.10; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.11; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/scene/Scene.h"
 
 #include "mealkit/core/Hash.h"
@@ -294,12 +294,38 @@ std::string formatPathPoints(const std::vector<Vec3>& points) {
     return out;
 }
 
+std::vector<Vec3> smoothPathPoints(const std::vector<Vec3>& control, bool closed, int steps) {
+    const size_t n = control.size();
+    if (n < 3) return control; // two points are a straight line already
+    steps = std::clamp(steps, 2, 32);
+    const size_t segments = closed ? n : n - 1;
+    auto at = [&](long i) {
+        if (closed) return control[static_cast<size_t>(((i % static_cast<long>(n)) + static_cast<long>(n)) % static_cast<long>(n))];
+        return control[static_cast<size_t>(std::clamp<long>(i, 0, static_cast<long>(n) - 1))];
+    };
+    std::vector<Vec3> out;
+    out.reserve(segments * static_cast<size_t>(steps) + 1);
+    for (size_t i = 0; i < segments; ++i) {
+        const Vec3 p0 = at(static_cast<long>(i) - 1), p1 = at(static_cast<long>(i)), p2 = at(static_cast<long>(i) + 1), p3 = at(static_cast<long>(i) + 2);
+        for (int k = 0; k < steps; ++k) {
+            const f32 t = static_cast<f32>(k) / static_cast<f32>(steps), t2 = t * t, t3 = t2 * t;
+            const f32 w0 = 0.5f * (-t3 + 2.0f * t2 - t), w1 = 0.5f * (3.0f * t3 - 5.0f * t2 + 2.0f), w2 = 0.5f * (-3.0f * t3 + 4.0f * t2 + t),
+                      w3 = 0.5f * (t3 - t2);
+            out.push_back({p0.x * w0 + p1.x * w1 + p2.x * w2 + p3.x * w3, p0.y * w0 + p1.y * w1 + p2.y * w2 + p3.y * w3,
+                           p0.z * w0 + p1.z * w1 + p2.z * w2 + p3.z * w3});
+        }
+    }
+    if (!closed) out.push_back(control.back());
+    return out;
+}
+
 ScenePath readPath(const Entity& e) {
     ScenePath path;
     const PathFields f = readObject<PathFields>(e);
     for (const Vec3& local : parsePathPoints(f.points))
         path.points.push_back(e.position + rotate(e.rotation, {local.x * e.scale.x, local.y * e.scale.y, local.z * e.scale.z}));
     path.closed = f.closed && path.points.size() >= 3;
+    if (f.smooth) path.points = smoothPathPoints(path.points, path.closed, f.smoothSteps);
     const size_t n = path.points.size();
     const size_t segments = path.closed ? n : (n > 0 ? n - 1 : 0);
     path.distance.assign(1, 0);
