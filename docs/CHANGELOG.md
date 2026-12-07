@@ -3363,3 +3363,11 @@ Principle: **what, where, and how much are handled in the editor (data); how it 
 - Verified (Windows): Release build OK, `mealkit_tests --only ui` (6 tests) PASS; MealKit-Docs `build.py check`: both HTML builds and the cookbook comparison pass, only the 52 untranslated sentences of the uncommitted `composing_a_game.po` remain (not part of this change).
 - Not verified: the Editor build (it fails at link, `GImGui` unresolved from `SceneView.cpp.obj`, with and without this pin), the Designer's pickers and Source round trip with `$name` fill lines, Linux, `tools\check.ps1`.
 
+## UI 2: transitions (2026-12-07; MkUI 0.15.0, pinned in `third_party/mkui`; VERSION unchanged)
+- Piece A of the triggers and animations plan (`docs/DECISIONS.md` 2026-12-07, draft `notes/UI2_TRIGGERS_ANIMATION_PROPOSAL_2026-12-07.md`): `transition <seconds> [linear|easeIn|easeOut|easeInOut] [delay <seconds>]` for every property and `transition <fill|stroke|radius|shadow|opacity|brightness|color|tint> <seconds> ...` for one. The old one-number line means the same as before.
+- **MkUI**: `Ease`, `TransitionRule`, `easeProgress` (`mkui/Document.h`); `Node::transitionDelay/transitionEase/transitions`; the style merge key of a property line is `transition <property>`. The runtime keeps the raw progress per state and applies the curve and delay when drawing (cubic curves); `lerpLook` takes a property mask, and a node with per-property rules keeps a `propMix` array (8 x 6) that other nodes do not.
+- **Manual**: State transitions section of `manual/ui.md`, English and Korean (`ui.po`); `tools\update_mkui.ps1 -Ref v0.15.0` pins it.
+- Verified (Windows): MkUI tests 127 checks (new `testTransitions`: curve values, delay, parsing, merge in a theme style, bad lines); MealKit-Docs `build.py check` passes except the 52 sentences of the uncommitted `composing_a_game.po`.
+- Not verified: blending in a running screen (hover with a per-property rule; only the curve function and the parser are unit-tested), the Designer's rows for `transition`, Linux, `tools\check.ps1`.
+- Left: B `on show`/`on hide` (may hold a screen's close back), C `when`, D `animate`/`play`.
+
