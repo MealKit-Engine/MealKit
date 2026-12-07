@@ -9,7 +9,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Intel↔AMD determinism run**: not run yet (assumed passed, 2026-10-18). (The minimum spec PC re-measurement is gone: no minimum spec since `docs/DECISIONS.md` 2026-11-25; costs are measured on the reference PC.)
 - [ ] **A real gamepad**: XInput is untested with a pad; gamepad rumble (E2) is built and checked with it.
 - [ ] **Real Steam connection tests** (assumed passed, 2026-10-18), **PIX capture** (code only).
-- [ ] **Steam login on Linux** (ROADMAP item 1 A).
+- [ ] **Steam login on Linux** (Linux editor, `docs/CHANGELOG.md` "Linux editor").
 - [ ] **Cross-platform determinism between real devices**: Windows ↔ Linux/Steam Deck, Windows ↔ macOS ARM64 with `mp_test.ps1 -Peer host|join -Remote <address>`; record the results, then merge the passing groups. Windows ↔ Linux can start now that the Linux game exe exists. If it fails: start "Fixed-point gameplay math" (`docs/ROADMAP.md` "Deferred features, now planned" #32) earlier.
 - [ ] **Crossplay**: a Windows ↔ Linux/macOS match over EOS on real devices.
 - [ ] **A Mac** for the macOS editor and Metal backend (stage 5); signing and notarization need an Apple developer account. The Vulkan 1.1 path (CHANGELOG "Android") makes MoltenVK an option before Metal.
@@ -31,9 +31,10 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 
 ## A person looking at or clicking something
 
-- [ ] **Drag a `gizmo=radius` handle by hand** in MkRender (ROADMAP item 1 B).
+- [ ] **Drag a `gizmo=radius` handle by hand** in MkRender.
 - [ ] **MkRender next to the editor at the same DPI** (TOOL_DESIGN section 6 item 7): compare the look of both windows, then the MkRender row of section 7.
-- [ ] **MkRender hand editing checks and the Manager installing it** on Linux (ROADMAP item 1 A).
+- [ ] **MkRender hand editing checks and the Manager installing it** on Linux.
+- [ ] **DX12 hand checks of code written on Linux**: the pixel inspector's DX12 readback (technical artist T2, `docs/CHANGELOG.md` "Pixel inspector in the editor") and MkRender's soft particles; build and run both on Windows.
 - [ ] **Vulkan validation layer on the Linux machine** (needs `sudo apt install vulkan-validationlayers`): then `check.ps1 -Only render` runs "Vulkan validation layer (play)" and the look dev debug layer check with the layer on instead of SKIPping (CHANGELOG "check.ps1 on Linux").
 - [ ] **D5's Accept button** hasn't been clicked in a check.
 - [ ] **A screenshot or play GIF for the README** (`MealKitEditor --capture`): the user picks the shot. A **short demo video**: 4 players and 8,000 physics boxes on integrated graphics.
@@ -55,7 +56,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 
 What the planned items need from a person. The code side stays in `ROADMAP.md`.
 
-- [ ] **Voice chat (#3)**: a two-PC call with real microphones (echo, push-to-talk, latency by ear), the Android `RECORD_AUDIO` permission prompt on the phone (first start asks, allow turns the microphone on within a second, refuse stays listen-only; the APK build has never run with the new Java methods), a Steam and an EOS call between two accounts, and the browser microphone prompt. Agents check the codec, the jitter buffer and the hashes with the loopback test.
+- [ ] **Voice chat (#3)**: the Steam and EOS voice paths (written, never run), a two-PC call with real microphones (echo, push-to-talk, latency by ear), the Android `RECORD_AUDIO` permission prompt on the phone (first start asks, allow turns the microphone on within a second, refuse stays listen-only; the APK build has never run with the new Java methods), a Steam and an EOS call between two accounts, and the browser microphone prompt. Agents check the codec, the jitter buffer and the hashes with the loopback test.
 - [ ] **D3D12MA (#6), Forward+ (#9), GPU-driven rendering (#10), mesh shaders (#12), ray tracing (#13)**: the DX12 side is written on Linux, so each needs a Windows build and run; ray tracing and mesh shaders also need a GPU that supports them (DXR, mesh shader tier).
 - [ ] **Basis / KTX2 or ASTC (#7)**: the Galaxy M44 for the measurement that picks the format.
 - [ ] **Account servers (#26)**: a machine to host Nakama (or a PlayFab account), and the decision which one comes first.

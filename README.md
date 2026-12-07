@@ -12,7 +12,7 @@ A lightweight 3D multiplayer game engine: a light default that runs fast even on
 - **Tiny builds**: a shipped game is a single static exe of about 4.3 MB (5 MB budget, checked in CI), with no redistributable needed; the browser build's `.wasm` is about 3.7 MB.
 - **Godot-style editor**: one general-purpose editor opens many game project folders. Game code is C++ and hot-reloads into the editor as a DLL, and one-click export makes a release folder.
 
-Windows (DirectX 12 or Vulkan), Linux (Vulkan or WebGPU) and the browser (WebGPU; multiplayer through a relay server, `tools/relay.py`, also with Linux builds); macOS and consoles are planned. GPU: Shader Model 6.6 bindless (DirectX 12) or Vulkan 1.3; no other minimum spec.
+Windows (DirectX 12 or Vulkan), Linux (Vulkan or WebGPU), Android (Vulkan) and the browser (WebGPU; multiplayer through a relay server, `tools/relay.py`, also with Linux builds); macOS (MoltenVK first, then Metal) and consoles are planned. GPU: Shader Model 6.6 bindless (DirectX 12) or Vulkan 1.1 with descriptor indexing; no other minimum spec.
 
 Documentation: the separate `MealKit-Docs` repository (English and Korean, published together with this repository) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md) · [Changelog](docs/CHANGELOG.md)
 

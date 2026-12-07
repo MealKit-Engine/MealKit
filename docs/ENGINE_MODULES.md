@@ -40,7 +40,7 @@ What stays in the engine itself. Everything here runs with no window, no GPU, no
 | Modules | manifests, init/shutdown in dependency order, service registry | new |
 | Compression, zip, contract | `Compress`, `Zip`, mkcontract glue | `core/` |
 
-Not in the kernel: the window (a `window` module, because headless has none), the frame loop (owned by the `game` module, so the call order stays visible in one place), and anything that knows about matches.
+Not in the kernel: the frame loop (owned by the `game` module, so the call order stays visible in one place), and anything that knows about matches.
 
 ### Memory management
 
@@ -149,31 +149,32 @@ powershell -ExecutionPolicy Bypass -File <engine>\tools\module.ps1 list -Project
 
 ### Module list
 
-The split follows the old engine folders. Finer splits (terrain out of `render`, ragdoll out of `sim`) wait until a game needs them.
+Generated from each `modules/<name>/module.txt` (2026-12-07); `tools\check_modules.ps1` checks the manifests, so they win when this table drifts. The window, keyboard and gamepad state live in the kernel's `platform/` (headless builds don't open a window). Finer splits (terrain out of `render`, ragdoll out of `sim`) wait until a game needs them.
 
 | Module | Kind | Requires | Contents |
 |---|---|---|---|
-| `physics` | sim | — | `physics/` Jolt wrapper (Jolt linked privately, as now) |
-| `sim` | sim | physics | `sim/` Movement, Ragdoll, NavGrid, Commands, Table |
-| `data` | sim | — | `data/` table reading |
-| `scene` | sim | data | `scene/` |
-| `asset` | sim | data scene | `asset/` CPU data only: models, `MeshData`/`MaterialData`, terrain, scatter, cooking; GPU uploads through `asset::ModelGpu` (texture cache, sky HDRI and model drawing are in `render` since 2026-11-09) |
-| `game-sim` | sim | sim data scene asset | `game/` Simulation, GameData, Loadout, InputRecord, Headless, the session interface (below) |
-| `net` | sim | game-sim | `net/` lockstep, sockets, LAN rooms, host migration, mid-match joining |
+| `physics` | sim | — | `physics/` Jolt wrapper (Jolt linked privately) |
+| `session` | sim | — | `session/` the session interface `Session` and `LocalSession` (below) |
+| `sim` | sim | physics session | `sim/` Movement, Ragdoll, NavGrid, Commands, Table |
+| `data` | sim | sim | `data/` table reading |
+| `scene` | sim | — | `scene/` |
+| `asset` | sim | data scene sim | `asset/` CPU data only: models, `MeshData`/`MaterialData`, terrain, scatter, cooking; GPU uploads through `asset::ModelGpu` |
+| `net` | sim | session | `net/` lockstep, sockets, LAN rooms, host migration, mid-match joining, packet encryption |
 | `live` | tool | — | `live/` dev connection server |
-| `window` | view | — | `platform/Window`, `Input`, `Gamepad`, `FileDialog`, `ImGuiPlatform` |
-| `rhi` | view | window | `rhi/` interface |
-| `rhi-dx12`, `rhi-vulkan` | view | rhi | `rhi/dx12/`, `rhi/vulkan/` (`provides rhi-backend`) |
-| `render` | view | rhi asset | `render/`, plus `ModelDraw` (`ModelUploader`, `addModel`/`addTerrain`/`addScatter`/`postParams`/`probes`), `TextureCache`, `Environment` (files and caches; the baking is MkRender's `mkbake`) |
-| `loc`, `settings` | view | data | same folders |
-| `input` | view | window data | `input/` |
-| `audio` | view | data | `audio/` glue + mkaudio |
-| `ui` | view | render loc input | `ui/` glue + `third_party/mkui` (MkUI repo) |
-| `feedback`, `camera` | view | render audio | same folders |
-| `online` | view | net | `online/` interface; `online-steam`, `online-eos` as `provides online-backend` |
-| `debug` | tool | render | debug UI, ImGui |
-| `game` | view | the `solo` preset | `game/` GameMain, SimulationGame, MatchService, Frontend, Cook |
-| `editor` | tool | game + the engine modules it draws with; other modules' panels come through `mealkit/editor/Panel.h` | `editor/` |
+| `rhi` | view | — | glue to MkRender's `mkrhi` (`third_party/mkrender`); the DX12, Vulkan and WebGPU backends live in MkRender |
+| `render` | view | asset data rhi scene sim | `render/` glue to `mkrender`, plus `ModelDraw`, `TextureCache`, `Environment` (the baking is MkRender's `mkbake`) |
+| `input` | view | — | `input/` input actions |
+| `loc` | view | — | `loc/` |
+| `settings` | view | feedback input loc render ui | `settings/` |
+| `audio` | view | live physics scene | `audio/` glue + `mkaudio`; vendored in the engine repo, no module repo yet (ROADMAP "Small leftovers") |
+| `ui` | view | input live loc render | `ui/` glue + `third_party/mkui` (MkUI repo) |
+| `feedback` | view | render | `feedback/` |
+| `camera` | view | asset render scene | `camera/` |
+| `online` | view | net | `online/` interface; `online-steam`, `online-eos` (same repo) as `provides online-backend` |
+| `voice` | view | net settings | `voice/` Opus voice chat (`docs/CHANGELOG.md` "Voice chat V1") |
+| `debug` | tool | render rhi | debug UI, ImGui |
+| `game` | view | asset data debug feedback input live loc physics render rhi scene session settings ui | `game/` GameMain, Simulation, GameData, Loadout, InputRecord, Headless, MatchService, Frontend, Cook |
+| `editor` | tool | `game` and the modules it draws with; other modules' panels come through `mealkit/editor/Panel.h` | `editor/` |
 
 Every module also requires `core`, which isn't written.
 
@@ -181,7 +182,7 @@ Every module also requires `core`, which isn't written.
 
 `game::MatchService` owns a `net::LockstepSession` today, and offline play runs through it. To make `net` optional:
 
-- `game-sim` gets the **session interface** (`game::Session`: local players, confirmed inputs and commands for a tick, input delay, hashes for checks) and a `LocalSession` that confirms local input at once. Offline play, local multiplayer on one PC, replays and scenario tests use it.
+- The `session` module holds the **session interface** (`Session`: local players, confirmed inputs and commands for a tick, input delay, hashes for checks) and a `LocalSession` that confirms local input at once. Offline play, local multiplayer on one PC, replays and scenario tests use it.
 - `net` provides `LockstepSession` implementing the same interface, plus everything only peers need (sockets, LAN rooms, relays through `online`, host migration, mid-match joining, desync dumps). One virtual call per tick, not per object.
 - `MatchService` keeps `host`/`join`/`hostOnline`/`joinOnline` in every build; without `net` they fail with a message and `multiplayerAvailable()` is false, so one screen flow serves both presets (changed 2026-11-08 in step 7: a build error would force `#if` into every game's menu code). `playOffline` always works.
 - The determinism rules, SimCheck and the simulation version stay for every game, with or without `net`.
@@ -271,7 +272,7 @@ Each module repo has one workflow line calling `MealKit-Engine/MealKit/.github/w
 
 ## Middleware (view-side libraries)
 
-Some engine modules are **engine-free middleware libraries** that other engines can use too, the way `mkaudio` (MkAudio) is. Status (2026-11-12): MkUI has its own repo with the draw backend, view models without reflection and MkUI Designer; MkRender has its own repo with `mkrhi` (graphics layer) and `mkrender` (the renderer and its shaders), glued by `modules/rhi` and `modules/render`; MkUI's XAML-like layer, MkRender's engine-free goldens and MkAnim are not started (work items in `docs/ROADMAP.md` "UI 2" and "Tool suite").
+Some engine modules are **engine-free middleware libraries** that other engines can use too: MkUI, MkRender and MkAudio, each in its own repo and connected to the engine by a glue module ("Status per product" below).
 
 ### The idea
 
@@ -279,8 +280,8 @@ Some engine modules are **engine-free middleware libraries** that other engines 
 |---|---|---|---|
 | MkRender | (MealKit's own renderer and visual tools) | `mkrender` + `mkrhi` | `render`, `rhi` |
 | MkUI | NoesisGUI | `mkui` | `ui` |
-| MkAudio | FMOD | `mkaudio` (exists) | `audio` (exists) |
-| MkAnim | Spine | `mkanim` | `anim2d` |
+| MkAudio | FMOD | `mkaudio` | `audio` |
+| MkAnim | Spine | `mkanim` (planned) | `anim2d` (planned) |
 | MealKit (engine) | — | kernel + simulation stack | lifecycle and module management |
 
 ### Names
@@ -289,7 +290,7 @@ Each product is a plain field name with the common prefix **`Mk`**: MkRender, Mk
 
 ### The pattern every middleware follows
 
-Taken from MkAudio, which already works this way:
+Taken from MkAudio; MkUI and MkRender follow it:
 
 1. **The library includes no MealKit header.** C++20, its own namespace (`mkui::`, `mkrender::`), its own small file formats with an `@format` line, tests that run without the engine (`check_libs.ps1`).
 2. **It gets the outside world through narrow interfaces**: an allocator hook, a log callback, a file reader, and (for UI and Anim2D) a draw backend that receives vertex/index lists and texture ids. The engine's glue module implements them with `mem::heap(tag)`, `Log`, packs and the renderer.
@@ -297,32 +298,16 @@ Taken from MkAudio, which already works this way:
 4. **Its own tool** where the product needs one (the MkAudio tool today; a UI preview/designer, a 2D rig editor), using mkcontract for the user folder and the live connection.
 5. **View only.** No middleware is `kind sim`. Nothing in it enters the simulation version, so these libraries are free of the determinism rules. That's also why physics, `sim`, `net` and `game-sim` are **not** middleware candidates (below).
 
-### Is each one possible, and is it worth it?
+### Status per product (2026-12-07)
 
-#### UI — MkUI (NoesisGUI alternative) — possible, recommended first
+The per-product assessment of 2026-11-11 is in the git history of this file; what was decided is in "Decisions (2026-11-11)" below and `docs/DECISIONS.md` 2026-11-11 and 2026-11-12.
 
-- **Where it stands**: `mkui` is engine-free and lives in its own repo MkUI since 2026-11-11 (pinned in `third_party/mkui`): Flex layout, multi-style text, SDF shapes and text, widgets, focus, themes, components, lists, world-space UI, a draw backend interface (vertex/index lists + texture ids), view models without reflection (`ValueModel`; the glue module keeps `MEALKIT_VIEWMODEL`), and MkUI Designer with the Penpot plugin (UI 2a).
-- **What "XAML-style" adds**: markup that declares the tree; **data binding** (`{Binding Health}`, one-way/two-way, converters) to view models; **styles and templates** (a control's look is replaceable data); **triggers and state animations** (hover, pressed, focused, value changes); resource dictionaries (shared colors, brushes, styles). All of this fits on top of the current `.ui` runtime.
-- **What not to promise**: XAML/WPF compatibility. Noesis is a full WPF reimplementation (hundreds of classes, years of work). MkUI should be *XAML-like* — the same ideas, its own text format — and say so. Loading real `.xaml` files is a later, optional importer for a subset.
-- **Worth it**: yes. Game UI is something every engine needs, and MkUI Designer is the product's designer.
-
-#### Rendering — MkRender — possible, worth it only as a clean boundary
-
-- **Where it stands** (2026-11-12): the repo MkRender holds `mkrhi` (DX12/Vulkan backends with a native window handle, log callback, capture hook) and `mkrender` (the forward renderer, `DrawList` culling with a host parallel-for, `shaders/` and their DXC step, a shader reload hook, captures as plain pixels), pinned in `third_party/mkrender`. Host types come in like Dear ImGui's `imconfig.h`: MealKit's `render/MkRenderConfig.h` makes `core/Math.h` and `asset/MeshData.h` types mkrender's, so engine and game code are unchanged. `modules/render` keeps the engine-side parts: `render::Renderer` (job system, GPU capture, hot reload, PNG screenshots, Image conversion), `ModelDraw`, `TextureCache` and `Environment` (files, cache folders, dev-build rule; baking and compression are MkRender's `mkbake`, shared with the MkRender scene editor), `Sprites`, `SceneLights`, Look Dev; `render/Fwd.h` replaces forward declarations of render types.
-- **What was needed** (done): `mkrhi` with no `window` dependency (takes a native handle and size); `mkrender` taking its own plain types (mesh buffers, material parameters, lights, camera, sprites) instead of `asset::MeshData`/`scene` types, with the glue module converting; shaders compiled by the library's own build step.
-- **Scope**: the forward pipeline, lights, shadows, post, particles, sprites, and the visual tools that sit on it (Look Dev, material preview, render goldens). Not the editor viewport, not cooking.
-- **Honest assessment**: possible, but the largest of the four (most of the code and most cross-module types), and the market (bgfx, Filament, Diligent, The Forge) is crowded and free. The real benefit is internal: a renderer with plain-data inputs is easier to test (goldens without the engine) and to replace. Recommended as **"make the boundary, publish later"**: cut `mkrender`/`mkrhi` inside `module-render`/`module-rhi` when a render item touches those types anyway, and decide about a separate product after that.
-
-#### 2D animation — MkAnim (Spine alternative) — possible, but defer
-
-- **What Spine is**: a skeleton (bones, slots, attachments), meshes with weights, IK and path constraints, skins, events, clip blending — and above all **the editor** where artists rig and animate. The runtime is a few thousand lines; the editor is most of the product.
-- **Where MealKit stands**: the sprite pass and the `sprite` object exist; flipbook animation isn't done yet (ROADMAP "2D on the 3D engine"). No 2D game needs skeletal animation yet.
-- **Formats**: Spine's runtimes have a license that requires a Spine editor license, so MealKit can't build on them or ship Spine-file reading as a free replacement. DragonBones' format is MIT and has free exporters, so an `mkanim` runtime could read a DragonBones-compatible subset first and leave the rig editor for later.
-- **Assessment**: technically realistic for the runtime (skeleton, weighted meshes, 2-bone IK, blending, events into the feedback table), but its value depends entirely on an editor. **Defer** until a 2D game asks for it; finish flipbooks first. When started: runtime + importer first, rig editor as its own tool much later.
-
-#### Audio — MkAudio (FMOD alternative) — already planned
-
-Already done in the pattern above (`mkaudio` + tool + `audio` glue in MkAudio). It is the template for the others.
+| Product | Repo | Where it stands |
+|---|---|---|
+| MkUI | `tools/MkUI`, pinned in `third_party/mkui` | Own repo with the draw backend, view models without reflection and MkUI Designer; XAML-*like* binding, resources, control templates, triggers and state animations are done (`docs/DECISIONS.md` 2026-12-07 rows). `.xaml` compatibility is not promised |
+| MkRender | `tools/MkRender`, pinned in `third_party/mkrender` | `mkrhi` (DX12, Vulkan, WebGPU) and `mkrender` with plain-data inputs; MkRender is also the scene editor. Publishing it as a product of its own is the user's decision (`docs/ROADMAP_HUMAN.md`) |
+| MkAudio | `tools/MkAudio` | `mkaudio` + the authoring tool + the `audio` glue: the template the others followed |
+| MkAnim | — | Planned #20 (ROADMAP "Deferred features, now planned"): a 2D skeletal runtime with a DragonBones-compatible subset importer, when a 2D game needs it. Spine's runtimes need a Spine editor license, so they can't be the base |
 
 ### What stays in the game engine
 
@@ -333,9 +318,9 @@ The user's draft says the engine keeps "lifecycle and middleware management". Th
 | **Kernel**: memory, math and `DetMath`, reflection, text formats, logging/profiling, platform basics, jobs | Everything else is built on it |
 | **Lifecycle**: `GameMain`, the frame loop and its written order, fixed tick, interpolation, pause, `GameContext` | Owns the call order between modules (`docs/CODING_MODEL.md` "Execution order and time") |
 | **Module management**: manifests, init/shutdown order, service registry, presets, `modules.lock` | The engine's job by definition |
-| **Simulation stack**: `physics` (Jolt wrapper), `sim`, `game-sim`, `Session`, `net` (lockstep, rooms, host migration), replays, SimCheck, the simulation version | Determinism across peers is one contract over all of them; splitting it into products would split the guarantee |
+| **Simulation stack**: `physics` (Jolt wrapper), `sim`, `session`, `net` (lockstep, rooms, host migration), replays, SimCheck, the simulation version | Determinism across peers is one contract over all of them; splitting it into products would split the guarantee |
 | **World data**: `scene`, `asset`, `data` (tables, tuning), cooking and packs | The shared language every module and tool reads |
-| **Platform glue**: `window`, `input`, `settings`, `loc`, `online` backends | Thin, game-specific, not worth a product |
+| **Platform glue**: the kernel's `platform/`, `input`, `settings`, `loc`, `online` backends | Thin, game-specific, not worth a product |
 | **Game-facing view modules**: `camera`, `feedback` | They combine render + audio + UI per game; they're where middleware meets gameplay |
 | **Tools**: the editor, `live`, `debug`, QA reports, upgrade tools | They integrate everything; each middleware brings its own panel through its glue module's `editor/` |
 | **Glue modules** for each middleware | Implement the middleware's interfaces with engine services |
@@ -357,20 +342,13 @@ The rule's wording gains "and the view-side middleware in `docs/ENGINE_MODULES.m
 
 ### Costs
 
-- Each middleware needs its **own stable formats and API** and its own versioning, beyond what the engine needs. A breaking change becomes a library release plus a glue bump plus a lock bump.
-- Each one needs the **interfaces in the pattern** (allocator, log, files, draw backend). For UI and Anim2D the draw backend is new work; for render, cutting `asset`/`scene` types is the big part.
-- More repos to keep green for one maintainer. Mitigated by the same module CI and local-checkout mode as engine modules.
-- Docs: each product gets its own README and a page in the docs repo; the engine manual links to them.
-
-### Proposed order
-
-1. **UI**: ~~own repo, draw backend, public API, Designer and Penpot plugin~~ (done 2026-11-11~12), then binding, styles/templates, triggers and resources.
-2. **Render**: ~~own repo MkRender with `mkrhi` and `mkrender`~~ (done 2026-11-12), then goldens without the engine. Decide on publishing separately after.
-3. **Anim2D**: after flipbooks, and only when a 2D game needs skeletal animation. Runtime + DragonBones-subset importer first.
+- Each middleware needs its **own stable formats and API** and its own versioning. A breaking change becomes a library release plus a glue bump plus a lock bump.
+- More repos to keep green for one maintainer, mitigated by the same module CI and local-checkout mode as engine modules.
+- Each product gets its own README and a page in the docs repo; the engine manual links to them.
 
 ### Decisions (2026-11-11, with the user)
 
 1. Names: plain field names with the prefix `Mk` (MkRender, MkUI, MkAudio, MkAnim); MealKit-Audio is renamed MkAudio.
 2. MkUI is XAML-*like*: markup, binding, styles/templates, triggers and resources in its own format. `.xaml` compatibility is not promised.
 3. MkRender: the boundary first (`mkrhi`/`mkrender` with plain-data inputs inside their module repos); publishing it as a separate product is decided later. *Changed 2026-11-12: MkRender gets its own repo now, like MkUI (`docs/DECISIONS.md` 2026-11-12).*
-4. MkAnim is deferred until a 2D game needs skeletal animation (flipbooks first).
+4. MkAnim is deferred until a 2D game needs skeletal animation (flipbooks first). *Changed 2026-12-02: planned #20, still waiting for a 2D game.*

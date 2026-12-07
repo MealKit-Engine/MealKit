@@ -5,7 +5,7 @@ MealKit stays a 0.x beta with no planned 1.0 (`docs/DECISIONS.md` 2026-11-23). T
 
 ## Game API: public headers, source compatible
 
-- The headers in `engine/public_headers.txt` (48 today) are the game API. A game that builds on one version builds on every later PATCH of the same MINOR after a rebuild.
+- The headers in `engine/public_headers.txt` are the game API. A game that builds on one version builds on every later PATCH of the same MINOR after a rebuild.
 - Types and functions those headers declare are public, also when they come from a header that isn't listed.
 - Binary compatibility isn't promised: game libraries are rebuilt for each engine version (the editor refuses a game DLL with another `kApiVersion`).
 - Every other engine header is internal. `tools\check_public_headers.ps1` (check.ps1) fails when samples, templates or source modules include one; `-Path <folder>` checks a game project.
