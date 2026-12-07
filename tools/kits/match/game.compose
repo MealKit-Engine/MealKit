@@ -1,0 +1,15 @@
+# Match kit: "kind @" is the kind it is added to; use -Kind Match (the match itself, docs/MODULES.md "Composition").
+@format compose 1
+
+kind @
+  # rounds, countdown and time limits, in seconds
+  use matchflow
+    minPlayers 1
+    rounds 1
+  # the screen flow's numbers (view only)
+  use screens
+  # orbit and zoom numbers (view only)
+  use camrig
+
+order
+  matchflow

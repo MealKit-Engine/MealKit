@@ -1,6 +1,6 @@
 # Source modules
 
-How source modules work: what a module is, how it enters a game's build, where modules live and how they're found. Decided in `docs/DECISIONS.md` 2026-10-28 "Source modules" (direction from 2026-10-16/2026-10-21); built in stage 4 ①~⑧, details in `docs/CHANGELOG.md`. The modules still to write are in `docs/ROADMAP.md` "Modules ⑨". The user-facing pages are the docs repo's "Manual > Modules" and "Working on the engine > Writing modules".
+How source modules work: what a module is, how it enters a game's build, where modules live and how they're found. Decided in `docs/DECISIONS.md` 2026-10-28 "Source modules" (direction from 2026-10-16/2026-10-21); built in stage 4 ①~⑧, details in `docs/CHANGELOG.md`. The user-facing pages are the docs repo's "Manual > Modules" and "Working on the engine > Writing modules".
 
 ## Summary
 
@@ -124,6 +124,8 @@ void World::step(...) {
 
 A module may also describe itself to the engine with `MEALKIT_SYSTEM` (`mealkit/core/SystemRegistry.h`) in a `sim/*System.cpp`: component type, tuning type, event names, action names, and `init`/`step`/`act` functions that see only their own state and the context. Composition data will pick systems by name (`health`, `objects.itemSpawn`; a module's names start with the module name). `health`, `cooldown` and `objects` register today.
 
+Two other sorts, written under the reserved kind `Match` (the match itself; `docs/DECISIONS.md` 2026-12-06): `system.match = true` for a component the whole match has (one, in slot 0, attached by `Runner::setup`; the game lists no kind for it and writes its inputs with `parts.edit<T>("Match", 0, "name")`), and `system.view = true` for settings only (no component and no step, nothing in the hash; view code reads them with `Runner::viewSettings<T>(name)`). `matchflow` is the first, `screens` and `camrig` are the other kind.
+
 The runner that calls them is described under "Composition".
 
 - Event and action indices are the position in `events`/`actions`. Only add at the end: composition data and flow rows will use the names, code uses the indices.
@@ -215,6 +217,7 @@ pwsh tools/kit.ps1 add combat -Project <folder> -Kind <object kind>
 - It adds the modules the project lacks, then merges `tools/kits/<kit>/game.compose` and `flow.table` into the project's. A system the kind already uses and a row id already there are left as they are, so running it again changes nothing. `-ModulesFrom <folder>` takes the modules from `module-<name>` checkouts instead of the registry.
 - The game code still has to run the composition for that kind (above) and declare the flow table, then be built.
 - **combat** (`tags`, `stats`, `effects`, `health`): four effects (1 slow, 2 vulnerable, 3 poison, 4 tough) whose changes to max health and damage taken feed `health`; poison ticks damage; death clears effects and respawns after the tuned wait. Something has to apply an effect or damage: add a flow row such as `when objects.trigger.enter` → `run effects.apply`, `amount 3`, `target Other`, or call `runner.act`. Speed is read by the game's movement (`effects::speedOf`).
+- **match** (`matchflow`, `screens`, `camrig`; add it with `-Kind Match`): the match phases and rounds as a match system, the screen flow and camera controls as view systems. The game writes `present`, `alive` and `score` of the `matchflow::Match` component before each step and reads `flow`.
 - A new kit is a folder with `kit.txt` (`title`, `summary`, `modules`), `game.compose` with `kind @`, and `flow.table`.
 
 ## Designer surface

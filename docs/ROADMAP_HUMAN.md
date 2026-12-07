@@ -48,7 +48,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Ogg encoder library and quality setting** for shipped sound (DECISIONS row); shipped sound size and streaming is built after it.
 - [ ] **Open design questions** the roadmap leaves for the user: E6 dev console vs `--query`; A6 what an agent may change; R3 free camera shipping or dev-only; R4 where dialogue state lives; surface API shape (T6~T9 "Open design questions"); R1 Git LFS default; A1/A2 open questions.
 - [ ] **Outside feedback** on the contracts (`docs/CONTRACTS.md`) and the first-run experience: needs people other than the user.
-- [ ] **When to start** each tool-suite split and each Modules ⑨ module ("whenever the user wants one").
+- [ ] **When to start** each tool-suite split.
 - [ ] **Whether to publish MkRender as a product of its own.**
 
 ## Deferred features (`docs/ROADMAP.md` "Deferred features, now planned", 2026-12-02)

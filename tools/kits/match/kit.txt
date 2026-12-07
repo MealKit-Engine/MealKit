@@ -1,0 +1,4 @@
+# MealKit module kit (docs/MODULES.md "Kits"). Added with tools/kit.ps1.
+title Match
+summary Match phases and rounds, the screen flow around a match and the player camera controls (add it with -Kind Match)
+modules matchflow screens camrig

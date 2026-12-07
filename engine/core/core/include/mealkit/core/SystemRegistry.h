@@ -90,6 +90,12 @@ struct Info {
     // Values other systems of the same object can read, and ones that can be fed from them (game.compose "input @system.output")
     std::vector<const char*> outputs;
     std::vector<const char*> inputs;
+    // Scope (docs/DECISIONS.md 2026-12-06). Object (default): one component per object of the kinds that use it. Match: one
+    // component for the whole match, kept by the runner on the reserved kind "Match" (slot 0); the composition says
+    // `kind Match` and the game need not list it. View: no component and no step; the composition only turns it on and gives
+    // its settings, which view code reads with Runner::viewSettings. View systems stay out of the state hash and the order.
+    bool match = false;
+    bool view = false;
     std::vector<const char*> kinds; // object kinds it may attach to (empty = any)
     std::vector<const char*> after; // systems that step before it when both are composed
     u64 (*members)(const void* state) = nullptr; // areas: who is inside, one bit per visitor slot (flow target Inside)

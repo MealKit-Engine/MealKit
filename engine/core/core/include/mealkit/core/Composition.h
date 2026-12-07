@@ -50,6 +50,9 @@ MEALKIT_STRUCT(FlowRow) {
 
 struct Composition;
 
+// The reserved kind of match and view systems: the match itself, one object in slot 0. The game doesn't list it.
+inline constexpr const char* kMatchKind = "Match";
+
 // What the flow rows did lately, newest last, for the editor's [State] panel. Not state: filled by Runner::step on the thread
 // that steps the match; a replayed tick replaces what it and later ticks wrote.
 struct FlowTrace {
@@ -206,6 +209,24 @@ public:
     // Steps the systems in the composition's order, and runs the flow rows where the order says `flow`
     void step(ComponentStore& store, u32 tick);
 
+    // The settings a view system was given in game.compose (`use screens` with its fields), nullptr if it isn't used or is
+    // not of type T. For view code: the simulation never reads them. Inline for the same reason as setup.
+    template <class T>
+    const T* viewSettings(const char* system) const {
+        for (const auto& [info, tuning] : m_views)
+            if (std::strcmp(info->name, system) == 0 && info->tuning == &reflect::typeOf<T>())
+                return static_cast<const T*>(tuning.data());
+        return nullptr;
+    }
+    // true if game.compose uses the system (view systems included)
+    bool uses(const char* system) const {
+        for (const Info* info : m_used)
+            if (std::strcmp(info->name, system) == 0) return true;
+        for (const auto& view : m_views)
+            if (std::strcmp(view.first->name, system) == 0) return true;
+        return false;
+    }
+
     // Events of this tick's step and act calls, in order. Cleared by clearEvents (start of the tick). Not state.
     const std::vector<Fired>& events() const { return m_events; }
     void clearEvents() { m_events.clear(); }
@@ -252,6 +273,7 @@ private:
     std::vector<Wire> m_wires;
     std::vector<Tag> m_tags;
     std::vector<const Info*> m_used; // systems the composition attaches
+    std::vector<std::pair<const Info*, reflect::Instance>> m_views; // view systems and their settings
     bool m_hasFlowStep = false;
     std::string m_visitorKind;
     std::vector<u32> m_visitorSlots;

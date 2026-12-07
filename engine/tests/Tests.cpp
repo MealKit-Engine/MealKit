@@ -448,6 +448,48 @@ MEALKIT_SYSTEM(testMembers, "test.members") {
     system.onAct<RoundState, &sinkAct>();
     system.onMembers<RoundState, &membersOf>();
 }
+// A match system (one object, under kind Match) and a view system (settings only)
+MEALKIT_STRUCT(ViewTuning) { MEALKIT_FIELD(f32, speed, 2.0f, "speed"); };
+static void stepMatch(systems::Context&, systems::Components<RoundState> all) {
+    all.forEach([](RoundState& s, u32) { s.score += 1; });
+}
+MEALKIT_SYSTEM(testMatch, "test.match") {
+    system.match = true;
+    system.component<RoundState>();
+    system.onStep<RoundState, &stepMatch>();
+}
+MEALKIT_SYSTEM(testView, "test.view") {
+    system.view = true;
+    system.tuningType<ViewTuning>();
+}
+TEST_CASE(core, composition_match_and_view) {
+    systems::Composition composition;
+    std::vector<std::string> errors;
+    TEST_CHECK(systems::parseComposition(
+        "@format compose 1\nkind Match\n  use test.match\n  use test.view\n    speed 7\norder\n  test.match\n", "t", composition,
+        errors));
+    PartsState state;
+    systems::Runner runner;
+    // The game lists no kinds: Match is reserved, and its one object exists after setup
+    TEST_CHECK(runner.setup(composition, {}, state.parts, errors) && errors.empty());
+    const RoundState* match = state.parts.find<RoundState>(systems::kMatchKind, 0, "test.match");
+    TEST_CHECK(match != nullptr);
+    const u32 before = match ? match->score : 0;
+    runner.step(state.parts, 0);
+    TEST_CHECK(match && match->score == before + 1);
+    const ViewTuning* view = runner.viewSettings<ViewTuning>("test.view");
+    TEST_CHECK(view && view->speed == 7.0f && runner.uses("test.view") && !runner.viewSettings<ViewTuning>("test.match"));
+
+    // Both only fit under Match
+    for (const char* name : {"test.match", "test.view"}) {
+        systems::Composition wrong;
+        errors.clear();
+        TEST_CHECK(systems::parseComposition(std::string("@format compose 1\nkind Thing\n  use ") + name + "\norder\n  " + name + "\n",
+                                             "t", wrong, errors));
+        TEST_CHECK(!runner.setup(wrong, {"Thing"}, state.parts, errors) && !errors.empty());
+    }
+}
+
 TEST_CASE(core, composition_wires) {
     systems::Composition composition;
     std::vector<std::string> errors;

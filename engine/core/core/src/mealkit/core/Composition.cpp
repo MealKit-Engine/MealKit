@@ -216,6 +216,7 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
     m_tags.clear();
     t_trace.clear();
     m_used.clear();
+    m_views.clear();
     m_hasFlowStep = false;
     m_visitorKind.clear();
     m_visitorSlots.clear();
@@ -224,7 +225,7 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
     std::vector<std::string> used;
 
     for (const Composition::Kind& kind : composition.kinds) {
-        if (std::none_of(kinds.begin(), kinds.end(), [&](const char* k) { return kind.name == k; })) {
+        if (kind.name != kMatchKind && std::none_of(kinds.begin(), kinds.end(), [&](const char* k) { return kind.name == k; })) {
             errors.push_back("game.compose: the game has no object kind '" + kind.name + "'");
             continue;
         }
@@ -232,8 +233,16 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
             const Info* info = nullptr;
             for (const Info& candidate : systems)
                 if (use.system == candidate.name) info = &candidate;
-            if (!info || !info->state) {
+            if (!info || (!info->state && !info->view)) {
                 errors.push_back("game.compose: no system '" + use.system + "' with a component in this build");
+                continue;
+            }
+            if (info->match && kind.name != kMatchKind) {
+                errors.push_back("game.compose: '" + use.system + "' is a match system: put it under 'kind Match'");
+                continue;
+            }
+            if (info->view && kind.name != kMatchKind) {
+                errors.push_back("game.compose: '" + use.system + "' is a view system: put it under 'kind Match'");
                 continue;
             }
             if (!info->kinds.empty() &&
@@ -244,6 +253,10 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
                 if (value.empty() || value[0] != '@') // "@system.output" is a wire, resolved below
                     if (!info->tuning || !reflect::setFromText(*info->tuning, tuning.data(), field, value))
                     errors.push_back("game.compose: '" + use.system + "' has no setting '" + field + "' that takes '" + value + "'");
+            if (info->view) { // nothing to attach or step: only its settings, for view code
+                m_views.emplace_back(info, std::move(tuning));
+                continue;
+            }
             ComponentStore::Column column;
             column.info = info;
             column.kind = kind.name;
@@ -314,12 +327,16 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
         }
     }
 
-    if (errors.size() == before) return true;
+    if (errors.size() == before) {
+        place(store, kMatchKind, 0, 0); // the match's one object
+        return true;
+    }
     store.m_columns.clear();
     m_tuning.clear();
     m_order.clear();
     m_wires.clear();
     m_used.clear();
+    m_views.clear();
     return false;
 }
 
