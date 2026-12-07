@@ -3354,3 +3354,10 @@ Principle: **what, where, and how much are handled in the editor (data); how it 
   Applied once to existing engine/sample code (a formatting-only commit). Matrix code where alignment carries meaning is kept with `// clang-format off`.
 - **Why**: consistent style even with multiple projects or AI-written code. The current style (4 spaces, 120 columns, braces on the same line) is pinned in a rules file.
 - **Approach**: put into the engine and project template, auto-formatting on save in VS Code. `third_party/` excluded. Nearly no cost.
+
+## UI 2: resource dictionary (2026-12-07; MkUI source only, not yet pinned in `third_party/mkui`; VERSION unchanged)
+- Decided with the user (`docs/DECISIONS.md` 2026-12-07 "MkUI resource dictionary"): `paint`, `shadow`, `font`, `image` lines in `ui/theme.ui`, used as `fill $name`, `shadow $name`, `font $name`, `src $name`.
+- **MkUI** (`mkui/Document.h`, `Document.cpp`): `Resource`, `Theme::resources`; `loadTheme` reads and checks the lines (clashes with colors, duplicates, bad arguments, numbers known by then); `applyProperty` replaces a `$name` that names a resource by its lines (a `$name` with no resource keeps its old meaning, so `fill $accent` still means the color). Works inside styles and `on <state>` lines because they go through `applyProperty`.
+- Verified (Windows build through `mk-build.ps1 -Repo MkUI`): MkUI tests 3/3 pass, new `testResources` (resources load, each kind applies, a color token still works, three kinds of bad lines reported).
+- Not verified: the engine with this MkUI (`third_party/mkui` not bumped, module ui untouched), the Designer's pickers and Source round trip with `$name` fill lines, Linux, MealKit-Docs (`manual/ui.md` English and Korean not written yet), `tools\check.ps1`.
+

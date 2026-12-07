@@ -9,7 +9,7 @@ Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (
 **Next, in order** (reordered 2026-11-23; the Linux editor and editor reinforcement, the 2026-11-22 decision that came first, is done: `docs/CHANGELOG.md` "check.ps1 on Linux" and "Linux editor", so game work such as FuseTag M5/M6 can resume):
 1. **2D on the 3D engine**: done (`docs/CHANGELOG.md` "2D lights and parallax"); only 2D shadows and normal maps stay out until a game asks.
 2. **Game-facing gaps that FuseTag hits when game work resumes**: none left (designer independence D4 is done).
-3. **UI 2**: MkUI's XAML-like layer, one piece at a time. Named styles are done (`docs/CHANGELOG.md` "UI 2: named styles"); left, each with its syntax decided first: converters and two-way binding, control templates, triggers and state animations, resource dictionaries.
+3. **UI 2**: MkUI's XAML-like layer, one piece at a time. Named styles and the theme resource dictionary are done (`docs/CHANGELOG.md` "UI 2: named styles", "UI 2: resource dictionary"); left, each with its syntax decided first: converters and two-way binding (against the DECISIONS row "Two-way UI binding ... Not included": decide that first), control templates, triggers and state animations.
 4. **Deferred features, now planned** (2026-12-02): voice chat first (#3 `voice`; #1 packet encryption and #2 Opus are done: `docs/CHANGELOG.md` "Packet encryption for direct UDP", "Opus and the stb_vorbis review"), then the rest in the order of "Deferred features, now planned" below.
 5. **The pool** below, picked before work starts.
 
