@@ -288,6 +288,9 @@ struct Node {
     std::string placeholderKey;       // text input: string table key shown dimmed when empty
     u32 maxLength = 64;               // text input: max character count
     bool scrollHorizontal = false;
+    bool slot = false;        // "slot": in a component, where the children written inside a "use" block go
+    bool thumb = false;       // "thumb [widget name]": this node is the thumb of a slider or of a scroll area's bar
+    std::string thumbOf;      // that widget's node name (empty: the nearest ancestor that is a slider or scroll area)
     std::string focusNext[4]; // node names to go to for up, down, left, right (nearest if empty)
 };
 
@@ -295,6 +298,13 @@ struct Node {
 struct Style {
     std::string name;
     std::vector<std::string> lines;
+};
+
+// "param <name> [default]" above a component's board; the body writes @name where the value goes and the user of the component gives it
+// with "with <name> <value>" lines right after its "use" line
+struct Param {
+    std::string name, value; // value: the default
+    bool required = false;   // no default
 };
 
 struct Document {
@@ -306,6 +316,7 @@ struct Document {
     bool navigation = false; // keyboard/gamepad move between widgets (menus). Off for HUDs (so they don't take movement keys)
     std::vector<Node> nodes; // depth first, [0] = board
     std::vector<Style> styles; // this file's own (not a component's, not the theme's)
+    std::vector<Param> params; // this file's own "param" lines
     std::vector<Animation> animations; // this file's own, then those of the components it uses that it does not name itself
     std::vector<std::string> errors;
 };

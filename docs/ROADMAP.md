@@ -9,9 +9,8 @@ Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (
 **Next, in order** (reordered 2026-11-23; the Linux editor and editor reinforcement, the 2026-11-22 decision that came first, is done: `docs/CHANGELOG.md` "check.ps1 on Linux" and "Linux editor", so game work such as FuseTag M5/M6 can resume):
 1. **2D on the 3D engine**: done (`docs/CHANGELOG.md` "2D lights and parallax"); only 2D shadows and normal maps stay out until a game asks.
 2. **Game-facing gaps that FuseTag hits when game work resumes**: none left (designer independence D4 is done).
-3. **UI 2**: MkUI's XAML-like layer, one piece at a time. Done: named styles, the theme resource dictionary, transitions, show and hide, `when`, `animate`/`play`, value conversions (`docs/CHANGELOG.md` "UI 2: ..."); left: control templates, with its syntax decided first.
-4. **Deferred features, now planned** (2026-12-02): voice chat first (#3 `voice`; #1 packet encryption and #2 Opus are done: `docs/CHANGELOG.md` "Packet encryption for direct UDP", "Opus and the stb_vorbis review"), then the rest in the order of "Deferred features, now planned" below.
-5. **The pool** below, picked before work starts.
+3. **Deferred features, now planned** (2026-12-02): voice chat first (#3 `voice`; #1 packet encryption and #2 Opus are done: `docs/CHANGELOG.md` "Packet encryption for direct UDP", "Opus and the stb_vorbis review"), then the rest in the order of "Deferred features, now planned" below.
+4. **The pool** below, picked before work starts.
 
 Moved to `docs/ROADMAP_HUMAN.md` because they need a person, a device, an account or a decision (2026-11-24): the first beta release (its code side is done), shipped sound size and streaming (Ogg encoder choice), gamepad rumble E2 (a pad), multiplayer modes with the lobby browser, quick match and spectator slots (EOS, two PCs, Dedicated design questions), E6 (dev console vs `--query`), and stage 5.
 

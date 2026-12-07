@@ -5,6 +5,7 @@
 #include "mkcontract/Text.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -517,7 +518,7 @@ constexpr const char* kPropertyNames[] = {
     "gap", "gradientField", "hidden", "id", "justify", "justifyItems", "justifySelf", "key", "layout", "letterSpacing", "lineHeight", "list",
     "margin", "max", "maxLength", "maxLines", "min", "offsetField", "on", "opacity", "opacityField", "outline", "outlineColorField", "outlineField",
     "overflow", "padding", "play", "placeholder", "pos", "radius", "rotation", "rows", "scaleField", "scroll", "select", "shadow", "size", "skew",
-    "skewField", "slice", "slider", "span", "squeeze", "squeezeField", "src", "strike", "stroke", "style", "textAlign", "textInput", "tint", "toggle",
+    "skewField", "slice", "slider", "slot", "span", "squeeze", "squeezeField", "src", "strike", "stroke", "style", "textAlign", "textInput", "thumb", "tint", "toggle",
     "transform", "transition", "underline", "verticalAlign", "visible", "when", "widthRatio", "wrap"};
 
 size_t editDistance(const std::string& a, const std::string& b) {
@@ -901,6 +902,17 @@ bool applyProperty(Node& n, const std::string& line, const Theme* theme, std::st
         n.field = t[1];
         return true;
     }
+    if (k == "slot") {
+        if (args != 0) return fail("slot takes no arguments");
+        n.slot = true;
+        return true;
+    }
+    if (k == "thumb") {
+        if (args > 1) return fail("thumb [slider or scroll node name]");
+        n.thumb = true;
+        n.thumbOf = args == 1 ? t[1] : std::string();
+        return true;
+    }
     if (k == "focusUp" || k == "focusDown" || k == "focusLeft" || k == "focusRight") {
         if (args != 1) return fail("<node name>");
         const int dir = k == "focusUp" ? 0 : k == "focusDown" ? 1 : k == "focusLeft" ? 2 : 3;
@@ -1037,7 +1049,8 @@ bool applyProperty(Node& n, const std::string& line, const Theme* theme, std::st
 
 namespace {
 
-bool loadNested(const std::string& assetPath, Document& out, Host& host, const Theme* theme, u32 depth);
+using ParamArgs = std::vector<std::pair<std::string, std::string>>; // "with" lines of a use
+bool loadNested(const std::string& assetPath, Document& out, Host& host, const Theme* theme, u32 depth, const ParamArgs* args = nullptr);
 
 struct Parser {
     Document& doc;
@@ -1046,11 +1059,17 @@ struct Parser {
     std::string file;
     std::vector<i32> stack;
     u32 includeDepth = 0;
+    const ParamArgs* args = nullptr; // what the "use" that loads this file gave (null: opened by itself)
+    std::vector<Param> params;       // declared so far: their @names are replaced in the lines after them
     // The property lines of each open node (parallel to stack): applied when it closes, as its styles go under all of them
     struct Pending {
         std::vector<std::pair<u32, std::string>> lines;
     };
     std::vector<Pending> pending{};
+    struct UseSlot { // parallel to stack: a "use" whose component has a slot (node index) and where the component's own nodes end
+        i32 slot = -1, componentEnd = -1;
+    };
+    std::vector<UseSlot> useSlots{};
     StyleBlock block{};
     AnimBlock anim{};
 
@@ -1058,8 +1077,33 @@ struct Parser {
     void close() {
         Node& n = doc.nodes[static_cast<size_t>(stack.back())];
         applyLines(n, pending.back().lines);
+        const i32 base = stack.back();
+        const UseSlot use = useSlots.back();
         stack.pop_back();
         pending.pop_back();
+        useSlots.pop_back();
+        if (use.slot >= 0) moveIntoSlot(base, use.slot, use.componentEnd);
+    }
+
+    // The nodes written inside a "use" block were appended after the component's own; put them under its slot node instead
+    // (after what the slot already holds), then repair depths and parent numbers
+    void moveIntoSlot(i32 base, i32 slot, i32 componentEnd) {
+        doc.nodes[static_cast<size_t>(slot)].slot = false; // used up: a component that uses this one has its own slot
+        const size_t first = static_cast<size_t>(componentEnd);
+        if (doc.nodes.size() <= first) return;
+        const size_t count = doc.nodes.size() - first;
+        size_t at = static_cast<size_t>(slot) + 1; // the end of the slot's subtree
+        while (at < first && doc.nodes[at].depth > doc.nodes[static_cast<size_t>(slot)].depth) ++at;
+        const u32 slotDepth = doc.nodes[static_cast<size_t>(slot)].depth, baseDepth = doc.nodes[static_cast<size_t>(base)].depth;
+        std::vector<Node> moved(std::make_move_iterator(doc.nodes.begin() + static_cast<std::ptrdiff_t>(first)), std::make_move_iterator(doc.nodes.end()));
+        doc.nodes.resize(first);
+        for (Node& n : moved) {
+            n.depth = n.depth + slotDepth - baseDepth;
+            n.parent = n.parent == base ? slot : n.parent - static_cast<i32>(first) + static_cast<i32>(at);
+        }
+        for (size_t i = at; i < first; ++i)
+            if (doc.nodes[i].parent >= static_cast<i32>(at)) doc.nodes[i].parent += static_cast<i32>(count);
+        doc.nodes.insert(doc.nodes.begin() + static_cast<std::ptrdiff_t>(at), std::make_move_iterator(moved.begin()), std::make_move_iterator(moved.end()));
     }
 
     void applyLines(Node& n, const std::vector<std::pair<u32, std::string>>& lines) {
@@ -1085,9 +1129,10 @@ struct Parser {
         }
     }
 
-    void push(i32 node) {
+    void push(i32 node, UseSlot use = {}) {
         stack.push_back(node);
         pending.emplace_back();
+        useSlots.push_back(use);
     }
 
     void error(u32 line, const std::string& message) {
@@ -1108,18 +1153,82 @@ struct Parser {
         return static_cast<i32>(doc.nodes.size() - 1);
     }
 
+    // Replaces every word "@name" of a declared parameter by its value (the whole word only; spacing stays). An "@name" that no
+    // param declares is an error, so a typo does not slip into a property
+    std::string substitute(const std::string& line, u32 lineNo) {
+        std::string out;
+        size_t i = 0;
+        while (i < line.size()) {
+            if (line[i] == ' ' || line[i] == '\t') {
+                out += line[i++];
+                continue;
+            }
+            size_t j = i;
+            while (j < line.size() && line[j] != ' ' && line[j] != '\t') ++j;
+            const std::string word = line.substr(i, j - i);
+            bool plain = word.size() > 1 && word[0] == '@';
+            for (size_t c = 1; plain && c < word.size(); ++c) plain = std::isalnum(static_cast<unsigned char>(word[c])) || word[c] == '_';
+            const Param* found = nullptr;
+            if (plain)
+                for (const Param& p : params)
+                    if (p.name == word.substr(1)) found = &p;
+            if (found) out += found->value;
+            else {
+                if (plain && word != "@format") error(lineNo, "unknown parameter " + word + " (declare it with \"param " + word.substr(1) + "\" above the board)");
+                out += word;
+            }
+            i = j;
+        }
+        return out;
+    }
+
+    // "param <name> [default]": its value is the use's "with", else the default; a file opened by itself shows a required one by its name
+    void declare(const std::vector<std::string>& t, const std::string& line, u32 lineNo) {
+        if (!stack.empty() || !doc.nodes.empty() || t.size() < 2) {
+            error(lineNo, "expected \"param <name> [default]\" above the board");
+            return;
+        }
+        Param p;
+        p.name = t[1];
+        p.required = t.size() == 2;
+        p.value = t.size() > 2 ? rest(line, 2) : std::string();
+        for (const Param& other : doc.params)
+            if (other.name == p.name) return error(lineNo, "param '" + p.name + "' is declared twice");
+        doc.params.push_back(p);
+        std::string value = p.value;
+        bool given = false;
+        if (args)
+            for (const auto& [name, v] : *args)
+                if (name == p.name) {
+                    value = v;
+                    given = true;
+                }
+        if (p.required && !given) {
+            if (args) error(lineNo, "param '" + p.name + "' needs a value: with " + p.name + " <value>");
+            value = p.name;
+        }
+        Param use = p;
+        use.value = value;
+        params.push_back(use);
+    }
+
     bool parse(const std::string& text) {
         u32 lineNo = 0;
         size_t pos = 0;
         while (pos < text.size()) {
             size_t end = text.find('\n', pos);
             if (end == std::string::npos) end = text.size();
-            const std::string line = trim(text.substr(pos, end - pos));
+            std::string line = trim(text.substr(pos, end - pos));
             pos = end + 1;
             ++lineNo;
             if (lineNo == 1 && line.rfind("# MealKit UI exported from Penpot", 0) == 0) doc.exported = true;
             if (line.empty() || line[0] == '#') continue;
             if (formatLine(line, "assets/" + doc.path, host)) continue;
+            if (line.compare(0, 5, "param") == 0 && (line.size() == 5 || line[5] == ' ' || line[5] == '\t')) {
+                declare(split(line), line, lineNo);
+                continue;
+            }
+            if (!params.empty()) line = substitute(line, lineNo);
             const std::vector<std::string> t = split(line);
             const std::string& k = t[0];
             if (block.open) {
@@ -1165,7 +1274,25 @@ struct Parser {
                     error(lineNo, "expected \"use <name> <component.ui>\" inside the board");
                     continue;
                 }
-                push(include(t[1], t[2], lineNo));
+                ParamArgs given; // "with <name> <value>" lines right after the use (blank lines and comments between are fine)
+                while (pos < text.size()) {
+                    size_t e = text.find('\n', pos);
+                    if (e == std::string::npos) e = text.size();
+                    const std::string next = trim(text.substr(pos, e - pos));
+                    const std::vector<std::string> nt = next.empty() ? std::vector<std::string>{} : split(next);
+                    if (!next.empty() && next[0] != '#' && nt[0] != "with") break;
+                    pos = e + 1;
+                    ++lineNo;
+                    if (next.empty() || next[0] == '#') continue;
+                    if (nt.size() < 3) {
+                        error(lineNo, "expected \"with <param> <value>\"");
+                        continue;
+                    }
+                    given.emplace_back(nt[1], rest(next, 2));
+                }
+                lastSlot = {};
+                const i32 base = include(t[1], t[2], lineNo, &given);
+                push(base, lastSlot);
             } else if (k == "end") {
                 if (stack.empty()) error(lineNo, "end without a node");
                 else close();
@@ -1175,6 +1302,8 @@ struct Parser {
                 doc.navigation = true;
             } else if (k == "firstFocus" && stack.size() == 1) {
                 doc.firstFocus = t.size() > 1 ? t[1] : "";
+            } else if (k == "with") {
+                error(lineNo, "with goes right after its use line");
             } else if (k == "set") {
                 // Overriding descendant properties inside use: set <descendant name> <property> <value...>
                 if (stack.empty() || t.size() < 3) {
@@ -1212,16 +1341,28 @@ struct Parser {
         block.finish(doc.styles, theme, [&](u32 at, const std::string& message) { error(at, message); });
     }
 
+    UseSlot lastSlot{}; // what the last include found
+
     // Component: puts that file's board here as a frame
-    i32 include(const std::string& name, const std::string& path, u32 line) {
+    i32 include(const std::string& name, const std::string& path, u32 line, const ParamArgs* given) {
         Document sub;
-        if (includeDepth >= 8 || !loadNested(path, sub, host, theme, includeDepth + 1)) { // stops at mutually referencing components
+        if (includeDepth >= 8 || !loadNested(path, sub, host, theme, includeDepth + 1, given)) { // stops at mutually referencing components
             error(line, "cannot use component " + path);
             for (const std::string& e : sub.errors) doc.errors.push_back(e); // why it couldn't be used (not found, syntax error)
             return open(NodeKind::Frame, name, line);
         }
         for (const std::string& e : sub.errors) doc.errors.push_back(e);
+        if (given)
+            for (const auto& [pname, value] : *given) {
+                bool known = false;
+                for (const Param& p : sub.params) known |= p.name == pname;
+                if (!known) error(line, "component " + path + " has no param '" + pname + "'");
+            }
         const i32 base = static_cast<i32>(doc.nodes.size());
+        i32 slots = 0;
+        for (size_t i = 0; i < sub.nodes.size(); ++i)
+            if (sub.nodes[i].slot && ++slots == 1) lastSlot = {base + static_cast<i32>(i), base + static_cast<i32>(sub.nodes.size())};
+        if (slots > 1) error(line, "component " + path + " has more than one slot");
         const u32 depth = static_cast<u32>(stack.size());
         const i32 parent = stack.back();
         for (size_t i = 0; i < sub.nodes.size(); ++i) {
@@ -1252,17 +1393,18 @@ void computeEnds(Document& doc) {
     for (size_t i : open) doc.nodes[i].end = static_cast<u32>(doc.nodes.size());
 }
 
-bool parseNested(const std::string& text, const std::string& assetPath, Document& out, Host& host, const Theme* theme, u32 depth) {
+bool parseNested(const std::string& text, const std::string& assetPath, Document& out, Host& host, const Theme* theme, u32 depth,
+                 const ParamArgs* args = nullptr) {
     out = {};
     out.path = assetPath;
-    Parser p{out, host, theme, assetPath, {}, depth};
+    Parser p{out, host, theme, assetPath, {}, depth, args};
     const bool ok = p.parse(text);
     if (out.nodes.empty()) out.errors.push_back(assetPath + ": no board");
     computeEnds(out);
     return ok && !out.nodes.empty();
 }
 
-bool loadNested(const std::string& assetPath, Document& out, Host& host, const Theme* theme, u32 depth) {
+bool loadNested(const std::string& assetPath, Document& out, Host& host, const Theme* theme, u32 depth, const ParamArgs* args) {
     std::string text;
     if (!host.readFile(assetPath, text)) {
         out = {};
@@ -1270,7 +1412,7 @@ bool loadNested(const std::string& assetPath, Document& out, Host& host, const T
         out.errors.push_back("assets/" + assetPath + " not found");
         return false;
     }
-    return parseNested(text, assetPath, out, host, theme, depth);
+    return parseNested(text, assetPath, out, host, theme, depth, args);
 }
 
 } // namespace
