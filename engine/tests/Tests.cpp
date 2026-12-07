@@ -2301,6 +2301,7 @@ TEST_CASE(feedback, object_squash) { // game.feedback `squash` fields: a damped 
 TEST_CASE(render, sprite_clips) {
     const reflect::TypeInfo* type = scene::findType(scene::kTypeSprite, nullptr);
     TEST_CHECK(type && type->field("clip"));
+    TEST_CHECK(type->field("parallax") && type->field("lit")); // 2D lights and parallax (view fields, defaults 1 and false)
     { // pixel snapping (render::snapPixelView): whole-number zoom, center on the screen-pixel grid, off with pixelsPerUnit 0
         const render::PixelView off = render::snapPixelView({1.3f, 2.7f}, 7.0f, 720.0f, 0.0f);
         TEST_CHECK(off.zoom == 0 && off.halfHeight == 7.0f && off.center.x == 1.3f && off.center.y == 2.7f);

@@ -44,7 +44,9 @@ void drawScene(const scene::Scene& scene, asset::ModelCache& models, render::Spr
             continue;
         }
         if (e.is(scene::kTypeSprite)) { // images (2D art); e is already in world coordinates (flattened scene)
-            const render::SpriteAnim anim{&clips, viewTime, {}, 0.0}; // the object's `clip` field picks a flipbook clip; viewTime is the view clock
+            // the object's `clip` field picks a flipbook clip (viewTime is the view clock); the camera center applies the `parallax` field
+            const Vec2 center{eye.x, eye.y};
+            const render::SpriteAnim anim{&clips, viewTime, {}, 0.0, &center};
             render::addSprite(out, sprites, e, {e.position, e.rotation, e.scale}, &anim);
             continue;
         }

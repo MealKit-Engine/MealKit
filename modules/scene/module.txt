@@ -3,7 +3,7 @@
 @format module 1
 type engine
 name scene
-version 0.3.11
+version 0.3.12
 engine 0.9
 kind sim
 layer core

@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.11; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.12; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -72,6 +72,8 @@ MEALKIT_STRUCT(SpriteFields) {
     MEALKIT_FIELD(bool, flipX, false, "Flip horizontally");
     MEALKIT_FIELD(bool, flipY, false, "Flip vertically");
     MEALKIT_FIELD(bool, pixelArt, false, "Pixel art (nearest texel, no filtering)");
+    MEALKIT_FIELD(f32, parallax, 1.0f, "Parallax (1 moves with the world, 0 stays put on screen, 0.5 half speed; the game's camera applies it)");
+    MEALKIT_FIELD(bool, lit, false, "Lit (ambient and point lights shade it; off: drawn as is)");
 };
 
 // Fields of tilemap objects (docs/DECISIONS.md 2026-11-24 "Tilemaps are one scene object"): one grid of cells of one sheet image on the
