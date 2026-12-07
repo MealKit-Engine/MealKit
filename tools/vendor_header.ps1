@@ -4,7 +4,7 @@
 # carry it (a comment there is always valid and their hashes are text hashes). Every hash (module.files, the engine lock comparison) skips the
 # line, so adding it changes no recorded hash and an unmodified copy stays unmodified.
 $VendorHeaderExtensions = @(".h", ".hpp", ".cpp", ".c", ".inl")
-$VendorHeaderPattern = '\A(﻿)?// Vendored copy of module-[^\r\n]*(\r\n|\n)'
+$VendorHeaderPattern = '\A(\uFEFF)?// Vendored copy of module-[^\r\n]*(\r\n|\n)'
 
 function Test-VendorHeaderFile([string]$path) {
     return $VendorHeaderExtensions -contains [IO.Path]::GetExtension($path).ToLowerInvariant()

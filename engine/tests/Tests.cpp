@@ -33,6 +33,9 @@
 #include "mealkit/loc/Strings.h"
 #include "mealkit/core/Clock.h"
 #include "mealkit/net/Lockstep.h"
+#if MEALKIT_TEST_FRONT
+#include "mealkit/online/Online.h"
+#endif
 #include "mealkit/net/Secure.h"
 #include <opus.h>
 #if MEALKIT_TEST_VOICE
@@ -2990,6 +2993,52 @@ TEST_CASE(net, command_channel) {
         host.shutdown();
     }
 }
+
+#if MEALKIT_TEST_FRONT
+// Achievements, stats and leaderboards without a platform (docs/DECISIONS.md 2026-12-07): the progress file is the whole store
+TEST_CASE(online, progress_local) {
+    const std::string dir = executableDirectory() + "/test_online_progress";
+    const std::string file = dir + "/online.progress";
+    removeFile(file);
+    {
+        online::Service s; // never init()ed: no platform, whatever backend this build has
+        s.setProgressFile(file);
+        TEST_CHECK(!s.achievementUnlocked("first_win"));
+        TEST_CHECK(s.unlockAchievement("first_win"));
+        TEST_CHECK(!s.unlockAchievement("first_win")); // only the first time
+        TEST_CHECK(!s.unlockAchievement("has space") && !s.unlockAchievement(nullptr) && !s.unlockAchievement(""));
+        s.setStat("kills", 7);
+        s.setStat("kills", 12);
+        TEST_CHECK(s.stat("kills") == 12 && s.stat("never_set") == 0);
+        s.submitScore("arena", 300);
+        s.submitScore("arena", 100); // lower: ignored
+        s.submitScore("arena", 450);
+        s.requestLeaderboard("arena", 10);
+        const online::Leaderboard& board = s.leaderboard("arena");
+        TEST_CHECK(board.state == online::LeaderboardState::Ready && board.entries.size() == 1 && board.ownRank == 1 &&
+                   board.ownScore == 450 && board.entries[0].score == 450);
+        s.requestLeaderboard("empty_board", 10);
+        TEST_CHECK(s.leaderboard("empty_board").state == online::LeaderboardState::Ready &&
+                   s.leaderboard("empty_board").entries.empty() && s.leaderboard("empty_board").ownRank == 0);
+        TEST_CHECK(s.leaderboard("unknown").state == online::LeaderboardState::None);
+    }
+    {
+        online::Service s; // a new run reads the file
+        s.setProgressFile(file);
+        TEST_CHECK(s.achievementUnlocked("first_win") && s.stat("kills") == 12);
+        s.requestLeaderboard("arena", 10);
+        TEST_CHECK(s.leaderboard("arena").ownScore == 450);
+        // Replays, rewind and shadow runs turn it off: nothing changes
+        s.setProgressEnabled(false);
+        TEST_CHECK(!s.unlockAchievement("second"));
+        s.setStat("kills", 99);
+        s.submitScore("arena", 9999);
+        s.requestLeaderboard("arena", 10);
+        TEST_CHECK(!s.achievementUnlocked("second") && s.stat("kills") == 12 && s.leaderboard("arena").ownScore == 450);
+    }
+    removeFile(file);
+}
+#endif
 
 // Screen flow session: lobby names/ready/loadouts, chat relay, match → lobby → second match, LAN room announcements (UDP loopback)
 TEST_CASE(net, lobby_chat_rematch) {

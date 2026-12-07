@@ -905,6 +905,8 @@ if(NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
 endif()
 set(MEALKIT_STEAM_DLL "" CACHE INTERNAL "")
 set(MEALKIT_EOS_DLL "" CACHE INTERNAL "")
+# Achievements, stats and leaderboards: the local progress file and rules every backend shares
+target_sources(mealkit PRIVATE ../modules/online/src/mealkit/online/OnlineProgress.cpp)
 if(mealkit_online STREQUAL "Steam")
     message(STATUS "MealKit: online backend Steam - Steam lobbies and relay networking enabled")
     target_sources(mealkit PRIVATE ../modules/online-steam/src/mealkit/online/OnlineSteam.cpp)

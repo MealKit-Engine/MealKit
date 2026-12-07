@@ -1,4 +1,4 @@
-// Vendored copy of module-online v0.1.3; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online v0.2.0; change it in that repo (tools\module.ps1 update), not here.
 // No online backend: builds without the Steamworks SDK and Editor builds. No lobbies; connecting uses UDP (direct IP).
 // Extracting the SDK to third_party/steamworks/sdk builds OnlineSteam.cpp instead.
 #include "mealkit/online/Online.h"
@@ -41,5 +41,11 @@ net::Address Service::lobbyOwnerAddress() const { return {}; }
 void Service::setLobbyOwner(u64) {}
 u64 Service::takeJoinRequest() { return 0; }
 std::unique_ptr<net::Transport> Service::createTransport() { return nullptr; }
+
+// Never called: available() is always false, so achievements, stats and scores stay in the progress file (OnlineProgress.cpp)
+void Service::platformUnlock(const char*) {}
+void Service::platformSetStat(const char*, i32, i32) {}
+void Service::platformSubmitScore(const char*, i32) {}
+void Service::platformLeaderboard(const char*, u32, Leaderboard&) {}
 
 } // namespace mealkit::online
