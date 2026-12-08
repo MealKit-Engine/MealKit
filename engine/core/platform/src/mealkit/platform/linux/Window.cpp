@@ -259,6 +259,23 @@ void Window::setPlacement(const WindowPlacement& placement) {
     XFlush(x->display);
 }
 
+namespace {
+// Puts the pointer back at the window center when it has moved. XInput2 raw motion doesn't report warps, so no delta is made up
+void recenterCursor(X11State& x) {
+    ::Window root, child;
+    int rootX, rootY, winX, winY;
+    unsigned mask;
+    if (!XQueryPointer(x.display, x.window, &root, &child, &rootX, &rootY, &winX, &winY, &mask)) return;
+    XWindowAttributes attributes;
+    XGetWindowAttributes(x.display, x.window, &attributes);
+    const int cx = attributes.width / 2, cy = attributes.height / 2;
+    if (winX != cx || winY != cy) {
+        XWarpPointer(x.display, None, x.window, 0, 0, 0, 0, cx, cy);
+        XFlush(x.display);
+    }
+}
+} // namespace
+
 bool Window::pumpMessages() {
     m_input.beginFrame();
     X11State* x = state(m_platform);
@@ -269,6 +286,7 @@ bool Window::pumpMessages() {
         if (XFilterEvent(&event, None)) continue; // consumed by the input method (composition)
         handleMessage(&event, static_cast<u32>(event.type), 0, 0);
     }
+    if (m_captured && m_focused) recenterCursor(*x); // captured = held at the center; deltas come from XInput2 raw motion
     return !m_quit;
 }
 
@@ -297,6 +315,7 @@ void Window::setCursorCaptured(bool captured) {
     if (captured) {
         XGrabPointer(x->display, x->window, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
                      GrabModeAsync, GrabModeAsync, x->window, x->blankCursor, CurrentTime);
+        recenterCursor(*x);
     } else {
         XUngrabPointer(x->display, CurrentTime);
     }

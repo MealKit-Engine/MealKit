@@ -186,15 +186,25 @@ void Window::setTitle(const char* utf8) {
     if (m_hwnd) SetWindowTextW(static_cast<HWND>(m_hwnd), widen(utf8).c_str());
 }
 
+namespace {
+// Captured = hidden and held at the center of the client area (a 1x1 clip rectangle); mouse movement still arrives as Raw Input deltas
+void clipToCenter(HWND hwnd) {
+    RECT r;
+    GetClientRect(hwnd, &r);
+    POINT c{(r.left + r.right) / 2, (r.top + r.bottom) / 2};
+    ClientToScreen(hwnd, &c);
+    const RECT clip{c.x, c.y, c.x + 1, c.y + 1};
+    ClipCursor(&clip);
+    SetCursorPos(c.x, c.y);
+}
+} // namespace
+
 void Window::setCursorCaptured(bool captured) {
     if (captured == m_captured || !m_hwnd) return;
     m_captured = captured;
     if (captured) {
         ShowCursor(FALSE);
-        RECT r;
-        GetClientRect(static_cast<HWND>(m_hwnd), &r);
-        MapWindowPoints(static_cast<HWND>(m_hwnd), nullptr, reinterpret_cast<POINT*>(&r), 2);
-        ClipCursor(&r);
+        clipToCenter(static_cast<HWND>(m_hwnd));
     } else {
         ClipCursor(nullptr);
         ShowCursor(TRUE);
@@ -214,7 +224,11 @@ std::intptr_t Window::handleMessage(void* hwndPtr, u32 msg, std::uintptr_t wpara
     }
     switch (msg) {
     case WM_CLOSE: m_quit = true; return 0;
+    case WM_MOVE:
+        if (m_captured) clipToCenter(hwnd); // the center moved with the window
+        break;
     case WM_SIZE:
+        if (m_captured) clipToCenter(hwnd);
         m_minimized = wparam == SIZE_MINIMIZED;
         if (!m_minimized) {
             const u32 w = LOWORD(lparam), h = HIWORD(lparam);

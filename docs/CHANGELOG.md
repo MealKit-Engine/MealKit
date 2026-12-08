@@ -3,6 +3,11 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Captured cursor stays at the window center (2026-12-08; engine platform; requested by FuseTag `docs/DBD_OVERHAUL.md` 6.2)
+- `Window::setCursorCaptured(true)` used to hide the cursor and only confine it to the window, so the pointer travelled to the edge (and over editor panels in play mode). It now holds the pointer at the center of the client area; movement still arrives as raw deltas (`Input::mouseDeltaX/Y`).
+- Win32: `ClipCursor` to a 1x1 rectangle at the client center (`SetCursorPos` there too), recomputed on `WM_SIZE` and `WM_MOVE`. Linux (X11): after each `pumpMessages` the pointer is warped back to the center when it moved (`XWarpPointer`); XInput2 raw motion doesn't report warps, so no delta is invented. macOS already used `CGAssociateMouseAndMouseCursorPosition(false)`; Web uses Pointer Lock.
+- Verified: Linux engine and FuseTag build. **Not verified**: pointer behaviour at runtime (no way to inject mouse motion here), the Win32 change (not built on this machine).
+
 ## Editor language packs, step 1 (2026-12-07; ROADMAP Tier 2 #5; module editor 0.2.52, MkUI 0.21.1)
 - Decided with the user (`docs/DECISIONS.md` 2026-12-07 "Editor language list"): the language name for the picker is a header line `#name = <name in that language>` in the leading comment block of `engine/res/strings/<code>.txt`; without it the code is shown.
 - `initStrings` (`modules/editor/.../app/Strings.cpp`) now scans `engine/res/strings/*.txt` (sorted by code, English added last) instead of the fixed `kLanguages` array, which is gone; `languages()` (`Strings.h`) returns `{code, name}` for the pickers. `useLanguage` accepts any scanned code (unknown codes still fall back to Korean), and `loadProjectStrings` reads `assets/strings/editor.<code>.txt` for every scanned language. `ko.txt` got `#name = 한국어`.
