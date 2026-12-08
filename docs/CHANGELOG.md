@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Nav bake sees walls thinner than a cell (2026-12-08; module sim 0.2.2; requested by FuseTag `docs/ENGINE_NOTES.md`)
+- `bakeNavGrid` cast one ray down per cell centre, so a static solid thinner than a cell (a 0.4 m wall or window sill with 0.5 m cells) could fall between two centres and vanish: bots got paths straight through it and stood stuck against it.
+- After the column pass, every walkable node casts two horizontal rays to its connected +x and +z neighbor's centre: at knee height (higher floor + `stepHeight` + skin, so steps and ramps don't count) and head height (lower floor + `agentHeight` - skin, inside both columns' headroom). A hit blocks the cell on whose side it lies; the agent-radius pass then keeps agents off it. The pass reads only the column flags, so pair order doesn't matter; it adds only `castRay` calls (no trig).
+- Cost: a 64 m map (128 x 128 cells) with fifteen 48 m walls bakes in about 12 ms (Linux Editor build).
+- Test `sim/navgrid_thin_wall`: a 0.4 m wall between two cell rows is blocked, `findPath` goes around its end, a wall across the whole area makes the goal unreachable, and two bakes hash the same. It fails on the old bake.
+- Both samples' replays and all 9 scenarios pass unchanged (Linux Release), so none were regenerated. FuseTag still vendors sim 0.2.1. Not run: the full `check.ps1`, Windows.
+
 ## Captured cursor stays at the window center (2026-12-08; engine platform; requested by FuseTag `docs/DBD_OVERHAUL.md` 6.2)
 - `Window::setCursorCaptured(true)` used to hide the cursor and only confine it to the window, so the pointer travelled to the edge (and over editor panels in play mode). It now holds the pointer at the center of the client area; movement still arrives as raw deltas (`Input::mouseDeltaX/Y`).
 - Win32: `ClipCursor` to a 1x1 rectangle at the client center (`SetCursorPos` there too), recomputed on `WM_SIZE` and `WM_MOVE`. Linux (X11): after each `pumpMessages` the pointer is warped back to the center when it moved (`XWarpPointer`); XInput2 raw motion doesn't report warps, so no delta is invented. macOS already used `CGAssociateMouseAndMouseCursorPosition(false)`; Web uses Pointer Lock.

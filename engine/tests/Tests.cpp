@@ -60,6 +60,7 @@
 #include "mealkit/scene/SceneParts.h"
 #include "mealkit/sim/Commands.h"
 #include "mealkit/sim/Movement.h"
+#include "mealkit/sim/NavGrid.h"
 #include "mealkit/sim/Pool.h"
 #include "mealkit/sim/TickEvents.h"
 #include "mealkit/sim/TickTimer.h"
@@ -4126,6 +4127,71 @@ TEST_CASE(sim, ragdoll_movement) {
     TEST_CHECK(b.w.restore(received));
     for (u32 i = 0; i < 4; ++i) b.movers[i] = saved[i];
     TEST_CHECK(run(b, 150, 60) == first);
+}
+
+// Nav grid: a 0.4 m wall between two open areas falls between two rows of 0.5 m cell centres. The bake still blocks it,
+// so findPath goes around its end; with no gap the goal is unreachable; two bakes give the same grid
+TEST_CASE(sim, navgrid_thin_wall) {
+    auto bake = [](physics::PhysicsWorld& w, f32 wallEndZ) {
+        w.init(64, 1);
+        physics::BodyDesc d;
+        d.motion = physics::Motion::Static;
+        d.position = {0.0f, -0.5f, 0.0f};
+        w.createBox({6.0f, 0.5f, 6.0f}, d);
+        const f32 halfZ = (wallEndZ + 6.0f) * 0.5f;
+        d.position = {0.0f, 1.5f, wallEndZ - halfZ}; // x -0.2..0.2: between the centres at -0.25 and 0.25
+        w.createBox({0.2f, 1.5f, halfZ}, d);
+        w.optimize();
+        return sim::bakeNavGrid(w, {-5.0f, -1.0f, -5.0f}, {5.0f, 4.0f, 5.0f}, sim::NavBakeSettings{});
+    };
+    physics::PhysicsWorld w;
+    const sim::NavGrid g = bake(w, 2.0f); // wall from z = -6 to 2, gap of 3 m at z 2..5
+    TEST_CHECK(g.width == 20 && g.depth == 20);
+    for (u32 z = 0; z < 14; ++z) // rows with centres up to z = 1.75
+        for (u32 x = 9; x <= 10; ++x) TEST_CHECK(g.layerNear(x, z, 0.0f, 0.5f) == sim::NavGrid::kNone);
+    sim::NavSearch search;
+    Vec3 points[64];
+    u32 count = 0;
+    TEST_CHECK(sim::findPath(g, search, {-3.0f, 0.0f, -3.0f}, {3.0f, 0.0f, -3.0f}, points, 64, count) == sim::PathResult::Found);
+    TEST_CHECK(count > 1);
+    Vec3 prev{-3.0f, 0.0f, -3.0f};
+    bool aroundEnd = true;
+    for (u32 i = 0; i < count; ++i) { // every segment that crosses x = 0 does so past the wall's end
+        const Vec3 p = points[i];
+        if ((prev.x < 0.0f) != (p.x < 0.0f)) {
+            const f32 t = prev.x / (prev.x - p.x);
+            aroundEnd = aroundEnd && prev.z + (p.z - prev.z) * t > 2.0f;
+        }
+        prev = p;
+    }
+    TEST_CHECK(aroundEnd);
+    TEST_CHECK(std::abs(points[count - 1].x - 3.0f) < 0.5f && std::abs(points[count - 1].z + 3.0f) < 0.5f);
+
+    physics::PhysicsWorld again;
+    const sim::NavGrid g2 = bake(again, 2.0f);
+    Hasher h1, h2;
+    g.hash(h1);
+    g2.hash(h2);
+    TEST_CHECK(h1.value == h2.value);
+
+    physics::PhysicsWorld closed;
+    const sim::NavGrid g3 = bake(closed, 6.0f); // wall across the whole area
+    TEST_CHECK(sim::findPath(g3, search, {-3.0f, 0.0f, -3.0f}, {3.0f, 0.0f, -3.0f}, points, 64, count) != sim::PathResult::Found);
+
+    physics::PhysicsWorld big; // bake time for a 64 m map with 0.4 m walls every 4 m
+    big.init(256, 1);
+    physics::BodyDesc d;
+    d.motion = physics::Motion::Static;
+    d.position = {0.0f, -0.5f, 0.0f};
+    big.createBox({33.0f, 0.5f, 33.0f}, d);
+    for (int i = -7; i <= 7; ++i) {
+        d.position = {static_cast<f32>(i) * 4.0f, 1.5f, -4.0f};
+        big.createBox({0.2f, 1.5f, 24.0f}, d);
+    }
+    big.optimize();
+    const f64 start = nowSeconds();
+    const sim::NavGrid gb = sim::bakeNavGrid(big, {-32.0f, -1.0f, -32.0f}, {32.0f, 4.0f, 32.0f}, sim::NavBakeSettings{});
+    std::printf("  nav bake 64 m (%u x %u cells): %.1f ms\n", gb.width, gb.depth, (nowSeconds() - start) * 1000.0);
 }
 
 // Contact events: the same list (sort order) even with different physics thread counts, and the same hash
