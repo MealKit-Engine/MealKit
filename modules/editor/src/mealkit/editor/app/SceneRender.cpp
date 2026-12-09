@@ -121,6 +121,23 @@ void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) con
                                      !gameView && isSelected(e.id) ? render::kInstanceHighlight : 0u, eye);
             continue;
         }
+        // A game marker (a cauldron, a herb source, a statue spot) often has a decoration at the same spot that shows what is there, and the
+        // game draws its own look over it in play: a solid box would sit over both. Unselected, it shows only its edges like an area;
+        // selected, the solid box. Spawn points (nothing else marks them) stay solid
+        if (!gameView && isMarker(e) && !e.is(scene::kTypeSpawn) && e.model.empty() && !isSelected(e.id)) {
+            Vec3 centers[12], halves[12];
+            const f32 thickness = std::max(0.03f, length(world.position - eye) * kAreaEdgeDraw);
+            areaEdges(kSpawnSize * 0.5f, thickness, centers, halves);
+            for (int i = 0; i < 12; ++i) {
+                render::InstanceData edge;
+                edge.position = world.position + rotate(world.rotation, centers[i]);
+                edge.rotation = world.rotation;
+                edge.scale = halves[i] * 2.0f;
+                edge.color = e.color;
+                out.add(box, edge);
+            }
+            continue;
+        }
         render::InstanceData inst;
         inst.position = world.position;
         inst.rotation = world.rotation;

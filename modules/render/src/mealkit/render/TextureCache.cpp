@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.7.4; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.7.5; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/TextureCache.h"
 
 #include "mealkit/core/Log.h"

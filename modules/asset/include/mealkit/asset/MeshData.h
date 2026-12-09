@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.6.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.7.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -62,6 +62,7 @@ inline constexpr u32 kMaterialOutline = 1u;  // outline: inverted hull pass (if 
 inline constexpr u32 kMaterialWind = 2u;     // wind sway: strength is painted in vertex color alpha (1 for models without alpha)
 inline constexpr u32 kMaterialRim = 4u;      // rim light: edges get brighter
 inline constexpr u32 kMaterialDissolve = 8u; // dissolve: disappears by the instance's dissolve progress (instanceDissolve)
+inline constexpr u32 kMaterialBlend = 16u;   // translucent magic: set by glTF alphaMode BLEND; drawn last, back to front, emissive glows, no shadow (static meshes)
 
 struct MaterialData {
     f32 baseColor[4] = {1, 1, 1, 1}; // linear

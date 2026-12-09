@@ -76,6 +76,7 @@ public:
 
     void setTitle(const char* utf8);
     void setCursorCaptured(bool captured); // hide cursor + hold it at the window center, mouse movement still arrives as input().mouseDeltaX/Y (camera rotation)
+    bool cursorCaptured() const { return m_captured; }
     // Change window mode/size. Only windowed mode uses width×height (client area); others use the whole monitor the window is on
     void setMode(WindowMode mode, u32 width, u32 height);
     WindowMode mode() const { return m_mode; }
