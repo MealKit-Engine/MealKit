@@ -190,7 +190,15 @@ bool Window::create(const WindowDesc& desc) {
     x->blankCursor = XCreatePixmapCursor(display, pixmap, pixmap, &black, &black, 0, 0);
     XFreePixmap(display, pixmap);
 
-    XMapWindow(display, x->window);
+    if (desc.show == WindowShow::NoFocus) {
+        // _NET_WM_USER_TIME 0 asks the window manager not to focus the window when it maps; lower it below the others
+        const Atom userTime = XInternAtom(display, "_NET_WM_USER_TIME", False);
+        const unsigned long zero = 0;
+        XChangeProperty(display, x->window, userTime, XA_CARDINAL, 32, PropModeReplace,
+                        reinterpret_cast<const unsigned char*>(&zero), 1);
+    }
+    if (desc.show != WindowShow::Hidden) XMapWindow(display, x->window);
+    if (desc.show == WindowShow::NoFocus) XLowerWindow(display, x->window);
     XFlush(display);
     m_width = desc.width;
     m_height = desc.height;

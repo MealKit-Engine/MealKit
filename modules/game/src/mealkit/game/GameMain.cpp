@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.21; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.22; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -265,7 +265,8 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
     MEALKIT_INFO("Build: version %s, commit %s, simulation %016llx, %s", spec.build.gameVersion, spec.build.commit,
                  static_cast<unsigned long long>(spec.build.simVersion), session::determinismGroup());
     Window window;
-    if (!window.create({run.title.empty() ? module.name : run.title.c_str(), win.width, win.height, run.captionColor}))
+    if (!window.create({run.title.empty() ? module.name : run.title.c_str(), win.width, win.height, run.captionColor,
+                        win.hidden ? WindowShow::Hidden : win.noFocus ? WindowShow::NoFocus : WindowShow::Normal}))
         return 1;
 
     render::Renderer renderer;
@@ -317,8 +318,6 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
                       "connection. Without an SDK the build has no backend (see " MEALKIT_DOCS_URL
                       "manual/multiplayer.html#steamworks).",
                       online::Service::backendName());
-    // View/app code finds it with services::find<online::Service>() (achievements, stats, leaderboards; docs/DECISIONS.md 2026-12-07)
-    ServiceScope<online::Service> onlineScope{online};
 
 #endif
     // The session lives inside MatchService. The game's screen flow (menus) opens and joins rooms with the same functions
@@ -374,12 +373,6 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
     // Replays (game/InputRecord.h): each match writes to replays/current.rec in the user folder and keeps it when the match ends.
     // With --record-inputs, only to that one file; nothing is written while watching a replay
     const bool watching = !opt.replayInputsPath.empty();
-#if MEALKIT_HAS_NET
-    // Progress (unlocks, stats, best scores) is kept in the user folder; replays, shadow and rewind runs must not change it
-    online.setProgressFile(userFolderPath.empty() ? std::string() : userFolderPath + "/online.progress");
-    online.setProgressEnabled(!watching && !opt.shadow && !win.rewindTest);
-    online.syncAchievements(); // unlocks made offline reach the platform (does nothing without one)
-#endif
     const bool keepingReplays = gameOptions.recordInputsPath.empty() && !watching && !userFolderPath.empty() &&
                                 project.settings.keepReplays > 0;
     // Crash reports (game/BugReport.h): a crash left by the previous run is bundled first, before current.rec is kept or reused

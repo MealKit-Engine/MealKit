@@ -95,7 +95,14 @@ bool Window::create(const WindowDesc& desc) {
     rid.hwndTarget = hwnd;
     if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) MEALKIT_WARN("Raw mouse input unavailable");
 
-    ShowWindow(hwnd, SW_SHOW);
+    if (desc.show == WindowShow::Hidden) {
+        // stays hidden: SW_HIDE leaves it unmapped
+    } else if (desc.show == WindowShow::NoFocus) {
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    } else {
+        ShowWindow(hwnd, SW_SHOW);
+    }
     return true;
 }
 

@@ -11,12 +11,17 @@ namespace mealkit {
 
 constexpr u32 kDefaultCaptionColor = 0xFFFFFFFFu;
 
+// How the window first appears. NoFocus: shown behind the other windows without taking focus (automated captures and benchmarks
+// must not interrupt the person working). Hidden: never shown (the renderer still presents to it); other platforms may ignore both
+enum class WindowShow : u8 { Normal, NoFocus, Hidden };
+
 struct WindowDesc {
     const char* title = "MealKit";
     u32 width = 1280; // client area size (physical pixels)
     u32 height = 720;
     // Title bar color (0xRRGGBB). If set, turns on the dark title bar (white text/buttons), and on Windows 11 paints it in this color
     u32 captionColor = kDefaultCaptionColor;
+    WindowShow show = WindowShow::Normal;
 };
 
 // Window mode (settings screen). Fullscreen is a borderless window the size of the monitor (flip model swap chains have the same latency without exclusive fullscreen)
