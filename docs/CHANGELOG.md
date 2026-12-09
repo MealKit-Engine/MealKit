@@ -6,8 +6,8 @@ When a roadmap item is done, its details move here and it is removed from ROADMA
 ## Game window without focus or without showing (2026-12-10; engine platform + module game 0.2.22; FuseTag proposal P1)
 - `WindowDesc::show` (`WindowShow::Normal | NoFocus | Hidden`). Game exes take `--no-focus` (shown behind the other windows without activating) and `--hidden` (never shown, still renders and captures), so `--capture`, `--bot` and `--benchmark` runs no longer take focus from the person working.
 - Win32: `SW_SHOWNOACTIVATE` + `HWND_BOTTOM` / no `ShowWindow`. X11: `_NET_WM_USER_TIME` 0 before mapping + `XLowerWindow` / no `XMapWindow`. Other platforms ignore the field.
-- `--hidden` keeps the swap chain on an unmapped window; a swap-chain-less offscreen target (proposal P1 second half) is not built. Whether DX12/Vulkan present and capture on a hidden window is untested.
-- Verified: Linux Editor build compiles (`mk-build -Config Editor`). Not verified: running the exe with either flag (the Release tree's CMake cache points at `/mnt/drive`, so it needs a fresh configure), Windows, Vulkan.
+- `--hidden` keeps the swap chain on an unmapped window; a swap-chain-less offscreen target (proposal P1 second half) is not built. Linux (Vulkan or GL path of this build) captures fine; Windows DX12 is untested.
+- Verified (Linux Release, X11 via XWayland): sandbox `--bot --exit-tick 300 --capture` with no flag, `--no-focus` and `--hidden` all exit 0 and write a correct image (hidden renders at the same speed). Not verified: that the window manager really leaves focus alone for `--no-focus`, Windows, Vulkan, full `check.ps1`.
 
 ## Nav bake sees walls thinner than a cell (2026-12-08; module sim 0.2.2; requested by FuseTag `docs/ENGINE_NOTES.md`)
 - `bakeNavGrid` cast one ray down per cell centre, so a static solid thinner than a cell (a 0.4 m wall or window sill with 0.5 m cells) could fall between two centres and vanish: bots got paths straight through it and stood stuck against it.
