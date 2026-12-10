@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.7.5; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.7.6; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/rhi/Rhi.h"

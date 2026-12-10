@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.7.5; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.7.6; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // MkRender host types (mkrender/Config.h): the engine's own math and mesh types are mkrender's, so engine and game code
@@ -28,6 +28,7 @@ using mealkit::Vec3;
 
 using mealkit::asset::BoneMatrix;
 using mealkit::asset::kMaterialBlend;
+using mealkit::asset::kMaterialDoubleSided;
 using mealkit::asset::kMaterialDissolve;
 using mealkit::asset::kMaterialOutline;
 using mealkit::asset::kMaterialRim;
