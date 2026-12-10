@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Double-sided materials (2026-12-10; MkRender, module asset 0.8.0, render 0.7.6; FuseTag proposal P2)
+- glTF `doubleSided` sets the new material feature `kMaterialDoubleSided` (32); the "double sided (back faces are culled)" warning is gone. Leaf, moss, reed and cloth cards no longer need a second layer of triangles.
+- MkRender: a mesh with at least one double-sided material is drawn with no-cull variants of the forward pipelines (`forwardTwo`, `forwardTwoSkin`, every lighting model, also rebuilt on shader reload). `PSMain` reads `SV_IsFrontFace`: a back face of a material that is not double-sided is discarded (so a mixed mesh keeps its single-sided parts closed), a back face of a double-sided one is lit with the normal flipped. DX12 and Vulkan share the one HLSL source and the same pipeline state change; the Linux Vulkan build compiles both. Shadow pass was already no-cull, so it needed nothing. Translucent (`kMaterialBlend`) meshes were already two-faced; editor view modes keep culling.
+- Cost: 6 more pipelines built at load (no first-use hitch); meshes without a double-sided material take the same path as before.
+- Tests: goldens `double_sided` and `double_sided_toon` (three quads seen from behind: single-sided vanishes, double-sided shows, a mixed mesh shows only its double-sided half). Existing goldens still pass (13 shots) and `mkrender_tests` 43 checks (Linux Vulkan, Intel MTL).
+- Not verified: Windows DX12 (not built here), the engine and FuseTag builds (the vendored `MealKit/modules` still hold asset 0.7.0 / render 0.7.5 until the modules are re-vendored), real glTF foliage in FuseTag. Not run: the full `check.ps1`.
+
 ## Game window without focus or without showing (2026-12-10; engine platform + module game 0.2.22; FuseTag proposal P1)
 - `WindowDesc::show` (`WindowShow::Normal | NoFocus | Hidden`). Game exes take `--no-focus` (shown behind the other windows without activating) and `--hidden` (never shown, still renders and captures), so `--capture`, `--bot` and `--benchmark` runs no longer take focus from the person working.
 - Win32: `SW_SHOWNOACTIVATE` + `HWND_BOTTOM` / no `ShowWindow`. X11: `_NET_WM_USER_TIME` 0 before mapping + `XLowerWindow` / no `XMapWindow`. Other platforms ignore the field.
