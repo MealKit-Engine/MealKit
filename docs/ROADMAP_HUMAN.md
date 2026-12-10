@@ -47,7 +47,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 ## Decisions only the user can make
 
 - [ ] **Ogg encoder library and quality setting** for shipped sound (DECISIONS row); shipped sound size and streaming is built after it.
-- [ ] **Open design questions** the roadmap leaves for the user: E6 dev console vs `--query`; A6 game-side live service; R3 free camera shipping or dev-only; R4 where dialogue state lives; surface API shape (T6~T9 "Open design questions"); R1 Git LFS default; A1/A2 open questions.
+- [ ] **Open design questions** the roadmap leaves for the user: R3 free camera shipping or dev-only; R4 where dialogue state lives; surface API shape (T6~T9 "Open design questions"); R1 Git LFS default; A1/A2 open questions.
 - [ ] **Outside feedback** on the contracts (`docs/CONTRACTS.md`) and the first-run experience: needs people other than the user.
 - [ ] **When to start** each tool-suite split.
 - [ ] **Whether to publish MkRender as a product of its own.**
@@ -72,8 +72,6 @@ Once the blocker above is resolved, move the item back to `docs/ROADMAP.md`.
 - [ ] **Multiplayer modes** (Relay) with the lobby browser and quick match (E3) and spectator slots (E4): Relay and the lobby browser need EOS and two PCs. Dedicated is done (`docs/CHANGELOG.md` "Dedicated server").
 - [ ] **Shipped sound size and streaming**: waits on the Ogg encoder choice above.
 - [ ] **Gamepad rumble (E2)**: needs a real pad to check.
-- [ ] **E6 dev console**: dev console vs `--query` (with A6).
-- [ ] A6. **Asking the running game and editor, what is left** (S; DECISIONS rows 2026-12-10 done: read + run, tuning edits in memory, headless `--query`; `docs/CHANGELOG.md` "Agent link"). Open: a live `agent/` service in games without the editor; sharing E6's command table; scene object edits (only if the editor ever edits scenes again).
 - [ ] R3. **Free camera in replays** (M). Input replays and a spectator camera mode (`Free` in `scene/Scene.h`) exist, so this may be mostly connecting them, plus hiding the UI and stepping time. For trailers, screenshots and QA; E4's spectators can reuse the camera. Open: shipping exe, editor or both; photo mode for players or dev-only?
 - [ ] R4. **Where dialogue state lives** (decision first, S): simulation or view state decides how it syncs in multiplayer. Record it in `docs/DECISIONS.md` before any module is written.
 

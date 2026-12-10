@@ -11,7 +11,7 @@ Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (
 2. **Module composition** leftovers (section below).
 3. **The pool**, picked before work starts (suggested order when nothing above is blocked; it interleaves with the tiers when the user picks): technical artist T5 → AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps → the rest of the tool suite rows → optimization #5~#7 only after a measured bottleneck.
 
-Work that needs a person, a device, an account or a decision (the first beta release, shipped sound size, gamepad rumble, multiplayer modes with the lobby browser, E6, stage 5 and the hand checks of items written on Linux) is in `docs/ROADMAP_HUMAN.md`.
+Work that needs a person, a device, an account or a decision (the first beta release, shipped sound size, gamepad rumble, multiplayer modes with the lobby browser, stage 5 and the hand checks of items written on Linux) is in `docs/ROADMAP_HUMAN.md`.
 
 ## Decision criteria
 
@@ -256,7 +256,7 @@ A review of how well an AI agent (and a developer new to MealKit) can read the e
 
 **Already strong**: one answer per problem (`docs/CODING_MODEL.md`, the template CLAUDE.md and the cookbook teach the same patterns); mistakes caught by tools at build time with what to use instead (SimCheck `SIMnnn`, STR001, `check_layout`); every piece of game data is text (`.table`, `.tuning`, `.ui`, `.events`), so an agent edits data as well as code; self-checks without a person (`--bot`, `--capture`, `tests/*.scenario`, `mp_test`, replays); one `MEALKIT_FIELD` declaration reaches the hash, snapshots and editor panels.
 
-**Suggested order**: A5. A6 is mostly done; its game-side service waits on an open question (`docs/ROADMAP_HUMAN.md`).
+**Suggested order**: A5.
 
 - [ ] A5. **More cookbook recipes** (S each). Done: "A new kind from a table row" (`docs/CHANGELOG.md` "Cookbook: a new kind from a table row") and "A map gimmick with scene objects" (`docs/CHANGELOG.md` "Cookbook: a map gimmick"). Left: add a weapon and add an enemy kind (the samples have no weapon or enemy table yet, so the recipes wait for a sample that has one: the check compares code with sample files), add a game mode (the samples have one mode only, so it waits for a sample with two). Each one is also the pattern an agent copies. English and Korean together.
 - Higher-level building blocks (source modules: `health`, `ai`, `inventory` and `minimap` exist; more are written when a game asks) help game developers and agents the most.
