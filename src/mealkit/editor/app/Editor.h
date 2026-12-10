@@ -172,6 +172,7 @@ public:
     live::Response handleSceneLink(const live::Request& req);
     // Agent link (AgentLink.cpp): live service agent/ (read state, tuning, log, perf; play, pause, step, capture). Read + run only
     void addAgentLink();
+    bool agentTuningDirty() const { return m_tuningPanel.dirty(); }
     live::Response handleAgentLink(const live::Request& req);
     bool previewCutscene(const std::string& name);            // --cutscene <name>, View > Preview Cutscene
     // Reflection probe baking: after the main screen 3D, before UI. Draws one cube face offscreen per frame and reads it in endFrame

@@ -43,6 +43,8 @@ public:
     void step(int which, bool back);
     void saveDoc(int which) { save(which == 0 ? m_tuning : m_viewTuning); }
     void revertDoc(int which); // undoable
+    // Agent link: sets one value by path as the inspector would (undoable, marked as changed, passed to the running game, not saved). Empty = ok, else why not
+    std::string setValue(int which, const std::string& path, const std::string& text);
     // Text to show in the status bar (empty string if none)
     std::string takeStatus() { return std::move(m_status); }
 
