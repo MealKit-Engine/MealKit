@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.22; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.23; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/ModelCache.h"
@@ -61,6 +61,9 @@ using HeadlessSession = session::LocalSession;
 bool startHeadlessSession(HeadlessSession& session, const MatchOptions& options, u64 seed);
 void printFinal(u32 tick, u64 hash, bool desynced);
 void printFinalState(const reflect::TypeInfo& type, const void* state); // --final-state
+// --query: one "QUERY {json}" line with the state and tuning fields (all, or only the paths/subtrees in paths)
+void printQuery(u32 tick, u64 hash, bool desynced, const reflect::TypeInfo& stateType, const void* state, const reflect::TypeInfo& tuningType,
+                const void* tuning, const std::vector<std::string>& paths);
 
 template <class Game>
 auto headlessGameProjectSettings() {
@@ -358,6 +361,11 @@ int runHeadless(int argc, char** argv) {
         }
         if (sim.finished() && exitDeadline == 0.0) {
             printFinal(sim.nextTick() - 1, sim.world().hash(), session.desynced());
+            if (options.query) {
+                using State = std::remove_cvref_t<decltype(sim.world().state)>;
+                printQuery(sim.nextTick() - 1, sim.world().hash(), session.desynced(), reflect::typeOf<State>(), &sim.world().state,
+                           reflect::typeOf<Tuning>(), &tuning, options.queryPaths);
+            }
             if (options.finalState) {
                 using State = std::remove_cvref_t<decltype(sim.world().state)>;
                 printFinalState(reflect::typeOf<State>(), &sim.world().state);

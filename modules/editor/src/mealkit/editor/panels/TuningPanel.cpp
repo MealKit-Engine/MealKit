@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.53; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.54; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/panels/TuningPanel.h"
 #include "mealkit/editor/app/EditorColors.h"
 
@@ -151,6 +151,22 @@ bool TuningPanel::applyFile(Doc& doc, const std::string& path) {
     doc.dirty = now != file;
     doc.undo.mark();
     return true;
+}
+
+std::string TuningPanel::setValue(int which, const std::string& path, const std::string& text) {
+    Doc& doc = which == 0 ? m_tuning : m_viewTuning;
+    if (!doc.value.type()) return "no tuning type loaded (the game code isn't loaded)";
+    const reflect::ValueInfo* value = nullptr;
+    void* data = nullptr;
+    if (!reflect::resolvePath(*doc.value.type(), doc.value.data(), path, value, data)) return "no field '" + path + "'";
+    if (!reflect::setFromText(*doc.value.type(), doc.value.data(), path, text)) return "'" + text + "' is not a valid value for " + path;
+    doc.changed = true;
+    reflect::TextFields now, file;
+    reflect::toText(*doc.value.type(), doc.value.data(), now);
+    reflect::toText(*doc.saved.type(), doc.saved.data(), file);
+    doc.dirty = now != file;
+    doc.undo.mark();
+    return {};
 }
 
 // Shows slot A or B: a preset, or the file's values when the slot is empty

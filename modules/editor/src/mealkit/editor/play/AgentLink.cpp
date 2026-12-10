@@ -1,12 +1,13 @@
-// Vendored copy of module-editor v0.2.53; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.54; change it in that repo (tools\module.ps1 update), not here.
 // Agent link (docs/DECISIONS.md 2026-12-10, ROADMAP A6): the live service agent/ lets an AI agent (through the MCP bridge) ask the
-// running editor and run it. First version is read + run only: nothing here changes tuning, scene objects or files.
+// running editor and run it. Reads, runs, and sets tuning values in memory (marked as changed, undoable); nothing is saved and scenes are not edited here (scenes are MkRender's).
 //   GET  agent/state                 mode, scene, game loaded, players, timeline
 //   GET  agent/scene[?type=&limit=]  scene objects (id, name, type, position, model)
 //   GET  agent/world[?path=]         WorldState fields while playing (all, or one path / subtree)
 //   GET  agent/tuning[?path=]        tuning fields (game.tuning), all or one path
 //   GET  agent/perf                  last performance batch
 //   GET  agent/log[?lines=&level=]   recent log lines
+//   POST agent/tuning/set (file=game|view, path=, value=) | tuning/revert  in-memory tuning edits, never saved here
 //   POST agent/play | stop | pause | resume | step | capture(name=)   run controls (play/stop as in scene/)
 #include "mealkit/editor/app/Editor.h"
 
@@ -115,7 +116,7 @@ live::Response Editor::handleAgentLink(const live::Request& req) {
                 if (c == '\\') c = '/';
             std::string out = std::string("{\"mode\":\"") + (playing ? "play" : "edit") + "\",\"scene\":" + live::jsonString(scene) +
                               ",\"game\":" + (m_gameLoaded ? "true" : "false") + ",\"players\":" + std::to_string(m_playPlayers) +
-                              ",\"objects\":" + std::to_string(m_scene.entities.size());
+                              ",\"objects\":" + std::to_string(m_scene.entities.size()) + ",\"tuningDirty\":" + (agentTuningDirty() ? "true" : "false");
             if (playing && m_simDebug) {
                 const game::Timeline t = m_simDebug->timeline();
                 out += std::string(",\"timeline\":{\"paused\":") + (t.paused ? "true" : "false") + ",\"viewingPast\":" + (t.viewingPast ? "true" : "false") +
@@ -144,7 +145,11 @@ live::Response Editor::handleAgentLink(const live::Request& req) {
             if (!playing || !m_stateView.type || !m_stateView.data) return fail(409, playing ? "no simulation state yet (the game may still be on its menu screen)" : "the game isn't playing (POST agent/play first)");
             return fieldsReply(m_stateView, formValue(req.query, "path"));
         }
-        if (req.path == "tuning") return fieldsReply(m_tuningPanel.tuning(), formValue(req.query, "path"));
+        if (req.path == "tuning") {
+            const bool view = formValue(req.query, "file") == "view";
+            live::Response r = fieldsReply(view ? m_tuningPanel.viewTuning() : m_tuningPanel.tuning(), formValue(req.query, "path"));
+            return r;
+        }
         if (req.path == "perf") {
             const game::FrameSample& p = m_playSample;
             std::string out = "{\"fps\":" + num(static_cast<f32>(p.fps)) + ",\"frameMs\":" + num(static_cast<f32>(p.frameMs)) +
@@ -200,6 +205,19 @@ live::Response Editor::handleAgentLink(const live::Request& req) {
         } else m_simDebug->setPaused(req.path == "pause");
         const game::Timeline t = m_simDebug->timeline();
         return reply(200, std::string("{\"ok\":true,\"paused\":") + (t.paused ? "true" : "false") + ",\"live\":" + std::to_string(t.live) + "}");
+    }
+    if (req.path == "tuning/set" || req.path == "tuning/revert") {
+        // Writes stay in memory like inspector edits: marked as changed, undoable, passed to the running game. Saving is the user's
+        const int which = formValue(req.body, "file") == "view" ? 1 : 0;
+        if (req.path == "tuning/revert") {
+            m_tuningPanel.revertDoc(which);
+            return reply(200, std::string("{\"ok\":true,\"dirty\":") + (m_tuningPanel.docDirty(which) ? "true" : "false") + "}");
+        }
+        const std::string path = formValue(req.body, "path");
+        if (path.empty()) return fail(400, "path is required");
+        if (const std::string error = m_tuningPanel.setValue(which, path, formValue(req.body, "value")); !error.empty()) return fail(409, error);
+        MEALKIT_INFO("Agent link: tuning %s = %s (unsaved)", path.c_str(), formValue(req.body, "value").c_str());
+        return reply(200, std::string("{\"ok\":true,\"dirty\":true,\"saved\":false}"));
     }
     if (req.path == "capture") {
         std::string name = formValue(req.body, "name");
