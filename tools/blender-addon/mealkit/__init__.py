@@ -1,6 +1,7 @@
 # MealKit Blender add-on (docs/ROADMAP.md stage 2 "Blender export add-on", same role as the Penpot plugin).
 # - Checks the scene against the engine's supported range schema (schema.json; a unit test checks it matches the engine's asset::modelSchemaJson)
 # - Exports to the project's assets/models/<name>.glb with fixed settings in one click (the editor's asset hot reload picks it up immediately)
+# - Exports whole scenes (collections col_/obj_/art_/scatter_ -> assets/scenes/<name>.scene, scene_export.py)
 # - Shows engine material features (materialFeatures in the schema) in the material panel and writes them as custom properties = glTF extras
 # Blender-side text is English (kept the same as the Blender UI language; Korean explanations are in the docs repo)
 import json
@@ -8,7 +9,7 @@ import os
 
 import bpy
 
-from . import checks
+from . import checks, scene_export
 
 SCHEMA = None
 
@@ -93,6 +94,21 @@ def export_objects(context):
     return [o for o in objects if o.type in {"MESH", "CURVE", "SURFACE", "META", "FONT"}]
 
 
+def scene_name(context):
+    name = context.scene.mealkit.scene_name.strip()
+    if not name and bpy.data.filepath:
+        name = os.path.splitext(os.path.basename(bpy.data.filepath))[0]
+    return name
+
+
+def load_kinds(project):
+    path = os.path.join(project, "build", "editor", "kinds.txt")
+    if not os.path.isfile(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return scene_export.parse_kinds(f.read())
+
+
 def run_checks(context):
     problems = []
     if not project_folder(context):
@@ -115,6 +131,11 @@ class MealKitSceneSettings(bpy.types.PropertyGroup):
                                       description="MealKit project folder (empty: found from the .blend location)")
     model_name: bpy.props.StringProperty(name="Name", description="Path under assets/models without .glb, e.g. props/crate. "
                                          "The first folder sets the budget: characters, props, environment "
+                                         "(empty: the .blend name)")
+    light_watts: bpy.props.FloatProperty(name="Watts per intensity", default=200.0, min=1.0,
+                                         description="Blender point light watts divided by this = engine light intensity "
+                                         "(a light's custom property 'intensity' overrides it)")
+    scene_name: bpy.props.StringProperty(name="Scene", description="assets/scenes/<name>.scene written by Export Scene "
                                          "(empty: the .blend name)")
     selection_only: bpy.props.BoolProperty(name="Selected only", default=False,
                                            description="Export only the selected objects (otherwise all visible objects)")
@@ -190,6 +211,42 @@ class MEALKIT_OT_export(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class MEALKIT_OT_export_scene(bpy.types.Operator):
+    bl_idname = "mealkit.export_scene"
+    bl_label = "Export Scene"
+    bl_description = ("Write col_*, obj_*, art_*, scatter_* and terrain_* collections to assets/scenes/<name>.scene. "
+                      "Replaces only what the last Blender export wrote; entities added in MkRender stay")
+
+    def execute(self, context):
+        project = project_folder(context)
+        name = scene_name(context)
+        problems = []
+        if not project:
+            problems.append(("ERROR", "No MealKit project: save the .blend inside a project folder, or set the project"))
+        if not name:
+            problems.append(("ERROR", "No scene name: save the .blend or type a name"))
+        kinds = load_kinds(project) if project else None
+        if project and kinds is None:
+            problems.append(("ERROR", "build/editor/kinds.txt not found: run the game's <game>_headless --write-kinds or open the editor once"))
+        entities = []
+        if not problems:
+            entities, files, found = scene_export.collect(context.scene, kinds, name, context.scene.mealkit.light_watts)
+            problems += found
+        store(context, problems)
+        errors = [t for level, t in problems if level == "ERROR"]
+        if errors:
+            self.report({"ERROR"}, errors[0])
+            return {"CANCELLED"}
+        path, written, replaced = scene_export.write_scene(project, name, entities, files)
+        message = f"Exported {written} entities to {os.path.relpath(path, project)} (replaced {replaced} from the last export)"
+        warnings = sum(1 for level, _ in problems if level == "WARNING")
+        if warnings:
+            message += f" ({warnings} warning(s), see the MealKit panel)"
+        self.report({"WARNING"} if warnings else {"INFO"}, message)
+        print("MealKit scene export:", path)
+        return {"FINISHED"}
+
+
 class MEALKIT_PT_export(bpy.types.Panel):
     bl_label = "MealKit"
     bl_space_type = "VIEW_3D"
@@ -214,6 +271,10 @@ class MEALKIT_PT_export(bpy.types.Panel):
         row = layout.row()
         row.operator("mealkit.check", icon="CHECKMARK")
         row.operator("mealkit.export", icon="EXPORT")
+        layout.separator()
+        layout.prop(settings, "scene_name", placeholder=scene_name(context) or "scene")
+        layout.prop(settings, "light_watts")
+        layout.operator("mealkit.export_scene", icon="SCENE_DATA")
         if settings.checked:
             box = layout.box()
             if not settings.problems:
@@ -293,7 +354,7 @@ class MEALKIT_OT_feature_remove(bpy.types.Operator):
         return {"FINISHED"}
 
 
-CLASSES = (MealKitProblem, MealKitSceneSettings, MEALKIT_OT_check, MEALKIT_OT_export, MEALKIT_OT_feature_add,
+CLASSES = (MealKitProblem, MealKitSceneSettings, MEALKIT_OT_check, MEALKIT_OT_export, MEALKIT_OT_export_scene, MEALKIT_OT_feature_add,
            MEALKIT_OT_feature_remove, MEALKIT_PT_export, MEALKIT_PT_material)
 
 
