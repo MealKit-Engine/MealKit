@@ -47,7 +47,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 ## Decisions only the user can make
 
 - [ ] **Ogg encoder library and quality setting** for shipped sound (DECISIONS row); shipped sound size and streaming is built after it.
-- [ ] **Open design questions** the roadmap leaves for the user: E6 dev console vs `--query`; A6 what an agent may change; R3 free camera shipping or dev-only; R4 where dialogue state lives; surface API shape (T6~T9 "Open design questions"); R1 Git LFS default; A1/A2 open questions.
+- [ ] **Open design questions** the roadmap leaves for the user: E6 dev console vs `--query`; A6 agent writes and headless `--query`; R3 free camera shipping or dev-only; R4 where dialogue state lives; surface API shape (T6~T9 "Open design questions"); R1 Git LFS default; A1/A2 open questions.
 - [ ] **Outside feedback** on the contracts (`docs/CONTRACTS.md`) and the first-run experience: needs people other than the user.
 - [ ] **When to start** each tool-suite split.
 - [ ] **Whether to publish MkRender as a product of its own.**
@@ -73,7 +73,7 @@ Once the blocker above is resolved, move the item back to `docs/ROADMAP.md`.
 - [ ] **Shipped sound size and streaming**: waits on the Ogg encoder choice above.
 - [ ] **Gamepad rumble (E2)**: needs a real pad to check.
 - [ ] **E6 dev console**: dev console vs `--query` (with A6).
-- [ ] A6. **Asking the running game and editor** (M; DECISIONS row first). Today an agent sees only screenshots and logs. A read-only query that answers in JSON: `WorldState` fields at a tick, table rows, missing RowRefs, load warnings, the content hash parts. First as a command line option on the headless exe (`--query`), then maybe an MCP server inside the editor. Open: command line only or a live server; what the editor may let an agent change (play, step, select) and what stays read-only; whether it shares E6's command table.
+- [ ] A6. **Asking the running game and editor, what is left** (S~M; DECISIONS row 2026-12-10 done: read + run through the editor's `agent/` service and the `tools/MealKit-MCP` bridge, `docs/CHANGELOG.md` "Agent link"). Open: writing tuning values and scene object fields (needs the dirty/revert rule of 2026-11-25 applied to agent changes, saving stays the user's); `--query` on the headless exe and a `game` kind `agent/` service for games without the editor; sharing E6's command table.
 - [ ] R3. **Free camera in replays** (M). Input replays and a spectator camera mode (`Free` in `scene/Scene.h`) exist, so this may be mostly connecting them, plus hiding the UI and stepping time. For trailers, screenshots and QA; E4's spectators can reuse the camera. Open: shipping exe, editor or both; photo mode for players or dev-only?
 - [ ] R4. **Where dialogue state lives** (decision first, S): simulation or view state decides how it syncs in multiplayer. Record it in `docs/DECISIONS.md` before any module is written.
 

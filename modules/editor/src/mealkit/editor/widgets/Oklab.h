@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.52; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.53; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // sRGB <-> OKLab / OKLCH for the color picker (https://bottosson.github.io/posts/oklab/). L is 0..1, hue is in degrees.

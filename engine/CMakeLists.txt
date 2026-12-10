@@ -1059,6 +1059,7 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor")
         ../modules/editor/src/mealkit/editor/assets/AssetBrowser.cpp
         ../modules/editor/src/mealkit/editor/assets/TextEditorPanel.cpp
         ../modules/editor/src/mealkit/editor/play/EditorLink.cpp
+        ../modules/editor/src/mealkit/editor/play/AgentLink.cpp
         ../modules/editor/src/mealkit/editor/app/Preferences.h
         ../modules/editor/src/mealkit/editor/app/Preferences.cpp
         ../modules/editor/src/mealkit/editor/panels/PerfPanel.h

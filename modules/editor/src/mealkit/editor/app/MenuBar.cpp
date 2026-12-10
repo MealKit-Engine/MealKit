@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.52; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.53; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"

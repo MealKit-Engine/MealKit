@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.52; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.53; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -102,6 +102,7 @@ void Editor::setProject(const ProjectInfo& project) {
     audio::addLiveService(m_live, [this] { return m_audio; }); // MkAudio: playback in the editor, reload, status
     if (m_uiPanel) m_uiPanel->addLiveService(m_live, [this] { return m_gameUi; }); // MkUI Designer: the play session's screens and view-model values
     addSceneLink(); // MkRender: play/stop/look through the saved scene
+    addAgentLink(); // MCP bridge: read state and run the game (read + run only)
     m_tools = findTools(m_toolPaths);
     m_installableTools = notInstalledTools(m_tools);
     m_projectPanel.revert(project);
