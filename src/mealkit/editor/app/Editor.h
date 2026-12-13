@@ -16,6 +16,7 @@
 #include "mealkit/editor/panels/LogPanel.h"
 #include "mealkit/editor/panels/PerfPanel.h"
 #include "mealkit/editor/app/Preferences.h"
+#include "mealkit/editor/play/PlayHost.h"
 #include "mealkit/editor/ImGuiLayer.h"
 #include "mealkit/editor/Panel.h"
 #include "mealkit/editor/project/Project.h"
@@ -60,7 +61,7 @@ enum class Mode { Edit, Play };
 std::string relativeTo(const std::string& root, const std::string& path);
 enum class LayoutPreset { Edit, Play, LookDev, Build, Ui, Sound, Data }; // [Window] > [Layout]
 
-class Editor {
+class Editor : public PlayHost {
 public:
     bool init(Window& window, render::Renderer& renderer, const std::string& scenePath, asset::ModelCache& models);
     void shutdown();
@@ -74,7 +75,7 @@ public:
         m_upgradeRequested = true;
         m_upgradeOffer = false;
     }
-    const ProjectInfo& project() const { return m_project; }
+    const ProjectInfo& project() const override { return m_project; }
     // Runs the project's build.bat in the background (ignored if already building).
     void startBuild(BuildKind kind, bool run = false); // run: start the built game when it succeeds (Build and Run)
     bool building() const { return m_buildPanel.running(); }
@@ -88,16 +89,16 @@ public:
     // Game tuning type (nullptr before unloading the DLL). Values being edited are kept as text and put back into the new type.
     void setTuningType(const reflect::TypeInfo* type) { m_tuningPanel.setTuningType(type); }
     // When play starts: writes unsaved tuning values to a temp file and returns the path (empty string if no type = default file)
-    std::string writePlayTuning() { return m_tuningPanel.writePlayTuning(); }
+    std::string writePlayTuning() override { return m_tuningPanel.writePlayTuning(); }
     // true once if tuning changed (when playing solo, the app applies it to the game immediately)
-    bool takeTuningChanged() { return m_tuningPanel.takeTuningChanged(); }
-    const void* tuningData() const { return m_tuningPanel.tuning().data; }
+    bool takeTuningChanged() override { return m_tuningPanel.takeTuningChanged(); }
+    const void* tuningData() const override { return m_tuningPanel.tuning().data; }
     // View tuning (GameModule::viewTuningType, assets/view.tuning): edits show immediately in the running game (even with multiple players).
     void setViewTuningType(const reflect::TypeInfo* type) { m_tuningPanel.setViewTuningType(type); }
-    reflect::View viewTuning() const { return m_tuningPanel.viewTuning(); }
+    reflect::View viewTuning() const override { return m_tuningPanel.viewTuning(); }
     // Copy of view tuning read by join windows (written when multiplayer play starts, rewritten when values change)
-    std::string writePlayViewTuning() { return m_tuningPanel.writePlayViewTuning(); }
-    bool takeViewTuningChanged() { return m_tuningPanel.takeViewTuningChanged(); }
+    std::string writePlayViewTuning() override { return m_tuningPanel.writePlayViewTuning(); }
+    bool takeViewTuningChanged() override { return m_tuningPanel.takeViewTuningChanged(); }
     static constexpr const char* kPlayViewTuningFile = TuningPanel::kPlayViewTuningFile;
     // Project settings type added by the game (GameModule::projectSettingsType, nullptr before unloading the DLL). Values are kept as text.
     void setProjectSettingsType(const reflect::TypeInfo* type) { m_projectPanel.setGameType(type); }
@@ -123,7 +124,7 @@ public:
         if (m_tables) m_tables->setTables(tables);
     }
     // When play starts: saves edited tables (the game reads them from files when a match starts)
-    void saveTablesForPlay();
+    void saveTablesForPlay() override;
     void openTables() { openDataPage(DataPage::Table, 0); m_dataFrontFrames = 30; } // for automated tests: also brought to the front
     void openTuning() { openDataPage(DataPage::Tuning, 0); m_dataFrontFrames = 30; }
     void revealAsset(const std::string& relative);
@@ -156,7 +157,7 @@ public:
     bool openSceneInMkRender(); // the open scene
     bool openInSceneTool(const std::string& sceneFile); // MkRender (the tool whose manifest opens .scene) with the project and a scene (relative to assets)
     bool hasSceneTool() const;
-    void setGameUi(ui::System* gameUi) { m_gameUi = gameUi; } // PlaySession while playing, nullptr when it stops
+    void setGameUi(ui::System* gameUi) override { m_gameUi = gameUi; } // PlaySession while playing, nullptr when it stops
     // Offscreen image for the [Lookdev] window: after the main screen 3D, before UI (only when the window is open)
     void renderLookdev(render::Renderer& renderer, f64 dt);
     void openLookdev() { openPreviewPage(PreviewPage::LookDev); } // --lookdev (automated capture)
@@ -179,7 +180,7 @@ public:
     // Capture for color grading ([Environment] panel button): renders the scene view camera without the LUT to art/grading/<scene>.png, with a neutral LUT next to it.
     // Grade it in an external tool (DaVinci Resolve, Photoshop etc.), export as .cube, and put it under assets/lut/. After the main screen 3D, before UI
     // Simulation state during play ([State] panel). An empty View when play ends.
-    void setStateView(reflect::View view) { m_stateView = view; }
+    void setStateView(reflect::View view) override { m_stateView = view; }
 
     // Call every frame after pumpMessages: builds the UI and handles edit input.
     void update(f64 dt);
@@ -220,16 +221,16 @@ public:
     bool shadowCheck() const { return m_shadowCheck; }
     bool playMenus() const { return m_prefs.playMenus; } // solo: start at the game's first screen (games with menus; saved)
     // Debug controls for the running simulation (pause/rewind/shadow simulation). nullptr when play ends
-    void setSimDebug(game::SimDebug* debug, bool canPause);
+    void setSimDebug(game::SimDebug* debug, bool canPause) override;
     // Notification window in the center of the screen (closes on OK)
-    void showMessage(const std::string& text) { m_message = text; }
-    void setPlaySample(const game::FrameSample& sample) { m_playSample = sample; }
-    void setPlayStatus(const std::string& text) { m_playStatus = text; }
+    void showMessage(const std::string& text) override { m_message = text; }
+    void setPlaySample(const game::FrameSample& sample) override { m_playSample = sample; }
+    void setPlayStatus(const std::string& text) override { m_playStatus = text; }
 
-    const scene::Scene& scene() const { return m_scene; }
-    render::Viewport viewport() const { return m_viewport; }
-    bool gameKeyboardAllowed() const; // whether the UI isn't using the keyboard during play
-    bool gameMouseAllowed() const;    // whether the mouse is over the viewport during play
+    const scene::Scene& scene() const override { return m_scene; }
+    render::Viewport viewport() const override { return m_viewport; }
+    bool gameKeyboardAllowed() const override; // whether the UI isn't using the keyboard during play
+    bool gameMouseAllowed() const override;    // whether the mouse is over the viewport during play
     bool quitRequested() const { return m_quit; }
 
     void openPalette(const std::string& text) { m_palette.open(text); } // for automated tests/screenshots (--palette)
