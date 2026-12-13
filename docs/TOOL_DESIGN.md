@@ -27,7 +27,7 @@ Two kinds of screens:
 ## 2. Glyphs
 
 The editor: Fluent UI System Icons (`third_party/fluent-icons`, MIT, 20 px regular faces) on every OS, merged into the UI font (docs/DECISIONS.md 2026-11-22). Glyphs are UTF-8 escapes with the Fluent icon name in a comment, for example `"\xEF\x84\x89" // add` (names from upstream `fonts/FluentSystemIcons-Regular.json`, `ic_fluent_<name>_20_regular`); `modules/editor/include/mealkit/editor/ImGuiLayer.h` `icon::` maps each action below to its Fluent glyph.
-The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA) use the same font from their own `third_party/fluent-icons`, copied next to the executable. The code point column below is the old Segoe one, kept as the key of each glyph; each tool's icon constants carry the Fluent code point with the Fluent name in a comment.
+The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA) use the same font from their own `third_party/fluent-icons`, copied next to the executable, and Pretendard from `third_party/pretendard` the same way. The code point column below is the old Segoe one, kept as the key of each glyph; each tool's icon constants carry the Fluent code point with the Fluent name in a comment.
 
 | Action | Glyph | Code point |
 |---|---|---|
@@ -121,7 +121,7 @@ State colors stay as text and icon colors: notice orange `#F39523` (oklch 0.750 
 
 **Shape**: nearly square: fields 4 px rounding, cards and panels 3 px, tooltips and menus square with no outline and tight padding (8x6 px, the Manager 8x5); pills (rounding half the height) only for round buttons such as the editor play button. **Boxes are few**: text and icons sit on the panel; toolbar icons, filter badges and path chips have no fill at rest and fill gray 4 on hover or while on. Only inputs and real buttons (`actionButton`) carry a box. The modal dim is black at 45%. Docked panels are one pixel apart; a splitter keeps the gutter color and turns gray 6 (gray 7 while dragged) under the mouse, and the docking preview is white at 12%. Layers are told apart by color, not outlines: no border on panels and fields; tables have no header band and no zebra rows, only a line under the header and between rows.
 
-**Type ramp** (Spectrum 2 desktop scale, one step up for Korean; Segoe UI + Malgun Gothic, Semibold = Segoe UI Semibold + Malgun Gothic Bold):
+**Type ramp** (Spectrum 2 desktop scale, one step up for Korean; Pretendard Regular and SemiBold):
 
 | Name | Size | Weight | Use |
 |---|---|---|---|
@@ -147,7 +147,7 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
 - **Hover is one neutral step up**, never the accent. A selected row is gray 5 with a 2 px accent bar on its left (`selectionBar`) and strong text.
 - **Show what identifies a row, nothing more** (GNOME HIG): icon, name, one summary line. Paths, folders and sizes go to tooltips, the details of the selection, or `More`. Status shows only when something needs attention (an update, a missing folder, a failed build); a healthy state shows nothing, and no column repeats the same value on every row.
 - **Actions sit on the row they act on**: a launcher list opens its row by double-click or Enter, with no Open button on the row; a row's favorite star is always shown, first on the row; an action that fixes a state (`Install Engine 0.9`, `Upgrade`) replaces the state text. No action bar below a list that acts on "the selection".
-- **Font**: section 3.1 ramp, before DPI scale. Files per OS (MkKit `Fonts.cpp`): Windows Segoe UI + Malgun Gothic (Semibold: Segoe UI Semibold + Malgun Gothic Bold), macOS Arial + Apple SD Gothic Neo, Linux Noto Sans (else DejaVu Sans) + Nanum Gothic (else Noto Sans CJK KR) with their bold faces as Semibold.
+- **Font**: section 3.1 ramp, before DPI scale. Pretendard Regular and SemiBold on every OS, shipped by each app (`third_party/pretendard`). Without the files, and behind them for characters they lack, MkKit `Fonts.cpp` uses the system fonts: Windows Segoe UI + Malgun Gothic, macOS Arial + Apple SD Gothic Neo, Linux Noto Sans (else DejaVu Sans) + Nanum Gothic (else Noto Sans CJK KR).
 - Thin 10 px scrollbars, the shape of section 3.1, the padding and spacing of `applyStyle`.
 
 ## 4. Behaviour
