@@ -8,7 +8,7 @@
 # To run without windows (headless): -Headless (adds --headless to each executable. Runs as fast as input allows)
 # Desync diagnostics test with -DesyncTest <tick>: client 1 perturbs physics slightly at that tick (--desync-test). PASS if everyone detects the desync, each peer
 #   writes a dump to build\desync, and tools\desync_diff.ps1 pinpoints that tick as the first diverged tick
-# Late join/reconnect test with -LateJoin: client 1 (--name c1) leaves at 1/4 of -Ticks and rejoins with the same name,
+# Late join/reconnect test with -LateJoin (-Ticks defaults to 3000): client 1 (--name c1) leaves at 1/4 of -Ticks and rejoins with the same name,
 #   and after the match starts a new client (late) joins an empty slot. PASS if all peers that reached the end have the same hash
 # Host migration test with -HostLeave (2+ clients): the host leaves normally at 1/4 of -Ticks (Handoff), and the successor
 #   client crashes at 1/2 (--abort-host-at, only whoever is host then). PASS if all remaining clients have the same hash to the end and it migrated twice
@@ -37,6 +37,10 @@ param(
     [ValidateSet("", "host", "join")][string]$Peer = "",
     [string]$Remote = ""
 )
+
+# -LateJoin times its leave and rejoin in seconds, but -Headless runs as fast as input allows (several times real time):
+# at 900 ticks the match is over before the rejoiner gets in. check.ps1 uses 3000, so that is the default here too.
+if ($LateJoin -and -not $PSBoundParameters.ContainsKey("Ticks")) { $Ticks = 3000 }
 
 . (Join-Path $PSScriptRoot "build_dirs.ps1")
 . (Join-Path $PSScriptRoot "assert_samples.ps1")
@@ -188,6 +192,12 @@ $unique = @($finals | Sort-Object -Unique)
 if ($unique.Count -eq 1 -and $unique[0] -match "desync=0") {
     Write-Host "PASS: $players peers identical after $Ticks ticks" -ForegroundColor Green
     exit 0
+}
+if ($LateJoin) {
+    $rejoined = Select-String -Path "$logDir/host.txt" -Pattern "rejoined the match .*\(tick (\d+)\)" | Select-Object -Last 1
+    if ($rejoined -and [int]$rejoined.Matches[0].Groups[1].Value -gt $Ticks) {
+        Write-Host "The match ended (tick $Ticks) before the rejoiner got in (tick $($rejoined.Matches[0].Groups[1].Value)): give it more -Ticks" -ForegroundColor Yellow
+    }
 }
 Write-Host "FAIL: see $logDir" -ForegroundColor Red
 exit 1
