@@ -1,0 +1,67 @@
+# Engine tool scripts
+
+Index of `tools/`, by task. Each script's header comment has the details and options. `.ps1` scripts run with `pwsh -NoProfile -File tools/<name>.ps1` (Windows PowerShell: `powershell -ExecutionPolicy Bypass -File`); "dot-sourced" ones are helpers for other scripts, not commands. From an agent shell, build through `<workspace>/.claude/scripts/mk-build.ps1`, not `build.ps1` directly.
+
+## Build and package
+
+| Script | What it does |
+|---|---|
+| `build.ps1` | The build for the engine and game projects, every OS (configs listed in its header) |
+| `build_project.bat` | Windows entry for `build.ps1` with a project folder |
+| `rebuild_editor.ps1` | Rebuilds the engine library when a running editor holds it |
+| `build_deps.ps1`, `build_dirs.ps1`, `build_lock.ps1` | Dot-sourced: header-dependency safety, build folder layout, one build per tree |
+| `package_engine.ps1` | Engine zip for MealKit Manager |
+| `package_tool.ps1` | Zip of a built suite tool for MealKit Manager |
+| `release_index.ps1` | Adds an engine package to the release index |
+| `size_report.ps1` | Shipping exe size per library and module (from the linker map) |
+
+## Checks and tests
+
+| Script | What it does |
+|---|---|
+| `check.ps1` | All checks by group (`-Changed`, `-Only <groups>`, `-DryRun`); run only when the user asks |
+| `check_context_access.ps1`, `check_layout.ps1`, `check_libs.ps1`, `check_modules.ps1`, `check_platform.ps1`, `check_public_headers.ps1`, `check_strings.ps1` | Static checks `check.ps1` calls (GameContext access, folder layout, tool runtime boundary, engine modules, platform layer, public headers, UI strings) |
+| `ci_test.ps1`, `ci_compare.ps1` | CI: tests of one build; comparison of detmath bits and tick hashes across builds |
+| `android_test.ps1` | `ci_test.ps1`'s tests on an Android device over adb |
+| `mp_test.ps1` | Multiplayer determinism test (host + N clients, lag/loss, desync, late join, two devices) |
+| `record_replay.ps1` | Fixed input recordings for CI (`samples/*/replays/*.rec`) |
+| `desync_diff.ps1` | Compares two desync dumps |
+| `compare_images.ps1` | Pixel comparison of two PNGs |
+| `live_probe.ps1` | Live connection check and example client (tool contract) |
+| `assert_samples.ps1` | Dot-sourced: stops when `samples/` differs from `samples.lock` |
+
+## Modules, samples and suite libraries
+
+| Script | What it does |
+|---|---|
+| `module.ps1` | Game modules: add, update, remove; `module.ps1 engine status\|sync\|bump\|local` for the engine's own |
+| `module_engine.ps1` | What `module.ps1 engine` runs |
+| `modules.ps1` | Old name of `module.ps1 engine` (forwards) |
+| `kit.ps1` | Adds a module kit to a game project |
+| `sample.ps1` | Reference samples: `status`, `sync`, `bump <name>`, `local on\|off` |
+| `update_tool.ps1` | Pulls a suite library (`mkaudio`, `mkcontract`, `mkkit`, `mkrender`, `mkui`) from its checkout into `third_party/` and regenerates notices. `update_<name>.ps1` are the old names |
+| `gen_notices.ps1` | Regenerates `third_party/VERSIONS.txt` and `THIRD_PARTY_NOTICES.txt` (never edit those by hand) |
+| `lock_repo.ps1`, `engine_modules_common.ps1`, `vendor_header.ps1`, `workspace_repo.ps1` | Dot-sourced: lock files, module locations, vendored-copy headers, finding repos in the workspace |
+
+## Game projects
+
+| Script | What it does |
+|---|---|
+| `new_project.ps1` | New project from a template or sample |
+| `rename_project.ps1`, `move_project.ps1` | Rename or move a project |
+| `upgrade_project.ps1` | Updates unmodified template files to this engine (modified ones get `.new`) |
+| `convert_formats.ps1` | Old `@format table 1` data files to their own formats |
+| `project_common.ps1` | Dot-sourced by the project scripts |
+
+## Assets and generators (Python)
+
+| Script | What it does |
+|---|---|
+| `fbx_to_glb.ps1` / `fbx_to_glb.py` | `.fbx` to `.glb` with Blender, no window |
+| `blender-addon/` | Blender add-on (export and checks) |
+| `make_sample_models.py`, `make_sample_sounds.py`, `make_sample_terrain.py` | Sample models, sounds, terrain |
+| `make_empty2d_art.py` | Pixel art of the `empty2d` template |
+| `make_editor_icon.py`, `make_suite_icons.py` | Editor and suite app icons (Pillow, numpy) |
+| `gen_api_index.py` | `API.txt` per kernel folder and module (index for agents) |
+| `relay.py` | WebSocket relay for multiplayer in browser builds |
+| `kits/` | Module kit definitions for `kit.ps1` |

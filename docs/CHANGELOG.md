@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## One script for the suite libraries, tools index (2026-12-13; engine tools; workspace refactor review A7)
+- `tools/update_tool.ps1 <mkaudio|mkcontract|mkkit|mkrender|mkui> [-From <checkout>] [-Ref <ref>]` replaces five near-identical scripts. `-From` now defaults to the checkout in the workspace (`workspace_repo.ps1`). `update_<name>.ps1` stay as two-line forwards so docs and habits keep working.
+- Fixed on the way: four of the old scripts ran `gen_notices.ps1` with `powershell`, which doesn't exist on Linux; a missing `-Ref` now says "fetch it there first" instead of a null-method error.
+- `tools/README.md`: every script by task with one line each.
+- Verified: re-pulling the vendored tags gives identical files for mkrender v0.16.0 and mkaudio v0.5.1; mkui v0.21.1 and mkcontract v0.5.0 differ only in line endings (their committed copies are CRLF) and were restored; notices unchanged. Not verified: Windows PowerShell 5.1, mkkit (its copy has uncommitted work).
+
 ## Hide the cursor without capturing it (2026-12-10; engine platform; requested by FuseTag herb missions)
 - `Window::setCursorVisible(bool)` / `cursorVisible()`: the cursor is hidden or shown while it stays free (`input().mouseX/Y` keep its position), for a game that draws its own pointer. Independent of `setCursorCaptured`; no work when the state is unchanged, so it can be called every frame.
 - Win32 `ShowCursor` (its own hide/show pair), X11 `XDefineCursor` with the blank cursor, macOS `NSCursor hide/unhide`, web canvas `cursor: none`, Android no-op. Win32 shows it again when the window loses focus.
