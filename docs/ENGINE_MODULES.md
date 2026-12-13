@@ -91,6 +91,10 @@ module-render/               repo root = the module
 - A module's `editor/` folder holds the panels about it ([Look Dev] with `render`, [Sound] with `audio`), in `editor/mealkit/<module>/editor/`. A panel implements one of the interfaces in `mealkit/editor/Panel.h` and `Register.cpp` there defines `register<Module>Panels(PanelList&)`; `engine/CMakeLists.txt` finds those files and generates `createModulePanels()` (no static initializers, which a static library drops). The editor never includes a panel's header, so it builds without the module's panel and doesn't require a module only for it (`ui`). A panel may include its own module and whatever `editor` requires (`check_modules.ps1`). The `editor/` folders are not part of the simulation version.
 - Library code that doesn't need MealKit headers stays a separate library inside its module repo, checked by `check_libs.ps1` (`mkui` inside module-ui; `mkaudio` stays the engine-free runtime in MkAudio, with the glue module beside it).
 
+### Tests
+
+A module's unit tests are in its own `tests/*.cpp` (`modules/<name>/tests/<Name>Tests.cpp`), each `TEST_CASE(<module>, <name>)` from the engine's `engine/tests/TestRegistry.h`. The engine's `mealkit_tests` builds the kernel's tests (`engine/tests/Tests.cpp`, which has `main`) plus every vendored module's `tests/*.cpp` (a glob in `engine/CMakeLists.txt`), only in engine repo builds; `mealkit_tests --only <module>` runs one module's. A test file may include any module it exercises (a scene test needs `render` types), so `check_modules.ps1` leaves `tests/` out of the include rules. Tests shared by modules that aren't repos (`audio`) sit in the engine's `modules/<name>/tests/` the same way.
+
 ### Manifest `module.txt`
 
 The same file as a source module's (`docs/MODULES.md`), with `type engine` (since 2026-11-09; before, `engine-module.txt`):
@@ -255,7 +259,7 @@ Each module repo has one workflow line calling `MealKit-Engine/MealKit/.github/w
 
 | Check | What it does |
 |---|---|
-| `check_modules.ps1` | manifests parse, the graph has no cycles, each module includes only itself, `core` and its `requires`, `kind sim` modules include no `view` module, vendored copies match the lock |
+| `check_modules.ps1` | manifests parse, the graph has no cycles, each module's code (not its `tests/`) includes only itself, `core` and its `requires`, `kind sim` modules include no `view` module, vendored copies match the lock |
 | presets as targets | the `kernel` and `headless` builds fail if a view header leaks in |
 | public headers | per-module `public` lines, gathered by the script; CONTRACTS paths stay `mealkit/<module>/<header>` |
 | `check_platform.ps1` | OS APIs in `core/src/platform/<os>/` and `window`, graphics APIs in `rhi-<api>` |

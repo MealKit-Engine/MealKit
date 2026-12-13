@@ -181,6 +181,11 @@ set(MEALKIT_CORE_SOURCES
     ../modules/net/include/mealkit/net/Transport.h
     ../modules/net/include/mealkit/net/Lockstep.h
     ../modules/net/src/mealkit/net/Lockstep.cpp
+    ../modules/net/src/mealkit/net/LockstepImpl.h
+    ../modules/net/src/mealkit/net/LockstepHost.cpp
+    ../modules/net/src/mealkit/net/LockstepClient.cpp
+    ../modules/net/src/mealkit/net/LockstepMigration.cpp
+    ../modules/net/src/mealkit/net/LockstepVoice.cpp
     ../modules/net/include/mealkit/net/Conditions.h
     ../modules/net/src/mealkit/net/Conditions.cpp
     ../modules/net/include/mealkit/net/Rooms.h
@@ -727,8 +732,11 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/voice/module.txt)
 endif()
 
 # --- Engine unit tests: engine repo build only (tools\check.ps1 runs them in Release and Editor builds). Uses only the core, no front end ---
+# The kernel's tests are tests/Tests.cpp (with main); every module keeps its own in modules/<name>/tests/*.cpp (docs/ENGINE_MODULES.md "Tests")
 if(MEALKIT_IS_ENGINE)
-    add_executable(mealkit_tests tests/Tests.cpp tests/TestRegistry.h)
+    file(GLOB mealkit_module_tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/*/tests/*.cpp)
+    add_executable(mealkit_tests tests/Tests.cpp tests/TestRegistry.h ${mealkit_module_tests})
+    target_include_directories(mealkit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests) # TestRegistry.h for the module test files
     target_link_libraries(mealkit_tests PRIVATE ${mealkit_core_target} mealkit_opus)
     if(TARGET mealkit_voice)
         target_link_libraries(mealkit_tests PRIVATE mealkit_voice)
@@ -1042,6 +1050,7 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor")
         ../modules/editor/src/mealkit/editor/play/GameModuleHost.cpp
         ../modules/editor/include/mealkit/editor/FieldEditor.h
         ../modules/editor/src/mealkit/editor/widgets/FieldEditor.cpp
+        ../modules/editor/src/mealkit/editor/play/PlayHost.h
         ../modules/editor/src/mealkit/editor/play/PlaySession.h
         ../modules/editor/src/mealkit/editor/play/PlaySession.cpp
         ../modules/editor/src/mealkit/editor/project/Tools.h

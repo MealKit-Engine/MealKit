@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.54; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.55; change it in that repo (tools\module.ps1 update), not here.
 // Agent link (docs/DECISIONS.md 2026-12-10, ROADMAP A6): the live service agent/ lets an AI agent (through the MCP bridge) ask the
 // running editor and run it. Reads, runs, and sets tuning values in memory (marked as changed, undoable); nothing is saved and scenes are not edited here (scenes are MkRender's).
 //   GET  agent/state                 mode, scene, game loaded, players, timeline

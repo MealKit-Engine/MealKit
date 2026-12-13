@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.54; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.55; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/play/PlaySession.h"
 
 #include "mealkit/debug/DebugDrawRender.h"
@@ -9,7 +9,8 @@
 #include "mealkit/core/Clock.h"
 #include "mealkit/core/Log.h"
 #include "mealkit/core/Memory.h"
-#include "mealkit/editor/app/Editor.h"
+#include "mealkit/editor/play/PlayHost.h"
+#include "mealkit/editor/project/Project.h"
 #include "mealkit/editor/play/GameModuleHost.h"
 #include "mealkit/editor/ImGuiLayer.h"
 #include "mealkit/editor/project/Project.h"
@@ -60,7 +61,7 @@ u64 playContentHash(const scene::Scene& scene, asset::ModelCache& models, const 
 
 PlaySession::~PlaySession() { stop(); }
 
-bool PlaySession::start(const PlayConfig& config, Editor& editor, GameModuleHost& host, asset::ModelCache& models,
+bool PlaySession::start(const PlayConfig& config, PlayHost& editor, GameModuleHost& host, asset::ModelCache& models,
                         audio::Engine& audio, feedback::Player& feedback, f64 now, std::string& error) {
     stop();
     m_audio = &audio;
@@ -205,7 +206,7 @@ void PlaySession::stop() {
     m_userFolder.clear();
 }
 
-void PlaySession::update(f64 now, f64 dt, Editor& editor, Window& window, render::Renderer& renderer,
+void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, render::Renderer& renderer,
                          asset::ModelCache& models) {
     if (!m_game || !m_match || !m_failure.empty() || m_left) return;
     if (!m_frontReady) {
@@ -324,7 +325,7 @@ void PlaySession::update(f64 now, f64 dt, Editor& editor, Window& window, render
     }
 }
 
-void PlaySession::buildFrame(f64 now, Editor& editor, Window& window, render::Renderer& renderer,
+void PlaySession::buildFrame(f64 now, PlayHost& editor, Window& window, render::Renderer& renderer,
                              asset::ModelCache& models, render::FrameParams& frame, render::DrawList& out) {
     if (!m_game || !m_match || !m_frontReady) return;
     game::GameContext ctx = m_front.context(window, renderer, models, *m_match);

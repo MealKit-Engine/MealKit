@@ -1,0 +1,230 @@
+// Vendored copy of module-data v0.1.16; change it in that repo (tools\module.ps1 update), not here.
+// Unit tests of the data module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
+//   mealkit_tests --only data
+#include <limits>
+#include <atomic>
+
+#include "mealkit/core/SystemRegistry.h"
+#include "mealkit/core/Composition.h"
+#include "mealkit/core/DetMath.h"
+#include "mealkit/core/Hash.h"
+#include "mealkit/core/Log.h"
+#include "mealkit/core/Memory.h"
+#include "mealkit/core/Random.h"
+#include "mealkit/data/Tables.h"
+#if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
+#include "mealkit/platform/ProcessPool.h"
+#include <chrono>
+#include <thread>
+#endif
+#include "mealkit/core/Zip.h"
+#include "mealkit/jobs/Jobs.h"
+#include "mealkit/core/Clock.h"
+#include "mealkit/platform/Socket.h"
+#include "mealkit/core/Reflect.h"
+#include "mealkit/core/TextFormat.h"
+#include "mealkit/platform/Input.h"
+#include "mealkit/platform/Pack.h"
+#include "mealkit/platform/Paths.h"
+#include "mealkit/sim/Commands.h"
+#include "mealkit/sim/Movement.h"
+#include "mealkit/sim/NavGrid.h"
+#include "mealkit/sim/Pool.h"
+#include "mealkit/sim/TickEvents.h"
+#include "mealkit/sim/TickTimer.h"
+
+#include "TestRegistry.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+using namespace mealkit;
+
+namespace {
+
+MEALKIT_STRUCT(TestKind) {
+    MEALKIT_FIELD(f32, weight, 1.0f, "무게");
+    MEALKIT_FIELD(std::string, title, "", "이름");
+};
+
+MEALKIT_STRUCT(TestItem) {
+    MEALKIT_FIELD(u32, count, 1, "개수");
+    MEALKIT_FIELD(RowRef<TestKind>, kind, "plain", "종류");
+    MEALKIT_FIELD(Ticks, delay, Ticks::seconds(0.2f), "대기");
+};
+
+static_assert(reflect::hasStringField<TestItem>()); // RowRef contains an id string, so it isn't put in simulation state
+
+MEALKIT_STRUCT(TestRanged) {
+    MEALKIT_FIELD(f32, speed, 1.0f, "Speed|range=0..10");
+    MEALKIT_FIELD(i32, level, 1, "Level|The level|range=1..5");
+    MEALKIT_FIELD(Ticks, delay, Ticks::seconds(0.5f), "Delay|range=0..2");
+    MEALKIT_FIELD(f32, plain, 99.0f, "Plain");
+};
+
+// Bulk edit by percentage: numbers are multiplied, everything else is left alone
+TEST_CASE(data, table_scale) {
+    data::TableData table;
+    table.rowType = &reflect::typeOf<TestRanged>();
+    table.ids = {"a"};
+    table.rows.emplace_back(*table.rowType);
+    TestRanged& row = *static_cast<TestRanged*>(table.rows[0].data());
+    row.speed = 4.0f;
+    row.level = 3;
+    row.delay = Ticks::seconds(1.0f);
+    std::string error;
+    TEST_CHECK(data::scaleCell(table, 0, "speed", 1.25, &error) == data::ScaleResult::Changed && row.speed == 5.0f);
+    TEST_CHECK(data::scaleCell(table, 0, "level", 1.5, &error) == data::ScaleResult::Changed && row.level == 5); // 4.5 rounds away from zero
+    TEST_CHECK(data::scaleCell(table, 0, "delay", 0.5, &error) == data::ScaleResult::Changed && row.delay.toSeconds() == 0.5f);
+    TEST_CHECK(data::scaleCell(table, 0, "speed", 1.0, &error) == data::ScaleResult::Unchanged);
+    TEST_CHECK(data::scaleCell(table, 0, "level", 1.01, &error) == data::ScaleResult::Unchanged && row.level == 5); // 5.05 rounds back to 5
+    TEST_CHECK(data::scaleCell(table, 0, "id", 2.0, &error) == data::ScaleResult::NotNumber);
+    TEST_CHECK(data::scaleCell(table, 0, "nope", 2.0, &error) == data::ScaleResult::NotNumber);
+    TEST_CHECK(data::scaleCell(table, 7, "speed", 2.0, &error) == data::ScaleResult::NotNumber);
+}
+
+// A field's range=min..max is checked on load and by the [Tables] panel's marks: warn only, the values stay as written
+TEST_CASE(data, table_ranges) {
+    const reflect::TypeInfo& type = reflect::typeOf<TestRanged>();
+    double lo = 0.0, hi = 0.0;
+    TEST_CHECK(data::fieldRange(*type.field("speed"), lo, hi) && lo == 0.0 && hi == 10.0);
+    TEST_CHECK(data::fieldRange(*type.field("level"), lo, hi) && lo == 1.0 && hi == 5.0); // after a description
+    TEST_CHECK(!data::fieldRange(*type.field("plain"), lo, hi));
+    TestRanged row;
+    TEST_CHECK(data::rowRangeWarnings(type, &row, "ok").empty());
+    row.speed = 12.5f;
+    row.level = 0;
+    row.delay = Ticks::seconds(3.0f);
+    row.plain = 1000.0f;
+    const std::string text = data::rowRangeWarnings(type, &row, "bad");
+    TEST_CHECK(text.find("bad: speed 12.5 is outside 0..10") != std::string::npos);
+    TEST_CHECK(text.find("level 0 is outside 1..5") != std::string::npos);
+    TEST_CHECK(text.find("delay 3 is outside 0..2") != std::string::npos);
+    TEST_CHECK(text.find("plain") == std::string::npos);
+    const f32 nan = std::numeric_limits<f32>::quiet_NaN();
+    TEST_CHECK(!data::valueOutOfRange(*type.field("speed")->value, &nan, 0.0, 10.0));
+    TEST_CHECK(row.speed == 12.5f); // nothing was clamped
+}
+
+// Asset path → project-relative file path. Source module assets are under that module's assets/ (docs/MODULES.md)
+TEST_CASE(data, asset_file_path) {
+    TEST_CHECK(assetFilePath("ui/hud.ui") == "assets/ui/hud.ui");
+    TEST_CHECK(assetFilePath("modules/health/ui/bar.ui") == "modules/health/assets/ui/bar.ui");
+    TEST_CHECK(assetFilePath("modules/inventory/tables/items.table") == "modules/inventory/assets/tables/items.table");
+    TEST_CHECK(assetFilePath("modules/") == "assets/modules/");
+    TEST_CHECK(assetFilePath("modules//x.ui") == "assets/modules//x.ui");
+}
+
+TEST_CASE(data, tables) {
+    const std::string dir = executableDirectory();
+    // Files: writing and reading gives the same. Duplicate/invalid ids are dropped
+    data::TableText text;
+    text.ids = {"plain", "heavy"};
+    text.rows = {{{"weight", "1"}, {"title", "Plain, \"basic\""}}, {{"weight", "4.5"}, {"title", "Heavy"}}};
+    TEST_CHECK(data::writeTableText(dir + "/test_kinds.table", text, "TestKind"));
+    std::string body;
+    TEST_CHECK(readTextFile(dir + "/test_kinds.table", body));
+    TEST_CHECK(writeTextFile(dir + "/test_kinds.table", body + "\nrow heavy\nweight 9\nrow bad id\nweight 2\n"));
+    sim::Table<TestKind> kinds;
+    TEST_CHECK(data::loadTable(kinds, "../build/does-not-exist.table") == false && kinds.size() == 0);
+    data::TableData data;
+    std::string warnings;
+    TEST_CHECK(data::loadTableData(reflect::typeOf<TestKind>(), dir + "/test_kinds.table", data, &warnings));
+    TEST_CHECK(data.ids.size() == 2 && data.ids[1] == "heavy" && !warnings.empty());
+    TEST_CHECK(static_cast<const TestKind*>(data.rows[1].data())->weight == 4.5f);
+    TEST_CHECK(static_cast<const TestKind*>(data.rows[0].data())->title == "Plain, \"basic\"");
+
+    // A warning for a row names the line of its `row` line in the file
+    {
+        const std::string typoPath = dir + "/test_kinds_typo.table";
+        TEST_CHECK(writeTextFile(typoPath, "# test\n\nrow first\nweight 1\n\nrow second\nweigth 2\n"));
+        data::TableData typoData;
+        std::string typoWarnings;
+        TEST_CHECK(data::loadTableData(reflect::typeOf<TestKind>(), typoPath, typoData, &typoWarnings));
+        TEST_CHECK(typoWarnings.find("row second (line 6): unknown field 'weigth'") != std::string::npos);
+        data::TableText fromScratch; // built in memory: no line to name
+        data::tableToText(typoData, fromScratch);
+        TEST_CHECK(data::rowLabel("second", fromScratch.lines, 1) == "second");
+    }
+
+    // CSV: exporting and importing gives the same (cells with commas/quotes)
+    TEST_CHECK(data::exportTableCsv(data, dir + "/test_kinds.csv"));
+    data::TableData back;
+    back.rowType = &reflect::typeOf<TestKind>();
+    std::string error;
+    TEST_CHECK(data::importTableCsv(back, dir + "/test_kinds.csv", &error));
+    TEST_CHECK(back.ids == data.ids);
+    for (size_t i = 0; i < back.rows.size(); ++i)
+        TEST_CHECK(reflect::hashOf(*static_cast<const TestKind*>(back.rows[i].data())) ==
+                   reflect::hashOf(*static_cast<const TestKind*>(data.rows[i].data())));
+    // Matches by name even with different column order or unknown columns
+    TEST_CHECK(writeTextFile(dir + "/test_kinds2.csv", "\xEF\xBB\xBFid,title,extra,weight\r\nx,\"multi\nline\",1,7\r\n"));
+    TEST_CHECK(data::importTableCsv(back, dir + "/test_kinds2.csv", &error) && back.ids.size() == 1);
+    TEST_CHECK(static_cast<const TestKind*>(back.rows[0].data())->weight == 7.0f);
+    TEST_CHECK(static_cast<const TestKind*>(back.rows[0].data())->title == "multi\nline");
+    TEST_CHECK(!data::importTableCsv(back, dir + "/test_kinds.table", &error)); // the first cell isn't id
+
+    // Spreadsheet cells: TSV round trip with tabs, quotes and newlines in a cell; one cell set from text
+    const std::vector<std::vector<std::string>> grid = {{"a\tb", "say \"hi\"", "line1\nline2"}, {"", "x", "y"}};
+    TEST_CHECK(data::parseTsv(data::formatTsv(grid)) == grid);
+    TEST_CHECK(data::parseTsv("1\t2\r\n3\t4").size() == 2 && data::parseTsv("1\t2\n").size() == 1); // Excel: CRLF, a last line without a newline
+    TEST_CHECK(data::cellText(data, 1, "id") == "heavy" && data::cellText(data, 1, "weight") == "4.5");
+    TEST_CHECK(data::setCellText(data, 1, "weight", "6", &error) && static_cast<const TestKind*>(data.rows[1].data())->weight == 6.0f);
+    TEST_CHECK(!data::setCellText(data, 1, "weight", "abc", &error) && static_cast<const TestKind*>(data.rows[1].data())->weight == 6.0f);
+    TEST_CHECK(!data::setCellText(data, 1, "id", "plain", &error) && data.ids[1] == "heavy"); // duplicate id
+    TEST_CHECK(!data::setCellText(data, 1, "id", "bad id", &error) && data::setCellText(data, 1, "id", "heavier", &error) && data.ids[1] == "heavier");
+
+    // CSV preview: changes by id, rows added and removed, and the traps of a spreadsheet save; nothing is changed by looking
+    {
+        const std::string before = data::cellText(data, 0, "weight");
+        TEST_CHECK(writeTextFile(dir + "/test_kinds3.csv", "id,weight,title\r\nplain," + before + ",\"Plain, \"\"basic\"\"\"\r\nnew,1.13,fresh\r\n2-Jan,3,date\r\n"));
+        data::CsvPreview preview;
+        TEST_CHECK(data::previewTableCsv(data, dir + "/test_kinds3.csv", preview, &error));
+        TEST_CHECK(preview.sameRows == 1 && preview.added.size() == 2 && preview.removed.size() == 1 && preview.removed[0] == "heavier");
+        bool dateNote = false;
+        for (const std::string& n : preview.notes) dateNote = dateNote || (n.find("2-Jan") != std::string::npos && n.find("date") != std::string::npos);
+        TEST_CHECK(dateNote);
+        TEST_CHECK(data.ids.size() == 2); // the preview left the table alone
+        // a value rounded by the spreadsheet, and a number written another way
+        TEST_CHECK(writeTextFile(dir + "/test_kinds4.csv", "id,weight,title\nplain,1.5,Plain\nheavier,6.00,Heavy\n"));
+        TEST_CHECK(data::setCellText(data, 0, "weight", "1.4999", &error));
+        TEST_CHECK(data::previewTableCsv(data, dir + "/test_kinds4.csv", preview, &error) && preview.changed.size() >= 1);
+        bool rounded = false;
+        for (const std::string& n : preview.notes) rounded = rounded || n.find("rounded") != std::string::npos;
+        TEST_CHECK(rounded);
+        // a file saved by a spreadsheet in the local code page is refused with the reason
+        TEST_CHECK(writeTextFile(dir + "/test_kinds5.csv", "id,title\nx,\xC7\xD1\xB1\xDB\n"));
+        TEST_CHECK(!data::previewTableCsv(data, dir + "/test_kinds5.csv", preview, &error) && error.find("UTF-8") != std::string::npos);
+        TEST_CHECK(!data::importTableCsv(data, dir + "/test_kinds5.csv", &error));
+    }
+
+    // Row references: id → index, missing ids into the list
+    sim::Table<TestKind> table;
+    table.ids = {"plain", "heavy"};
+    table.rows.resize(2);
+    TestItem item;
+    std::vector<std::string> missing;
+    data::resolveRows(item, {data::tableIndex(table)}, &missing);
+    TEST_CHECK(item.kind.index == 0 && missing.empty() && table.get(item.kind) == &table.rows[0]);
+    TEST_CHECK(reflect::setFromText(reflect::typeOf<TestItem>(), &item, "kind", "heavy") && !item.kind.valid());
+    data::resolveRows(item, {data::tableIndex(table)}, &missing);
+    TEST_CHECK(item.kind.index == 1 && table.find("heavy") == 1 && table.find("nope") == kNoRow);
+    item.kind.id = "nope";
+    data::resolveRows(item, {data::tableIndex(table)}, &missing, "test: ");
+    TEST_CHECK(!item.kind.valid() && missing.size() == 1 && missing[0].rfind("test: kind -> nope", 0) == 0);
+    // Hashing by id (not by row index)
+    TestItem a, b;
+    b.kind.index = 5;
+    TEST_CHECK(reflect::hashOf(a) == reflect::hashOf(b));
+    b.kind.id = "heavy";
+    TEST_CHECK(reflect::hashOf(a) != reflect::hashOf(b));
+    reflect::ByteWriter w;
+    reflect::saveStruct(reflect::typeOf<TestItem>(), &b, w);
+    TestItem c;
+    reflect::ByteReader r(w.data().data(), w.data().size());
+    TEST_CHECK(reflect::loadStruct(reflect::typeOf<TestItem>(), &c, r) && c.kind.id == "heavy" && c.kind.index == 5);
+}
+
+} // namespace

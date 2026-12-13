@@ -1,4 +1,4 @@
-// Vendored copy of module-online-steam v0.2.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online-steam v0.2.1; change it in that repo (tools\module.ps1 update), not here.
 // Steam backend (compiled only in game builds with the Steamworks SDK, MEALKIT_STEAM=1).
 #include "mealkit/online/Online.h"
 

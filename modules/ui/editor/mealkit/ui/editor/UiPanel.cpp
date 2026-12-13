@@ -1,4 +1,4 @@
-// Vendored copy of module-ui v0.1.20; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-ui v0.1.21; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/ui/editor/UiPanel.h"
 #include "mealkit/ui/editor/UiCheck.h"
 

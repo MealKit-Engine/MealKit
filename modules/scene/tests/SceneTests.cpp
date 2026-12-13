@@ -1,0 +1,239 @@
+// Vendored copy of module-scene v0.3.13; change it in that repo (tools\module.ps1 update), not here.
+// Unit tests of the scene module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
+//   mealkit_tests --only scene
+#include <limits>
+#include <atomic>
+
+#include "mealkit/core/SystemRegistry.h"
+#include "mealkit/core/Composition.h"
+#include "mealkit/core/DetMath.h"
+#include "mealkit/core/Hash.h"
+#include "mealkit/core/Log.h"
+#include "mealkit/core/Memory.h"
+#include "mealkit/core/Random.h"
+#if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
+#include "mealkit/platform/ProcessPool.h"
+#include <chrono>
+#include <thread>
+#endif
+#include "mealkit/core/Zip.h"
+#include "mealkit/jobs/Jobs.h"
+#include "mealkit/core/Clock.h"
+#include "mealkit/platform/Socket.h"
+#include "mealkit/core/Reflect.h"
+#include "mealkit/core/TextFormat.h"
+#include "mealkit/platform/Input.h"
+#include "mealkit/platform/Pack.h"
+#include "mealkit/platform/Paths.h"
+#include "mealkit/scene/Scene.h"
+#include "mealkit/scene/SceneParts.h"
+
+#include "TestRegistry.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+using namespace mealkit;
+
+namespace {
+
+#if MEALKIT_TEST_UI
+
+// Paths (E1): points text round trip, world baking, integer millimeter distances, wrap/clamp sampling, closest point, hash
+TEST_CASE(scene, scene_paths) {
+    const reflect::TypeInfo* type = scene::findType(scene::kTypePath, nullptr);
+    TEST_CHECK(type && type->field("points") && type->field("closed") && !(type->flags & reflect::kObjectCosmetic));
+    const std::vector<Vec3> pts = scene::parsePathPoints("0 0 0; 4 0 0;bad; 4 0 3");
+    TEST_CHECK(pts.size() == 3 && pts[2].z == 3.0f);
+    TEST_CHECK(scene::formatPathPoints(pts) == "0 0 0; 4 0 0; 4 0 3");
+    scene::Scene s;
+    scene::Entity& e = s.add(scene::kTypePath, "Patrol");
+    e.position = {10.0f, 1.0f, 0.0f};
+    e.fields = {{"points", "0 0 0; 4 0 0; 4 0 3"}};
+    scene::ScenePath open = scene::readPath(e);
+    TEST_CHECK(open.valid() && !open.closed && open.length == 7000 && open.distance.size() == 3 && open.distance[1] == 4000);
+    Vec3 p = scene::pathPoint(open, 2000);
+    TEST_CHECK(p.x == 12.0f && p.y == 1.0f && p.z == 0.0f);
+    p = scene::pathPoint(open, 5500);
+    TEST_CHECK(p.x == 14.0f && p.z == 1.5f);
+    p = scene::pathPoint(open, 99999); // an open path stops at its end
+    TEST_CHECK(p.x == 14.0f && p.z == 3.0f);
+    TEST_CHECK(scene::pathClosest(open, {13.0f, 1.0f, 2.0f}) == 4000 + 2000 && scene::pathClosest(open, {0.0f, 0.0f, 0.0f}) == 0);
+    e.fields.emplace_back("closed", "true");
+    scene::ScenePath loop = scene::readPath(e);
+    TEST_CHECK(loop.closed && loop.length == 12000 && loop.distance.size() == 4); // 4 + 3 + the way back (5 m)
+    p = scene::pathPoint(loop, 12000 + 2000); // a closed path wraps
+    TEST_CHECK(p.x == 12.0f && p.z == 0.0f);
+    p = scene::pathPoint(loop, 9500); // on the closing segment, halfway from (14, 3) back to (10, 0)
+    TEST_CHECK(p.x == 12.0f && p.z == 1.5f);
+    e.rotation = quatFromAxisAngle({0.0f, 1.0f, 0.0f}, 3.14159265f * 0.5f);
+    scene::ScenePath turned = scene::readPath(e);
+    TEST_CHECK(turned.length == loop.length && std::fabs(turned.points[1].z - (-4.0f)) < 1e-4f);
+    const u64 base = s.contentHash();
+    e.fields[0].second = "0 0 0; 4 0 0; 4 0 4";
+    TEST_CHECK(s.contentHash() != base);
+    // G14: a smooth path passes through every control point, is finite, close to the straight length and stays integer-measured
+    scene::Entity& curve = s.add(scene::kTypePath, "Curve");
+    curve.fields = {{"points", "0 0 0; 4 0 0; 4 0 4; 0 0 4"}, {"closed", "true"}};
+    const scene::ScenePath straight = scene::readPath(curve);
+    curve.fields.emplace_back("smooth", "true");
+    curve.fields.emplace_back("smoothSteps", "4");
+    const scene::ScenePath smooth = scene::readPath(curve);
+    TEST_CHECK(smooth.valid() && smooth.closed && smooth.points.size() == 16 && smooth.distance.size() == 17);
+    TEST_CHECK(smooth.points[0].x == 0.0f && smooth.points[4].x == 4.0f && smooth.points[4].z == 0.0f && smooth.points[8].z == 4.0f);
+    TEST_CHECK(smooth.length != straight.length && smooth.length > straight.length * 9 / 10 && smooth.length < straight.length * 12 / 10); // the curve bulges past the square
+    const Vec3 mid = scene::pathPoint(smooth, smooth.length / 2);
+    TEST_CHECK(std::isfinite(mid.x) && std::isfinite(mid.z));
+    curve.fields[0].second = "0 0 0; 8 0 0"; // two points stay a straight line
+    TEST_CHECK(scene::readPath(curve).points.size() == 2);
+    TEST_CHECK(!scene::readPath(s.add(scene::kTypePath, "Empty")).valid());
+}
+#endif
+
+TEST_CASE(scene, scene_joint) {
+    const reflect::TypeInfo* type = scene::findType(scene::kTypeJoint, nullptr);
+    TEST_CHECK(type && type->field("bodyA") && type->field("bodyB") && type->field("breakForce") && !(type->flags & reflect::kObjectCosmetic));
+    scene::Scene s;
+    scene::Entity& e = s.add(scene::kTypeJoint, "Hinge 1");
+    e.position = {1.0f, 2.0f, 3.0f};
+    e.fields = {{"kind", "Hinge"}, {"bodyA", "Door"}, {"limitMin", "-90"}, {"limitMax", "90"}};
+    scene::SceneJoint j = scene::readJoint(e);
+    TEST_CHECK(j.fields.bodyA == "Door" && j.fields.bodyB.empty() && !j.fields.dynamicA && j.fields.dynamicB);
+    TEST_CHECK(j.pivot.y == 2.0f && j.axis.y == 1.0f && std::abs(j.limitMax - 1.5707964f) < 1.0e-6f);
+}
+
+bool near(Vec3 a, Vec3 b) {
+    return std::fabs(a.x - b.x) < 1e-4f && std::fabs(a.y - b.y) < 1e-4f && std::fabs(a.z - b.z) < 1e-4f;
+}
+
+TEST_CASE(scene, scene_hierarchy) {
+    scene::Scene s;
+    s.entities.reserve(8); // references returned by add() keep being used
+    scene::Entity& parent = s.add(scene::kTypeSolid, "parent");
+    parent.position = {10.0f, 0.0f, 0.0f};
+    parent.rotation = detYawQuat(kDetHalfPi); // +x → -z ... verified by computation below
+    parent.scale = {2.0f, 2.0f, 2.0f};
+    scene::Entity& child = s.add(scene::kTypeSolid, "child");
+    child.parent = parent.id;
+    child.position = {1.0f, 0.0f, 0.0f};
+    scene::Entity& grandchild = s.add(scene::kTypeSpawn, "grandchild");
+    grandchild.parent = child.id;
+    grandchild.position = {0.0f, 1.0f, 0.0f};
+
+    const Vec3 expected = Vec3{10.0f, 0.0f, 0.0f} + rotate(s.entities[0].rotation, Vec3{2.0f, 0.0f, 0.0f});
+    const scene::Transform cw = scene::worldTransform(s, s.entities[1]);
+    TEST_CHECK(near(cw.position, expected) && near(cw.scale, {2.0f, 2.0f, 2.0f}));
+    TEST_CHECK(near(scene::worldTransform(s, s.entities[2]).position, expected + Vec3{0.0f, 2.0f, 0.0f}));
+
+    scene::setWorldTransform(s, s.entities[1], {{0.0f, 4.0f, 0.0f}, {}, {1.0f, 1.0f, 1.0f}});
+    TEST_CHECK(near(scene::worldTransform(s, s.entities[1]).position, {0.0f, 4.0f, 0.0f}));
+
+    TEST_CHECK(scene::isDescendant(s, 3, 1) && !scene::isDescendant(s, 1, 3) && scene::subtree(s, 2).size() == 2);
+    const scene::Scene flat = scene::flattened(s);
+    TEST_CHECK(flat.entities[2].parent == 0 &&
+               near(flat.entities[2].position, scene::worldTransform(s, s.entities[2]).position));
+
+    // Save → load: parents kept, invalid parents become top level
+    s.entities[0].parent = 99;
+    s.environment.post.exposure = -0.5f; // post values too (unrelated to the content hash)
+    s.environment.post.lut = "textures/grade warm.cube";
+    s.environment.post.bloomTint = {1.0f, 0.5f, 0.25f};
+    const std::string path = executableDirectory() + "\\test_hierarchy.scene";
+    TEST_CHECK(scene::save(s, path));
+    scene::Scene loaded;
+    TEST_CHECK(scene::load(loaded, path));
+    TEST_CHECK(loaded.entities.size() == 3 && loaded.entities[0].parent == 0 && loaded.entities[2].parent == 2);
+    TEST_CHECK(loaded.environment.post.exposure == -0.5f && loaded.environment.post.lut == "textures/grade warm.cube" &&
+               loaded.environment.post.bloomTint.y == 0.5f && loaded.environment.post.toneMapping);
+    TEST_CHECK(loaded.contentHash() == [&] {
+        s.entities[0].parent = 0;
+        return s.contentHash();
+    }());
+    removeFile(path);
+}
+
+// Reverb zones are view-only areas: fields read back, and adding one doesn't change the content hash (multiplayer peers may differ)
+TEST_CASE(scene, scene_reverb_zone) {
+    scene::Scene s;
+    s.add(scene::kTypeSolid, "floor");
+    const u64 before = s.contentHash();
+    scene::Entity& zone = s.add(scene::kTypeReverbZone, "hall");
+    zone.fields = {{"roomSize", "0.9"}, {"wet", "0.5"}};
+    TEST_CHECK(s.contentHash() == before);
+    const reflect::TypeInfo* type = scene::findType(scene::kTypeReverbZone, nullptr);
+    TEST_CHECK(type && (type->flags & reflect::kObjectArea) && (type->flags & reflect::kObjectCosmetic));
+    const scene::ReverbZoneFields f = scene::readObject<scene::ReverbZoneFields>(s.entities[1]);
+    TEST_CHECK(f.roomSize == 0.9f && f.wet == 0.5f && f.damping == 0.5f && f.fade == 0.8f);
+    TEST_CHECK(!scene::visibleInGame(s.entities[1], nullptr));
+}
+
+TEST_CASE(scene, scene_prefab) {
+    scene::Scene s;
+    s.entities.reserve(8);
+    s.add(scene::kTypeSolid, "other").position = {50.0f, 0.0f, 0.0f};
+    scene::Entity& root = s.add(scene::kTypeSolid, "table");
+    root.position = {10.0f, 1.0f, 4.0f};
+    root.fields.emplace_back("hp", "3");
+    scene::Entity& leg = s.add(scene::kTypeDecoration, "leg");
+    leg.parent = root.id;
+    leg.position = {0.5f, -0.5f, 0.0f};
+    scene::Entity& lamp = s.add(scene::kTypeDecoration, "lamp");
+    lamp.position = {12.0f, 2.0f, 4.0f};
+
+    const std::string path = executableDirectory() + "\\test_prefab.prefab";
+    TEST_CHECK(scene::savePrefab(s, {root.id, lamp.id}, path));
+    scene::Scene prefab;
+    TEST_CHECK(scene::loadPrefab(prefab, path));
+    removeFile(path);
+    // ids from 1, roots relative to the first root's x/z, children kept parent-relative
+    TEST_CHECK(prefab.entities.size() == 3 && prefab.entities[0].id == 1 && prefab.entities[1].parent == 1 &&
+               prefab.entities[2].parent == 0);
+    TEST_CHECK(near(prefab.entities[0].position, {0.0f, 1.0f, 0.0f}) && near(prefab.entities[1].position, {0.5f, -0.5f, 0.0f}) &&
+               near(prefab.entities[2].position, {2.0f, 2.0f, 0.0f}));
+    TEST_CHECK(prefab.entities[0].fields.size() == 1 && prefab.entities[0].fields[0].second == "3");
+
+    // Placing twice makes independent copies with new ids
+    const size_t before = s.entities.size();
+    const std::vector<u32> a = scene::placePrefab(s, prefab, {{-5.0f, 0.0f, 0.0f}, {}, {1.0f, 1.0f, 1.0f}});
+    const std::vector<u32> b = scene::placePrefab(s, prefab, {{0.0f, 3.0f, 20.0f}, {}, {1.0f, 1.0f, 1.0f}});
+    TEST_CHECK(a.size() == 2 && b.size() == 2 && s.entities.size() == before + 6 && a[0] != b[0]);
+    const scene::Entity* placed = s.find(b[0]);
+    TEST_CHECK(placed && near(placed->position, {0.0f, 4.0f, 20.0f}));
+    const scene::Entity& placedLeg = s.entities[before + 4];
+    TEST_CHECK(placedLeg.parent == b[0] && near(scene::worldTransform(s, placedLeg).position, {0.5f, 3.5f, 20.0f}));
+}
+
+// ---------------------------------------------------------------- Simulation<World> (shadow simulation, rewind)
+
+TEST_CASE(scene, scene_folder_outside_hash) {
+    scene::Scene a;
+    a.add(scene::kTypeSolid, "Box");
+    const u64 before = a.contentHash();
+    a.entities[0].folder = "Props/Boxes";
+    TEST_CHECK(a.contentHash() == before);
+    const std::string path = executableDirectory() + "/test_folder.scene";
+    TEST_CHECK(scene::save(a, path));
+    scene::Scene b;
+    TEST_CHECK(scene::load(b, path));
+    TEST_CHECK(b.entities.size() == 1 && b.entities[0].folder == "Props/Boxes");
+}
+
+MEALKIT_STRUCT(SceneKind) { MEALKIT_FIELD(f32, weight, 1.0f, "weight"); }; // object kind of the source line test
+
+TEST_CASE(scene, scene_source_line) {
+    // A loaded object remembers the line of its `entity` line, so readObject's warning can name file and line
+    const std::string path = executableDirectory() + "/test_source.scene";
+    TEST_CHECK(writeTextFile(path, "# test\n\nentity\nid 1\nname A\nkind solid\nend\n\nentity\nid 2\nname B\nkind testkind\nfield weigth 3\nend\n"));
+    scene::Scene loaded;
+    TEST_CHECK(scene::load(loaded, path));
+    TEST_CHECK(loaded.entities.size() == 2);
+    TEST_CHECK(loaded.entities[1].source == path + ":9");
+    const SceneKind kind = scene::readObject<SceneKind>(loaded.entities[1]); // logs "<path>:9: object 'B' ... did you mean 'weight'?" once
+    TEST_CHECK(kind.weight == 1.0f);
+    scene::Scene copy;
+    TEST_CHECK(copy.add(scene::kTypeSolid, "C").source.empty()); // created in memory: no source
+}
+
+} // namespace

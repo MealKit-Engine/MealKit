@@ -108,7 +108,8 @@ function KindAllows([string]$from, [string]$to) {
     }
 }
 $files = Get-EngineModuleFiles $root |
-    Where-Object { $_.FullName -notmatch '[\\/]mealkit[\\/]platform[\\/](win32|posix|linux)[\\/]' }
+    Where-Object { $_.FullName -notmatch '[\\/]mealkit[\\/]platform[\\/](win32|posix|linux)[\\/]' } |
+    Where-Object { $_.FullName -notmatch '[\\/]tests[\\/][^\\/]+\.cpp$' } # modules/<name>/tests: unit tests built only into the engine's mealkit_tests, which links every module
 $edges = 0
 $used = @{}
 foreach ($f in $files) {

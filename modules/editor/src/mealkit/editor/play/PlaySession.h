@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.54; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.55; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/render/Fwd.h"
@@ -9,6 +9,7 @@
 #include "mealkit/game/ProjectSettings.h"
 #include "mealkit/platform/Process.h"
 #include "mealkit/scene/Scene.h"
+#include "mealkit/editor/play/PlayHost.h"
 
 #include <memory>
 #include <string>
@@ -34,7 +35,6 @@ class LockstepSession;
 // Join windows receive the current scene and tuning (including unsaved values) as temp files and connect with the same game DLL.
 namespace mealkit::editor {
 
-class Editor;
 class GameModuleHost;
 
 inline constexpr u16 kEditorPlayPort = 27215;
@@ -63,7 +63,7 @@ public:
     PlaySession(const PlaySession&) = delete;
     PlaySession& operator=(const PlaySession&) = delete;
 
-    bool start(const PlayConfig& config, Editor& editor, GameModuleHost& host, asset::ModelCache& models,
+    bool start(const PlayConfig& config, PlayHost& editor, GameModuleHost& host, asset::ModelCache& models,
                audio::Engine& audio, feedback::Player& feedback, f64 now, std::string& error);
     void stop();
     bool active() const { return m_game != nullptr; }
@@ -71,8 +71,8 @@ public:
     bool replay() const { return !m_config.replayPath.empty(); }
 
     // Every frame: network, match start, game progress, tuning application, status bar
-    void update(f64 now, f64 dt, Editor& editor, Window& window, render::Renderer& renderer, asset::ModelCache& models);
-    void buildFrame(f64 now, Editor& editor, Window& window, render::Renderer& renderer, asset::ModelCache& models,
+    void update(f64 now, f64 dt, PlayHost& editor, Window& window, render::Renderer& renderer, asset::ModelCache& models);
+    void buildFrame(f64 now, PlayHost& editor, Window& window, render::Renderer& renderer, asset::ModelCache& models,
                     render::FrameParams& frame, render::DrawList& out);
     // After 3D, before editor UI: game screen UI
     void renderUi(render::Renderer& renderer);

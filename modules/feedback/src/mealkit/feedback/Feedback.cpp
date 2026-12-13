@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.2.3; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.2.4; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/feedback/Feedback.h"
 
 #if MEALKIT_HAS_AUDIO
@@ -169,6 +169,7 @@ struct Player::Impl {
     u32 shakeCount = 0;
     std::vector<LoadedEffect> effects;
     std::vector<Spark> sparks;
+    std::vector<render::Particle> particleScratch; // addParticles: reused each frame instead of a new allocation
     Pcg32 rng{0x6d65616c6b6974ull}; // for feedback (not mixed with simulation random numbers)
     f64 effectCheck = 0.0;
 
@@ -376,8 +377,8 @@ void Player::playEffect(const std::string& name, Vec3 position, f32 strength) {
 
 void Player::addParticles(render::DrawList& out) const {
     if (m->sparks.empty()) return;
-    std::vector<render::Particle> particles;
-    particles.reserve(m->sparks.size());
+    std::vector<render::Particle>& particles = m->particleScratch; // Impl is behind a pointer, so writable from a const member
+    particles.clear();
     for (const Spark& s : m->sparks) {
         const Effect& fx = m->effects[s.effect].value;
         const f32 t = std::clamp(s.age / s.lifetime, 0.0f, 1.0f);
