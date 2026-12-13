@@ -221,6 +221,12 @@ void Window::setCursorCaptured(bool captured) {
     else emscripten_exit_pointerlock();
 }
 
+void Window::setCursorVisible(bool visible) {
+    if (visible != m_cursorHidden) return;
+    m_cursorHidden = !visible;
+    EM_ASM({ document.querySelector("#canvas").style.cursor = $0 ? "none" : ""; }, visible ? 0 : 1);
+}
+
 void Window::setMessageHook(MessageHook hook, void* user) {
     m_hook = hook;
     m_hookUser = user;

@@ -330,6 +330,15 @@ void Window::setCursorCaptured(bool captured) {
     XFlush(x->display);
 }
 
+void Window::setCursorVisible(bool visible) {
+    X11State* x = state(m_platform);
+    if (visible != m_cursorHidden || !x) return;
+    m_cursorHidden = !visible;
+    if (visible) XUndefineCursor(x->display, x->window);
+    else XDefineCursor(x->display, x->window, x->blankCursor);
+    XFlush(x->display);
+}
+
 void Window::setMessageHook(MessageHook hook, void* user) {
     m_hook = hook;
     m_hookUser = user;

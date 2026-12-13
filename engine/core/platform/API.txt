@@ -207,33 +207,37 @@
  platform/WebSocket.h:37 bool pageIsLocal()  // true if the page itself came from this computer (localhost, 127.0.0.1): where a develop...
  platform/WebSocket.h:40 void showRoomCode(u64 code)  // A small box over the page with the room's code; clicking it copies the page address wit...
 +platform/Window.h:12 constexpr u32 kDefaultCaptionColor
-+platform/Window.h:14 struct WindowDesc
-+platform/Window.h:23 enum class WindowMode : u8  // Window mode (settings screen).
-+platform/Window.h:25 struct DisplaySize
-+platform/Window.h:30 struct WindowPlacement  // Position and size of the restored window plus the maximized flag (width 0 = none saved)
-+platform/Window.h:36 struct XlibWindowHandle  // Native window handle for the RHI on Linux (X11): nativeHandle() points at this
-+platform/Window.h:42 struct WebCanvasHandle  // Native window handle for the RHI in a browser: the page's canvas (same layout as mkrhi:...
-+platform/Window.h:48 using MessageHook = std::intptr_t (*)(void* user, void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Hook letting other modules (editor UI etc.) see window messages first.
-+platform/Window.h:50 class Window
-+platform/Window.h:57 bool Window::create(const WindowDesc& desc)
-+platform/Window.h:60 bool Window::pumpMessages()  // Processes messages and updates input state.
-+platform/Window.h:62 void* Window::nativeHandle() const
-+platform/Window.h:63 u32 Window::width() const  // Windows: HWND, Linux: XlibWindowHandle*, macOS: CAMetalLayer*, Android: ANativeWindow*,...
-+platform/Window.h:64 u32 Window::height() const
-+platform/Window.h:65 bool Window::minimized() const
-+platform/Window.h:66 bool Window::focused() const
-+platform/Window.h:67 bool Window::consumeResize()
-+platform/Window.h:70 bool Window::consumeWindowChange()  // true only once after the size changes true only once after nativeHandle() became a new...
-+platform/Window.h:75 void Window::close()
-+platform/Window.h:77 void Window::setTitle(const char* utf8)
-+platform/Window.h:78 void Window::setCursorCaptured(bool captured)
-+platform/Window.h:80 void Window::setMode(WindowMode mode, u32 width, u32 height)  // hide cursor + confine to the window (for camera rotation) Change window mode/size.
-+platform/Window.h:81 WindowMode Window::mode() const
-+platform/Window.h:83 std::vector<DisplaySize> Window::displaySizes() const  // Resolutions supported by the monitor the window is on (largest first, no duplicates)
-+platform/Window.h:85 WindowPlacement Window::placement() const  // Saved and restored between runs.
-+platform/Window.h:86 void Window::setPlacement(const WindowPlacement& placement)
-+platform/Window.h:88 Input& Window::input()
-+platform/Window.h:93 void Window::setTextInput(bool active, const std::string& current, u32 maxChars)  // A text input widget is being typed in (the game sets this from its UI every frame).
-+platform/Window.h:100 bool Window::textInputActive() const
-+platform/Window.h:101 void Window::setMessageHook(MessageHook hook, void* user)
-+platform/Window.h:104 std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Called from WndProc (Linux: for each XEvent, macOS: for each NSEvent).
++platform/Window.h:16 enum class WindowShow : u8  // How the window first appears.
++platform/Window.h:18 struct WindowDesc
++platform/Window.h:28 enum class WindowMode : u8  // Window mode (settings screen).
++platform/Window.h:30 struct DisplaySize
++platform/Window.h:35 struct WindowPlacement  // Position and size of the restored window plus the maximized flag (width 0 = none saved)
++platform/Window.h:41 struct XlibWindowHandle  // Native window handle for the RHI on Linux (X11): nativeHandle() points at this
++platform/Window.h:47 struct WebCanvasHandle  // Native window handle for the RHI in a browser: the page's canvas (same layout as mkrhi:...
++platform/Window.h:53 using MessageHook = std::intptr_t (*)(void* user, void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Hook letting other modules (editor UI etc.) see window messages first.
++platform/Window.h:55 class Window
++platform/Window.h:62 bool Window::create(const WindowDesc& desc)
++platform/Window.h:65 bool Window::pumpMessages()  // Processes messages and updates input state.
++platform/Window.h:67 void* Window::nativeHandle() const
++platform/Window.h:68 u32 Window::width() const  // Windows: HWND, Linux: XlibWindowHandle*, macOS: CAMetalLayer*, Android: ANativeWindow*,...
++platform/Window.h:69 u32 Window::height() const
++platform/Window.h:70 bool Window::minimized() const
++platform/Window.h:71 bool Window::focused() const
++platform/Window.h:72 bool Window::consumeResize()
++platform/Window.h:75 bool Window::consumeWindowChange()  // true only once after the size changes true only once after nativeHandle() became a new...
++platform/Window.h:80 void Window::close()
++platform/Window.h:82 void Window::setTitle(const char* utf8)
++platform/Window.h:83 void Window::setCursorCaptured(bool captured)
++platform/Window.h:84 bool Window::cursorCaptured() const  // hide cursor + hold it at the window center, mouse movement still arrives as input().mou...
++platform/Window.h:87 void Window::setCursorVisible(bool visible)  // Hide or show the cursor without holding it: it still moves freely and input().mouseX/Y...
++platform/Window.h:88 bool Window::cursorVisible() const
++platform/Window.h:90 void Window::setMode(WindowMode mode, u32 width, u32 height)  // Change window mode/size.
++platform/Window.h:91 WindowMode Window::mode() const
++platform/Window.h:93 std::vector<DisplaySize> Window::displaySizes() const  // Resolutions supported by the monitor the window is on (largest first, no duplicates)
++platform/Window.h:95 WindowPlacement Window::placement() const  // Saved and restored between runs.
++platform/Window.h:96 void Window::setPlacement(const WindowPlacement& placement)
++platform/Window.h:98 Input& Window::input()
++platform/Window.h:103 void Window::setTextInput(bool active, const std::string& current, u32 maxChars)  // A text input widget is being typed in (the game sets this from its UI every frame).
++platform/Window.h:110 bool Window::textInputActive() const
++platform/Window.h:111 void Window::setMessageHook(MessageHook hook, void* user)
++platform/Window.h:114 std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Called from WndProc (Linux: for each XEvent, macOS: for each NSEvent).

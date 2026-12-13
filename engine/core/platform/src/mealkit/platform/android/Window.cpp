@@ -288,6 +288,7 @@ bool Window::consumeResize() {
 
 void Window::setTitle(const char*) {}               // the launcher shows the app name
 void Window::setCursorCaptured(bool captured) { m_captured = captured; } // no cursor on a touch screen
+void Window::setCursorVisible(bool visible) { m_cursorHidden = !visible; }
 void Window::setMode(WindowMode mode, u32, u32) { m_mode = mode; }      // always the whole screen
 
 std::vector<DisplaySize> Window::displaySizes() const { return {{m_width, m_height}}; }

@@ -218,6 +218,12 @@ void Window::setCursorCaptured(bool captured) {
     }
 }
 
+void Window::setCursorVisible(bool visible) {
+    if (visible != m_cursorHidden || !m_hwnd) return; // already so
+    m_cursorHidden = !visible;
+    ShowCursor(visible ? TRUE : FALSE); // a counter, like the capture's: each hide has its own show
+}
+
 void Window::setMessageHook(MessageHook hook, void* user) {
     m_hook = hook;
     m_hookUser = user;
@@ -251,6 +257,7 @@ std::intptr_t Window::handleMessage(void* hwndPtr, u32 msg, std::uintptr_t wpara
         if (!m_focused) {
             m_input.clear();
             setCursorCaptured(false);
+            setCursorVisible(true);
         }
         return 0;
     case WM_CHAR: { // text input widgets (UTF-16, characters arriving in two parts are combined)

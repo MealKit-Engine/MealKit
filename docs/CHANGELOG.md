@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Hide the cursor without capturing it (2026-12-10; engine platform; requested by FuseTag herb missions)
+- `Window::setCursorVisible(bool)` / `cursorVisible()`: the cursor is hidden or shown while it stays free (`input().mouseX/Y` keep its position), for a game that draws its own pointer. Independent of `setCursorCaptured`; no work when the state is unchanged, so it can be called every frame.
+- Win32 `ShowCursor` (its own hide/show pair), X11 `XDefineCursor` with the blank cursor, macOS `NSCursor hide/unhide`, web canvas `cursor: none`, Android no-op. Win32 shows it again when the window loses focus.
+- `ui::System::screenToBoard(screen, pixelX, pixelY)` (module ui): a window pixel as a board point of a screen, from the last layout.
+- Verified: Linux FuseTag build. **Not verified**: Win32, macOS and web backends (not compiled here), and the cursor at runtime.
+
 ## Blender whole-scene export (2026-12-10; add-on 0.1.0 `scene_export.py`; FuseTag proposal P4)
 
 - The add-on's panel gets **Export Scene**: collections `col_*` (solid boxes from object bounds), `obj_*` (game objects; kind from `mealkit_kind`, the object name, or `obj_<Kind>`; custom properties = fields, typed by `build/editor/kinds.txt`, unknown properties warn), `art_*` (decoration; `mealkit_model` or the instanced collection's `models/<name>.glb`) `scatter_*` (a mesh whose evaluated vertices are the instances; float attributes `yaw`/`scale` per vertex) and `terrain_*` (a mesh) are written to `assets/scenes/<name>.scene` (format 4, Blender (x, y, z) to engine (x, z, y), the same place a model's vertices end up after the glTF export and the importer's z flip (the engine is left-handed)). Area kinds use the object bounds as their box.

@@ -82,6 +82,10 @@ public:
     void setTitle(const char* utf8);
     void setCursorCaptured(bool captured); // hide cursor + hold it at the window center, mouse movement still arrives as input().mouseDeltaX/Y (camera rotation)
     bool cursorCaptured() const { return m_captured; }
+    // Hide or show the cursor without holding it: it still moves freely and input().mouseX/Y are its position (a game that draws its own
+    // pointer on a free mouse). Independent of setCursorCaptured;  Cheap to call every frame (no change, no work)
+    void setCursorVisible(bool visible);
+    bool cursorVisible() const { return !m_cursorHidden; }
     // Change window mode/size. Only windowed mode uses width×height (client area); others use the whole monitor the window is on
     void setMode(WindowMode mode, u32 width, u32 height);
     WindowMode mode() const { return m_mode; }
@@ -120,6 +124,7 @@ private:
     bool m_windowChanged = false;
     bool m_quit = false;
     bool m_captured = false;
+    bool m_cursorHidden = false;
     u32 m_highSurrogate = 0; // WM_CHAR: the first half of a UTF-16 character arriving in two parts
     WindowMode m_mode = WindowMode::Windowed;
     bool m_textActive = false; // setTextInput

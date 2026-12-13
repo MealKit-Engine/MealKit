@@ -207,6 +207,14 @@ void Window::setCursorCaptured(bool captured) {
     s->cursorHidden = captured;
 }
 
+void Window::setCursorVisible(bool visible) {
+    MacState* s = state(m_platform);
+    if (!s || visible != m_cursorHidden) return;
+    m_cursorHidden = !visible;
+    if (visible) [NSCursor unhide];
+    else [NSCursor hide]; // counted, like the capture's: each hide has its own unhide
+}
+
 void Window::setMode(WindowMode mode, u32 width, u32 height) {
     MacState* s = state(m_platform);
     if (!s) return;
