@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.14; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.15; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -58,8 +58,8 @@ MEALKIT_STRUCT(TerrainFields) {
     // Look (view only, docs/DECISIONS.md 2026-12-14 "Layered terrain"): layers = a glTF model whose first four materials' base color
     // textures are the ground layers (RGB color, A height; their roughness factors are the layers' roughness). splatmap = RGBA8 PNG of the
     // layer weights over the box (painted in MkRender). Without layers the terrain is one color as before
-    MEALKIT_VIEW_FIELD(std::string, layers, {}, "Layer material (glTF: first four materials' base color = layers, alpha = height)|group=Look");
-    MEALKIT_VIEW_FIELD(std::string, splatmap, {}, "Layer weights (RGBA PNG relative to assets: R G B A = layers 0..3)");
+    MEALKIT_VIEW_FIELD(std::string, layers, {}, "Layer material (glTF: first four materials' base color as layers, alpha as height)|group=Look");
+    MEALKIT_VIEW_FIELD(std::string, splatmap, {}, "Layer weights (RGBA PNG relative to assets: R G B A for layers 0..3)");
     MEALKIT_VIEW_FIELD(f32, tiling0, 4.0f, "Layer 0 tiling (m per repeat)");
     MEALKIT_VIEW_FIELD(f32, tiling1, 4.0f, "Layer 1 tiling (m)");
     MEALKIT_VIEW_FIELD(f32, tiling2, 4.0f, "Layer 2 tiling (m)");
@@ -221,7 +221,7 @@ MEALKIT_STRUCT(PostFields) {
     MEALKIT_FIELD(f32, grain, 0.0f, "Film grain");
     MEALKIT_FIELD(f32, chromaticAberration, 0.0f, "Chromatic aberration");
     // Height fog (fog color above): thick below the base height, thinning upward; pools in hollows and channels. Density 0 = off
-    MEALKIT_FIELD(f32, heightFogDensity, 0.0f, "Height fog density (per m at the base height, 0 = off)|group=Height fog");
+    MEALKIT_FIELD(f32, heightFogDensity, 0.0f, "Height fog density (per m at the base height, 0: off)|group=Height fog");
     MEALKIT_FIELD(f32, heightFogBase, 0.0f, "Height fog base height (m)");
     MEALKIT_FIELD(f32, heightFogFalloff, 0.5f, "Height fog falloff (per m above the base)");
     MEALKIT_FIELD(f32, heightFogMaxOpacity, 0.92f, "Height fog max opacity (0..1)");
