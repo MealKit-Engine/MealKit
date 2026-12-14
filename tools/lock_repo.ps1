@@ -66,21 +66,16 @@ function Get-LockedFiles($e, $dir, [scriptblock]$skip) {
 
 # Writes one blob's bytes to $dest
 function Copy-GitBlob($dir, [string]$blob, [string]$dest) {
-    if ($IsLinux -or $IsMacOS) {
-        # PowerShell 7 there rewrites redirected output line by line and drops empty lines: copy git's bytes as they are
-        $psi = New-Object Diagnostics.ProcessStartInfo "git", "-C `"$dir`" cat-file blob $blob"
-        $psi.UseShellExecute = $false
-        $psi.RedirectStandardOutput = $true
-        $proc = [Diagnostics.Process]::Start($psi)
-        $stream = [IO.File]::Create($dest)
-        try { $proc.StandardOutput.BaseStream.CopyTo($stream) } finally { $stream.Close() }
-        $proc.WaitForExit()
-        $code = $proc.ExitCode
-    } else {
-        $p = Start-Process -FilePath git -ArgumentList @("-C", "`"$dir`"", "cat-file", "blob", $blob) -NoNewWindow -Wait -PassThru -RedirectStandardOutput $dest
-        $code = $p.ExitCode
-    }
-    if ($code -ne 0) { throw "could not read blob $blob from $dir" }
+    # git's bytes as they are: PowerShell 7 rewrites redirected output line by line and drops empty lines, and Windows PowerShell's
+    # Start-Process -PassThru -Wait can fail when git exits before it gets the process handle ("the process has exited")
+    $psi = New-Object Diagnostics.ProcessStartInfo "git", "-C `"$dir`" cat-file blob $blob"
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $proc = [Diagnostics.Process]::Start($psi)
+    $stream = [IO.File]::Create($dest)
+    try { $proc.StandardOutput.BaseStream.CopyTo($stream) } finally { $stream.Close() }
+    $proc.WaitForExit()
+    if ($proc.ExitCode -ne 0) { throw "could not read blob $blob from $dir" }
 }
 
 function Remove-EmptyDirectories([string]$root) {
