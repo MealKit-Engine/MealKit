@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.8.3; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.8.4; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/voice/Device.h"
 
 #include "mealkit/audio/Audio.h"

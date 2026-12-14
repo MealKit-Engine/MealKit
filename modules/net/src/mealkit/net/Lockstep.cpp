@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.9; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.10; change it in that repo (tools\module.ps1 update), not here.
 #include "LockstepImpl.h"
 
 // Tick window, input delay and confirmation (LockstepSession::Impl), and the public LockstepSession API.

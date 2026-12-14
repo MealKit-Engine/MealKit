@@ -11,40 +11,43 @@
  core/Clock.h:18 FrameLimiter::FrameLimiter()
  core/Clock.h:23 void FrameLimiter::setTargetFps(f64 fps)
  core/Clock.h:24 void FrameLimiter::wait()  // 0 = unlimited
-+core/Composition.h:55 struct FlowTrace  // What the flow rows did lately, newest last, for the editor's [State] panel.
-+core/Composition.h:59 inline constexpr size_t kFlowTraceLines
-+core/Composition.h:60 const std::vector<FlowTrace>& flowTrace()
-+core/Composition.h:64 std::string withOrder(std::string_view source, const std::vector<std::string>& order)  // The source with its `order` section rewritten to `order`, for editors.
-+core/Composition.h:67 inline constexpr u32 kMaxFlowWaves  // Events reported by flow actions are handled in the same tick, at most this many steps deep
-+core/Composition.h:69 struct Composition
-+core/Composition.h:70 Composition::struct Use
-+core/Composition.h:74 Composition::struct Kind
-+core/Composition.h:83 bool parseComposition(std::string_view source, const std::string& path, Composition& out, std::vector<std::string>& errors)  // false with "path(line): message" lines in errors
-+core/Composition.h:85 bool loadComposition(Composition& out, std::vector<std::string>& errors)  // Reads the project's assets/game.compose.
-+core/Composition.h:91 class ComponentStore  // The components of a match: one column per (kind, system) with a component, indexed by t...
-+core/Composition.h:93 static const reflect::ContainerOps& ComponentStore::reflectOps()
-+core/Composition.h:94 using value_type = ComponentStore::AnyComponent
-+core/Composition.h:97 template <class T> const T* ComponentStore::find(const char* kind, u32 slot, const char* system) const  // The component of the object in `slot`, nullptr if it has none (or T is not the system's...
-+core/Composition.h:102 template <class T> T* ComponentStore::edit(const char* kind, u32 slot, const char* system)  // The same, to change it from game code (a round reset)
-+core/Composition.h:115 u32 ComponentStore::Column::capacity() const  // of the object it is attached to
-+core/Composition.h:116 void ComponentStore::Column::resize(u32 capacity)
-+core/Composition.h:121 void* ComponentStore::Column::at(u32 slot)
-+core/Composition.h:122 const void* ComponentStore::Column::at(u32 slot) const
-+core/Composition.h:130 class Runner
-+core/Composition.h:133 Runner::struct Fired  // An event a system reported this tick
-+core/Composition.h:143 bool Runner::setup(const Composition& composition, const std::vector<const char*>& kinds, ComponentStore& store, std::vector<std::string>...  // Checks the composition against the systems of this binary and makes empty columns in st...
-+core/Composition.h:150 static void Runner::check(const std::vector<Info>& systems, const Composition& composition, const std::vector<const FlowRow*>& rows, cons...  // For editors: what would be refused at match start, with the systems of a game binary.
-+core/Composition.h:155 template <class PoolT> void Runner::sync(ComponentStore& store, const char* kind, const PoolT& pool, u32 tick)  // Attaches components to objects that appeared in the kind's Pool and removes those of ob...
-+core/Composition.h:173 template <class TableT> bool Runner::setFlow(const TableT& table, std::vector<std::string>& errors)  // The flow rows (a Table<FlowRow>), checked against what setup attached; call after setup.
-+core/Composition.h:181 void Runner::place(ComponentStore& store, const char* kind, u32 slot, u32 tick)  // Gives the object in `slot` the kind's components, once at match start (for objects that...
-+core/Composition.h:184 template <class T> bool Runner::place(ComponentStore& store, const char* kind, u32 slot, const char* system, const T& value, u32 tick)  // The same, then sets one system's component to `value` (a zone's area from its scene obj...
-+core/Composition.h:192 void Runner::tag(const char* kind, u32 slot, const std::string& name)  // Names an object for flow rows with `from`.
-+core/Composition.h:194 bool Runner::listens(const std::string& from) const  // true if a flow row has this `from`
-+core/Composition.h:198 void Runner::setVisitors(const char* kind, const u32* slots, const Vec3* points, u32 count)  // What can enter areas this tick (Context::points) and what flow targets Other and All me...
-+core/Composition.h:202 template <class IdT> bool Runner::act(ComponentStore& store, const char* kind, IdT id, const char* system, const char* action, f32 amount...  // Performs a system's action on one object (id: its Pool id, still alive).
-+core/Composition.h:207 void Runner::step(ComponentStore& store, u32 tick)  // Steps the systems in the composition's order, and runs the flow rows where the order sa...
-+core/Composition.h:210 const std::vector<Fired>& Runner::events() const  // Events of this tick's step and act calls, in order.
-+core/Composition.h:211 void Runner::clearEvents()
++core/Composition.h:54 inline constexpr const char* kMatchKind  // The reserved kind of match and view systems: the match itself, one object in slot 0.
++core/Composition.h:58 struct FlowTrace  // What the flow rows did lately, newest last, for the editor's [State] panel.
++core/Composition.h:62 inline constexpr size_t kFlowTraceLines
++core/Composition.h:63 const std::vector<FlowTrace>& flowTrace()
++core/Composition.h:67 std::string withOrder(std::string_view source, const std::vector<std::string>& order)  // The source with its `order` section rewritten to `order`, for editors.
++core/Composition.h:70 inline constexpr u32 kMaxFlowWaves  // Events reported by flow actions are handled in the same tick, at most this many steps deep
++core/Composition.h:72 struct Composition
++core/Composition.h:73 Composition::struct Use
++core/Composition.h:77 Composition::struct Kind
++core/Composition.h:86 bool parseComposition(std::string_view source, const std::string& path, Composition& out, std::vector<std::string>& errors)  // false with "path(line): message" lines in errors
++core/Composition.h:88 bool loadComposition(Composition& out, std::vector<std::string>& errors)  // Reads the project's assets/game.compose.
++core/Composition.h:94 class ComponentStore  // The components of a match: one column per (kind, system) with a component, indexed by t...
++core/Composition.h:96 static const reflect::ContainerOps& ComponentStore::reflectOps()
++core/Composition.h:97 using value_type = ComponentStore::AnyComponent
++core/Composition.h:100 template <class T> const T* ComponentStore::find(const char* kind, u32 slot, const char* system) const  // The component of the object in `slot`, nullptr if it has none (or T is not the system's...
++core/Composition.h:105 template <class T> T* ComponentStore::edit(const char* kind, u32 slot, const char* system)  // The same, to change it from game code (a round reset)
++core/Composition.h:118 u32 ComponentStore::Column::capacity() const  // of the object it is attached to
++core/Composition.h:119 void ComponentStore::Column::resize(u32 capacity)
++core/Composition.h:124 void* ComponentStore::Column::at(u32 slot)
++core/Composition.h:125 const void* ComponentStore::Column::at(u32 slot) const
++core/Composition.h:133 class Runner
++core/Composition.h:136 Runner::struct Fired  // An event a system reported this tick
++core/Composition.h:146 bool Runner::setup(const Composition& composition, const std::vector<const char*>& kinds, ComponentStore& store, std::vector<std::string>...  // Checks the composition against the systems of this binary and makes empty columns in st...
++core/Composition.h:153 static void Runner::check(const std::vector<Info>& systems, const Composition& composition, const std::vector<const FlowRow*>& rows, cons...  // For editors: what would be refused at match start, with the systems of a game binary.
++core/Composition.h:158 template <class PoolT> void Runner::sync(ComponentStore& store, const char* kind, const PoolT& pool, u32 tick)  // Attaches components to objects that appeared in the kind's Pool and removes those of ob...
++core/Composition.h:176 template <class TableT> bool Runner::setFlow(const TableT& table, std::vector<std::string>& errors)  // The flow rows (a Table<FlowRow>), checked against what setup attached; call after setup.
++core/Composition.h:184 void Runner::place(ComponentStore& store, const char* kind, u32 slot, u32 tick)  // Gives the object in `slot` the kind's components, once at match start (for objects that...
++core/Composition.h:187 template <class T> bool Runner::place(ComponentStore& store, const char* kind, u32 slot, const char* system, const T& value, u32 tick)  // The same, then sets one system's component to `value` (a zone's area from its scene obj...
++core/Composition.h:195 void Runner::tag(const char* kind, u32 slot, const std::string& name)  // Names an object for flow rows with `from`.
++core/Composition.h:197 bool Runner::listens(const std::string& from) const  // true if a flow row has this `from`
++core/Composition.h:201 void Runner::setVisitors(const char* kind, const u32* slots, const Vec3* points, u32 count)  // What can enter areas this tick (Context::points) and what flow targets Other and All me...
++core/Composition.h:205 template <class IdT> bool Runner::act(ComponentStore& store, const char* kind, IdT id, const char* system, const char* action, f32 amount...  // Performs a system's action on one object (id: its Pool id, still alive).
++core/Composition.h:210 void Runner::step(ComponentStore& store, u32 tick)  // Steps the systems in the composition's order, and runs the flow rows where the order sa...
++core/Composition.h:214 template <class T> const T* Runner::viewSettings(const char* system) const  // The settings a view system was given in game.compose (`use screens` with its fields), n...
++core/Composition.h:222 bool Runner::uses(const char* system) const  // true if game.compose uses the system (view systems included)
++core/Composition.h:231 const std::vector<Fired>& Runner::events() const  // Events of this tick's step and act calls, in order.
++core/Composition.h:232 void Runner::clearEvents()
  core/Compress.h:11 std::vector<u8> compressBytes(const u8* data, u32 size)  // Compressed bytes (the original size is sent separately)
  core/Compress.h:13 bool decompressBytes(const u8* data, u32 size, u32 originalSize, std::vector<u8>& out)  // The original size must be known.
 +core/DetMath.h:12 inline constexpr f32 kDetPi
@@ -260,20 +263,20 @@
 +core/SystemRegistry.h:87 Info::void (*init)(Context&, void* state, u32 slot) = nullptr
 +core/SystemRegistry.h:88 Info::void (*step)(Context&, void* states, const u8* live, u32 count) = nullptr  // a component was attached
 +core/SystemRegistry.h:89 Info::bool (*act)(Context&, void* state, u32 slot, u32 action, f32 amount) = nullptr  // once per tick
-+core/SystemRegistry.h:95 Info::u64 (*members)(const void* state) = nullptr  // systems that step before it when both are composed
-+core/SystemRegistry.h:96 Info::f32 (*output)(const void* state, u32 output) = nullptr  // areas: who is inside, one bit per visitor slot (flow target Inside)
-+core/SystemRegistry.h:97 Info::void (*input)(void* state, u32 input, f32 value) = nullptr
-+core/SystemRegistry.h:99 template <class T> void Info::component()
-+core/SystemRegistry.h:108 template <class T> void Info::tuningType()
-+core/SystemRegistry.h:112 template <class T, Info::void (*F)(Context&, T&, u32)> void onInit()
-+core/SystemRegistry.h:116 template <class T, Info::void (*F)(Context&, Components<T>)> void onStep()
-+core/SystemRegistry.h:120 template <class T, Info::u64 (*F)(const T&)> void onMembers()
-+core/SystemRegistry.h:124 template <class T, Info::f32 (*F)(const T&, u32)> void onOutput()
-+core/SystemRegistry.h:128 template <class T, Info::void (*F)(T&, u32, f32)> void onInput()
-+core/SystemRegistry.h:132 template <class T, Info::bool (*F)(Context&, T&, u32, u32, f32)> void onAct()
-+core/SystemRegistry.h:140 inline std::vector<Info>& moduleSystems()  // Systems declared in this binary (game exe or game DLL), sorted by name: static initiali...
-+core/SystemRegistry.h:145 inline const Info* find(const char* name)
-+core/SystemRegistry.h:151 inline bool registerSystem(const char* name, void (*describe)(Info&))
++core/SystemRegistry.h:101 Info::u64 (*members)(const void* state) = nullptr  // systems that step before it when both are composed
++core/SystemRegistry.h:102 Info::f32 (*output)(const void* state, u32 output) = nullptr  // areas: who is inside, one bit per visitor slot (flow target Inside)
++core/SystemRegistry.h:103 Info::void (*input)(void* state, u32 input, f32 value) = nullptr
++core/SystemRegistry.h:105 template <class T> void Info::component()
++core/SystemRegistry.h:114 template <class T> void Info::tuningType()
++core/SystemRegistry.h:118 template <class T, Info::void (*F)(Context&, T&, u32)> void onInit()
++core/SystemRegistry.h:122 template <class T, Info::void (*F)(Context&, Components<T>)> void onStep()
++core/SystemRegistry.h:126 template <class T, Info::u64 (*F)(const T&)> void onMembers()
++core/SystemRegistry.h:130 template <class T, Info::f32 (*F)(const T&, u32)> void onOutput()
++core/SystemRegistry.h:134 template <class T, Info::void (*F)(T&, u32, f32)> void onInput()
++core/SystemRegistry.h:138 template <class T, Info::bool (*F)(Context&, T&, u32, u32, f32)> void onAct()
++core/SystemRegistry.h:146 inline std::vector<Info>& moduleSystems()  // Systems declared in this binary (game exe or game DLL), sorted by name: static initiali...
++core/SystemRegistry.h:151 inline const Info* find(const char* name)
++core/SystemRegistry.h:157 inline bool registerSystem(const char* name, void (*describe)(Info&))
  core/TextFormat.h:18 struct Format
  core/TextFormat.h:43 std::string formatLine(const Format& format)  // "@format <kind> <N>" (no newline)
  core/TextFormat.h:47 bool readFormatLine(std::string_view line, const Format& expected, const std::string& path, u32& version)  // If line (trimmed) starts with "@", reads it as a format line and returns true.

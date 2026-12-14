@@ -1,4 +1,4 @@
-// Vendored copy of module-online v0.2.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online v0.2.2; change it in that repo (tools\module.ps1 update), not here.
 // Achievements, stats and leaderboards, the part every backend shares: the local progress file and the platform-independent rules
 // (docs/DECISIONS.md 2026-12-07). Backends only implement the platform* hooks.
 #include "mealkit/online/Online.h"

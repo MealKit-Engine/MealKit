@@ -1,4 +1,4 @@
-// Vendored copy of module-live v0.1.3; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-live v0.1.4; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the live module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only live
 #include <limits>

@@ -1,4 +1,4 @@
-// Vendored copy of module-debug v0.1.6; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-debug v0.1.7; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/debug/ImGuiLayer.h"
 
 #include "mealkit/core/Log.h"
@@ -29,8 +29,8 @@ bool ImGuiLayer::init(Window& window, render::Renderer& renderer, const std::str
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_DockingEnable;
     io.IniFilename = m_iniPath.empty() ? nullptr : m_iniPath.c_str();
 
-    // The suite's theme and fonts (MkKit, engine docs/TOOL_DESIGN.md section 3): Segoe UI + Malgun Gothic (Linux Noto Sans or
-    // DejaVu Sans + Nanum Gothic or Noto Sans CJK) in regular and semibold, with the icon glyphs (editor icon::, Fluent UI
+    // The suite's theme and fonts (MkKit, engine docs/TOOL_DESIGN.md section 3): Pretendard (third_party/pretendard,
+    // else the system's fonts) in regular and semibold, with the icon glyphs (editor icon::, Fluent UI
     // System Icons) merged in when the host gives the font
     mkkit::applyStyle(imguiDpiScale(window));
     if (!mkkit::loadFonts(iconFont, mkkit::tokens::kBody).icons && !iconFont.empty()) MEALKIT_WARN("Icon font not found: %s", iconFont.c_str());

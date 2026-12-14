@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.8.3; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.8.4; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // The real microphone and speakers for a Channel: mkaudio::Capture in, the audio engine's "voice" bus out (music ducks under it through the

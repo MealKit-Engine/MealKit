@@ -1,4 +1,4 @@
-// Vendored copy of module-settings v0.1.10; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-settings v0.1.11; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the settings module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only settings
 #include <limits>
