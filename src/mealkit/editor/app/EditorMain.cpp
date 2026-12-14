@@ -281,9 +281,9 @@ int main(int argc, char** argv) {
     render::ModelUploader modelUploader(renderer);
     models.setGpu(&modelUploader);
     {
-        asset::ModelBudget budgets[asset::kModelKindCount]; // when changed in the project settings window, Editor::setProject passes them again
-        game::modelBudgets(project.settings, budgets);
-        models.setBudgets(budgets);
+        asset::ModelKindSettings kinds[asset::kModelKindCount]; // when changed in the project settings window, Editor::setProject passes them again
+        game::modelKindSettings(project.settings, kinds);
+        models.setKindSettings(kinds);
         models.setProbeLimit(project.settings.probeMaxCount);
     }
 

@@ -290,7 +290,7 @@ void Editor::drawMemoryPage() {
     ImGui::EndTable();
 }
 
-// Gathers problems twice a second: missing models, models over budget, and row references in tables, tuning and scene objects
+// Gathers problems twice a second: missing models and row references in tables, tuning and scene objects
 void Editor::updateProblems(f64 dt) {
     m_problemTimer += dt;
     if (m_problemTimer < 0.5) return;
@@ -332,13 +332,6 @@ void Editor::updateProblems(f64 dt) {
             m_badges[e.id] = {true, text};
             if (first) m_problems.push_back({true, std::move(text), DataPage::Sounds, -1, e.id});
             continue;
-        }
-        const asset::Model* model = m_models ? m_models->get(e.model) : nullptr;
-        if (!model) continue;
-        for (const std::string& over : model->budgetProblems) {
-            std::string text = trf("Over budget: %s: %s", e.model.c_str(), over.c_str());
-            m_badges[e.id] = {false, text};
-            if (first) m_problems.push_back({false, std::move(text), DataPage::Sounds, -1, e.id});
         }
     }
 

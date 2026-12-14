@@ -43,6 +43,7 @@ namespace {
 using scene::Entity;
 
 constexpr f32 kAreaEdgeDraw = 0.0025f; // area edge thickness (fraction of camera distance, so it's visible from afar)
+constexpr u32 kCollisionEdgeColor = 0xFF70D890u; // collision-only box edges: green (RGBA8, A unused)
 
 } // namespace
 
@@ -60,6 +61,7 @@ void Editor::fillEnvironment(render::FrameParams& frame) const {
     frame.environmentIntensity = env.hdriIntensity;
     frame.environmentRotation = env.hdriRotation * (3.14159265f / 180.0f);
     frame.post = render::postParams(*m_models, env.post);
+    render::heightFog(frame, env.post);
     m_lightList.clear();
     render::addSceneLights(m_scene, m_lightList);
     frame.lights = m_lightList.data();
@@ -86,8 +88,10 @@ void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) con
     for (const Entity& e : m_scene.entities) {
         if (gameView && !scene::visibleInGame(e, m_gameTypes)) continue;
         if (!gameView && isHidden(e)) continue;
+        const bool collisionOnly = isCollisionOnly(e);
+        if (collisionOnly && (gameView || (!m_showCollision && !isSelected(e.id)))) continue; // the game doesn't draw it either
         const scene::Transform world = scene::worldTransform(m_scene, e);
-        if (isArea(e)) { // invisible area: only edges, so the inside isn't hidden
+        if (isArea(e) || collisionOnly) { // invisible area / collision box: only edges, so the inside (and the model it stands for) isn't hidden
             Vec3 centers[12], halves[12];
             const f32 thickness = std::max(0.05f, length(world.position - eye) * kAreaEdgeDraw);
             areaEdges(world.scale * 0.5f, thickness, centers, halves);
@@ -96,7 +100,7 @@ void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) con
                 edge.position = world.position + rotate(world.rotation, centers[i]);
                 edge.rotation = world.rotation;
                 edge.scale = halves[i] * 2.0f;
-                edge.color = e.color;
+                edge.color = collisionOnly ? kCollisionEdgeColor : e.color;
                 edge.flags = isSelected(e.id) ? render::kInstanceHighlight : 0u;
                 out.add(box, edge);
             }
@@ -116,7 +120,7 @@ void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) con
         }
         if (e.is(scene::kTypeTerrain)) { // axis-aligned, rotation ignored (like the collision)
             if (asset::Terrain* terrain = terrainOf(e))
-                render::addTerrain(out, *m_models, *terrain, world.position, world.scale, e.color,
+                render::addTerrain(out, *m_models, *terrain, scene::readObject<scene::TerrainFields>(e), world.position, world.scale, e.color,
                                      !gameView && isSelected(e.id) ? render::kInstanceHighlight : 0u, eye);
             continue;
         }
@@ -133,10 +137,9 @@ void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) con
         if (!gameView && isSelected(e.id)) inst.flags |= render::kInstanceHighlight;
         const asset::Model* model = e.model.empty() ? nullptr : m_models->get(e.model);
         const render::MeshId mesh = model ? m_models->pickLod(*model, eye, world.position, world.scale) : box;
-        if (model && m_debugView != render::DebugView::None && !gameView) { // view modes: drawn LOD level, over budget
+        if (model && m_debugView != render::DebugView::None && !gameView) { // view modes: drawn LOD level
             for (u32 lod = 0; lod < model->lodCount; ++lod)
                 if (model->lods[lod] == mesh) inst.flags |= lod << render::kInstanceLodShift;
-            if (!model->budgetProblems.empty()) inst.flags |= render::kInstanceOverBudget;
         }
         if (model) render::addModel(out, *model, mesh, inst, scene::animField(e), m_animTime); // skinned models use the clip from the anim field
         else out.add(mesh, inst);

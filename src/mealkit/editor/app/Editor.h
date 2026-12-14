@@ -274,6 +274,9 @@ private:
     const reflect::TypeInfo* entityType(const scene::Entity& e) const; // nullptr for unknown kinds (no game code)
     bool isMarker(const scene::Entity& e) const;
     bool isArea(const scene::Entity& e) const;
+    // Collision only: a solid with no model and color alpha 0 (games draw the looks with decorations and skip it).
+    // The edit view hides it unless [Collision boxes] is on or it is selected, and then draws only its edges
+    bool isCollisionOnly(const scene::Entity& e) const;
     // Scene tree visibility/lock: not in the scene file but in the project's build\editor\<scene>.view (doesn't change the scene hash or others' views)
     bool isHidden(const scene::Entity& e) const; // itself or an ancestor is hidden
     bool isLocked(const scene::Entity& e) const; // itself or an ancestor is locked (not selectable by viewport click)
@@ -446,6 +449,7 @@ private:
     bool m_snapOn = false;   // toolbar snap: when on, snaps without Ctrl (Ctrl inverts)
     bool m_showStats = false; // viewport statistics overlay
     bool m_showGrid = true;  // edit screen floor grid (spaced by the snap move unit)
+    bool m_showCollision = false; // edit screen: collision-only boxes (isCollisionOnly) as edges
     void drawViewportToolbar(); // toolbar at the viewport's top left + axis gizmo at the top right
     void addGrid(render::DrawList& out) const;
     // First object the ray hits (excluding hidden/locked/skip). 0 if none

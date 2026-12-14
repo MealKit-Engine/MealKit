@@ -209,6 +209,8 @@ bool Editor::isArea(const Entity& e) const {
     return type && (type->flags & reflect::kObjectArea);
 }
 
+bool Editor::isCollisionOnly(const Entity& e) const { return e.is(scene::kTypeSolid) && e.model.empty() && (e.color >> 24) == 0; }
+
 void Editor::openSceneDialog() {
     const std::string path = openFileDialog(m_window->nativeHandle(), m_scenePath, "", kSceneFilters, 2);
     if (path.empty()) return;
