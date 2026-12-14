@@ -43,14 +43,13 @@ def check_material(material, model):
     return out
 
 
-def check_objects(objects, schema, depsgraph, kind="props", budget=None):
+def check_objects(objects, schema, depsgraph):
     model = schema["model"]
     out = []
     if not objects:
         return [("ERROR", "Nothing to export: no visible (or selected) mesh objects")]
     materials = {}
     triangles = 0
-    bones = 0
     for obj in objects:
         evaluated = obj.evaluated_get(depsgraph)
         mesh = evaluated.to_mesh()
@@ -66,9 +65,8 @@ def check_objects(objects, schema, depsgraph, kind="props", budget=None):
                 materials[slot.material.name] = slot.material
         armature = obj.find_armature()
         if model["skinning"] and armature is not None:
-            # The engine supports one skin with up to maxJoints joints (beyond that it draws the bind pose). The budget's bones are counted here too
+            # The engine supports one skin with up to maxJoints joints (beyond that it draws the bind pose)
             joints = len(armature.data.bones)
-            bones = max(bones, joints)
             if joints > model.get("maxJoints", 64):
                 out.append(("ERROR", f"'{armature.name}': {joints} bones, the engine supports {model.get('maxJoints', 64)}"))
         if not model["skinning"] and (armature or any(m.type == "ARMATURE" for m in obj.modifiers)):
@@ -81,13 +79,4 @@ def check_objects(objects, schema, depsgraph, kind="props", budget=None):
         out += check_material(material, model)
     if model.get("mergesMeshes"):
         out.append(("INFO", f"{len(objects)} object(s) become one model, {triangles} triangles"))
-    # Asset budget (mealkit.project budget*, kind by folder). The engine also warns on load with the same values
-    if budget:
-        if triangles > budget["triangles"]:
-            out.append(("WARNING", f"{triangles} triangles is over the {kind} budget ({budget['triangles']})"))
-        used = len(materials) or 1  # meshes without materials use one default material
-        if used > budget["materials"]:
-            out.append(("WARNING", f"{used} materials is over the {kind} budget ({budget['materials']})"))
-        if bones > budget["bones"]:
-            out.append(("WARNING", f"{bones} bones is over the {kind} budget ({budget['bones']})"))
     return out

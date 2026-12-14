@@ -26,7 +26,7 @@ Every feature is weighed in the order below to decide whether it goes in.
    - **External authoring tools** (Blender, Penpot, VS Code, DaVinci, etc.) are used actively. They don't go into the game exe, so they cost nothing. The engine builds only import, checks, previews, and plugins for the tools.
    - **MealKit tools**: built only when no free tool fits a role's workflow. Separate repos outside the engine repo, MIT, one contract between tools ("Tool suite" below, `docs/DECISIONS.md` 2026-10-26).
    - **Runtime libraries** (linked into the exe) are also preferred over building our own. With conditions:
-     freely if used only on the view side, only determinism-verified ones if they touch the simulation (like Jolt). Source included, version pinned (`third_party/`), permissive license (MIT/BSD/zlib/public domain, etc.), within the shipping exe budget (5 MB).
+     freely if used only on the view side, only determinism-verified ones if they touch the simulation (like Jolt). Source included, version pinned (`third_party/`), permissive license (MIT/BSD/zlib/public domain, etc.).
      Libraries that run on every target platform are looked at first. One platform's native APIs are used only inside that platform's implementation in the platform layer.
 
 **Networking model** (fixed): host-client lockstep over UDP with input-only exchange (8 bytes per player per tick), host relay, state hashes for desync detection, host migration. Suits co-op, party, RTS, physics games and small versus with 8 or fewer players; doesn't suit competitive FPS or large player counts (every peer holds the full state, input delay 60~270 ms by ping).
@@ -34,7 +34,7 @@ Every feature is weighed in the order below to decide whether it goes in.
 ### Performance budget of the default preset (reference PC, 1280×720, 60 fps)
 
 "Current" values were measured on the reference PC, a Core Ultra 5 125U (Xe-LPG integrated graphics). The table tells developers what the default preset costs; it isn't a hardware guarantee (no minimum spec, `docs/DECISIONS.md` 2026-11-25). Opt-in features report their cost on the same PC.
-This table is for Windows. Budgets for other platforms are set in a table of the same shape when that platform is started (stage 5). The 5 MB executable is the same on all platforms.
+This table is for Windows. Budgets for other platforms are set in a table of the same shape when that platform is started (stage 5).
 
 | Item | Budget | Current |
 |---|---|---|
@@ -42,7 +42,6 @@ This table is for Windows. Budgets for other platforms are set in a table of the
 | Simulation tick (30 Hz) | 4 ms or less per tick | 0.9~2.5 ms (2,000 bodies) |
 | Draw calls | 200 or fewer | 26 (816 instances, arena) |
 | Network (4 players, host send) | 10 KB/s or less | about 5 KB/s |
-| Game executable | 5 MB or less for the default preset (excluding assets; opt-ins that add size show it) | about 3.6 MB (Export build, including audio, Jolt, post, 2026-11-03) |
 
 ## Versions
 

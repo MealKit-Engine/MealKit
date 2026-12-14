@@ -1,15 +1,14 @@
 # Size of a shipping exe per library and module, read from the linker map the Export build writes beside it (cmake/MealKit.cmake).
 # Runs on Windows PowerShell 5.1 and pwsh 7. Build the export first.
-#   pwsh tools/size_report.ps1 [-Name sandbox,coop] [-Config Export] [-Project <project folder>] [-Out report.txt] [-BudgetMB 5]
-# Warns above 90% of the budget and exits 1 over it (CI: a workflow annotation and the job summary).
-# Without -Name: every exe of the build that has a map. Map formats: MSVC /MAP and GNU ld -Map.
+#   pwsh tools/size_report.ps1 [-Name sandbox,coop] [-Config Export] [-Project <project folder>] [-Out report.txt]
+# A report only: there is no size limit. Exits 1 when a map is missing or unreadable.
+# Without -Name: every exe of the build that has a map. Map formats: MSVC /MAP, GNU ld -Map and lld -Map.
 # Sizes are the bytes each object file puts into the exe's initialized sections; "(headers, linker tables, padding)" is the rest.
 param(
     [string[]]$Name = @(),
     [string]$Config = "Export",
     [string]$Project = "",
-    [string]$Out = "",
-    [double]$BudgetMB = 5 # the shipping exe budget (cmake/MealKitExport.cmake; a native WebGPU export has 20)
+    [string]$Out = ""
 )
 $ErrorActionPreference = "Stop"
 $engine = Split-Path -Parent $PSScriptRoot
@@ -86,6 +85,8 @@ function Get-Namespace([string]$symbol) {
 # object; $symbol: tells apart objects of the same file name (the engine library holds several targets' objects, so Renderer.cpp.o is twice)
 function Get-Group([string]$archive, [string]$object, [string]$target, [string]$symbol) {
     if (-not $archive -and $byTarget.ContainsKey("$target|$object")) { return Get-SourceGroup $byTarget["$target|$object"] }
+    $named = $archive -replace '^lib', '' # LTO objects are bitcode (no sections to tell them apart): the library's own target first
+    if ($archive -and $byTarget.ContainsKey("$named|$object")) { return Get-SourceGroup $byTarget["$named|$object"] }
     if (-not $byObject.ContainsKey($object)) { # not built here: the C/C++ runtime, system and SDK libraries
         $from = if ($archive) { $archive } else { $object }
         return "toolchain $from"
@@ -150,6 +151,33 @@ function Read-GnuMap([string]$map, [string]$target, $sizes) {
     }
 }
 
+# lld (Linux): "VMA LMA Size Align Out In Symbol" columns; output sections follow the size columns after one space, input sections
+# ("path:(.section)") are indented 8 more. With LTO the object is "<exe>.lto.<name>.o", in a library "<exe>.lto.lib.a(<name>.o at N).o"
+function Read-LldMap([string]$map, [string]$target, $sizes) {
+    $counted = $false
+    foreach ($line in [IO.File]::ReadLines($map)) {
+        if ($line -cnotmatch '^\s*[0-9a-f]+\s+[0-9a-f]+\s+([0-9a-f]+)\s+\d+ (.*)$') { continue }
+        $bytes = [Convert]::ToInt64($Matches[1], 16)
+        $rest = $Matches[2]
+        if (-not $rest.StartsWith(" ")) {
+            $counted = $rest -notmatch '^\.(bss|tbss|lbss|debug|comment|symtab|strtab|shstrtab|gnu|note|interp|dynsym|dynstr|dynamic|hash|rela|relr|relro_padding|plt|got|eh_frame_hdr)'
+            continue
+        }
+        if (-not $counted -or $rest -notmatch '^ {8}(\S.*):\((\.[^()]*)\)$') { continue }
+        $path = $Matches[1].Replace("\", "/")
+        $section = $Matches[2]
+        if ($path -eq "<internal>") { continue }
+        if ($path -match '^(.*)\((.+?)(?: at \d+)?\)(?:\.o)?$') {
+            $archive = [IO.Path]::GetFileNameWithoutExtension(($Matches[1] -replace '^.*/', '' -replace '^.*?\.lto\.', ''))
+            Add-Size $sizes (Get-Group $archive $Matches[2] $target $section) $bytes
+        } else {
+            $object = $path.Substring($path.LastIndexOf("/") + 1) -replace '^.*?\.lto\.', ''
+            $t = if ($path -match 'CMakeFiles/([^/]+)\.dir/') { $Matches[1] } else { $target }
+            Add-Size $sizes (Get-Group "" $object $t $section) $bytes
+        }
+    }
+}
+
 # MSVC: a section table, then symbols sorted by address ("0001:00000010  name  0000000140001010 f i lib:object.obj").
 # A symbol's size is the distance to the next one in its section.
 function Read-MsvcMap([string]$map, [string]$target, $sizes) {
@@ -198,9 +226,10 @@ foreach ($exeName in $Name) {
     $sizes = @{}
     $head = @(Get-Content $map -TotalCount 3)
     if ($head -match 'Preferred load address|Timestamp is' -or ($head.Count -and $head[0].Trim() -eq $exeName)) { Read-MsvcMap $map $exeName $sizes }
+    elseif ($head.Count -and $head[0] -match '^\s*VMA\s+LMA\s+Size') { Read-LldMap $map $exeName $sizes }
     else { Read-GnuMap $map $exeName $sizes }
     if (-not $sizes.Count) {
-        Write-Host "[size] FAIL: $map has no sizes this script can read (MSVC /MAP or GNU ld -Map)"
+        Write-Host "[size] FAIL: $map has no sizes this script can read (MSVC /MAP, GNU ld -Map or lld -Map)"
         $failed = $true
         continue
     }
@@ -213,13 +242,6 @@ foreach ($exeName in $Name) {
     }
     $report.Add("  $(Format-KB ($total - $listed))  (headers, linker tables, padding)")
     $report.Add("")
-    $size = [string]::Format($invariant, "{0} is {1:N0} KB", $exeName, $total / 1KB)
-    if ($total -gt $BudgetMB * 1MB) {
-        $failed = $true
-        Write-Host "$(if ($env:GITHUB_ACTIONS) { '::error title=Executable size::' } else { '[size] FAIL: ' })$size, over the $BudgetMB MB budget"
-    } elseif ($total -gt $BudgetMB * 1MB * 0.9) {
-        Write-Host "$(if ($env:GITHUB_ACTIONS) { '::warning title=Executable size::' } else { '[size] WARNING: ' })$size, above 90% of the $BudgetMB MB budget"
-    }
 }
 $report | ForEach-Object { Write-Host $_ }
 if ($Out) {

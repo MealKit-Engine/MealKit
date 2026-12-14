@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.55; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.56; change it in that repo (tools\module.ps1 update), not here.
 // MealKitEditor: the general-purpose editor. Opens a project folder, loads that project's game DLL, and plays it.
 //
 //   MealKitEditor.exe                         project manager (recent projects, open, new project)
@@ -282,9 +282,9 @@ int main(int argc, char** argv) {
     render::ModelUploader modelUploader(renderer);
     models.setGpu(&modelUploader);
     {
-        asset::ModelBudget budgets[asset::kModelKindCount]; // when changed in the project settings window, Editor::setProject passes them again
-        game::modelBudgets(project.settings, budgets);
-        models.setBudgets(budgets);
+        asset::ModelKindSettings kinds[asset::kModelKindCount]; // when changed in the project settings window, Editor::setProject passes them again
+        game::modelKindSettings(project.settings, kinds);
+        models.setKindSettings(kinds);
         models.setProbeLimit(project.settings.probeMaxCount);
     }
 

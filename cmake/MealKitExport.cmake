@@ -1,32 +1,22 @@
 # Build the shipping folder (run by the game_export target via cmake -P).
 # Input: WEB (browser: GAME_EXE is <name>.html with .js and .wasm beside it), ANDROID (GAME_EXE is lib<name>.so; the folder is then
-# packed into export/android/<name>.apk by AndroidApk.cmake with GAME_NAME, ANDROID_SDK, ANDROID_JDK, ANDROID_MIN_SDK, ENGINE_DIR), GAME_EXE, PACK (cooked by <game>.exe --cook, game/Cook.h), PROJECT_FILE, ENGINE_VERSION, OUT_DIR, STEAM_DLL/EOS_DLL (empty if absent), STEAM_APP_ID, NOTICES (merged notices), EXE_BUDGET_MB
+# packed into export/android/<name>.apk by AndroidApk.cmake with GAME_NAME, ANDROID_SDK, ANDROID_JDK, ANDROID_MIN_SDK, ENGINE_DIR), GAME_EXE, PACK (cooked by <game>.exe --cook, game/Cook.h), PROJECT_FILE, ENGINE_VERSION, OUT_DIR, STEAM_DLL/EOS_DLL (empty if absent), STEAM_APP_ID, NOTICES (merged notices)
 foreach(var GAME_EXE PACK PROJECT_FILE OUT_DIR NOTICES)
     if(NOT ${var})
         message(FATAL_ERROR "MealKitExport: ${var} is not set")
     endif()
 endforeach()
 
-# Shipping exe budget (ROADMAP "Performance budget": 5 MB on all platforms, excluding assets)
+# Report the executable size (no limit; tools/size_report.ps1 shows what takes the space)
 get_filename_component(game_dir "${GAME_EXE}" DIRECTORY)
 get_filename_component(game_stem "${GAME_EXE}" NAME_WE)
-set(budget_file "${GAME_EXE}")
+set(code_file "${GAME_EXE}")
 if(WEB)
-    set(budget_file "${game_dir}/${game_stem}.wasm") # the code; the page and its loader script are small
+    set(code_file "${game_dir}/${game_stem}.wasm") # the code; the page and its loader script are small
 endif()
-if(EXE_BUDGET_MB)
-    file(SIZE "${budget_file}" exe_bytes)
-    math(EXPR exe_budget "${EXE_BUDGET_MB} * 1024 * 1024")
-    math(EXPR exe_kb "${exe_bytes} / 1024")
-    if(exe_bytes GREATER exe_budget)
-        message(FATAL_ERROR "MealKitExport: ${budget_file} is ${exe_kb} KB, over the ${EXE_BUDGET_MB} MB budget (see docs/ROADMAP.md \"Performance budget\")")
-    endif()
-    message(STATUS "Game executable: ${exe_kb} KB (budget ${EXE_BUDGET_MB} MB)")
-    math(EXPR exe_warn "${exe_budget} * 9 / 10")
-    if(exe_bytes GREATER exe_warn)
-        message(WARNING "MealKitExport: ${budget_file} is ${exe_kb} KB, above 90% of the ${EXE_BUDGET_MB} MB budget (tools/size_report.ps1 shows what takes the space)")
-    endif()
-endif()
+file(SIZE "${code_file}" exe_bytes)
+math(EXPR exe_kb "${exe_bytes} / 1024")
+message(STATUS "Game executable: ${exe_kb} KB")
 
 # Delete the previous release and build fresh (so deleted assets don't linger)
 file(REMOVE_RECURSE "${OUT_DIR}")

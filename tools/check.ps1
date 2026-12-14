@@ -204,10 +204,10 @@ if ($DryRun) {
 $groups["build-release"] = $needRelease
 $groups["build-editor"] = $needEditor
 
-# Determinism key: the Release build's simulation version (cmake/BuildInfo.cmake, hash of sources touching the simulation) + content the simulation reads
+# Determinism key: the Release build's simulation version (cmake/BuildInfo.cmake writes it into mealkit_build_info.cpp, hash of sources touching the simulation) + content the simulation reads
 function Get-DetKey {
     $parts = @()
-    foreach ($h in @(Get-ChildItem (Join-Path $releaseDir "samples") -Recurse -Filter mealkit_build_info.h -ErrorAction SilentlyContinue | Sort-Object FullName)) {
+    foreach ($h in @(Get-ChildItem (Join-Path $releaseDir "samples") -Recurse -Filter mealkit_build_info.cpp -ErrorAction SilentlyContinue | Sort-Object FullName)) {
         $parts += "$($h.Directory.Name) " + (Select-String -Path $h.FullName -Pattern "SIM_VERSION (\w+)").Matches[0].Groups[1].Value
     }
     if ($parts.Count -eq 0) { return "" }

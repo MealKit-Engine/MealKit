@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.55; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.56; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -259,6 +259,9 @@ void Editor::drawViewportToolbar() {
 
         beginGroup(1);
         if (iconButton(icon::kArea, tr("Grid"), m_showGrid)) m_showGrid = !m_showGrid;
+        ImGui::SameLine(0, 2);
+        if (iconButton(icon::kBox, tr("Collision boxes (solids with no model and alpha 0; the game doesn't draw them)"), m_showCollision))
+            m_showCollision = !m_showCollision;
         endGroup(1);
 
         beginGroup(2);
@@ -542,6 +545,7 @@ u32 Editor::raycast(Vec3 origin, Vec3 dir, f32* distance, const std::vector<u32>
     f32 bestT = 1e30f;
     for (const Entity& e : m_scene.entities) {
         if (isLocked(e) || isHidden(e) || std::find(skip.begin(), skip.end(), e.id) != skip.end()) continue;
+        if (isCollisionOnly(e) && !m_showCollision) continue; // hidden: a click goes to the model it stands for
         const scene::Transform w = scene::worldTransform(m_scene, e);
         if (isArea(e)) { // areas are selected by clicking edges (clicking inside selects objects inside)
             Vec3 centers[12], halves[12];

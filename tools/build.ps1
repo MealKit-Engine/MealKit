@@ -261,6 +261,19 @@ try {
     if ($isEditor -and $projectDir -ne $engineDir -and -not $installedEngine) { $locks += Wait-BuildLock (Get-NewBuildDir $engineDir $buildName) }
     $locks += Wait-BuildLock $buildDir
 
+    # A tree configured under another path (a renamed mount or folder, case included on Linux) can't be reused: CMake and Ninja
+    # keep absolute paths. It only holds generated files, so it is removed and built anew.
+    $cache = Join-Path $buildDir "CMakeCache.txt"
+    $made = if (Test-Path $cache) { Select-String -Path $cache -Pattern '^CMAKE_CACHEFILE_DIR:INTERNAL=(.+)$' | Select-Object -First 1 }
+    if ($made) {
+        $madeDir = $made.Matches[0].Groups[1].Value.TrimEnd('/')
+        if ($madeDir -cne $buildDir.Replace("\", "/") -and -not (Test-Path -LiteralPath $madeDir)) {
+            Write-Host "[MealKit] $buildDir was configured as $madeDir, which is gone: building it anew"
+            # not the folder itself or last_build.log: a calling script may be writing that log
+            Get-ChildItem -LiteralPath $buildDir -Force | Where-Object { $_.Name -ne "last_build.log" } | Remove-Item -Recurse -Force
+        }
+    }
+
     # Editor builds are rebuilt often (hot reload): configure only once, Ninja re-runs CMake when CMakeLists change.
     $configured = (Test-Path (Join-Path $buildDir "build.ninja")) -and (Test-Path (Join-Path $buildDir "CMakeCache.txt"))
     if (-not ($isEditor -and $configured)) {

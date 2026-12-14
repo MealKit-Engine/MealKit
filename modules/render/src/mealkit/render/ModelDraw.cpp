@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.7.7; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.8.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/ModelDraw.h"
 
 #include "mealkit/asset/Animation.h"
@@ -19,6 +19,7 @@ MeshId ModelUploader::createMesh(const MeshData& mesh) { return m_renderer.creat
 void ModelUploader::replaceMesh(MeshId id, const MeshData& mesh) { m_renderer.replaceMesh(id, mesh); }
 
 u32 ModelUploader::createMaterial(const MaterialData& material) { return m_renderer.createMaterial(material); }
+void ModelUploader::updateMaterial(u32 index, const MaterialData& material) { m_renderer.updateMaterial(index, material); }
 
 // Textures: compressed by the import (read from the texture cache or compressed, render/TextureCache.cpp), uploaded here
 u32 ModelUploader::createTexture(const asset::CompressedTexture& t) {
@@ -93,6 +94,19 @@ void addTerrain(DrawList& out, asset::ModelCache& models, asset::Terrain& t, Vec
             inst.flags = flags;
             out.add(t.meshes[chunk * asset::kTerrainLods + lod], inst);
         }
+}
+
+void addTerrain(DrawList& out, asset::ModelCache& models, asset::Terrain& t, const scene::TerrainFields& look, Vec3 center, Vec3 size,
+                u32 color, u32 flags, Vec3 eye) {
+    models.applyTerrainLook(t, look);
+    addTerrain(out, models, t, center, size, color, flags, eye);
+}
+
+void heightFog(FrameParams& frame, const scene::PostFields& f) {
+    frame.heightFogDensity = f.heightFogDensity;
+    frame.heightFogBase = f.heightFogBase;
+    frame.heightFogFalloff = f.heightFogFalloff;
+    frame.heightFogMaxOpacity = f.heightFogMaxOpacity;
 }
 
 void addScatter(DrawList& out, asset::ModelCache& models, const scene::Entity& layer, Vec3 eye, u32 flags) {

@@ -56,7 +56,7 @@ Run the checks that match what you changed:
 
 ## Adding an external library
 
-A runtime library must be verified as deterministic if it touches the simulation, have a permissive license (MIT, BSD, zlib, public domain and similar) and fit in the 5 MB budget of the shipped executable.
+A runtime library must be verified as deterministic if it touches the simulation and have a permissive license (MIT, BSD, zlib, public domain and similar).
 Copy it into `third_party/<lib>/` at a fixed version with its `LICENSE` and a `mealkit.txt`, then regenerate `third_party/VERSIONS.txt` and `THIRD_PARTY_NOTICES.txt` with `tools\gen_notices.ps1` (never edit those two by hand).
 
 ## Reporting

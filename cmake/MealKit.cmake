@@ -143,6 +143,34 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+# Build speed (clang/GCC only; MSVC keeps its own setup: ccache there needs /Z7 instead of PDBs).
+# ccache, when installed: rebuilds after a branch switch, a module or sample bump, or a fresh build tree come from the cache.
+# Settings go on the command line (ccache 4.8+): PCH files are reused across compiles (pch_defines, time_macros, with clang's
+# -fno-pch-timestamp below). No base_dir: it would make __FILE__ and debug info paths relative.
+option(MEALKIT_CCACHE "Compile through ccache when it is installed (clang/GCC)" ON)
+if(MEALKIT_CCACHE AND NOT MSVC AND NOT EMSCRIPTEN AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    find_program(MEALKIT_CCACHE_PROGRAM ccache)
+    if(MEALKIT_CCACHE_PROGRAM)
+        execute_process(COMMAND "${MEALKIT_CCACHE_PROGRAM}" --version OUTPUT_VARIABLE ccache_version_text ERROR_QUIET)
+        string(REGEX MATCH "version ([0-9]+\\.[0-9]+)" ccache_version_match "${ccache_version_text}")
+        if(CMAKE_MATCH_1 VERSION_GREATER_EQUAL 4.8)
+            set(ccache_launcher "${MEALKIT_CCACHE_PROGRAM}" "sloppiness=pch_defines,time_macros")
+            set(CMAKE_C_COMPILER_LAUNCHER ${ccache_launcher})
+            set(CMAKE_CXX_COMPILER_LAUNCHER ${ccache_launcher})
+            if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+                add_compile_options("SHELL:-Xclang -fno-pch-timestamp")
+            endif()
+        endif()
+    endif()
+endif()
+# Linux: link with lld (much faster than GNU ld on libmealkit.so and the editor) when it is installed. Android's NDK already uses lld.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    find_program(MEALKIT_LLD_PROGRAM ld.lld)
+    if(MEALKIT_LLD_PROGRAM)
+        add_link_options(-fuse-ld=lld)
+    endif()
+endif()
+
 if(MEALKIT_BUILD_KIND STREQUAL "Editor")
     # Dynamic CRT so the editor and game DLL share a heap with the engine (mealkit.dll). Link-time optimization is off (faster game DLL rebuilds).
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
@@ -151,8 +179,12 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor")
 else()
     # Static CRT: runs without a redistributable, and every PC runs the same CRT code, which also helps determinism.
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-    # The clang-cl build (build.bat ClangCL) is for determinism comparison, so no link-time optimization (it would need lld-link).
+    # Link-time optimization: MSVC, and clang where lld links (Linux, and the Windows build cross-compiled on Linux). The clang-cl
+    # build on Windows is for determinism comparison and stays without it; macOS, Android and web aren't set up.
     if(MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+    elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND NOT ANDROID AND NOT EMSCRIPTEN
+            AND ((CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MEALKIT_LLD_PROGRAM) OR (WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")))
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
     endif()
     if(NOT MSVC)
@@ -510,9 +542,13 @@ else()
         set(${jolt_off} OFF CACHE BOOL "" FORCE)
     endforeach()
     set(CROSS_PLATFORM_DETERMINISTIC ON CACHE BOOL "" FORCE)
-    # LTO only for MSVC, like the engine. Clang's LTO libraries are LLVM bitcode that Linux GNU ld can't read.
+    # Jolt's LTO follows the engine's. Clang's LTO libraries are LLVM bitcode that GNU ld can't read.
     if(NOT MSVC)
-        set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
+        if(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE)
+            set(INTERPROCEDURAL_OPTIMIZATION ON CACHE BOOL "" FORCE)
+        else()
+            set(INTERPROCEDURAL_OPTIMIZATION OFF CACHE BOOL "" FORCE)
+        endif()
     endif()
     set(USE_SSE4_1 ON CACHE BOOL "" FORCE)
     set(USE_SSE4_2 ON CACHE BOOL "" FORCE)
@@ -821,10 +857,12 @@ function(mealkit_add_game name)
         add_custom_target(${name}_simcheck DEPENDS "${sim_stamp}")
     endif()
 
-    # Build info (cmake/BuildInfo.cmake, every build): game version (mealkit.project version), git commit, simulation version → mealkit_build_info.h.
+    # Build info (cmake/BuildInfo.cmake, every build): game version (mealkit.project version), git commit, simulation version → mealkit_build_info.cpp (declared in mealkit_build_info.h).
     # The simulation version is a hash of sources that touch the simulation (game sim/ + headless file + engine core folders + Jolt version):
     # same source gives the same value even across executables (other OS/compiler), so this is compared on connect instead of the executable (mealkit/game/BuildInfo.h)
     set(build_info_dir "${CMAKE_CURRENT_BINARY_DIR}/${name}_build_info")
+    # The values live in one generated .cpp compiled into each game target; the header only declares them, so a new commit or sim/ edit recompiles that file alone
+    set(build_info_source "${build_info_dir}/mealkit_build_info.cpp")
     # Engine side: the kernel (engine/core) and every engine module whose manifest says "kind sim" (docs/ENGINE_MODULES.md)
     file(GLOB_RECURSE engine_sim_sources CONFIGURE_DEPENDS "${MEALKIT_ENGINE_DIR}/engine/core/*.h" "${MEALKIT_ENGINE_DIR}/engine/core/*.cpp")
     get_property(engine_enabled GLOBAL PROPERTY MEALKIT_SEL_${engine_slot}_ENABLED)
@@ -874,13 +912,15 @@ function(mealkit_add_game name)
         mealkit_device_path(dev_project_dir "${dev_project_dir}" "${name}")
     endif()
     add_custom_target(${name}_buildinfo
-        COMMAND ${CMAKE_COMMAND} "-DOUT=${build_info_dir}/mealkit_build_info.h" "-DLIST=${build_info_dir}/sim_sources.txt"
+        COMMAND ${CMAKE_COMMAND} "-DOUT=${build_info_dir}/mealkit_build_info.h" "-DOUT_SOURCE=${build_info_source}"
+            "-DLIST=${build_info_dir}/sim_sources.txt"
             "-DPROJECT_FILE=${project_dir}/mealkit.project" "-DPROJECT_DIR=${project_dir_abs}" "-DENGINE_DIR=${MEALKIT_ENGINE_DIR}"
             "-DDEV_PROJECT_DIR=${dev_project_dir}"
             -P "${MEALKIT_ENGINE_DIR}/cmake/BuildInfo.cmake"
-        BYPRODUCTS "${build_info_dir}/mealkit_build_info.h"
+        BYPRODUCTS "${build_info_dir}/mealkit_build_info.h" "${build_info_source}"
         COMMENT "Build info ${name}: version, commit, simulation version"
         VERBATIM)
+    set_source_files_properties("${build_info_source}" PROPERTIES GENERATED TRUE SKIP_PRECOMPILE_HEADERS ON)
 
     # Whether every character in the string tables (assets/strings/*.txt) exists in the fonts in assets/fonts (windowed builds, mealkit_stringcheck)
     set(string_check "")
@@ -904,7 +944,7 @@ function(mealkit_add_game name)
     # CI also builds this on Linux/macOS to compare per-tick hashes. Headless.cpp also goes into the shipping exe (--headless, GameSession uses the same functions).
     if(NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
         if(EXISTS "${ARG_HEADLESS}")
-            add_executable(${name}_headless "${ARG_HEADLESS}" ${sim_sources})
+            add_executable(${name}_headless "${ARG_HEADLESS}" ${sim_sources} "${build_info_source}")
             target_link_libraries(${name}_headless PRIVATE mealkit_core${engine_suffix})
             target_include_directories(${name}_headless PRIVATE ${source_dir} ${module_includes})
             target_compile_definitions(${name}_headless PRIVATE MEALKIT_GAME_NAME="${name}" MEALKIT_HEADLESS_TARGET=1)
@@ -923,7 +963,7 @@ function(mealkit_add_game name)
 
     if(MEALKIT_BUILD_KIND STREQUAL "Editor")
         # Game code loaded by the editor. The engine comes from mealkit.dll.
-        add_library(${name}_game SHARED ${ARG_MODULE} ${game_sources})
+        add_library(${name}_game SHARED ${ARG_MODULE} ${game_sources} "${build_info_source}")
         # <name>_game.dll/.so/.dylib next to the editor (no "lib" prefix; shared libraries go to bin/ on every OS)
         set_target_properties(${name}_game PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
         target_link_libraries(${name}_game PRIVATE mealkit ${game_libs})
@@ -980,7 +1020,7 @@ function(mealkit_add_game name)
     if(ANDROID)
         # A library the NativeActivity loads (AndroidManifest.xml android.app.lib_name = the game name). The glue's entry point is
         # in the engine's static library, so the linker is told to keep it
-        add_library(${name} SHARED ${ARG_GAME_MAIN} ${game_sources})
+        add_library(${name} SHARED ${ARG_GAME_MAIN} ${game_sources} "${build_info_source}")
         set_target_properties(${name} PROPERTIES LIBRARY_OUTPUT_DIRECTORY "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}")
         # Only the entry point is exported (the rest stays local, so unused code is dropped and the symbol table is small);
         # 16 KB pages for Android 15+ devices
@@ -989,7 +1029,7 @@ function(mealkit_add_game name)
         target_link_options(${name} PRIVATE -u ANativeActivity_onCreate -Wl,-u,Java_com_mealkit_MealKitActivity_nativeTextAnswer "-Wl,--version-script=${android_exports}" -Wl,-z,max-page-size=16384)
         set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS "${android_exports}")
     else()
-        add_executable(${name} ${ARG_GAME_MAIN} ${game_sources})
+        add_executable(${name} ${ARG_GAME_MAIN} ${game_sources} "${build_info_source}")
     endif()
     if(WIN32)
         target_sources(${name} PRIVATE "${icon_rc}") # Linux: no resource section (desktop files carry icons)
@@ -1094,15 +1134,6 @@ function(mealkit_add_game name)
         set(export_pack "${build_root}/cook-web/${name}.pak")
         set(export_cook_args --cook-web)
     endif()
-    # 5 MB executable budget (docs/ROADMAP.md "Performance budget"); native WebGPU links Dawn statically (~12 MB), so 20 MB there
-    set(mealkit_exe_budget_mb 5)
-    if(MEALKIT_RHI STREQUAL "WebGPU" AND NOT EMSCRIPTEN)
-        set(mealkit_exe_budget_mb 20)
-    endif()
-    # Cross-compiled from Linux (build.ps1 WindowsExport): clang-cl without link-time optimization is larger than cl.exe with it (6.6 MB)
-    if(WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")
-        set(mealkit_exe_budget_mb 8)
-    endif()
     add_custom_target(${name}_export
         COMMAND mealkit_layoutcheck --engine "${MEALKIT_ENGINE_DIR}" --project "${project_dir}"
         COMMAND "${export_cooker}" --cook "${export_pack}" ${export_cook_args}
@@ -1118,7 +1149,6 @@ function(mealkit_add_game name)
             -DEOS_DLL=${MEALKIT_EOS_DLL}
             -DSTEAM_APP_ID=${ARG_STEAM_APP_ID}
             -DNOTICES=${export_notices}
-            -DEXE_BUDGET_MB=${mealkit_exe_budget_mb}
             -DWEB=${EMSCRIPTEN}
             -DANDROID=${ANDROID}
             -DGAME_NAME=${name}

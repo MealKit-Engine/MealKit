@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.8.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.9.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the asset module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only asset
 #include <limits>
@@ -616,19 +616,13 @@ TEST_CASE(asset, texture_mips) {
 
 #if MEALKIT_TEST_UI
 
-// Asset budgets: kind is the first folder under models/, only exceeded items as sentences
-TEST_CASE(asset, asset_budget) {
+// Model kinds: kind is the first folder under models/
+TEST_CASE(asset, asset_model_kind) {
     TEST_CHECK(asset::modelKind("models/characters/hero.glb") == asset::ModelKind::Character);
     TEST_CHECK(asset::modelKind("models/environment/cliff.glb") == asset::ModelKind::Environment);
     TEST_CHECK(asset::modelKind("models/tree.glb") == asset::ModelKind::Prop);
     TEST_CHECK(asset::modelKind("models\\environment\\rock.glb") == asset::ModelKind::Environment); // backslashes
     TEST_CHECK(asset::modelKind("models/other/x.glb") == asset::ModelKind::Prop);
-    asset::Model m;
-    m.triangles[0] = 3200;
-    m.materials = 2;
-    const std::vector<std::string> over = asset::budgetProblems(m, asset::kDefaultBudgets[1]);
-    TEST_CHECK(over.size() == 1 && over[0] == "3200 triangles (budget 3000)");
-    TEST_CHECK(asset::budgetProblems(m, asset::kDefaultBudgets[0]).empty());
 }
 #endif
 

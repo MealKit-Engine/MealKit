@@ -65,8 +65,9 @@ struct FrameConstants {
     f32 shadowSplits[4];  // cascade 0 end distance, last cascade end distance, world size of cascade 0/1 texels (normal offset)
     u32 shadow[4];        // shadow map texture (bindless), cascade count (0 = no shadows), size of one cascade, 0
     f32 depthParams[4];   // scene depth → view depth (soft particles, linearDepthParams): perspective: x = a, y = b, w = 1 (b / (z - a)); orthographic: z = 1 / scale, w = 0 (-z / scale)
+    f32 heightFog[4];     // density at the base height (0 = off), base height (world y), falloff (1/m), max opacity
 };
-static_assert(sizeof(FrameConstants) == 688);
+static_assert(sizeof(FrameConstants) == 704);
 
 // Depth buffer value → view depth in meters, from viewProj alone (row vectors: clip.z = p·col2 + m32, clip.w = p·col3 + m33).
 // Perspective: col2.xyz = (P22/P23)·col3.xyz, so z = a + b / w with a = col2·col3 / |col3|², b = m32 − a·m33, and w / |col3| is the
@@ -254,6 +255,7 @@ struct GpuMesh {
     bool outline = false; // at least one outline material: drawn once more with the outline pass
     bool skinned = false; // 32-byte vertices (GpuVertex + SkinWeights), drawn with the skin pipeline
     bool blend = false;   // a kMaterialBlend material (static meshes only): PSMagic pipeline, drawn last back to front, no shadow
+    bool doubleSided = false; // a kMaterialDoubleSided material: drawn with the no-cull pipeline (the pixel shader drops back faces of the other materials)
     bool alphaClip = false; // an alpha mask or dissolve material (discard turns off early depth: DrawList draws it last)
     std::vector<u16> materials; // material indices its vertices use (updateMaterial recomputes outline/alphaClip)
     Vec3 boxCenter, boxExtent; // GpuVertex position quantization box (ForwardPush)
@@ -283,6 +285,8 @@ struct Renderer::Impl {
     mkrhi::Pipeline magic;                        // translucent magic meshes (PSMagic: premultiplied blend, no depth writes, both faces)
     mkrhi::PipelineDesc magicDesc;
     // Skinned mesh variants (only the vertex shader differs: SKINNED=1). The two view modes only in debug UI builds
+    mkrhi::Pipeline forwardTwo[kLightingModelCount], forwardTwoSkin[kLightingModelCount]; // same shaders, back faces not culled (meshes with a double-sided material)
+    mkrhi::PipelineDesc forwardTwoDesc[kLightingModelCount], forwardTwoSkinDesc[kLightingModelCount];
     mkrhi::Pipeline forwardSkin[kLightingModelCount], outlineSkin, shadowSkin, wireSkin, overdrawSkin;
     mkrhi::PipelineDesc forwardSkinDesc[kLightingModelCount], outlineSkinDesc, shadowSkinDesc;
     mkrhi::Pipeline forwardWire, forwardOverdraw; // editor view modes (debug UI builds only, PBR shader)
@@ -472,6 +476,8 @@ struct Renderer::Impl {
         for (u32 i = 0; i < kLightingModelCount; ++i) {
             reloads.push_back({"Forward.hlsl", &forward[i], &forwardDesc[i], "VSMain", "PSMain", kLightingDefines[i]});
             reloads.push_back({"Forward.hlsl", &forwardSkin[i], &forwardSkinDesc[i], "VSMain", "PSMain", kSkinDefines[i]});
+            reloads.push_back({"Forward.hlsl", &forwardTwo[i], &forwardTwoDesc[i], "VSMain", "PSMain", kLightingDefines[i]});
+            reloads.push_back({"Forward.hlsl", &forwardTwoSkin[i], &forwardTwoSkinDesc[i], "VSMain", "PSMain", kSkinDefines[i]});
         }
         const Reload others[] = {
             {"Forward.hlsl", &outline, &outlineDesc, "VSOutline", "PSOutline", ""},
@@ -536,10 +542,11 @@ struct Renderer::Impl {
         uploads.erase(uploads.begin(), uploads.begin() + static_cast<std::ptrdiff_t>(done));
     }
 
-    mkrhi::Pipeline& scenePipeline(bool skinned = false) {
+    mkrhi::Pipeline& scenePipeline(bool skinned = false, bool twoSided = false) {
 #if MKRENDER_DEBUG_VIEWS
         if (debugView >= DebugView::BaseColor) return skinned ? forwardDebugSkin : forwardDebug;
 #endif
+        if (twoSided && debugView == DebugView::None) return skinned ? forwardTwoSkin[static_cast<u32>(lighting)] : forwardTwo[static_cast<u32>(lighting)];
         if (skinned)
             return debugView == DebugView::Wireframe ? wireSkin
                    : debugView == DebugView::Overdraw ? overdrawSkin
@@ -640,6 +647,12 @@ bool Renderer::init(const RendererDesc& desc) {
     for (u32 i = 0; i < kLightingModelCount; ++i) {
         m->forwardSkinDesc[i] = skinnedDesc(m->forwardDesc[i], skinVS);
         m->forwardSkin[i] = m->device.createPipeline(m->forwardSkinDesc[i]);
+        m->forwardTwoDesc[i] = m->forwardDesc[i];
+        m->forwardTwoDesc[i].cullBack = false;
+        m->forwardTwo[i] = m->device.createPipeline(m->forwardTwoDesc[i]);
+        m->forwardTwoSkinDesc[i] = m->forwardSkinDesc[i];
+        m->forwardTwoSkinDesc[i].cullBack = false;
+        m->forwardTwoSkin[i] = m->device.createPipeline(m->forwardTwoSkinDesc[i]);
     }
     m->outlineSkinDesc = skinnedDesc(m->outlineDesc, {g_OutlineSkinVS, sizeof(g_OutlineSkinVS)});
     m->outlineSkin = m->device.createPipeline(m->outlineSkinDesc);
@@ -781,6 +794,15 @@ MaterialGpu toGpu(const MaterialData& d) {
     std::memcpy(g.dissolveColor, d.dissolveColor, sizeof(g.dissolveColor));
     g.dissolveEdge = d.dissolveEdge;
     g.windStrength = d.windStrength;
+    if (d.features & kMaterialTerrain) { // the style fields are unused by terrain: they carry the four layers' values (Forward.hlsl terrainSurface)
+        std::memcpy(g.outlineColor, d.terrainTiling, sizeof(g.outlineColor));
+        g.outlineWidth = d.terrainTiling[3];
+        std::memcpy(g.rimColor, d.terrainRoughness, sizeof(g.rimColor));
+        g.rimStrength = d.terrainRoughness[3];
+        std::memcpy(g.dissolveColor, d.terrainRules, sizeof(g.dissolveColor));
+        g.dissolveEdge = d.terrainRules[3];
+        g.features &= ~(kMaterialOutline | kMaterialRim | kMaterialDissolve | kMaterialWind | kMaterialBlend);
+    }
     return g;
 }
 } // namespace
@@ -800,12 +822,13 @@ void Renderer::updateMaterial(u32 index, const MaterialData& d) {
     m->materials[index] = toGpu(d);
     for (GpuMesh& mesh : m->meshes) {
         if (std::find(mesh.materials.begin(), mesh.materials.end(), index) == mesh.materials.end()) continue;
-        mesh.outline = mesh.alphaClip = mesh.blend = false;
+        mesh.outline = mesh.alphaClip = mesh.blend = mesh.doubleSided = false;
         for (u16 i : mesh.materials) {
             const MaterialGpu& mat = m->materials[i];
             mesh.outline |= (mat.features & kMaterialOutline) != 0;
             mesh.alphaClip |= mat.alphaCutoff > 0.0f || (mat.features & kMaterialDissolve) != 0;
             mesh.blend |= !mesh.skinned && (mat.features & kMaterialBlend) != 0;
+            mesh.doubleSided |= (mat.features & kMaterialDoubleSided) != 0;
         }
     }
 }
@@ -875,6 +898,7 @@ MeshId Renderer::createMesh(const MeshData& data) {
         mesh.outline |= (mat.features & kMaterialOutline) != 0;
         mesh.alphaClip |= mat.alphaCutoff > 0.0f || (mat.features & kMaterialDissolve) != 0;
         mesh.blend |= !mesh.skinned && (mat.features & kMaterialBlend) != 0;
+        mesh.doubleSided |= (mat.features & kMaterialDoubleSided) != 0;
     }
     m->meshes.push_back(mesh);
     return static_cast<MeshId>(m->meshes.size() - 1);
@@ -1141,6 +1165,9 @@ void Renderer::Impl::writeFrameConstants(const FrameParams& p, u64* offset, bool
     fc.style[0] = device.textureIndex(toonRamp);
     invert(&p.viewProj.m[0][0], fc.invViewProj);
     linearDepthParams(p.viewProj.m, fc.depthParams);
+    const f32 heightFog[4] = {std::max(p.heightFogDensity, 0.0f), p.heightFogBase, std::max(p.heightFogFalloff, 1e-3f),
+                              std::clamp(p.heightFogMaxOpacity, 0.0f, 1.0f)};
+    std::memcpy(fc.heightFog, heightFog, sizeof(heightFog));
     if (p.environment && p.environment <= environments.size()) {
         const Environment& e = environments[p.environment - 1];
         const u32 env[4] = {e.sky, e.reflect, e.reflectMips, 1u};
@@ -1622,8 +1649,9 @@ void Renderer::Impl::drawMesh(MeshId meshId, const InstanceData* instances, u32 
     push.highlight = highlight;
     mesh.setBox(push);
     const bool magicDrawn = mesh.blend && debugView == DebugView::None;
-    if (mesh.skinned) cmd.setPipeline(scenePipeline(true));
-    else if (magicDrawn) cmd.setPipeline(magic);
+    const bool twoSided = mesh.doubleSided && !magicDrawn && debugView == DebugView::None;
+    if (magicDrawn) cmd.setPipeline(magic);
+    else if (mesh.skinned || twoSided) cmd.setPipeline(scenePipeline(mesh.skinned, twoSided));
     cmd.pushConstants(&push, sizeof(push));
     cmd.setVertexBuffer(mesh.vertexBuffer, mesh.stride());
     cmd.setIndexBuffer(mesh.indexBuffer);
@@ -1636,7 +1664,7 @@ void Renderer::Impl::drawMesh(MeshId meshId, const InstanceData* instances, u32 
         cmd.drawIndexed(mesh.indexCount, count);
         cmd.setPipeline(scenePipeline());
         stats.drawCalls += 1;
-    } else if (mesh.skinned || magicDrawn) {
+    } else if (mesh.skinned || magicDrawn || twoSided) {
         cmd.setPipeline(scenePipeline());
     }
 }

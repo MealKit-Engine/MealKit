@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.55; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.56; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -230,6 +230,17 @@ void Editor::update(f64 dt) {
         m_maximized.clear();
         setupDefaultLayout(dockId, m_layoutPreset);
         m_layoutReset = false;
+    }
+    // The maximized window left its dock space or closed: the empty maximized space would cover the hidden layout and clear nothing,
+    // so the back buffer keeps smearing the dragged window over itself
+    if (!m_maximized.empty()) {
+        const ImGuiWindow* window = ImGui::FindWindowByName(m_maximized.c_str());
+        if (window && window->DockId != m_maxDockId) { // dragged off: it stays floating, the other panels come back
+            m_maximized.clear();
+            m_restoreLayout.clear();
+        } else if (window && !window->WasActive) { // closed by its tab: the layout as it was
+            toggleMaximized(window->Name);
+        }
     }
     {
         // Own host window, not DockSpaceOverViewport: with the passthrough flag ImGui fills an occupied center node, which would cover the 3D picture
@@ -500,16 +511,10 @@ void Editor::updateHotReload(f64 dt) {
     // Lighting model/toon ramp changed in the project settings window, and ramp images edited outside
     applyRenderStyle(m_project.settings);
 
-    // Asset budgets changed in the project settings window (saving changes m_project)
-    asset::ModelBudget budgets[asset::kModelKindCount];
-    game::modelBudgets(m_project.settings, budgets);
-    for (u32 k = 0; k < asset::kModelKindCount; ++k) {
-        const asset::ModelBudget& now = m_models->budget(static_cast<asset::ModelKind>(k));
-        if (std::memcmp(&now, &budgets[k], sizeof(now)) != 0) {
-            m_models->setBudgets(budgets);
-            break;
-        }
-    }
+    // Per-kind cull sizes changed in the project settings window (saving changes m_project)
+    asset::ModelKindSettings kinds[asset::kModelKindCount];
+    game::modelKindSettings(m_project.settings, kinds);
+    m_models->setKindSettings(kinds);
     m_models->setProbeLimit(m_project.settings.probeMaxCount);
 
     for (const std::string& path : m_models->reloadChanged()) {

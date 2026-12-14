@@ -59,33 +59,13 @@ def target_path(context):
 
 
 def model_kind(name):
-    """Budget kind: the first folder under assets/models/ (same as the engine's asset::modelKind). otherFolders if not a kind folder."""
-    budgets = schema()["budgets"]
+    """Model kind: the first folder under assets/models/ (same as the engine's asset::modelKind). otherFolders if not a kind folder."""
+    kinds = schema()["modelKinds"]
     first = name.replace("\\", "/").split("/")[0] if "/" in name.replace("\\", "/") else ""
-    for kind in budgets["kinds"]:
+    for kind in kinds["kinds"]:
         if kind["folder"] == first:
             return kind
-    return next(k for k in budgets["kinds"] if k["folder"] == budgets["otherFolders"])
-
-
-def project_budget(context, kind):
-    """budget<kind><item> from mealkit.project (engine default if absent)."""
-    budget = {k: kind[k] for k in ("triangles", "textureSize", "bones", "materials")}
-    project = project_folder(context)
-    path = os.path.join(project, "mealkit.project") if project else ""
-    if path and os.path.isfile(path):
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                parts = line.split()
-                if len(parts) < 2:
-                    continue
-                for item in budget:
-                    if parts[0] == kind["key"] + item[0].upper() + item[1:]:
-                        try:
-                            budget[item] = int(parts[1])
-                        except ValueError:
-                            pass
-    return budget
+    return next(k for k in kinds["kinds"] if k["folder"] == kinds["otherFolders"])
 
 
 def export_objects(context):
@@ -115,9 +95,7 @@ def run_checks(context):
         problems.append(("ERROR", "No MealKit project: save the .blend inside a project folder, or set the project"))
     if not model_name(context):
         problems.append(("ERROR", "No model name: save the .blend or type a name"))
-    kind = model_kind(model_name(context))
-    problems += checks.check_objects(export_objects(context), schema(), context.evaluated_depsgraph_get(),
-                                     kind["folder"], project_budget(context, kind))
+    problems += checks.check_objects(export_objects(context), schema(), context.evaluated_depsgraph_get())
     return problems
 
 
@@ -130,7 +108,7 @@ class MealKitSceneSettings(bpy.types.PropertyGroup):
     project: bpy.props.StringProperty(name="Project", subtype="DIR_PATH",
                                       description="MealKit project folder (empty: found from the .blend location)")
     model_name: bpy.props.StringProperty(name="Name", description="Path under assets/models without .glb, e.g. props/crate. "
-                                         "The first folder sets the budget: characters, props, environment "
+                                         "The first folder sets the kind: characters, props, environment "
                                          "(empty: the .blend name)")
     light_watts: bpy.props.FloatProperty(name="Watts per intensity", default=200.0, min=1.0,
                                          description="Blender point light watts divided by this = engine light intensity "
@@ -264,10 +242,7 @@ class MEALKIT_PT_export(bpy.types.Panel):
         path = target_path(context)
         if path:
             layout.label(text=os.path.relpath(path, project), icon="EXPORT")
-            kind = model_kind(model_name(context))
-            b = project_budget(context, kind)
-            layout.label(text=f"Budget ({kind['folder']}): {b['triangles']} triangles, {b['materials']} materials",
-                         icon="INFO")
+            layout.label(text=f"Kind: {model_kind(model_name(context))['folder']}", icon="INFO")
         row = layout.row()
         row.operator("mealkit.check", icon="CHECKMARK")
         row.operator("mealkit.export", icon="EXPORT")

@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.8.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.9.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"

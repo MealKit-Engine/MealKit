@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.55; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.56; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -209,6 +209,8 @@ bool Editor::isArea(const Entity& e) const {
     const reflect::TypeInfo* type = entityType(e);
     return type && (type->flags & reflect::kObjectArea);
 }
+
+bool Editor::isCollisionOnly(const Entity& e) const { return e.is(scene::kTypeSolid) && e.model.empty() && (e.color >> 24) == 0; }
 
 void Editor::openSceneDialog() {
     const std::string path = openFileDialog(m_window->nativeHandle(), m_scenePath, "", kSceneFilters, 2);

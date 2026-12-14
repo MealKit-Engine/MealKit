@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.55; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.56; change it in that repo (tools\module.ps1 update), not here.
 // [Assets] window: assets/ folder tree and files, drag models into the scene view, rename/move (references fixed too), broken reference list.
 // Assets are referenced by paths relative to assets ("models/tree.glb") (docs/CODING_MODEL.md "Asset references and loading").
 #include "../play/CodeLink.h"
@@ -552,28 +552,14 @@ void Editor::drawAssetBrowser() {
     ImGui::End();
 }
 
-// Bar of used / limit, red over the limit and yellow from 80 percent. A limit of 0 means none (only the number is shown)
-static void budgetRow(const char* label, u32 used, u32 limit) {
+// One count row of the model inspector
+static void countRow(const char* label, u32 used) {
     ImGui::TextUnformatted(label);
-    // A long (translated) label pushes the bar right instead of being drawn over; a narrow preview puts the bar under the label
     sameLineAt(ImGui::GetFontSize() * 7.0f);
-    if (ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 6.0f) ImGui::NewLine();
-    if (limit == 0) {
-        ImGui::Text("%u", used);
-        return;
-    }
-    const bool over = used > limit;
-    ImVec4 color = over ? color::kDanger : (used * 5 >= limit * 4 ? color::kWarning : color::kGood);
-    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, color);
-    char text[48];
-    snprintf(text, sizeof(text), "%u / %u", used, limit);
-    const f32 barWidth = std::max(std::min(ImGui::GetFontSize() * 14.0f, ImGui::GetContentRegionAvail().x), 1.0f);
-    ImGui::ProgressBar(std::min(static_cast<f32>(used) / static_cast<f32>(limit), 1.0f), ImVec2(barWidth, ImGui::GetTextLineHeight()), text);
-    ImGui::PopStyleColor();
+    ImGui::Text("%u", used);
 }
 
-// Inspector for a file: a model's triangle, material, bone and texture counts against the budget of its kind folder (the same limits the load warns
-// with), a sound's waveform with a play button, and the size of any file
+// Inspector for a file: a model's triangle, material, bone and texture counts, a sound's waveform with a play button, and the size of any file
 void Editor::drawAssetPreview(const std::string& root) {
     ImGui::BeginChild("##assetPreview", ImVec2(0.0f, 0.0f));
     const std::string& relative = m_assetPinned.empty() ? m_assetSelected : m_assetPinned; // a pinned file stays in the preview while another is selected
@@ -649,12 +635,11 @@ void Editor::drawAssetPreview(const std::string& root) {
         if (!model || !model->valid) {
             ImGui::TextColored(color::kDanger, "%s", tr("The model could not be loaded"));
         } else {
-            const asset::ModelBudget& budget = m_models->budget(model->kind);
-            ImGui::TextDisabled("%s", trf("Budget kind: %s (from the folder)", asset::modelKindFolder(model->kind)).c_str());
-            budgetRow(tr("Triangles"), model->triangles[0], budget.triangles);
-            budgetRow(tr("Materials"), model->materials, budget.materials);
-            if (model->bones > 0 || budget.bones > 0) budgetRow(tr("Bones"), model->bones, budget.bones);
-            budgetRow(tr("Texture size"), model->textureSize, budget.textureSize);
+            ImGui::TextDisabled("%s", trf("Model kind: %s (from the folder)", asset::modelKindFolder(model->kind)).c_str());
+            countRow(tr("Triangles"), model->triangles[0]);
+            countRow(tr("Materials"), model->materials);
+            if (model->bones > 0) countRow(tr("Bones"), model->bones);
+            countRow(tr("Texture size"), model->textureSize);
             ImGui::TextDisabled("%s", trf("%u LODs, %zu clips, %u textures", model->lodCount, model->clips.size(), model->textures).c_str());
         }
     } else if (assetKindOf(name) == 4 && m_audio) {

@@ -337,6 +337,12 @@ endif()
 if(MEALKIT_BUILD_KIND STREQUAL "Editor")
     add_library(mealkit SHARED ${MEALKIT_CORE_SOURCES} ${MEALKIT_FRONT_SOURCES})
     set(mealkit_core_target mealkit)
+    # Precompiled standard headers (cmake/MealKitEnginePch.h) for the editor's engine library, which is what gets rebuilt most.
+    # clang/GCC only: on Windows the export .def is made from the objects, and the PCH object would add to it. Game builds stay plain.
+    option(MEALKIT_ENGINE_PCH "Precompiled standard headers for the engine library in Editor builds (clang/GCC)" ON)
+    if(MEALKIT_ENGINE_PCH AND NOT MSVC)
+        target_precompile_headers(mealkit PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${MEALKIT_ENGINE_DIR}/cmake/MealKitEnginePch.h>")
+    endif()
 else()
     add_library(mealkit_core STATIC ${MEALKIT_CORE_SOURCES})
     set(mealkit_core_target mealkit_core)

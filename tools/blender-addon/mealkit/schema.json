@@ -22,11 +22,11 @@
     {"key": "dissolve", "label": "Dissolve edge width", "feature": "dissolve", "color": false, "default": 0.05},
     {"key": "dissolveColor", "label": "Dissolve edge glow", "feature": "dissolve", "color": true, "default": [4, 1.6, 0.4]}
   ],
-  "budgets": {
+  "modelKinds": {
     "kinds": [
-      {"folder": "characters", "key": "budgetCharacters", "triangles": 15000, "textureSize": 2048, "bones": 64, "materials": 4},
-      {"folder": "props", "key": "budgetProps", "triangles": 3000, "textureSize": 1024, "bones": 0, "materials": 2},
-      {"folder": "environment", "key": "budgetEnvironment", "triangles": 20000, "textureSize": 2048, "bones": 0, "materials": 4}
+      {"folder": "characters"},
+      {"folder": "props"},
+      {"folder": "environment"}
     ],
     "otherFolders": "props"
   }

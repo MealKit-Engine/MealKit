@@ -106,15 +106,10 @@ def main():
         expect(bool(colored) and accessors[colored[0]["attributes"]["COLOR_0"]]["type"] == "VEC4",
                "vertex color alpha (wind amount) exported")
 
-    # Asset budget: the first folder of the name is the kind, limits from mealkit.project (props lowered to 500 triangles)
-    with open(os.path.join(root, "mealkit.project"), "a", encoding="utf-8") as f:
-        f.write("budgetPropsTriangles 500\n")
+    # Model kind: the first folder of the name
     bpy.context.scene.mealkit.model_name = "props/heavy"
     expect(mealkit.model_kind("props/heavy")["folder"] == "props" and mealkit.model_kind("characters/hero")["folder"] == "characters"
-           and mealkit.model_kind("crate")["folder"] == "props", "budget kind from the folder")
-    bpy.ops.mealkit.check()
-    texts = [p.text for p in bpy.context.scene.mealkit.problems]
-    expect(any("over the props budget (500)" in t for t in texts), "triangle budget warning from mealkit.project")
+           and mealkit.model_kind("crate")["folder"] == "props", "model kind from the folder")
     bpy.ops.mealkit.export()
     expect(os.path.isfile(os.path.join(root, "assets", "models", "props", "heavy.glb")), "exported into models/props/")
 
