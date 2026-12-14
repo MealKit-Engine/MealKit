@@ -35,8 +35,13 @@ jobs:
           - name: windows-msvc-editor
             config: Editor
             no_headless: true
+    env: # sccache: cmake/MealKit.cmake turns off what MSVC can't cache (PDB debug info, precompiled headers)
+      SCCACHE_GHA_ENABLED: "true"
+      CMAKE_C_COMPILER_LAUNCHER: sccache
+      CMAKE_CXX_COMPILER_LAUNCHER: sccache
     steps:
       - uses: actions/checkout@v7
+      - uses: mozilla-actions/sccache-action@v0.0.11
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
@@ -81,6 +86,24 @@ jobs:
           name: ${{ matrix.name }}
           path: ci-out/${{ matrix.name }}
           if-no-files-found: ignore
+
+  presets:
+    # The engine builds without some modules (sandbox_solo, sandbox_noaudio; docs/ENGINE_MODULES.md "Presets"). Module repos don't repeat it.
+    name: Presets (Windows)
+    runs-on: windows-2022
+    env: # sccache: cmake/MealKit.cmake turns off what MSVC can't cache (PDB debug info, precompiled headers)
+      SCCACHE_GHA_ENABLED: "true"
+      CMAKE_C_COMPILER_LAUNCHER: sccache
+      CMAKE_CXX_COMPILER_LAUNCHER: sccache
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Fetch the locked samples (samples.lock)
+        shell: pwsh
+        run: tools/sample.ps1 sync
+      - name: Build (Presets)
+        shell: cmd
+        run: call build.bat Presets
 
   headless:
     name: Headless ${{ matrix.name }}

@@ -253,7 +253,7 @@ module physics https://github.com/MealKit-Engine/module-physics v0.1.0  9c1d…
 
 ### Module CI (per module repo)
 
-Each module repo has one workflow line calling `MealKit-Engine/MealKit/.github/workflows/engine-module.yml@v1`. It checks out `MealKit` at the newest tag matching `kernel`, replaces that module's vendored copy with the repo under test, builds the `kernel` preset plus that module and its `requires`, runs its `tests/`, and for `kind sim` modules runs the headless determinism group on Windows and Linux. The engine repo's own CI builds every preset, samples, goldens and the full determinism group against the lock.
+Each module repo has one workflow line calling `MealKit-Engine/MealKit/.github/workflows/engine-module.yml@v1`. It checks out the engine (`engine-ref`, default `main`), replaces that module's vendored copy with the repo under test, builds Release on Windows, runs its `tests/`, and for `kind sim` modules runs the headless determinism group on Windows and Linux. The engine repo's own CI builds every preset, samples, goldens and the full determinism group against the lock.
 
 ## Checks
 

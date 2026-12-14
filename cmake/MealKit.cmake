@@ -163,6 +163,13 @@ if(MEALKIT_CCACHE AND NOT MSVC AND NOT EMSCRIPTEN AND NOT CMAKE_CXX_COMPILER_LAU
         endif()
     endif()
 endif()
+# MSVC through sccache (set by CI, CMAKE_CXX_COMPILER_LAUNCHER): it caches neither PDB debug info (/Zi) nor precompiled headers,
+# so debug info goes into the objects (/Z7) and Jolt's own /Zi and PCH are turned off.
+if(MSVC AND CMAKE_CXX_COMPILER_LAUNCHER MATCHES "sccache")
+    set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
+    set(GENERATE_DEBUG_SYMBOLS OFF CACHE BOOL "Jolt: add /Zi" FORCE)
+    set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
+endif()
 # Linux: link with lld (much faster than GNU ld on libmealkit.so and the editor) when it is installed. Android's NDK already uses lld.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
     find_program(MEALKIT_LLD_PROGRAM ld.lld)

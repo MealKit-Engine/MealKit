@@ -43,14 +43,14 @@ jobs:
       - name: Module rules
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File MealKit/tools/check_modules.ps1
-      - name: Build (Release and the solo preset)
+      - name: Build (Release)
         shell: cmd
-        run: cd MealKit && build.bat Presets
+        run: cd MealKit && build.bat Release
       - name: Engine tests of these modules
         shell: pwsh
         run: |
           $areas = "${{ inputs.modules }}".Replace(" ", ",")
-          MealKit/build/windows/Presets/bin/mealkit_tests.exe --only $areas
+          MealKit/build/windows/Release/bin/mealkit_tests.exe --only $areas
       - name: Determinism (kind sim modules)
         shell: pwsh
         run: |
@@ -58,7 +58,7 @@ jobs:
           foreach ($m in "${{ inputs.modules }}".Split(" ", [StringSplitOptions]::RemoveEmptyEntries)) {
             if (Select-String -Path "MealKit/modules/$m/module.txt" -Pattern '^kind sim' -Quiet) { $sim = $true }
           }
-          if ($sim) { powershell -ExecutionPolicy Bypass -File MealKit/tools/ci_test.ps1 -Config Presets -Name module-windows }
+          if ($sim) { powershell -ExecutionPolicy Bypass -File MealKit/tools/ci_test.ps1 -Config Release -Name module-windows }
 
   linux:
     runs-on: ubuntu-latest
