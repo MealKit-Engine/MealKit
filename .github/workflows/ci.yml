@@ -101,9 +101,9 @@ jobs:
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
-      - name: Build (Presets)
-        shell: cmd
-        run: call build.bat Presets
+      - name: Build (the preset executables only; the other jobs build the rest)
+        shell: powershell
+        run: tools\build.ps1 -Project . -Config Presets -Target sandbox_solo,sandbox_noaudio
 
   headless:
     name: Headless ${{ matrix.name }}
@@ -143,13 +143,24 @@ jobs:
   linux-frontend:
     name: Linux front end (X11 + Vulkan)
     runs-on: ubuntu-24.04
+    env: # ccache (it handles clang's precompiled headers with these settings); each run saves a new cache and restores the newest one
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_MAXSIZE: 500M
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
     steps:
       - uses: actions/checkout@v7
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y ninja-build clang libx11-dev libxext-dev libxi-dev libxrandr-dev
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang ccache libx11-dev libxext-dev libxi-dev libxrandr-dev
+      - uses: actions/cache@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-frontend-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-frontend-
       - name: Build (the Linux game exe, headless exes, mealkit_tests)
         shell: pwsh
         run: ./build.ps1 Release -Target sandbox, sandbox_headless, coop_headless, mealkit_tests # the X11 + Vulkan front end (MEALKIT_LINUX_FRONTEND=ON through tools/build.ps1)
