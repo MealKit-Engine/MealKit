@@ -1,8 +1,8 @@
 ﻿# Adds an engine package (tools\package_engine.ps1) to the suite release index MealKit Manager reads (ROADMAP R2, docs/DECISIONS.md "How the Manager installs"):
 #   tools\release_index.ps1 -Index <index.json> -Zip <mealkit-engine-*.zip> -Url <where the zip is downloaded from>
-# The index is created if missing. Only the newest patch of each engine MINOR is kept: adding 0.9.5 drops 0.9.4.
+# The index is created if missing. Every engine patch stays listed (2026-12-15): a game pins an exact engine version, so adding 0.9.5 keeps 0.9.4. Adding a version that is already listed replaces its entry.
 # Platforms: windows-x64 and linux-x64 packages share one index. Every engine and tool entry has a "platform" field; an entry without one (older indexes) is windows-x64.
-# One engine MINOR keeps one newest patch per platform, and one tool keeps one entry per platform. The Manager package has one entry per platform too: "manager" is one entry (older indexes, one platform) or an array of them.
+# One tool keeps one entry per platform. The Manager package has one entry per platform too: "manager" is one entry (older indexes, one platform) or an array of them.
 # Format (format 1):
 # A MealKit Manager package (mealkit-manager-*.zip) sets the one "manager" entry instead; a tool package (mealkit-tool-<name>-*.zip,
 # tools\package_tool.ps1, needs -Engines) sets that tool's entry in "tools": { "name", "version", "url", "size", "sha256", "protocol", "engines": ["0.9"], "summary", "icon" } (the last two from its manifest, when it has them).
@@ -89,12 +89,7 @@ if ($namePlain -match '^mealkit-tool-([A-Za-z][A-Za-z0-9_-]*)-(\d+\.\d+\.\d+)-wi
 if ($namePlain -notmatch '^mealkit-engine-(\d+)\.(\d+)\.(\d+)-windows-x64\.zip$') { Write-Host "[MealKit] not an engine, tool or Manager package name: $name"; exit 1 }
 $version = "$($Matches[1]).$($Matches[2]).$($Matches[3])"
 $minor = "$($Matches[1]).$($Matches[2])"
-foreach ($e in $engines) {
-    if ((PlatformOf $e) -eq $platform -and $e.version.StartsWith("$minor.") -and [version]$e.version -gt [version]$version) {
-        Write-Host "[MealKit] $Index already has $($e.version), newer than $version"; exit 1
-    }
-}
-$engines = @($engines | Where-Object { -not ((PlatformOf $_) -eq $platform -and $_.version.StartsWith("$minor.")) })
+$engines = @($engines | Where-Object { -not ((PlatformOf $_) -eq $platform -and $_.version -eq $version) })
 $engines += Entry $version
 $engines = @($engines | Sort-Object @{ Expression = { [version]$_.version }; Descending = $true }, { PlatformOf $_ })
 Save
