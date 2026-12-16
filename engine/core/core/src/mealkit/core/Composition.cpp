@@ -3,6 +3,7 @@
 #include "mealkit/core/TextFormat.h"
 #include "mealkit/platform/Paths.h"
 
+#include <cstring>
 #include <algorithm>
 
 namespace mealkit::systems {
@@ -369,6 +370,7 @@ bool Runner::setFlowRows(const std::vector<const FlowRow*>& rows, const std::vec
         Link link;
         resolve(row.when, &Info::events, "event", link.when, link.event);
         resolve(row.run, &Info::actions, "action", link.run, link.action);
+        if (!row.also.empty()) resolve(row.also, &Info::events, "event", link.also, link.alsoEvent);
         link.target = row.target;
         if (link.target == FlowTarget::Inside && link.when &&
             std::none_of(m_used.begin(), m_used.end(), [](const Info* info) { return info->members != nullptr; }))
@@ -421,6 +423,12 @@ void Runner::runFlow(ComponentStore& store, u32 tick) {
                 if (fired.system != link.when || fired.event.event != link.event) continue;
                 if (!link.from.empty() && std::none_of(m_tags.begin(), m_tags.end(), [&](const Tag& t) {
                         return t.slot == fired.event.slot && t.name == link.from && t.kind == fired.kind;
+                    }))
+                    continue;
+                if (link.also &&
+                    std::none_of(m_events.begin(), m_events.begin() + static_cast<std::ptrdiff_t>(end), [&](const Fired& other) {
+                        return other.system == link.also && other.event.event == link.alsoEvent && other.event.slot == fired.event.slot &&
+                               std::strcmp(other.kind, fired.kind) == 0;
                     }))
                     continue;
                 u32 source = link.source;

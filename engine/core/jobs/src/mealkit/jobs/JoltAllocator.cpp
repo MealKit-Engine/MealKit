@@ -8,7 +8,6 @@
 
 #include <algorithm>
 #include <cstring>
-#include <mutex>
 
 namespace mealkit::jobs {
 namespace {
@@ -56,15 +55,14 @@ void* reallocate(void* p, size_t oldSize, size_t newSize) {
 } // namespace
 
 void installJoltAllocator() {
-    static std::once_flag once;
-    std::call_once(once, [] {
-        // Free and AlignedFree are the same function: every block has the header, so a mismatched pair can't corrupt the heap
-        JPH::Allocate = allocate;
-        JPH::Reallocate = reallocate;
-        JPH::Free = alignedFree;
-        JPH::AlignedAllocate = alignedAllocate;
-        JPH::AlignedFree = alignedFree;
-    });
+    // Free and AlignedFree are the same function: every block has the header, so a mismatched pair can't corrupt the heap.
+    // Idempotent on purpose (every call stores the same pointers), not std::call_once: Emscripten's Wasm Workers build of libc++
+    // (browser voice, docs/DECISIONS.md 2026-12-16) cannot link call_once, which needs pthread functions it doesn't have
+    JPH::Allocate = allocate;
+    JPH::Reallocate = reallocate;
+    JPH::Free = alignedFree;
+    JPH::AlignedAllocate = alignedAllocate;
+    JPH::AlignedFree = alignedFree;
 }
 
 } // namespace mealkit::jobs

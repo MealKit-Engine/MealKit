@@ -182,7 +182,7 @@ duration 0
 - Rows run in table order over the tick's events so far; events their actions report run in the next wave, at most `kMaxFlowWaves` (4) deep. Events reported after the `flow` step are not handled.
 - `amount` and `duration` reach the action (`Context::duration`, `Context::source`). The amount is the row's times the event's value (`Event::value`: 1 for most, the points of a periodic tick).
 - Objects that are not in a `Pool` (scene objects, player slots) get components with `runner.place(...)` once at match start.
-- Not in yet: AND conditions.
+- `also` (`system.event`, empty = none) makes the row need a second event: the same object (kind and slot) must also have reported it this tick, in the same wave or an earlier one. An `also` event that arrives in a later wave does not count, so name events the systems report in their steps or in the same wave. One extra event per row (`docs/DECISIONS.md` 2026-12-16). A row whose action reports its own `when` event runs again in the next wave while the `also` event stands (up to 4 waves), as without `also`. Not in yet: OR and state conditions.
 
 ### Scene objects as parts
 
@@ -201,7 +201,7 @@ After `setup` and `setFlow`, `scene::placeParts(runner, parts, scene)` places ev
 
 - **[Data] > Composition** (shown when the project has `assets/game.compose`): the kinds and their systems (read only), the step order (arrows write the file; comments stay with their names), and what a match would refuse, checked with the game library's systems (`Runner::check`). The same errors go to [Problems]. Object kind names are not checked there: only the game knows which it has.
 - In [Tables], a flow row's `when` and `run` are lists of the events and actions of the composed systems. A string field with `pick=list:flow.from` in its label lists the table's `from` names, here and in MkRender (where a new name can also be typed).
-- **MkRender, Composition window** (shown when the project has `assets/game.compose`): add a system to a kind or take it off, and set its settings; the file is written at once and only the edited lines change. A system joins the order before `flow` when first used (reorder in the editor). The systems offered come from `build/editor/systems.txt`, written by the editor when it loads the game code and by `<game>_headless --write-kinds`. A new object kind still needs game code.
+- **MkRender, Composition window** (shown when the project has `assets/game.compose`): add a system to a kind or take it off, and set its settings; the file is written at once and only the edited lines change. A system joins the order before `flow` when first used (reorder in the editor). The systems offered come from `build/editor/systems.txt`, written by the editor when it loads the game code and by `<game>_headless --write-kinds`, and only those that may attach to the kind: the kind `Match` is offered match and view systems, any other kind object systems (limited to `Info::kinds` when a system names some). A new object kind still needs game code.
 
 FuseTag's mud zone and cold snap run this way (its system `game.speed` in `sim/Rules.cpp`).
 

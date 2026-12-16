@@ -2,7 +2,7 @@
 
 #include <string>
 
-// File/folder picker dialogs (editor). Only a Windows implementation for now (editors on other OSes in stage 5).
+// File/folder picker dialogs (editor). Windows and Linux implementations; macOS and Android cancel every dialog, the browser too (editors on other OSes in stage 5).
 // Paths are UTF-8. Empty string on cancel. owner is Window::nativeHandle().
 namespace mealkit {
 

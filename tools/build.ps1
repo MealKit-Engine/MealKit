@@ -119,6 +119,16 @@ switch ($Config) {
     "WebExport" {
         $buildType = "Release"
         $extra = @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") # the toolchain file below makes it the browser build
+        # Voice chat captures on an AudioWorklet, which needs shared memory and a cross-origin isolated page (cmake/MealKit.cmake
+        # MEALKIT_WEB_AUDIO_WORKLET): on when the project's code includes mealkit/voice/; MEALKIT_WEB_AUDIO_WORKLET=0|1 decides otherwise
+        $worklet = $env:MEALKIT_WEB_AUDIO_WORKLET
+        if (-not $worklet) {
+            $usesVoice = Get-ChildItem -Path $projectDir -Recurse -File -Include *.cpp, *.h, *.hpp -ErrorAction SilentlyContinue |
+                Where-Object { $_.FullName -notmatch '[\\/](build|export|third_party)[\\/]' } |
+                Select-String -Pattern 'mealkit/voice/' -List | Select-Object -First 1
+            $worklet = if ($usesVoice) { "1" } else { "0" }
+        }
+        if ($worklet -eq "1") { $extra += "-DMEALKIT_WEB_AUDIO_WORKLET=ON"; Write-Host "[MealKit] voice: browser sound on an AudioWorklet (serve the export with COOP/COEP headers)" }
         if ($Target.Count -eq 0) { $Target = @("game_export") }
     }
     "WebHeadless" { $buildType = "Release"; $extra = @("-DMEALKIT_FORCE_HEADLESS_ONLY=ON") } # toolchain below

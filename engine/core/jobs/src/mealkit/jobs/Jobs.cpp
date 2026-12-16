@@ -29,8 +29,10 @@ void acquire() {
     if (g_users++ > 0) return;
     installJoltAllocator(); // the pool allocates through Jolt's hooks, shared with physics (JoltAllocator.h)
     const u32 cores = std::max(1u, std::thread::hardware_concurrency());
-#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
-    const u32 workers = 0; // browser build without threads: every job runs on the main thread (results don't depend on it)
+#if defined(__EMSCRIPTEN__) && (!defined(__EMSCRIPTEN_PTHREADS__) || defined(MEALKIT_WEB_AUDIO_WORKLET))
+    // browser build without job threads (also the voice build, whose pthreads are there for the audio worklet only): every job runs
+    // on the main thread (results don't depend on it)
+    const u32 workers = 0;
     (void)cores;
 #else
     const u32 workers = std::clamp(cores - 1, 1u, 6u); // leave one for the main thread

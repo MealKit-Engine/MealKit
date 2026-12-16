@@ -95,7 +95,7 @@ None touches `sim/`.
 
 Design: workspace `notes/MODULE_COMPOSITION_PROPOSAL_2026-12-03.md`; decisions in `docs/DECISIONS.md` 2026-12-03 and 2026-12-06; how it works in `docs/MODULES.md` "Composition". Stages 1~4 and most of stage 5 are done (`docs/CHANGELOG.md` "Module composition …"). Left, in order:
 
-1. Leftovers of stages 3 and 4: MkRender offering only systems that may attach to the kind; the samples' `screens` copies moved to `screens` 0.1.2 (names a composition mismatch); AND conditions in flow rows.
+1. Leftovers of stages 3 and 4: none (MkRender's system offers, the `screens` copies and flow `also` are done).
 2. Stage 5: the `dialogue` kit, which first needs `dialogue` registered as a system; publishing (tags `matchflow`/`screens`/`camrig` 0.2.0 and `effects` 0.2.0 exist locally, nothing is pushed; the registry list is rebuilt by CI from the tags); adding a kit from the editor or MkRender; a health bar and speed wired without game code; a game or sample that runs `matchflow` through composition (FuseTag calls `advanceMatch` itself).
 3. Designer feedback loop: data hot reload, balance runs, and errors with fix buttons beyond the two order mistakes (the other messages only say what to change); the code-free task tests (a designer starter guide exists: manual "Composing a game from modules").
 
@@ -152,6 +152,20 @@ Aimed at a technical artist (TA) who owns a game's look: writing shaders, checki
 ### Keeping a look under control
 - [ ] T10. **Project look tests** (M). `--render-golden` for a game project's own shots (`tests/golden/`, `shots.txt`, an update button in [Debug] > [Tests]) on both backends. Works with style presets alone.
 
+### Authoring without code
+- [ ] T15. **Material node graph** (L, after the project surface shaders T6~T9; requested 2026-12-16). A node graph for materials only: pure data flow (texture samples, math, mix, parameters) that compiles to the same `Surface surf(Input)` HLSL function a TA would write by hand, so lighting, shadows and fog stay the engine's and nothing is added to the simulation. **Not visual scripting**: no execution pins, events or state; gameplay flow stays in tables and the event → action table (`docs/DECISIONS.md` 2026-12-03). The graph file is text (one node per line or block) so it diffs and merges, and the generated HLSL is shown next to it. Lives in MkRender or a tool, not the shipping exe. Open (a `docs/DECISIONS.md` row first): whether the graph is the source and HLSL is generated, or only an export; node set and cost display per node (T5); whether it is built only after TAs who don't write code are blocked by hand-written surface functions (the Principle above).
+
+## Platform and tool leftovers (found 2026-12-16 by searching the code for stubs, not scheduled)
+
+Stand-ins that were written down only in code comments. None blocks the current game (FuseTag on Windows and Linux); each matters when its platform is shipped. Everything here is code an agent can write, but the macOS and Android parts cannot be built or run on the Linux machine (checks go to `docs/ROADMAP_HUMAN.md`).
+
+- [ ] **macOS file dialogs** (`platform/macos/FileDialog.cpp`): every dialog returns "cancelled". `NSOpenPanel` / `NSSavePanel` (an `.mm` file, ARC) is needed before the macOS editor (stage 5).
+- [ ] **macOS text input without IME composition** (`platform/macos/Window.mm`): Korean text arrives only once composed, so the composing syllable isn't shown. Needs `NSTextInputClient` on the view.
+- [ ] **macOS and Android have no ImGui platform layer** (`cmake/MealKit.cmake`: "no ImGui platform layer yet"): no debug UI. Android also has no online backend and no live connection; macOS no online backend and no editor.
+- [ ] **WebGPU on Windows and macOS**: the surface exists only for X11 and Emscripten (`WgpuDevice.cpp`: "WebGPU surfaces aren't implemented on this OS yet"; `MealKit.cmake` stops with `FATAL_ERROR`). WebGPU also has no depth read (`depthTextureIndex` is 0), so soft particles (`kParticleSoftShift`) don't fade there.
+- [ ] **Android store release** (`cmake/AndroidApk.cmake`): the APK is signed with a debug-style key; a store release needs an app bundle (AAB) and its own signing key.
+- [ ] **Android gamepad limits** (`platform/android/Gamepad.cpp`): one pad; no connect or disconnect (the NDK has no event for it, `InputManager.InputDeviceListener` through JNI would give one); buttons held at a focus loss stay down.
+
 ## Deferred features, now planned (decided 2026-12-02, order and approaches proposed)
 
 Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECISIONS.md` 2026-12-02), in the order below; the row's `#N` is its place here. **Voice chat comes first** (after the two items it needs). The approaches are proposals: before an item starts, its design questions become a `docs/DECISIONS.md` row decided with the user (CLAUDE.md "design questions"). Everything stays opt-in with no cost when off, view-side unless a row says otherwise, and keeps the two fixed rules (ECS structure, determinism). Items needing a person, a device or an account have their line in `docs/ROADMAP_HUMAN.md` "Deferred features". Sizes: S ≤ 1 day, M a few days, L a week or more. Done items are removed here and described in `docs/CHANGELOG.md`.
@@ -160,8 +174,8 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 
 ### Tier 1: voice chat
 #1 packet encryption, #2 Opus and #3 voice chat V1~V5 are done (`docs/CHANGELOG.md` "Packet encryption for direct UDP", "Opus and the stb_vorbis review", "Voice chat V1" … "Voice chat V5"; design in "Voice chat V1"). Left for agents:
-- [ ] **Browser voice**: microphone capture through `getUserMedia` and an AudioWorklet, and the relay server (`tools/relay.py`) forwarding `voice` packets.
-- [ ] **Builds not yet made**: the Android APK with the `RECORD_AUDIO` Java methods and the web build with voice on (the device and browser tries are in `docs/ROADMAP_HUMAN.md`).
+- [ ] **Browser voice, what is left**: the worklet build of `coop` runs (CHANGELOG "Browser voice and the relay"). Left: the microphone and a second player (a person with a microphone, `docs/ROADMAP_HUMAN.md`), and building the other samples for the web after the flag change.
+- [ ] **Android APK with the `RECORD_AUDIO` Java methods**: this machine has no Android SDK, NDK or Java, so an agent cannot build it here (the device try is in `docs/ROADMAP_HUMAN.md`).
 
 ### Tier 2: small library and format items
 | # | Item | Proposed approach | Needs | Size |
@@ -169,7 +183,6 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 | 5 | **Editor language packs** | Step 1 is done (`docs/CHANGELOG.md` "Editor language packs, step 1"). Left: a "language" package type in the Manager (installed like modules) | none | S |
 | 6 | **D3D12 Memory Allocator** | D3D12MA (MIT) replaces the 11 `CreateCommittedResource` calls in `rhi/dx12/Dx12Device.cpp`, same allocation shape as VMA on Vulkan. Written on Linux, so it needs the DX12 hand check on Windows | none | M |
 | 7 | **Basis Universal / KTX2** | Measure two ways on the Android test phone and pick one: (a) the cook writes ASTC per platform (astc-encoder), (b) one KTX2 UASTC file transcoded at load to BC7, ASTC or ETC (transcoder only in the exe). Replaces the CPU BC decode (`docs/DECISIONS.md` 2026-12-01) | Android phone (see `docs/ROADMAP_HUMAN.md`) | M |
-| 8 | **zstd** | Decompress-only zstd (amalgamation) for pack files, compressed at cook time; snapshots stay LZ4. Kept only if the pack gets clearly smaller and the exe stays inside 5 MB | none (#4 LZ4 HC was measured and dropped, `docs/DECISIONS.md`) | S–M |
 
 ### Tier 3: rendering opt-ins (continues "Opt-in rendering features" above; each measured with `--benchmark`, DX12 and Vulkan together)
 | # | Item | Proposed approach | Needs | Size |
@@ -195,7 +208,7 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 ### Tier 5: network, online and content delivery
 | # | Item | Proposed approach | Needs | Size |
 |---|---|---|---|---|
-| 22 | **Async asset streaming** | On the shared Job System: pack reads and decompression on workers, GPU upload within a frame budget, a placeholder until ready. View assets only; tables and scenes the simulation reads still load at match start | #8 | L |
+| 22 | **Async asset streaming** | On the shared Job System: pack reads and decompression on workers, GPU upload within a frame budget, a placeholder until ready. View assets only; tables and scenes the simulation reads still load at match start | #8 (done) | L |
 | 23 | **DLC and mod packs** | Overlay `.pak` list with a manifest (id, version, content hash). The pack set joins the determinism key and the join handshake; packs marked view-only (skins, sound) are exempt | #22 | M–L |
 | 24 | **Rollback netcode** (gated) | An opt-in `net.mode = rollback` for 2~4 players and few objects, built on the existing snapshot and rewind (`--rewind-test`): small input delay, re-simulate up to N ticks. A small versus sample proves it | a versus sample | L |
 | 25 | **Server verification** | Determinism makes it cheap: the client uploads its input replay and claimed result, a headless verifier re-simulates and compares the final hash; progress files are signed with a server key | #1, #26 | M–L |

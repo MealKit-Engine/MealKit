@@ -36,6 +36,7 @@
 #include "mealkit/core/Reflect.h"
 #include "mealkit/core/TextFormat.h"
 #include "mealkit/platform/Input.h"
+#include "mealkit/core/Compress.h"
 #include "mealkit/platform/Pack.h"
 #include "mealkit/platform/Paths.h"
 #include "mealkit/scene/Scene.h"
@@ -608,6 +609,41 @@ TEST_CASE(core, composition_flow) {
     TEST_CHECK(!runner.setFlow(rows, errors) && errors.size() == 2);
 }
 
+TEST_CASE(core, composition_flow_also) {
+    systems::Composition composition;
+    std::vector<std::string> errors;
+    TEST_CHECK(systems::parseComposition("kind Zone\n  use test.area\nkind Thing\n  use test.count\norder\n  test.count\n  test.area\n  flow\n",
+                                         "t", composition, errors));
+    PartsState state;
+    systems::Runner runner;
+    TEST_CHECK(runner.setup(composition, {"Zone", "Thing"}, state.parts, errors) && errors.empty());
+    sim::Table<systems::FlowRow> rows;
+    const auto add = [&](const char* id, const char* when, const char* also, const char* run, systems::FlowTarget target) {
+        systems::FlowRow row;
+        row.when = when;
+        row.also = also;
+        row.run = run;
+        row.target = target;
+        rows.ids.push_back(id);
+        rows.rows.push_back(row);
+    };
+    add("a", "test.area.entered", "", "test.count.add", systems::FlowTarget::Other);        // thing 1: +10, reports "added"
+    add("z", "test.area.entered", "", "test.count.zero", systems::FlowTarget::Other);       // thing 1: 0, reports "zeroed"
+    add("both", "test.count.zeroed", "test.count.added", "test.count.add", systems::FlowTarget::Self); // same object, same tick: +10
+    add("never", "test.count.zeroed", "test.area.entered", "test.count.add", systems::FlowTarget::Self); // a zone event, not this object's
+    TEST_CHECK(runner.setFlow(rows, errors) && errors.empty());
+    runner.place(state.parts, "Zone", 0, 0);
+    runner.place(state.parts, "Thing", 1, 0);
+    const u32 slots[] = {1};
+    const Vec3 points[] = {{}};
+    runner.setVisitors("Thing", slots, points, 1);
+    runner.step(state.parts, 0);
+    TEST_CHECK(state.parts.find<RoundState>("Thing", 1, "test.count")->score == 10);
+
+    add("bad", "test.count.added", "test.count.nothing", "test.count.add", systems::FlowTarget::Self);
+    TEST_CHECK(!runner.setFlow(rows, errors) && errors.size() == 1);
+}
+
 TEST_CASE(core, reflect) {
     using reflect::Kind;
     const reflect::TypeInfo& t = reflect::typeOf<Outer>();
@@ -927,6 +963,43 @@ TEST_CASE(platform, pack_files) {
     TEST_CHECK((listDirectories(dir + "/assets") == std::vector<std::string>{"hero", "map"}));
     unmountPacks();
     for (const char* f : {"/game.pak", "/game.1.chunk"}) removeFile(dir + f);
+
+    // Entries are zstd (smaller than the text), a pack of version 2 (LZ4 entries) still reads, and a table that lies about the size is refused
+    {
+        PackWriter z;
+        z.add("a.txt", big);
+        TEST_CHECK(z.write(dir + "/z.pak", error));
+        std::string raw;
+        TEST_CHECK(readTextFile(dir + "/z.pak", raw) && raw.size() < 200 && raw.compare(8, 4, std::string("\x03\0\0\0", 4)) == 0);
+        const auto handBuilt = [&](u32 version, u32 flags, const std::vector<u8>& body, u32 size) {
+            std::string f(32, '\0');
+            std::memcpy(f.data(), "MKPAK\0\0\0", 8);
+            const u32 count = 1;
+            const u64 tableOffset = 32 + body.size(), hash = 0;
+            std::memcpy(f.data() + 8, &version, 4);
+            std::memcpy(f.data() + 12, &count, 4);
+            std::memcpy(f.data() + 16, &tableOffset, 8);
+            std::memcpy(f.data() + 24, &hash, 8);
+            f.append(reinterpret_cast<const char*>(body.data()), body.size());
+            const u32 len = 5, stored = static_cast<u32>(body.size());
+            const u64 offset = 32;
+            f.append(reinterpret_cast<const char*>(&len), 4).append("a.txt");
+            f.append(reinterpret_cast<const char*>(&offset), 8).append(reinterpret_cast<const char*>(&stored), 4);
+            f.append(reinterpret_cast<const char*>(&size), 4).append(reinterpret_cast<const char*>(&flags), 4);
+            return f;
+        };
+        const std::vector<u8> lz4 = compressBytes(reinterpret_cast<const u8*>(big.data()), static_cast<u32>(big.size()));
+        writeTextFile(dir + "/old.pak", handBuilt(2, 1, lz4, static_cast<u32>(big.size())));
+        TEST_CHECK(mountPack(dir + "/old.pak", error) && readTextFile(dir + "/a.txt", text) && text == big);
+        unmountPacks();
+        std::vector<u8> zbody(raw.begin() + 32, raw.begin() + static_cast<long>(raw.size()) - (4 + 5 + 8 + 12));
+        writeTextFile(dir + "/liar.pak", handBuilt(3, 2, zbody, 4000000000u));
+        TEST_CHECK(mountPack(dir + "/liar.pak", error) && !readTextFile(dir + "/a.txt", text));
+        unmountPacks();
+        writeTextFile(dir + "/both.pak", handBuilt(3, 3, zbody, static_cast<u32>(big.size())));
+        TEST_CHECK(!mountPack(dir + "/both.pak", error));
+        for (const char* f : {"/z.pak", "/old.pak", "/liar.pak", "/both.pak"}) removeFile(dir + f);
+    }
 }
 
 // Format line "@format <kind> <N>" (mealkit/core/TextFormat.h, contract between tools)

@@ -50,10 +50,25 @@ else()
         add_link_options(-sSTACK_OVERFLOW_CHECK=1 -sNODERAWFS=1 -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
     elseif(EMSCRIPTEN)
         # Browser (build.ps1 WebExport, Emscripten toolchain): the shipping game only, on WebGPU, one thread (no SharedArrayBuffer
-        # needed), multiplayer only through a relay server (tools/relay.py), no live connection. Built on a Linux host; exports go to export/web/<name>
+        # needed, unless voice turns on the AudioWorklet below), multiplayer only through a relay server (tools/relay.py), no live connection. Built on a Linux host; exports go to export/web/<name>
         set(MEALKIT_HEADLESS_ONLY OFF)
         set(MEALKIT_RHI "WebGPU" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
         set(MEALKIT_ONLINE "None" CACHE STRING "Online backend: Auto, Steam, EOS, None" FORCE)
+        # Voice chat (docs/DECISIONS.md 2026-12-16): miniaudio captures and plays on an AudioWorklet instead of the main thread's
+        # ScriptProcessorNode, which needs Wasm Workers and so shared memory (SharedArrayBuffer): the page must be cross-origin
+        # isolated (COOP and COEP headers; the export writes a `_headers` file, tools/serve_web.py serves them locally). Off unless
+        # asked: build.ps1 WebExport turns it on for a project whose code includes mealkit/voice/ (MEALKIT_WEB_AUDIO_WORKLET=0|1
+        # in the environment overrides). A game without voice stays single-threaded and needs no headers.
+        option(MEALKIT_WEB_AUDIO_WORKLET "Browser: sound on an AudioWorklet (voice chat); the page must be cross-origin isolated" OFF)
+        if(MEALKIT_WEB_AUDIO_WORKLET)
+            add_compile_definitions(MA_ENABLE_AUDIO_WORKLETS)
+            add_compile_options(-sWASM_WORKERS=1)
+            # Real pthreads beside the Wasm Workers: Emscripten's Wasm Workers-only libc lacks most of pthreads (libc++, miniaudio and
+            # Jolt need them), and -sAUDIO_WORKLET needs WASM_WORKERS. The job system stays on the main thread (jobs/Jobs.cpp)
+            add_compile_definitions(MEALKIT_WEB_AUDIO_WORKLET=1)
+            add_compile_options(-pthread)
+            add_link_options(-pthread -sAUDIO_WORKLET=1 -sWASM_WORKERS=1 -sPTHREAD_POOL_SIZE=1)
+        endif()
     elseif(ANDROID)
         # Android arm64 (cmake/toolchains/android-ndk.cmake): build.ps1 AndroidHeadless passes MEALKIT_FORCE_HEADLESS_ONLY for the
         # determinism comparison; otherwise the shipping game as a NativeActivity library (lib<name>.so) on Vulkan, packed into an
@@ -1157,6 +1172,7 @@ function(mealkit_add_game name)
             -DSTEAM_APP_ID=${ARG_STEAM_APP_ID}
             -DNOTICES=${export_notices}
             -DWEB=${EMSCRIPTEN}
+            -DWEB_WORKLET=${MEALKIT_WEB_AUDIO_WORKLET}
             -DANDROID=${ANDROID}
             -DGAME_NAME=${name}
             -DANDROID_SDK=${MEALKIT_ANDROID_SDK}

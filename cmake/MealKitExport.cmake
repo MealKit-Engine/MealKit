@@ -1,5 +1,5 @@
 # Build the shipping folder (run by the game_export target via cmake -P).
-# Input: WEB (browser: GAME_EXE is <name>.html with .js and .wasm beside it), ANDROID (GAME_EXE is lib<name>.so; the folder is then
+# Input: WEB_WORKLET (browser build with the AudioWorklet: more scripts and a _headers file), WEB (browser: GAME_EXE is <name>.html with .js and .wasm beside it), ANDROID (GAME_EXE is lib<name>.so; the folder is then
 # packed into export/android/<name>.apk by AndroidApk.cmake with GAME_NAME, ANDROID_SDK, ANDROID_JDK, ANDROID_MIN_SDK, ENGINE_DIR), GAME_EXE, PACK (cooked by <game>.exe --cook, game/Cook.h), PROJECT_FILE, ENGINE_VERSION, OUT_DIR, STEAM_DLL/EOS_DLL (empty if absent), STEAM_APP_ID, NOTICES (merged notices)
 foreach(var GAME_EXE PACK PROJECT_FILE OUT_DIR NOTICES)
     if(NOT ${var})
@@ -25,6 +25,16 @@ file(MAKE_DIRECTORY "${OUT_DIR}")
 file(COPY "${GAME_EXE}" DESTINATION "${OUT_DIR}")
 if(WEB)
     file(COPY "${game_dir}/${game_stem}.js" "${game_dir}/${game_stem}.wasm" DESTINATION "${OUT_DIR}")
+    if(WEB_WORKLET) # MEALKIT_WEB_AUDIO_WORKLET: the Wasm Worker and AudioWorklet scripts, and the headers the page needs
+        foreach(extra ww aw)
+            if(EXISTS "${game_dir}/${game_stem}.${extra}.js")
+                file(COPY "${game_dir}/${game_stem}.${extra}.js" DESTINATION "${OUT_DIR}")
+            endif()
+        endforeach()
+        # SharedArrayBuffer needs a cross-origin isolated page. Netlify and Cloudflare Pages read this file; other hosts need the
+        # same two headers on every response (tools/serve_web.py does it for a local try)
+        file(WRITE "${OUT_DIR}/_headers" "/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n")
+    endif()
     # Served by any static web server (WebGPU needs a secure context: https, or http://localhost)
     file(COPY_FILE "${GAME_EXE}" "${OUT_DIR}/index.html")
 endif()

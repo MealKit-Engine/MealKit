@@ -28,6 +28,17 @@ else()
     target_compile_options(mealkit_lz4 PRIVATE -w)
 endif()
 
+# --- zstd (pack file compression, platform/Pack.cpp) ---
+set_source_files_properties(${MEALKIT_THIRD_PARTY}/zstd/zstd.c PROPERTIES LANGUAGE CXX) # the project only enables C++
+add_library(mealkit_zstd STATIC ${MEALKIT_THIRD_PARTY}/zstd/zstd.c)
+set_target_properties(mealkit_zstd PROPERTIES LINKER_LANGUAGE CXX)
+target_include_directories(mealkit_zstd SYSTEM PUBLIC ${MEALKIT_THIRD_PARTY}/zstd)
+if(MSVC)
+    target_compile_options(mealkit_zstd PRIVATE /W0)
+else()
+    target_compile_options(mealkit_zstd PRIVATE -w)
+endif()
+
 # --- Monocypher (packet encryption for direct UDP, net/Secure.cpp) ---
 set_source_files_properties(${MEALKIT_THIRD_PARTY}/monocypher/monocypher.c PROPERTIES LANGUAGE CXX) # the project only enables C++
 add_library(mealkit_monocypher STATIC ${MEALKIT_THIRD_PARTY}/monocypher/monocypher.c)
@@ -248,7 +259,7 @@ set(MEALKIT_FRONT_SOURCES
 # Platform layer implementations (docs/CODING_MODEL.md "Graphics APIs and OS features"): OS APIs are called only inside platform/<os>/.
 # posix/ has what headless (Linux/macOS) needs (time, files, UDP, logging), dynamic libraries, child processes and images.
 # linux/ is the X11 window, input, gamepads and file dialogs (docs/DECISIONS.md 2026-11-22).
-# macos/ is the Cocoa window with a CAMetalLayer (Vulkan through MoltenVK), keyboard and mouse; gamepads and file dialogs are stubs yet.
+# macos/ is the Cocoa window with a CAMetalLayer (Vulkan through MoltenVK), keyboard, mouse and gamepads (GameController); file dialogs are a stub yet.
 # web/ is the browser (Emscripten): the page's canvas, its input events, the Gamepad API and fetching the game pack; posix/ covers the rest.
 # android/ is the NativeActivity (window, touch, the APK's game files, logcat) through the NDK's native_app_glue; posix/ covers the rest.
 if(EMSCRIPTEN)
@@ -300,7 +311,7 @@ else()
     elseif(APPLE)
         list(APPEND MEALKIT_FRONT_SOURCES
             core/platform/src/mealkit/platform/macos/FileDialog.cpp
-            core/platform/src/mealkit/platform/macos/Gamepad.cpp
+            core/platform/src/mealkit/platform/macos/Gamepad.mm
             core/platform/src/mealkit/platform/macos/Window.mm)
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         list(APPEND MEALKIT_FRONT_SOURCES
@@ -621,7 +632,7 @@ else()
     target_compile_options(${mealkit_core_target} PUBLIC -Wall -Wextra -fno-rtti -ffp-contract=off -fno-fast-math)
 endif()
 
-target_link_libraries(${mealkit_core_target} PUBLIC mealkit_tracy PRIVATE Jolt mealkit_meshopt mealkit_lz4 mealkit_monocypher)
+target_link_libraries(${mealkit_core_target} PUBLIC mealkit_tracy PRIVATE Jolt mealkit_meshopt mealkit_lz4 mealkit_zstd mealkit_monocypher)
 if(WIN32)
     target_link_libraries(${mealkit_core_target} PUBLIC ws2_32 shell32 ole32)
 else()
@@ -642,8 +653,8 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     elseif(APPLE)
         # Cocoa window (platform/macos/Window.mm); the Vulkan loader or MoltenVK is opened at runtime by volk
         target_include_directories(mealkit PRIVATE ${MEALKIT_THIRD_PARTY}/stb) # posix/Image.cpp
-        target_link_libraries(mealkit PUBLIC "-framework Cocoa" "-framework QuartzCore" "-framework Metal" ${CMAKE_DL_LIBS})
-        set_source_files_properties(core/platform/src/mealkit/platform/macos/Window.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
+        target_link_libraries(mealkit PUBLIC "-framework Cocoa" "-framework QuartzCore" "-framework Metal" "-framework GameController" ${CMAKE_DL_LIBS})
+        set_source_files_properties(core/platform/src/mealkit/platform/macos/Window.mm core/platform/src/mealkit/platform/macos/Gamepad.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     else()
         # X11 window (platform/linux/): Xlib, XInput2 raw motion, XRandR display modes. Ubuntu: libx11-dev libxi-dev libxrandr-dev
         find_package(X11 REQUIRED)

@@ -33,7 +33,10 @@
     printErr: (text) => console.warn(text),
     setStatus: (text) => { if (navigator.gpu) statusBox.textContent = text || ""; },
     onRuntimeInitialized: () => { statusBox.textContent = ""; },
-    onAbort: (what) => { statusBox.textContent = "The game stopped: " + what + "\n(see the browser console)"; },
+    onAbort: (what) => {
+      statusBox.textContent = "The game stopped: " + what + "\n(see the browser console)" +
+        (window.crossOriginIsolated ? "" : "\nA game with voice chat needs the page served with the headers\nCross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp");
+    },
   };
   document.getElementById("canvas").addEventListener("pointerdown", (e) => e.target.focus());
 </script>

@@ -1,0 +1,11 @@
+# MealKit third-party metadata ("key value" lines). tools\gen_notices.ps1 builds third_party/VERSIONS.txt and
+# THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "외부 라이브러리 두기".
+name zstd
+version v1.5.7
+license BSD-3-Clause
+licenseFile LICENSE
+source https://github.com/facebook/zstd
+usedIn engine (pack files)
+inGame yes
+kept zstd.c (the lib/ sources joined by build/single_file_libs/combine.py, without multithreading, the dictionary builder, legacy formats and the asm decoder), zstd.h, zstd_errors.h
+why compression of the files in a pack (cook time level 19, decompression at load); LZ4 stays for snapshots.

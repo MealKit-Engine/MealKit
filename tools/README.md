@@ -64,4 +64,6 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `make_editor_icon.py`, `make_suite_icons.py` | Editor and suite app icons (Pillow, numpy) |
 | `gen_api_index.py` | `API.txt` per kernel folder and module (index for agents) |
 | `relay.py` | WebSocket relay for multiplayer in browser builds |
+| `relay_test.py` | Starts a relay and passes voice-sized packets between two members (`python3 tools/relay_test.py`) |
+| `serve_web.py` | Serves a browser export locally with the COOP/COEP headers a voice game needs |
 | `kits/` | Module kit definitions for `kit.ps1` |

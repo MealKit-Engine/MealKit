@@ -20,6 +20,7 @@
 #include <android_native_app_glue.h>
 
 #include <atomic>
+#include <cmath>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -88,10 +89,66 @@ void onAppCmd(android_app*, int32_t cmd) {
     }
 }
 
+// A gamepad button (key event from a pad source). false if the key isn't one a pad reports
+bool padKey(int32_t code, bool down) {
+    u16 bit = 0;
+    switch (code) {
+    case AKEYCODE_BUTTON_A: bit = pad::A; break;
+    case AKEYCODE_BUTTON_B: bit = pad::B; break;
+    case AKEYCODE_BUTTON_X: bit = pad::X; break;
+    case AKEYCODE_BUTTON_Y: bit = pad::Y; break;
+    case AKEYCODE_BUTTON_L1: bit = pad::LeftShoulder; break;
+    case AKEYCODE_BUTTON_R1: bit = pad::RightShoulder; break;
+    case AKEYCODE_BUTTON_SELECT: bit = pad::Back; break;
+    case AKEYCODE_BUTTON_START: bit = pad::Start; break;
+    case AKEYCODE_BUTTON_THUMBL: bit = pad::LeftThumb; break;
+    case AKEYCODE_BUTTON_THUMBR: bit = pad::RightThumb; break;
+    case AKEYCODE_DPAD_UP: bit = pad::DPadUp; break;
+    case AKEYCODE_DPAD_DOWN: bit = pad::DPadDown; break;
+    case AKEYCODE_DPAD_LEFT: bit = pad::DPadLeft; break;
+    case AKEYCODE_DPAD_RIGHT: bit = pad::DPadRight; break;
+    case AKEYCODE_BUTTON_L2: android::padInput().leftTrigger = down ? 1.0f : 0.0f; break;  // pads with digital triggers
+    case AKEYCODE_BUTTON_R2: android::padInput().rightTrigger = down ? 1.0f : 0.0f; break;
+    default: return false;
+    }
+    PadState& p = android::padInput();
+    p.connected = true;
+    if (bit) p.buttons = static_cast<u16>(down ? (p.buttons | bit) : (p.buttons & ~bit));
+    return true;
+}
+
+// A joystick motion event: sticks, triggers and the hat (the d-pad on most pads). y is + downward in Android, + upward in PadState.
+// Right stick: Z/RZ on Xbox-style pads, RX/RY on others (whichever is nonzero wins). Triggers: LTRIGGER/RTRIGGER or BRAKE/GAS.
+void padMotion(AInputEvent* event) {
+    PadState& p = android::padInput();
+    const auto axis = [&](int32_t a) { return AMotionEvent_getAxisValue(event, a, 0); };
+    const auto pick = [](f32 a, f32 b) { return std::abs(a) >= std::abs(b) ? a : b; };
+    p.connected = true;
+    p.leftX = axis(AMOTION_EVENT_AXIS_X);
+    p.leftY = -axis(AMOTION_EVENT_AXIS_Y);
+    p.rightX = pick(axis(AMOTION_EVENT_AXIS_Z), axis(AMOTION_EVENT_AXIS_RX));
+    p.rightY = -pick(axis(AMOTION_EVENT_AXIS_RZ), axis(AMOTION_EVENT_AXIS_RY));
+    p.leftTrigger = pick(axis(AMOTION_EVENT_AXIS_LTRIGGER), axis(AMOTION_EVENT_AXIS_BRAKE));
+    p.rightTrigger = pick(axis(AMOTION_EVENT_AXIS_RTRIGGER), axis(AMOTION_EVENT_AXIS_GAS));
+    const f32 hatX = axis(AMOTION_EVENT_AXIS_HAT_X), hatY = axis(AMOTION_EVENT_AXIS_HAT_Y);
+    p.buttons = static_cast<u16>(p.buttons & ~(pad::DPadUp | pad::DPadDown | pad::DPadLeft | pad::DPadRight));
+    if (hatX < -0.5f) p.buttons |= pad::DPadLeft;
+    if (hatX > 0.5f) p.buttons |= pad::DPadRight;
+    if (hatY < -0.5f) p.buttons |= pad::DPadUp;
+    if (hatY > 0.5f) p.buttons |= pad::DPadDown;
+}
+
 int32_t onInputEvent(android_app*, AInputEvent* event) {
     if (!g_state) return 0;
     AndroidState& s = *g_state;
+    const int32_t source = AInputEvent_getSource(event);
     if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_KEY) {
+        // Pad buttons (and the d-pad keys of a pad, not of a TV remote's keyboard-like source)
+        if ((source & AINPUT_SOURCE_GAMEPAD) == AINPUT_SOURCE_GAMEPAD || (source & AINPUT_SOURCE_DPAD) == AINPUT_SOURCE_DPAD) {
+            const int32_t action = AKeyEvent_getAction(event);
+            if ((action == AKEY_EVENT_ACTION_DOWN || action == AKEY_EVENT_ACTION_UP) && padKey(AKeyEvent_getKeyCode(event), action == AKEY_EVENT_ACTION_DOWN))
+                return 1;
+        }
         if (AKeyEvent_getKeyCode(event) != AKEYCODE_BACK) return 0;
         const int32_t action = AKeyEvent_getAction(event);
         if (action != AKEY_EVENT_ACTION_DOWN && action != AKEY_EVENT_ACTION_UP) return 1;
@@ -99,6 +156,10 @@ int32_t onInputEvent(android_app*, AInputEvent* event) {
         return 1; // handled: the system doesn't close the activity
     }
     if (AInputEvent_getType(event) != AINPUT_EVENT_TYPE_MOTION) return 0;
+    if ((source & AINPUT_SOURCE_JOYSTICK) == AINPUT_SOURCE_JOYSTICK) { // not a finger: a pad's sticks
+        padMotion(event);
+        return 1;
+    }
     const int32_t action = AMotionEvent_getAction(event);
     const int32_t masked = action & AMOTION_EVENT_ACTION_MASK;
     const size_t index = static_cast<size_t>((action & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT);

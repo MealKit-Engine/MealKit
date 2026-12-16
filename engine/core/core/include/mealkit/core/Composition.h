@@ -41,6 +41,7 @@ MEALKIT_ENUM(FlowTarget, mealkit::u8, Self, Other, All, Inside);
 // One row of the event -> action table
 MEALKIT_STRUCT(FlowRow) {
     MEALKIT_FIELD(std::string, when, "", "Event|system.event|pick=list:flow.when");
+    MEALKIT_FIELD(std::string, also, "", "Also needs (the same object reported this event in the tick, empty: none)|system.event|pick=list:flow.when");
     MEALKIT_FIELD(std::string, from, "", "Only from objects with this tag (empty: any)");
     MEALKIT_FIELD(std::string, run, "", "Action|system.action|pick=list:flow.run");
     MEALKIT_FIELD(FlowTarget, target, FlowTarget::Self, "For (the object, the other one, all visitors, those inside)");
@@ -247,6 +248,8 @@ private:
     struct Link {
         const Info* when = nullptr;
         u32 event = 0;
+        const Info* also = nullptr; // a second event the same object must have reported this tick (nullptr = none)
+        u32 alsoEvent = 0;
         const Info* run = nullptr;
         u32 action = 0;
         FlowTarget target = FlowTarget::Self;

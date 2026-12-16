@@ -6,6 +6,8 @@
 #include "mealkit/core/Log.h"
 #include "mealkit/platform/Paths.h"
 
+#include <zstd.h>
+
 #include <algorithm>
 #include <cstring>
 #include <map>
@@ -17,8 +19,10 @@ namespace mealkit {
 namespace {
 
 constexpr char kMagic[8] = {'M', 'K', 'P', 'A', 'K', 0, 0, 0};
-constexpr u32 kVersion = 2; // 2: chunk files (1 reads the same, without chunks)
-constexpr u32 kCompressed = 1;
+constexpr u32 kVersion = 3; // 3: zstd entries (2: chunk files; 1 and 2 read the same)
+constexpr u32 kCompressed = 1; // LZ4 (packs of version 1 and 2)
+constexpr u32 kZstd = 2;
+constexpr int kZstdLevel = 19; // cook time only; decompression speed doesn't depend on it
 constexpr u32 kChunkShift = 16; // flags bits 16-31: chunk file number, 0 = in the pack
 
 struct Header {
@@ -153,11 +157,14 @@ bool PackWriter::write(const std::string& file, std::string& error) const {
         Entry e;
         e.offset = data.size();
         e.size = static_cast<u32>(i->bytes.size());
-        std::vector<u8> packed;
-        if (i->compress && !i->bytes.empty())
-            packed = compressBytes(reinterpret_cast<const u8*>(i->bytes.data()), e.size);
+        std::string packed;
+        if (i->compress && !i->bytes.empty()) {
+            packed.resize(ZSTD_compressBound(i->bytes.size()));
+            const size_t n = ZSTD_compress(packed.data(), packed.size(), i->bytes.data(), i->bytes.size(), kZstdLevel);
+            packed.resize(ZSTD_isError(n) ? 0 : n);
+        }
         if (!packed.empty() && packed.size() < i->bytes.size()) { // stored as is when compression doesn't help
-            e.flags = kCompressed;
+            e.flags = kZstd;
             e.stored = static_cast<u32>(packed.size());
             data.append(reinterpret_cast<const char*>(packed.data()), packed.size());
         } else {
@@ -236,6 +243,7 @@ bool mountPack(const std::string& file, std::string& error) {
         if (!get(&e.offset, 8) || !get(&e.stored, 4) || !get(&e.size, 4) || !get(&e.flags, 4)) return fail("damaged pack table");
         const u32 chunk = hd.version >= 2 ? e.flags >> kChunkShift : 0;
         if (hd.version < 2) e.flags &= kCompressed;
+        if ((e.flags & (kCompressed | kZstd)) == (kCompressed | kZstd) || (hd.version < 3 && (e.flags & kZstd))) return fail("damaged pack table");
         if (chunk == 0 && e.offset + e.stored > hd.tableOffset) return fail("damaged pack table");
         if (chunk > m->chunks.size()) m->chunks.resize(chunk);
         for (size_t slash = path.find('/'); slash != std::string::npos; slash = path.find('/', slash + 1))
@@ -342,6 +350,11 @@ bool read(const std::string& path, std::string& out) {
     std::string stored(e->stored, '\0');
     if (fseek(f, static_cast<long>(e->offset), SEEK_SET) != 0 || (e->stored && fread(stored.data(), 1, stored.size(), f) != stored.size()))
         return false;
+    if (e->flags & kZstd) {
+        if (ZSTD_getFrameContentSize(stored.data(), stored.size()) != e->size) return false; // before allocating what a damaged table claims
+        out.resize(e->size);
+        return ZSTD_decompress(out.data(), out.size(), stored.data(), stored.size()) == e->size;
+    }
     if (!(e->flags & kCompressed)) {
         out = std::move(stored);
         return true;
