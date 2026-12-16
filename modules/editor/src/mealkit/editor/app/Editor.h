@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.60; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.61; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <mkkit/Commands.h>
@@ -14,6 +14,7 @@
 #include "mealkit/editor/builds/BuildPanel.h"
 #include "mealkit/editor/panels/TestsPanel.h"
 #include "mealkit/editor/panels/BalancePanel.h"
+#include "mealkit/editor/panels/CostPanel.h"
 #include "mealkit/editor/panels/LogPanel.h"
 #include "mealkit/editor/panels/PerfPanel.h"
 #include "mealkit/editor/app/Preferences.h"
@@ -525,6 +526,7 @@ private:
     LogPanel m_logPanel;
     TestsPanel m_testsPanel;
     BalancePanel m_balancePanel;
+    CostPanel m_costPanel;
     PerfPanel m_perfPanel;
     game::FrameSample m_playSample; // PlaySession's simulation/network numbers during play ([Performance] window)
     Preferences m_prefs;
@@ -678,7 +680,7 @@ private:
     std::vector<Problem> m_problems;
     bool m_problemsShown = true; // the list above the log lines
     f64 m_problemTimer = 1.0; // check on the first frame
-    enum class DebugPage { Log, Build, Performance, Memory, Sound, State, Tests, Balance };
+    enum class DebugPage { Log, Build, Performance, Memory, Sound, State, Tests, Balance, Cost };
     // [Settings] and [Previews] windows (panels/Hubs.cpp)
     enum class SettingsPage { Project, Preferences, Tools, Shortcuts };
     enum class PreviewPage { Ui, LookDev, Cutscene };
@@ -703,9 +705,9 @@ private:
     void showBuildOutput(); // brings the build output forward: its own window when open, else the [Debug] page
     // Each debug page is a window of its own (console, build output, profiler, memory, sound monitor, simulation state, tests, balance)
     bool m_consoleOpen = true, m_buildOutputOpen = false, m_profilerOpen = false, m_memoryOpen = false, m_soundMonitorOpen = false,
-         m_simStateOpen = false, m_testsOpen = false, m_balanceOpen = false;
+         m_simStateOpen = false, m_testsOpen = false, m_balanceOpen = false, m_costOpen = false;
     int m_consoleFront = 0, m_buildOutputFront = 0, m_profilerFront = 0, m_memoryFront = 0, m_soundMonitorFront = 0, m_simStateFront = 0,
-        m_testsFront = 0, m_balanceFront = 0;
+        m_testsFront = 0, m_balanceFront = 0, m_costFront = 0;
     std::pair<bool*, int*> debugWindow(DebugPage page);
     // Progress center (status bar, right of the scene name): every long task the editor runs, with cancel where it can
     struct ProgressTask {

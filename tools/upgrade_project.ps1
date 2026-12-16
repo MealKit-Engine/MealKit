@@ -1,7 +1,7 @@
 ﻿# Upgrades a game project to the current engine's templates.
 #   powershell -ExecutionPolicy Bypass -File tools\upgrade_project.ps1 -Project <project folder> [-DryRun] [-Force] [-Source]
 #
-# - Handles only files managed by the template (build.bat, editor.bat, CMakeLists.txt, CLAUDE.md, README.md, .vscode, .clang-format, etc.).
+# - Handles only files managed by the template (build.bat, editor.bat, CMakeLists.txt, CLAUDE.md, README.md, .clang-format, etc.; .vscode and .clangd are written by ide.ps1, not the template).
 #   source/ and assets/ aren't touched (except with -Source).
 # - Files the user didn't edit (matching the hash in .mealkit-template) are replaced with the new template. Edited files aren't overwritten;
 #   the new content is left as <file>.new to show the difference. -Force replaces edited files too.

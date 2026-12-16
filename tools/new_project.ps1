@@ -92,6 +92,10 @@ foreach ($m in ($Modules | ForEach-Object { $_ -split "," } | Where-Object { $_ 
     if ($LASTEXITCODE -ne 0) { Write-Warning "could not add the module '$m' (tools\module.ps1 add -Project $dest $m)" } else { $addedModules += $m }
 }
 
+# 7) IDE files for this OS (.vscode, .clangd): written by tools\ide.ps1, not by the template, because the debugger type and build command differ per OS
+& $MealKitPs -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "ide.ps1") -Project $dest | Out-Null
+if ($LASTEXITCODE -ne 0) { Write-Warning "could not write the IDE files (tools\ide.ps1 -Project $dest)" }
+
 Write-Host "Created $dest ($Template template, engine $(Get-MealKitVersion))" -ForegroundColor Green
 if ($sampleInfo) { Write-Host "  sample : $($sampleInfo.Name) $($sampleInfo.Tag) ($(if ($sampleInfo.Commit.Length -ge 9) { $sampleInfo.Commit.Substring(0, 9) } else { $sampleInfo.Commit }))" }
 Write-Host "  engine : $engine"

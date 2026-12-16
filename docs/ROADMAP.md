@@ -9,7 +9,7 @@ Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (
 **Next, in order**:
 1. **Deferred features, now planned** (2026-12-02): the rest of the tiers below in their order (#1 packet encryption, #2 Opus and #3 voice chat are done in code; voice chat's device checks are in `docs/ROADMAP_HUMAN.md`).
 2. **Module composition** leftovers (section below).
-3. **The pool**, picked before work starts (suggested order when nothing above is blocked; it interleaves with the tiers when the user picks): technical artist T5 → AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps → the rest of the tool suite rows → optimization #5~#7 only after a measured bottleneck.
+3. **The pool**, picked before work starts (suggested order when nothing above is blocked; it interleaves with the tiers when the user picks): AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps → the rest of the tool suite rows → optimization #5~#7 only after a measured bottleneck.
 
 Work that needs a person, a device, an account or a decision (the first beta release, shipped sound size, gamepad rumble, multiplayer modes with the lobby browser, stage 5 and the hand checks of items written on Linux) is in `docs/ROADMAP_HUMAN.md`.
 
@@ -31,12 +31,12 @@ Every feature is weighed in the order below to decide whether it goes in.
 
 **Networking model** (fixed): host-client lockstep over UDP with input-only exchange (8 bytes per player per tick), host relay, state hashes for desync detection, host migration. Suits co-op, party, RTS, physics games and small versus with 8 or fewer players; doesn't suit competitive FPS or large player counts (every peer holds the full state, input delay 60~270 ms by ping).
 
-### Performance budget of the default preset (reference PC, 1280×720, 60 fps)
+### Performance targets of the default preset (reference PC, 1280×720, 60 fps)
 
 "Current" values were measured on the reference PC, a Core Ultra 5 125U (Xe-LPG integrated graphics). The table tells developers what the default preset costs; it isn't a hardware guarantee (no minimum spec, `docs/DECISIONS.md` 2026-11-25). Opt-in features report their cost on the same PC.
-This table is for Windows. Budgets for other platforms are set in a table of the same shape when that platform is started (stage 5).
+This table is for Windows. Targets for other platforms are set in a table of the same shape when that platform is started (stage 5).
 
-| Item | Budget | Current |
+| Item | Default target (reference value, not a limit) | Current |
 |---|---|---|
 | Whole frame (GPU) | 8 ms or less (half left as headroom at 60 fps) | about 2.2 ms (arena, shadows/post on: opaque 1.33, shadow 0.39, post 0.45, 2026-10-27 `--benchmark 20`) |
 | Simulation tick (30 Hz) | 4 ms or less per tick | 0.9~2.5 ms (2,000 bodies) |
@@ -109,7 +109,7 @@ MealKit is a suite with the engine + general-purpose editor at the center, where
 |---|---|---|---|
 | Level editing | Level designers | MkRender scene editing | Deeply tied to scenes, Reflect and the content hash, so it shares the engine core. Boundaries are decided when splitting |
 | Data management | Designers | editor [Data] window | For the same reason, boundaries are decided when splitting |
-| Code work | Programmers | VS Code, Visual Studio | An own IDE is deferred. External IDE integration first |
+| Code work | Programmers | VS Code, Visual Studio | No own IDE. External IDE integration is done (CHANGELOG "External IDE integration") |
 
 Items, in suggested order:
 - [ ] **Opt-in rendering features** (`docs/DECISIONS.md` 2026-11-04, one at a time, each with its cost measured with `--benchmark` on the reference PC and shown to the developer; view-side; additions only). Shared first piece: project settings for each feature, player quality presets (Low, Medium, High) with a per-game lock, and an editor warning when the enabled features exceed the project GPU budgets. Order: (1) glTF occlusion texture applied to ambient light only, point light shadows on chosen lights (shadow atlas), UI blur, screen-space outlines, mesh particles → (2) post passes that don't run when off: SMAA, EASU upscaling, depth of field, motion blur, SSR → (3) Forward+, SSAO and GPU particles (RHI compute is in, G1) → (4) real-time GI, technique chosen when started. Deferred rendering only when a game shows a need Forward+ can't meet. Project surface shaders wait on the surface API decision (`docs/ROADMAP_HUMAN.md` "Blocked on a decision").
@@ -143,10 +143,9 @@ Aimed at a technical artist (TA) who owns a game's look: writing shaders, checki
 
 **Principle**: shaders are text edited in an external editor, and looks are checked and tuned in the MealKit editor. A node graph is reviewed only if surface functions have been used and TAs who don't write code are blocked by them.
 
-**Suggested order**: T5 → T3 when a TA is comparing looks (T10 if an engine upgrade breaks a game's look). All are editor or tool work or debug-only shader paths, view-side. T6~T9 and T11~T14 build on project surface shaders, whose API shape is the user's decision: they are in `docs/ROADMAP_HUMAN.md` "Blocked on a decision".
+**Suggested order**: T3 when a TA is comparing looks (T10 if an engine upgrade breaks a game's look). All are editor or tool work or debug-only shader paths, view-side. T6~T9 and T11~T14 build on project surface shaders, whose API shape is the user's decision: they are in `docs/ROADMAP_HUMAN.md` "Blocked on a decision".
 
 ### Checking a look (no project shaders needed)
-- [ ] T5. ★ **Cost comparison** (M). A page like [Debug] > [Balance] that runs `--benchmark` on a scene twice (before and after a change, or with a project setting flipped) and shows the difference per `render::GpuPass`, saying which GPU the numbers came from.
 - [ ] T3. **[Look Dev] references and comparison** (M). A grey ball, a chrome ball and a color chart beside the model; a split view of two states (lighting model, HDRI, LUT or a saved image).
 
 ### Keeping a look under control
@@ -180,13 +179,12 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 ### Tier 2: small library and format items
 | # | Item | Proposed approach | Needs | Size |
 |---|---|---|---|---|
-| 6 | **D3D12 Memory Allocator** | D3D12MA (MIT) replaces the 11 `CreateCommittedResource` calls in `rhi/dx12/Dx12Device.cpp`, same allocation shape as VMA on Vulkan. Written on Linux, so it needs the DX12 hand check on Windows | none | M |
 | 7 | **Basis Universal / KTX2** | Measure two ways on the Android test phone and pick one: (a) the cook writes ASTC per platform (astc-encoder), (b) one KTX2 UASTC file transcoded at load to BC7, ASTC or ETC (transcoder only in the exe). Replaces the CPU BC decode (`docs/DECISIONS.md` 2026-12-01) | Android phone (see `docs/ROADMAP_HUMAN.md`) | M |
 
 ### Tier 3: rendering opt-ins (continues "Opt-in rendering features" above; each measured with `--benchmark`, DX12 and Vulkan together)
 | # | Item | Proposed approach | Needs | Size |
 |---|---|---|---|---|
-| 9 | **Forward+** | Compute light culling (tiles or clusters) on the RHI compute; hundreds of point lights; replaces the per-instance light list while on | RHI compute (done, `docs/CHANGELOG.md`) | L |
+| 9 | **Forward+** (built 2026-12-17, `docs/CHANGELOG.md` "Forward+ and the soft particle engine side") | Cost measured 2026-12-17 (about 0.1 ms per light of average overlap at 720p, culling 0.4 ms at 1024 lights, `docs/CHANGELOG.md`). Done criteria decided (`docs/DECISIONS.md` 2026-12-17). Left: the DX12 hand check, the off-path check against a build from before Forward+, quality presets, a tighter cell test, tags for MkRender / feedback / game and the game copies' `GameMain.cpp` budget list | RHI compute (done) | L |
 | 10 | **GPU-driven rendering** (gated) | Compute frustum + Hi-Z culling, then `ExecuteIndirect` / `vkCmdDrawIndexedIndirectCount`; first cull in compute only, indirect draws after | #9 | L |
 | 11 | **Real-time GI** | Prototype and measure before choosing: DDGI-style irradiance probe volumes (extends the existing light probes, updated by compute) against voxel or SDF GI. Default stays baked SH and probes | #9, #13 for ray-traced probes | L |
 | 12 | **Mesh shaders** | Meshlet path for static meshes (meshoptimizer is already vendored), DX12 mesh shaders and `VK_EXT_mesh_shader`; off on devices without them | #10 | L |
@@ -216,7 +214,6 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 ### Tier 6: tools
 | # | Item | Proposed approach | Needs | Size |
 |---|---|---|---|---|
-| 28 | **Own IDE** | Step 1, external IDE integration: open file:line in VS Code, Visual Studio or Rider, generate the `.vscode` / compile database setup, send build errors to the editor's problem list, attach the debugger to the game DLL. Step 2 (a code tool in the suite with clangd) only after step 1 | none | M, then L |
 | 29 | **Figma integration** | A Figma plugin (runs inside Figma, so no REST rate limit) that exports frames to the `.ui` intermediate format | a Figma account | M |
 | 30 | **PGO** (gated) | Repeat on Linux clang (`-fprofile-use`) and MSVC when a CPU-bound case exists; keep only a measured gain | a CPU-bound case | S |
 
@@ -286,7 +283,7 @@ Goal: **a designer adds light and glow to an event with one `game.feedback` reac
 | # | Technique | What it gives | Rough cost | Notes |
 |---|---|---|---|---|
 | A | Decals (projected boxes) | Scorch marks, footprints, blob shadows; events leave traces | 0.2–0.5 ms | Also a `decal` feedback column. Box projection in the forward pass via a per-instance decal list like point lights. Open: feedback-only or also placed scene objects |
-| C | Soft particles | Particles stop cutting lines into surfaces | ~0.1 ms | Renderer and RHI done in MkRender (`docs/CHANGELOG.md` "Soft particles in MkRender"; `.fx` `softness` was only the edge blur). Left: the engine side (pull MkRender, `.fx` `softDepth` column → `particleSoftFlags`, project setting and quality preset → `Renderer::setSoftParticles`, check `softParticlesSupported`), the DX12 hand check, `--benchmark` cost on the reference PC |
+| C | Soft particles | Particles stop cutting lines into surfaces | ~0.1 ms | Renderer and RHI done in MkRender (`docs/CHANGELOG.md` "Soft particles in MkRender"; `.fx` `softness` was only the edge blur). Engine side built 2026-12-17 (`.fx` `softDepth`, project setting `softParticles`, `docs/CHANGELOG.md`). Left: a quality preset (none exist yet), the DX12 hand check, `--benchmark` cost on the reference PC |
 | F | Animated emissive (glTF `extras`) | Glowing runes, screens, lava without keys | ~0 | Material feature like rim; Blender add-on field |
 | B | SSAO (half-res GTAO/SAO) | Objects sit on the ground | 0.6–1.0 ms | Needs scene depth; Toon can use it as a band darkener |
 | D | Screen distortion pass | Heat haze, shockwaves, water refraction | 0.2 ms | A small distortion target sampled in the uber pass |
@@ -314,7 +311,7 @@ A pass over every game development role, applying criterion ④ role by role. **
 | Narrative | No dialogue system | R4, when a game needs it |
 | Texture art | Texture cache, [Look Dev] [Materials] page | — |
 | Animation | State table, animation events, 2D blend spaces, two-bone IK, visual root motion, motion warping | Sim-side root motion (planned #15) |
-| Technical art | [Look Dev] [Materials] page, pixel inspector, proposals | T3, T5, T6~T8 |
+| Technical art | [Look Dev] [Materials] page, pixel inspector, proposals | T3, T6~T8 |
 | VFX | Own particle runtime | Mesh and GPU particles as opt-ins |
 | UI/UX | MkUI Designer; Penpot optional | Nothing (Figma when designers can only use Figma) |
 | Sound and music | DAW → MkAudio | "Audio features"; shipped sound size |

@@ -1,5 +1,7 @@
-// Vendored copy of module-editor v0.2.60; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.61; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
+
+#include "mealkit/editor/CodeEditorCommand.h"
 
 #include <string>
 #include <vector>
@@ -15,7 +17,7 @@ struct FileLine {
 // MSVC "D:\x\a.cpp(27): error", clang/generic "src/a.cpp:27:5" shapes. Source extensions only (.cpp .h .hpp .c .hlsl .hlsli .inl)
 bool parseFileLine(const std::string& text, FileLine* out);
 
-// Opens in the code editor from preferences. VS Code style "<editor> -g file:line" (called via cmd if not an .exe)
+// Opens in the code editor from preferences with codeEditorCommand (called via cmd if not an .exe)
 bool openInCodeEditor(const std::string& editor, const std::string& file, int line);
 
 // First line containing needle in .h files under folders (including subfolders)

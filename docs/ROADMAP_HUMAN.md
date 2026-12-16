@@ -38,6 +38,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **DX12 hand checks of code written on Linux**: the pixel inspector's DX12 readback (technical artist T2, `docs/CHANGELOG.md` "Pixel inspector in the editor") and MkRender's soft particles; build and run both on Windows.
 - [ ] **Vulkan validation layer on the Linux machine** (needs `sudo apt install vulkan-validationlayers`): then `check.ps1 -Only render` runs "Vulkan validation layer (play)" and the look dev debug layer check with the layer on instead of SKIPping (CHANGELOG "check.ps1 on Linux").
 - [ ] **D5's Accept button** hasn't been clicked in a check.
+- [ ] **[Debug] > [Cost] page by hand** (CHANGELOG "Technical artist T5"): open it in the editor, run A against B on a project and check the table, colors and the different-GPU warning.
 - [ ] **A screenshot or play GIF for the README** (`MealKitEditor --capture`): the user picks the shot. A **short demo video**: 4 players and 8,000 physics boxes on integrated graphics.
 
 ## Clean machines
@@ -58,7 +59,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 What the planned items need from a person. The code side stays in `ROADMAP.md`.
 
 - [ ] **Voice chat (#3)**: the Steam and EOS voice paths (written, never run), a two-PC call with real microphones (echo, push-to-talk, latency by ear), the Android `RECORD_AUDIO` permission prompt on the phone (first start asks, allow turns the microphone on within a second, refuse stays listen-only; the APK build has never run with the new Java methods), a Steam and an EOS call between two accounts, and the browser microphone prompt. Agents check the codec, the jitter buffer and the hashes with the loopback test.
-- [ ] **D3D12MA (#6), Forward+ (#9), GPU-driven rendering (#10), mesh shaders (#12), ray tracing (#13)**: the DX12 side is written on Linux, so each needs a Windows build and run; ray tracing and mesh shaders also need a GPU that supports them (DXR, mesh shader tier).
+- [ ] **D3D12MA (#6), Forward+ (#9: also run `mkrender_compute` and `mkrender_golden` on DX12 and Vulkan, then `sandbox --benchmark 10` with `forwardPlus true` in `mealkit.project` on a scene with 100+ lights, off against on, and read the `lightcull` row), GPU-driven rendering (#10), mesh shaders (#12), ray tracing (#13)**: the DX12 side is written on Linux, so each needs a Windows build and run; ray tracing and mesh shaders also need a GPU that supports them (DXR, mesh shader tier).
 - [ ] **Basis / KTX2 or ASTC (#7)**: the Galaxy M44 for the measurement that picks the format.
 - [ ] **Account servers (#26)**: a machine to host Nakama (or a PlayFab account), and the decision which one comes first.
 - [ ] **Module market (#27)**: GitHub OAuth app and Pages/Releases settings under the user's account.

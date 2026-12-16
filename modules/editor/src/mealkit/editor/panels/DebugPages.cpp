@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.60; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.61; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -188,6 +188,7 @@ std::pair<bool*, int*> Editor::debugWindow(DebugPage page) {
     case DebugPage::State: return {&m_simStateOpen, &m_simStateFront};
     case DebugPage::Tests: return {&m_testsOpen, &m_testsFront};
     case DebugPage::Balance: return {&m_balanceOpen, &m_balanceFront};
+    case DebugPage::Cost: return {&m_costOpen, &m_costFront};
     }
     return {&m_consoleOpen, &m_consoleFront};
 }
@@ -231,6 +232,7 @@ void Editor::drawDebugPageBody(DebugPage page) {
     case DebugPage::State: drawState(); break;
     case DebugPage::Tests: m_testsPanel.drawContent(m_project); break;
     case DebugPage::Balance: m_balancePanel.drawContent(m_project); break;
+    case DebugPage::Cost: m_costPanel.drawContent(m_project); break;
     }
 }
 

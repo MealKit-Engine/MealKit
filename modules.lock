@@ -5,7 +5,7 @@ module asset https://github.com/MealKit-Engine/module-asset v0.10.0 e3f90d798e03
 module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
 module data https://github.com/MealKit-Engine/module-data v0.1.20 33cc943ac92e54f74cea16e099e64a5089e60774 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
-module editor https://github.com/MealKit-Engine/module-editor v0.2.60 f4e639dea39e8abc85f1af90f7ec4e4b0b1e0ff5 .
+module editor https://github.com/MealKit-Engine/module-editor v0.2.61 c12fe34e605a9fcd570a35d790faad4643e4feab .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.3.0 6b6b190bc0ba312d93d87e66fa21e7bb710a17b2 .
 module game https://github.com/MealKit-Engine/module-game v0.2.35 7efdd2e1e5e4aee69845e616b0e09a6b645dceb9 .
 module input https://github.com/MealKit-Engine/module-input v0.2.2 31ddb67ee89028e6a18620b7eb7a6156f9273515 .

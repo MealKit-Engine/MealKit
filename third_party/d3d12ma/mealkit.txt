@@ -1,0 +1,11 @@
+# MealKit third-party metadata ("key value" lines). tools\gen_notices.ps1 builds third_party/VERSIONS.txt and
+# THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "외부 라이브러리 두기".
+name D3D12 Memory Allocator
+version v3.3.1
+license MIT
+licenseFile LICENSE.txt
+source https://github.com/GPUOpen-LibrariesAndSDKs/D3D12MemoryAllocator
+usedIn engine (DX12 RHI backend)
+inGame yes
+kept include/D3D12MemAlloc.h, src/D3D12MemAlloc.cpp (both as is, side by side)
+why GPU memory allocation for DX12 buffers and textures (sub-allocation in shared heaps instead of one committed resource each). Same allocation shape as VMA on Vulkan (docs/DECISIONS.md 2026-10-19, 2026-12-02).

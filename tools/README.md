@@ -52,6 +52,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `upgrade_project.ps1` | Updates unmodified template files to this engine (modified ones get `.new`) |
 | `convert_formats.ps1` | Old `@format table 1` data files to their own formats |
 | `project_common.ps1` | Dot-sourced by the project scripts |
+| `ide.ps1` | Writes `.vscode` (build tasks with problem matchers, launch and attach configurations) and `.clangd` for this OS; `new_project.ps1` runs it |
 
 ## Assets and generators (Python)
 

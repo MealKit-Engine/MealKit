@@ -559,6 +559,7 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     # exports their symbols like its own (the editor calls rhi:: directly)
     set(MKRHI_BACKEND ${MEALKIT_RHI})
     set(MKRHI_VULKAN_INCLUDE_DIRS ${MEALKIT_THIRD_PARTY}/vulkan-headers/include ${MEALKIT_THIRD_PARTY}/volk ${MEALKIT_THIRD_PARTY}/vma)
+    set(MKRHI_DX12_INCLUDE_DIRS ${MEALKIT_THIRD_PARTY}/d3d12ma)
     if(MEALKIT_DEBUG_UI)
         set(MKRHI_IMGUI_TARGET mealkit_imgui) # defined further down; mkrhi uses only its include folders
     endif()
@@ -1089,6 +1090,7 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor")
         ../modules/editor/src/mealkit/editor/app/EditorShared.h
         ../modules/editor/src/mealkit/editor/panels/TestsPanel.cpp
         ../modules/editor/src/mealkit/editor/panels/BalancePanel.cpp
+        ../modules/editor/src/mealkit/editor/panels/CostPanel.cpp
         ../modules/editor/src/mealkit/editor/builds/SharedBuild.cpp
         ../modules/editor/src/mealkit/editor/assets/AssetThumbnails.cpp
         ../modules/editor/src/mealkit/editor/project/Project.h

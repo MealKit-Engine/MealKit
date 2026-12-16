@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.60; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.61; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/play/CodeLink.h"
 
 #include "mealkit/core/Log.h"
@@ -98,8 +98,9 @@ bool parseFileLine(const std::string& text, FileLine* out) {
 }
 
 bool openInCodeEditor(const std::string& editor, const std::string& file, int line) {
-    const std::string exe = editor.empty() ? std::string("code") : editor;
-    const std::string target = "-g \"" + file + ":" + std::to_string(line) + "\"";
+    const CodeEditorCommand command = codeEditorCommand(editor, file, line);
+    const std::string& exe = command.program;
+    const std::string& target = command.args;
     const bool direct = exe.size() > 4 && exe.compare(exe.size() - 4, 4, ".exe") == 0;
 #if defined(_WIN32)
     // code is code.cmd, so it's called via cmd

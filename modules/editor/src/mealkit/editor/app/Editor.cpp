@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.60; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.61; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -108,7 +108,7 @@ void Editor::loadPanelState() {
     const std::pair<const char*, bool*> panels[] = {{"scene", &m_sceneOpen}, {"assets", &m_assetsOpen},
                                                     {"data", &m_dataOpen},   {"modules", &m_modulesOpen},
                                                     {"console", &m_consoleOpen}, {"buildOutput", &m_buildOutputOpen}, {"profiler", &m_profilerOpen}, {"simState", &m_simStateOpen},
-                                                    {"memory", &m_memoryOpen}, {"soundMonitor", &m_soundMonitorOpen}, {"tests", &m_testsOpen}, {"balance", &m_balanceOpen}};
+                                                    {"memory", &m_memoryOpen}, {"soundMonitor", &m_soundMonitorOpen}, {"tests", &m_testsOpen}, {"balance", &m_balanceOpen}, {"cost", &m_costOpen}};
     bool oldDebug = false; // "debug 1" from before the [Debug] window was split: its log page is the console
     size_t start = 0;
     for (size_t end = text.find('\n'); end != std::string::npos; start = end + 1, end = text.find('\n', start)) {
@@ -153,6 +153,7 @@ void Editor::savePanelState() const {
     add("soundMonitor", m_soundMonitorOpen);
     add("tests", m_testsOpen);
     add("balance", m_balanceOpen);
+    add("cost", m_costOpen);
     add("previewPage", static_cast<int>(m_previewPage));
     if (!foldedListPanes().empty()) {
         text += "listFolded ";
@@ -320,6 +321,7 @@ void Editor::update(f64 dt) {
     const u32 failedTests = m_testsPanel.failedCount();
     drawDebugWindow(DebugPage::Tests, std::string() + (failedTests ? trf("Tests (%u failed)", failedTests) : std::string(tr("Tests"))) + "###Tests", &m_testsOpen, &m_testsFront);
     drawDebugWindow(DebugPage::Balance, std::string() + tr("Balance") + "###Balance", &m_balanceOpen, &m_balanceFront);
+    drawDebugWindow(DebugPage::Cost, std::string() + tr("Cost") + "###Cost", &m_costOpen, &m_costFront);
     drawPreviewHub();
     // Editing the sound event table (view-only) saves it so changes are heard immediately (audio rereads the file)
     m_viewTableDirty |= m_tables && m_tables->takeViewTableChanged();
@@ -334,6 +336,7 @@ void Editor::update(f64 dt) {
     logNewProblems();
     m_testsPanel.poll(m_project, dt);
     m_balancePanel.poll(m_project);
+    m_costPanel.poll(m_project);
     updateStateGraphs();
     m_modulesPanel.update();
     drawSettingsHub();

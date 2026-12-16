@@ -31,11 +31,42 @@
             "displayName": "Debug (shipping exe)",
             "inherits": "base",
             "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+        },
+        {
+            "name": "base-linux",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/linux/${presetName}",
+            "cacheVariables": {
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+            },
+            "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Linux" }
+        },
+        {
+            "name": "linux-Editor",
+            "displayName": "Editor on Linux (game .so, hot reload; build the engine Editor build first)",
+            "inherits": "base-linux",
+            "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo", "MEALKIT_BUILD_KIND": "Editor" }
+        },
+        {
+            "name": "linux-Release",
+            "displayName": "Release on Linux (shipping exe)",
+            "inherits": "base-linux",
+            "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+        },
+        {
+            "name": "linux-Debug",
+            "displayName": "Debug on Linux (shipping exe)",
+            "inherits": "base-linux",
+            "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
         }
     ],
     "buildPresets": [
         { "name": "Editor", "configurePreset": "Editor" },
         { "name": "Release", "configurePreset": "Release" },
-        { "name": "Debug", "configurePreset": "Debug" }
+        { "name": "Debug", "configurePreset": "Debug" },
+        { "name": "linux-Editor", "configurePreset": "linux-Editor" },
+        { "name": "linux-Release", "configurePreset": "linux-Release" },
+        { "name": "linux-Debug", "configurePreset": "linux-Debug" }
     ]
 }
