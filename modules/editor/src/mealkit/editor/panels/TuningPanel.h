@@ -1,9 +1,10 @@
-// Vendored copy of module-editor v0.2.57; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.58; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Reflect.h"
 #include "mealkit/data/Tables.h"
-#include "mealkit/editor/UndoStack.h"
+#include "mealkit/data/SnapshotUndo.h"
+#include "mealkit/data/TableCoeditPort.h"
 
 #include <string>
 #include <vector>
@@ -12,7 +13,7 @@
 // with types declared by the game DLL. Value instances are of the DLL's types, so they're kept as text before unloading the DLL and put back into the new type.
 namespace mealkit::editor {
 
-class TuningPanel {
+class TuningPanel : public data::TableCoeditSink {
 public:
     static constexpr const char* kPlayViewTuningFile = "play.view.tuning";
 
@@ -46,6 +47,13 @@ public:
     void revertDoc(int which); // undoable
     // Agent link: sets one value by path as the inspector would (undoable, marked as changed, passed to the running game, not saved). Empty = ok, else why not
     std::string setValue(int which, const std::string& path, const std::string& text);
+    // Co-edit session (the table files game.tuning and view.tuning go through the same session as the tables). A change of another editor
+    // goes into the values, and into the running game while applyRemote() is on (the panel's own switch, on by default)
+    void setCoedit(data::TableCoeditPort* port);
+    void coeditUpdate() override;
+    void coeditBefore(const std::string& file) override;
+    void coeditEvent(const std::string& file, const mkcontract::coedit::Op* remote) override;
+    bool applyRemote() const { return m_applyRemote; }
     // Text to show in the status bar (empty string if none)
     std::string takeStatus() { return std::move(m_status); }
 
@@ -57,7 +65,8 @@ private:
         bool loaded = false;
         bool dirty = false;   // differs from the file
         bool changed = false; // not yet passed to the running game
-        UndoStack<reflect::TextFields> undo;
+        data::SnapshotUndo<reflect::TextFields> undo;
+        bool sessionOpen = false; // the co-edit session knows this file
         // D8 tuning A/B presets: presets are assets/<stem>.<name>.tuning beside the file ([Balance] compares them too)
         reflect::Instance saved;  // values in the file, the base of "Compare with: File"
         reflect::TextFields savedText; // the same as text while the DLL is swapped
@@ -66,6 +75,12 @@ private:
         bool compareFile = false; // dots and "Only changed" against the file instead of the defaults
     };
 
+    Doc* docOf(const std::string& file);
+    void coeditOpen(Doc& doc);
+    void coeditFlush(Doc& doc);
+    void coeditAdopt(Doc& doc, const std::string& text, const mkcontract::coedit::Op* remote);
+    data::TableCoeditPort* m_coedit = nullptr;
+    bool m_applyRemote = true;
     void setDocType(Doc& doc, const reflect::TypeInfo* type);
     std::string docPath(const Doc& doc) const;
     bool load(Doc& doc);

@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.19; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.20; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/data/Tables.h"
@@ -138,6 +138,64 @@ inline std::vector<mkcontract::coedit::Op> diffTableOps(const std::string& file,
             if (at == after.rows[k].end()) ops.push_back(makeOp(file, 'u', {after.ids[k], path}));
         }
     }
+    return ops;
+}
+
+// ---- Tuning files (game.tuning, view.tuning): one list of "path value" lines, the table's row "" (outside any row)
+inline std::string tuningDocText(const reflect::TextFields& fields) {
+    std::string out;
+    for (const auto& [path, value] : fields) out += path + (value.empty() ? "" : " " + value) + "\n";
+    return out;
+}
+
+inline reflect::TextFields tuningFromDocText(const std::string& text) {
+    reflect::TextFields fields;
+    size_t at = 0;
+    while (at < text.size()) {
+        size_t end = text.find('\n', at);
+        if (end == std::string::npos) end = text.size();
+        const std::string line = text.substr(at, end - at);
+        at = end + 1;
+        if (line.empty() || line[0] == '#' || line[0] == '@' || line.compare(0, 4, "row ") == 0) continue;
+        const size_t space = line.find(' ');
+        fields.emplace_back(line.substr(0, space), space == std::string::npos ? std::string() : line.substr(space + 1));
+    }
+    return fields;
+}
+
+inline mkcontract::coedit::Op openTuningOp(const std::string& file, const reflect::TextFields& fields) {
+    mkcontract::coedit::Op op;
+    op.type = mkcontract::coedit::OpType::Table;
+    op.key = file;
+    op.how = "o";
+    op.value = tuningDocText(fields);
+    return op;
+}
+
+inline bool applyTuningOp(reflect::TextFields& fields, const mkcontract::coedit::Op& op) {
+    using namespace mkcontract::coedit;
+    if (op.type != OpType::Table || op.how.size() != 1 || op.how[0] == 'o') return false;
+    TableDoc doc;
+    std::string error;
+    if (!doc.parse(tuningDocText(fields), error) || !doc.apply(op)) return false;
+    fields = tuningFromDocText(doc.text());
+    return true;
+}
+
+inline std::vector<mkcontract::coedit::Op> diffTuningOps(const std::string& file, const reflect::TextFields& before, const reflect::TextFields& after) {
+    using tablecoedit_detail::makeOp;
+    std::vector<mkcontract::coedit::Op> ops;
+    const auto valueOf = [](const reflect::TextFields& f, const std::string& path) -> const std::string* {
+        for (const auto& l : f)
+            if (l.first == path) return &l.second;
+        return nullptr;
+    };
+    for (const auto& [path, value] : after) {
+        const std::string* old = valueOf(before, path);
+        if (!old || *old != value) ops.push_back(makeOp(file, 's', {"", path, value}));
+    }
+    for (const auto& [path, value] : before)
+        if (!valueOf(after, path)) ops.push_back(makeOp(file, 'u', {"", path}));
     return ops;
 }
 
