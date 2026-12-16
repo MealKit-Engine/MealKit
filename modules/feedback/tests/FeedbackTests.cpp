@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.2.5; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.3.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the feedback module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only feedback
 #include <limits>
@@ -49,6 +49,21 @@ MEALKIT_STRUCT(FbTestEvent) {
     MEALKIT_FIELD(FbTestKind, kind, FbTestKind::Bump, "kind");
     MEALKIT_FIELD(u32, id, 0, "id");
 };
+
+TEST_CASE(feedback, listener) { // setListener hears every tick event with its kind name and player, matching row or not
+    feedback::Player player;
+    std::vector<std::string> heard;
+    player.setListener([&heard](std::string_view kind, int who) { heard.push_back(std::string(kind) + ":" + std::to_string(who)); });
+    FbTestEvent e;
+    e.kind = FbTestKind::Other;
+    player.trigger(e, 0);
+    e.kind = FbTestKind::Bump;
+    player.trigger(e, 0);
+    TEST_CHECK(heard.size() == 2 && heard[0] == "Other:-1" && heard[1] == "Bump:-1"); // FbTestEvent has no "player" field
+    player.setListener({});
+    player.trigger(e, 0);
+    TEST_CHECK(heard.size() == 2);
+}
 
 TEST_CASE(feedback, object_squash) { // game.feedback `squash` fields: a damped spring per target id, view side only
     feedback::Player player;

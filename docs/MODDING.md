@@ -96,7 +96,19 @@ it as `disabled`. The change counts from the next start.
 - A mod that changes a file the simulation reads (scenes, tuning, tables, dialogue, `game.compose`) changes the game itself: **everyone in the match needs the same
   pack**. Someone without it is refused, and the message says which pack: "needs pack my-mod 1.0". `--make-mod` lists those files when it makes the pack.
 
-A mod can't run code. Changing rules beyond what tuning and tables allow needs scripting, which isn't there yet.
+## Scripts
+
+A mod can carry **view scripts**: WebAssembly files in `assets/scripts/*.wasm`, run on each player's own screen only. Rules beyond what tuning and tables allow
+(simulation scripts) don't exist yet, so a script can't change the match: it can react to what happens (`mk_on_feedback`), play a feedback reaction or an effect,
+write a named text for the UI, and log. A mod with scripts is view-only for the match (`--make-mod` says so), and `--list-mods` shows its scripts.
+
+- Write it in C, C++, Rust or AssemblyScript (anything that targets wasm32). `modules/script/sdk/mk.h` declares the functions (module `mk`); `sdk/example.c` is
+  a complete script; build with `clang --target=wasm32 -nostdlib -O2 -Wl,--no-entry -Wl,--allow-undefined -fuse-ld=lld -o hud.wasm hud.c`.
+- Sandbox: a script can't open files, reach the network or read the clock, and an import outside `mk` stops it from loading. Each call gets 200000
+  instructions (then the script is stopped for the session and the log says so) and at most 16 pages (1 MB) of memory.
+- The game opts in: link `mealkit_script` (like `mealkit_voice`) and make one `script::FeedbackScripts scripts(feedbackPlayer, log)` after the packs are
+  mounted (`mealkit/script/Feedback.h`), `scripts.update(dt)` each frame, `scripts.value("name")` where a UI text is wanted. Without that, `.wasm` files are never read.
+
 
 ## Example
 

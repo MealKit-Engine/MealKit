@@ -1,0 +1,11 @@
+# MealKit third-party metadata ("key value" lines). tools\gen_notices.ps1 builds third_party/VERSIONS.txt and
+# THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "외부 라이브러리 두기".
+name wamr
+version WAMR-2.4.6
+license Apache-2.0 WITH LLVM-exception
+licenseFile LICENSE
+source https://github.com/bytecodealliance/wasm-micro-runtime
+usedIn engine (script module)
+inGame yes
+kept core/ (interpreter, common, shared utils, mem-alloc and the linux/darwin/windows/android platform layers; the aot/ headers common/ includes but not the AOT runtime itself; no JIT, fast-jit, WASI or other libraries), build-scripts/ (the cmake files runtime_lib.cmake reads), our CMakeLists.txt
+why runs the WebAssembly view scripts of a game and its mods (docs/DECISIONS.md 2026-12-16 "Scripting"): interpreter only, instruction metering and a memory limit for the sandbox.
