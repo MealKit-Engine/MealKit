@@ -74,7 +74,7 @@ void Editor::setupDefaultLayout(u32 dockId, LayoutPreset preset) {
     ImGui::DockBuilderDockWindow("Inspector###Data", right);
     // Diagnostics are tabs of the bottom row, open or not, so one opened later lands there; the console is docked last (front)
     for (const char* name : {"Build Output###BuildOutput", "Profiler###Profiler", "Memory###Memory", "Sound Monitor###SoundMonitor",
-                             "Tests###Tests", "Balance###Balance", "Console###Console"})
+                             "Tests###Tests", "Balance###Balance", "Cost###Cost", "Console###Console"})
         ImGui::DockBuilderDockWindow(name, bottom);
     ImGui::DockBuilderFinish(dockId);
     m_assetsOpen = m_dataOpen = m_modulesOpen = true;
@@ -183,6 +183,7 @@ void Editor::drawMenuBar() {
             if (m_audio && projectHas("audio")) commandMenuItem("Sound Monitor", &m_soundMonitorOpen);
             commandMenuItem("Tests", &m_testsOpen);
             commandMenuItem("Balance", &m_balanceOpen);
+            commandMenuItem("Cost", &m_costOpen);
             ImGui::EndMenu();
         }
         ImGui::Separator();
@@ -412,6 +413,7 @@ void Editor::collectProgress() {
     };
     other(m_testsPanel.running(), tr("Tests"));
     other(m_balancePanel.running(), tr("Balance"));
+    other(m_costPanel.running(), tr("Cost"));
     other(m_modulesPanel.busy(), m_modulesPanel.label().empty() ? std::string(tr("Modules")) : m_modulesPanel.label());
     std::vector<std::pair<std::string, f64>> seen;
     for (const ProgressTask& task : m_progress) seen.emplace_back(task.name, task.started);

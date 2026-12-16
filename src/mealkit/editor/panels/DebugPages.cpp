@@ -187,6 +187,7 @@ std::pair<bool*, int*> Editor::debugWindow(DebugPage page) {
     case DebugPage::State: return {&m_simStateOpen, &m_simStateFront};
     case DebugPage::Tests: return {&m_testsOpen, &m_testsFront};
     case DebugPage::Balance: return {&m_balanceOpen, &m_balanceFront};
+    case DebugPage::Cost: return {&m_costOpen, &m_costFront};
     }
     return {&m_consoleOpen, &m_consoleFront};
 }
@@ -230,6 +231,7 @@ void Editor::drawDebugPageBody(DebugPage page) {
     case DebugPage::State: drawState(); break;
     case DebugPage::Tests: m_testsPanel.drawContent(m_project); break;
     case DebugPage::Balance: m_balancePanel.drawContent(m_project); break;
+    case DebugPage::Cost: m_costPanel.drawContent(m_project); break;
     }
 }
 
