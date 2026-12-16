@@ -12,6 +12,14 @@ values: anything the game reads from its `assets/` folder can be replaced or add
 writes `my-mod/mod.info` (every key, with comments) and an empty `my-mod/assets/`. `<game> --list-moddable` lists the game's own files
 under `assets/` that a mod can replace (the ones the simulation reads are marked: see "Playing with others"). Paths are the same as in the game.
 
+To start from the game's own file, take it out of the game's pack:
+
+```
+<game> --extract-asset ui --extract-to my-mod       # a folder (or a file like ui/hud.ui, or "all")
+```
+
+writes the game's own files under `my-mod/assets/...` (never a mod's version; a file already there is kept), ready to edit and pack. Pack only the files you changed.
+
 ## 1. The folder
 
 ```
