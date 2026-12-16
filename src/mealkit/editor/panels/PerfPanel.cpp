@@ -77,7 +77,7 @@ void PerfPanel::drawContent() {
         ImGui::EndTable();
     }
     ImGui::Separator();
-    ImGui::TextDisabled("%s", tr("Budgets: docs/ROADMAP.md \"Performance budget\" (minimum spec, 1280x720, 60 fps). Values are from this PC."));
+    ImGui::TextDisabled("%s", tr("Targets come from mealkit.project (gpuBudget* items; defaults: reference PC, 1280x720, 60 fps). They are reference values, not limits. Values shown are from this PC."));
     if (last.hasRenderer)
         ImGui::TextDisabled(tr("%u instances, %u culled, worst frame %.1f ms, 1%% low %.1f ms"), last.instances, last.culled,
                             last.worstFrameMs, last.p99FrameMs);
