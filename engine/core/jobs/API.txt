@@ -8,7 +8,8 @@
 +jobs/Jobs.h:19 u32 workerCount()  // Worker threads (0 when no pool is acquired).
 +jobs/Jobs.h:23 void parallelFor(u32 count, u32 minChunk, const std::function<void(u32 begin, u32 end)>& fn)  // Runs fn(begin, end) over [0, count) in chunks of at least minChunk on the workers and t...
 +jobs/Jobs.h:27 class Task  // One background job, polled with isReady() (no callbacks).
-+jobs/Jobs.h:30 Task::Task(Task&&) noexcept
++jobs/Jobs.h:29 Task::Task()
++jobs/Jobs.h:30 Task::Task(Task&&) noexcept  // out of line: Impl is incomplete here, so a class holding a Task needs no complete Impl...
 +jobs/Jobs.h:34 bool Task::valid() const
 +jobs/Jobs.h:35 bool Task::isReady() const
 +jobs/Jobs.h:36 void Task::wait()

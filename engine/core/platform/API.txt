@@ -11,17 +11,17 @@
  platform/FileDialog.h:14 std::string openFileDialog(void* owner, const std::string& initialPath, const std::string& initialFolder, const FileFilter* filters, int...
  platform/FileDialog.h:17 std::string saveFileDialog(void* owner, const std::string& initialPath, const std::string& initialFolder, const FileFilter* filters, int...  // defaultExtension: appended when only a name without an extension is typed ("scene")
  platform/FileDialog.h:19 std::string pickFolderDialog(void* owner, const std::string& initialFolder)
- platform/Gamepad.h:12 inline constexpr u16 A
- platform/Gamepad.h:13 inline constexpr u16 LeftShoulder
- platform/Gamepad.h:14 inline constexpr u16 LeftThumb
- platform/Gamepad.h:15 inline constexpr u16 DPadUp
- platform/Gamepad.h:18 struct PadState
- platform/Gamepad.h:25 class Gamepads
- platform/Gamepad.h:27 static constexpr u32 Gamepads::kSlots
- platform/Gamepad.h:30 void Gamepads::update(f64 dt)  // Once per frame.
- platform/Gamepad.h:31 const PadState& Gamepads::state(u32 slot) const
- platform/Gamepad.h:33 const PadState& Gamepads::first() const  // First connected pad (disconnected state if none).
- platform/Gamepad.h:34 u32 Gamepads::connectedCount() const
+ platform/Gamepad.h:13 inline constexpr u16 A
+ platform/Gamepad.h:14 inline constexpr u16 LeftShoulder
+ platform/Gamepad.h:15 inline constexpr u16 LeftThumb
+ platform/Gamepad.h:16 inline constexpr u16 DPadUp
+ platform/Gamepad.h:19 struct PadState
+ platform/Gamepad.h:26 class Gamepads
+ platform/Gamepad.h:28 static constexpr u32 Gamepads::kSlots
+ platform/Gamepad.h:31 void Gamepads::update(f64 dt)  // Once per frame.
+ platform/Gamepad.h:32 const PadState& Gamepads::state(u32 slot) const
+ platform/Gamepad.h:34 const PadState& Gamepads::first() const  // First connected pad (disconnected state if none).
+ platform/Gamepad.h:35 u32 Gamepads::connectedCount() const
  platform/ImGuiPlatform.h:12 bool imguiPlatformInit(Window& window)  // Call after creating the ImGui context.
  platform/ImGuiPlatform.h:13 void imguiPlatformShutdown(Window& window)
  platform/ImGuiPlatform.h:14 void imguiPlatformNewFrame()
@@ -80,20 +80,27 @@
  platform/Pack.h:34 size_t PackWriter::count() const
  platform/Pack.h:35 u64 PackWriter::bytes() const
  platform/Pack.h:48 std::string packChunkFile(const std::string& pack, u32 n)  // Chunk file n of a pack: "dir/game.pak", 3 → "dir/game.3.chunk"
- platform/Pack.h:52 bool mountPack(const std::string& file, std::string& error)  // Mounts a pack: its folder becomes the root of the files inside.
- platform/Pack.h:53 void unmountPacks()
- platform/Pack.h:54 bool packsMounted()
- platform/Pack.h:56 const std::string& packRoot()  // Folder of the first mounted pack (findAsset's root while packs are mounted).
- platform/Pack.h:58 u64 mountedPackHash()  // contentHash of the mounted packs (0 without packs)
- platform/Pack.h:61 bool downloadGamePack(const std::string& gameName, std::string& error)  // Browser: downloads <gameName>.pak from beside the page into executableDirectory() (plat...
- platform/Pack.h:66 void prefetchChunks(const std::vector<std::string>& files)  // Chunk files (platform/web/Web.cpp in the browser, Pack.cpp elsewhere).
- platform/Pack.h:67 bool fetchChunk(const std::string& file)
- platform/Pack.h:71 bool isFile(const std::string& path)
- platform/Pack.h:72 bool isDirectory(const std::string& path)
- platform/Pack.h:73 bool read(const std::string& path, std::string& out)
- platform/Pack.h:75 bool list(const std::string& directory, bool directories, const char* extension, std::vector<std::string>& out)  // Names directly in a pack folder (files or subfolders), sorted.
- platform/Pack.h:77 FILE* open(const std::string& path, const char* mode)  // Read modes only: a temporary FILE* holding the entry (std::tmpfile, gone on fclose) for...
- platform/Pack.h:78 unsigned long long writeTime(const std::string& path)
+ platform/Pack.h:55 void unmountPacks()
+ platform/Pack.h:56 bool packsMounted()
+ platform/Pack.h:58 const std::string& packRoot()  // Folder of the first mounted pack (findAsset's root while packs are mounted).
+ platform/Pack.h:60 u64 mountedPackHash()  // contentHash of the mounted packs (0 without packs)
+ platform/Pack.h:68 struct PackNeed  // Pack manifest (docs/DECISIONS.md 2026-12-16 "DLC and mod packs"): <pack>.pak.info besid...
+ platform/Pack.h:72 struct PackManifest
+ platform/Pack.h:81 bool validPackId(const std::string& id)  // 1-48 of A-Z a-z 0-9 _ .
+ platform/Pack.h:83 bool readPackManifest(const std::string& packFile, PackManifest& out, std::string& error)  // false and a reason if the manifest is there but malformed, or needs a newer engine
+ platform/Pack.h:85 bool readManifestFile(const std::string& infoFile, const std::string& defaultId, PackManifest& out, std::string& error)  // The same for any manifest file (a mod folder's mod.info): defaultId is the id when the...
+ platform/Pack.h:87 std::vector<PackManifest> mountedPackManifests()  // The manifests of the mounted packs, in mount order (the later ones win)
+ platform/Pack.h:90 std::vector<std::vector<std::string>> mountedPackEntries()  // The entry paths of each mounted pack ("assets/ui/hud.ui"), sorted, in the same order as...
+ platform/Pack.h:92 bool engineAtLeast(const std::string& engineVersion, const std::string& required)  // engine >= required, both dotted numbers ("0.9.53" >= "0.9"); false if required isn't a...
+ platform/Pack.h:95 bool downloadGamePack(const std::string& gameName, std::string& error)  // Browser: downloads <gameName>.pak from beside the page into executableDirectory() (plat...
+ platform/Pack.h:100 void prefetchChunks(const std::vector<std::string>& files)  // Chunk files (platform/web/Web.cpp in the browser, Pack.cpp elsewhere).
+ platform/Pack.h:101 bool fetchChunk(const std::string& file)
+ platform/Pack.h:105 bool isFile(const std::string& path)
+ platform/Pack.h:106 bool isDirectory(const std::string& path)
+ platform/Pack.h:107 bool read(const std::string& path, std::string& out)
+ platform/Pack.h:109 bool list(const std::string& directory, bool directories, const char* extension, std::vector<std::string>& out)  // Names directly in a pack folder (files or subfolders), sorted.
+ platform/Pack.h:111 FILE* open(const std::string& path, const char* mode)  // Read modes only: a temporary FILE* holding the entry (std::tmpfile, gone on fclose) for...
+ platform/Pack.h:112 unsigned long long writeTime(const std::string& path)
 +platform/Paths.h:19 inline constexpr char kPathSeparator
 +platform/Paths.h:21 inline std::string nativePath(std::string path)  // Both '/' and '\\' turned into this OS's separator
 +platform/Paths.h:27 inline bool isAbsolutePath(const std::string& path)  // "C:\\x", "C:/x", "\\\\server\\x" on Windows; "/x" elsewhere

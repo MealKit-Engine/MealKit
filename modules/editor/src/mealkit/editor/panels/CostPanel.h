@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.61; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.62; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -12,7 +12,7 @@ namespace mealkit::editor {
 
 // [Debug] > [Cost]: runs the game's `--benchmark` twice (A, then B) and shows the difference per render::GpuPass, plus frame time,
 // simulation time and draw calls, and which GPU the numbers came from. What differs between the runs is each side's extra options:
-// a project setting flipped for one run (`--project-set forwardPlus true`), another scene (`--scene ...`), `--render-scale 0.5`, ...
+// a project setting flipped for one run (`--project-set forwardPlus On`), another scene (`--scene ...`), `--render-scale 0.5`, ...
 // Both runs use the same seed and bot input, so the match is the same. The reports are read back from the text benchmark.txt writes.
 class CostPanel {
 public:
@@ -42,7 +42,7 @@ private:
     ChildProcess m_process;
     Stage m_stage = Stage::Idle;
     f32 m_seconds = 10.0f;
-    std::string m_options[2] = {"", "--project-set forwardPlus true"}; // extra command line of A and B
+    std::string m_options[2] = {"", "--project-set forwardPlus On"}; // extra command line of A and B
     Report m_report[2];
     bool m_have[2] = {false, false};
     std::string m_output, m_status;

@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.61; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.62; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/panels/PerfPanel.h"
 
 #include "mealkit/editor/Strings.h"
@@ -78,7 +78,7 @@ void PerfPanel::drawContent() {
         ImGui::EndTable();
     }
     ImGui::Separator();
-    ImGui::TextDisabled("%s", tr("Budgets: docs/ROADMAP.md \"Performance budget\" (minimum spec, 1280x720, 60 fps). Values are from this PC."));
+    ImGui::TextDisabled("%s", tr("Targets come from mealkit.project (gpuBudget* items; defaults: reference PC, 1280x720, 60 fps). They are reference values, not limits. Values shown are from this PC."));
     if (last.hasRenderer)
         ImGui::TextDisabled(tr("%u instances, %u culled, worst frame %.1f ms, 1%% low %.1f ms"), last.instances, last.culled,
                             last.worstFrameMs, last.p99FrameMs);
