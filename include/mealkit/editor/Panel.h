@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mealkit/asset/ModelCache.h"
+#include "mealkit/data/TableCoeditPort.h"
 #include "mealkit/data/Tables.h"
 #include "mealkit/render/Renderer.h"
 
@@ -49,7 +50,7 @@ T* findPanel(const PanelList& panels) {
 }
 
 // Table pages of the [Data] window (module data)
-class TablesApi : public Panel {
+class TablesApi : public Panel, public data::TableCoeditSink {
 public:
     static constexpr const char* kId = "data";
     const char* id() const override { return kId; }
@@ -90,6 +91,9 @@ public:
     virtual const data::TableIndexList& index() const = 0;
     // Missing row references inside the tables: document index and "<table> <row>: <path> -> <id> (table)" ([Problems] window)
     virtual void collectProblems(std::vector<std::pair<int, std::string>>& out) = 0;
+
+    // Co-edit session: the port tables go through, nullptr = none (the data::TableCoeditSink functions are the session's side)
+    virtual void setCoedit(data::TableCoeditPort* port) = 0;
 };
 
 // [Feedback] and [Effects] pages of the [Data] window (module feedback)

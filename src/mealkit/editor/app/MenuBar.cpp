@@ -129,6 +129,8 @@ void Editor::drawMenuBar() {
     if (ImGui::BeginMenu(tr("Edit"), editing)) {
         commandMenuItem("Undo");
         commandMenuItem("Redo");
+        ImGui::Separator();
+        drawCoeditMenu();
         ImGui::EndMenu();
     }
     // Every dockable window is here and only here; the other menus hold actions (and dialogs such as Settings and Build Profiles)
