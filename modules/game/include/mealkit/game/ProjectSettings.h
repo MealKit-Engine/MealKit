@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.28; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.29; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Budget.h"
@@ -109,6 +109,9 @@ MEALKIT_STRUCT(ProjectSettings) {
     MEALKIT_VIEW_FIELD(u32, probeSize, 128, "Reflection probe size (px)");
     // Model streaming (asset::ModelCache::view, docs/DECISIONS.md 2026-12-16): models the view draws are read on a worker and uploaded within this budget
     // per frame, a box shows until one is ready. Models the simulation uses are still read at match start. Off: drawing waits for each model
+    // Mods (docs/DECISIONS.md 2026-12-16): mount the *.pak files in <user folder>/mods after the game's own packs. They change what the simulation
+    // reads only if both sides have them (the content hash decides); skins and sounds need no match
+    MEALKIT_VIEW_FIELD(bool, modsFolder, true, "Load packs from the mods folder");
     MEALKIT_VIEW_FIELD(bool, modelStreaming, true, "Load models in the background (a box shows until ready)");
     MEALKIT_VIEW_FIELD(f32, modelStreamBudgetMs, 2.0f, "Model streaming: GPU upload time per frame (ms)");
     // Point lights (docs/ROADMAP.md stage 2): lights used per object (1..8). More makes the pixel shader heavier

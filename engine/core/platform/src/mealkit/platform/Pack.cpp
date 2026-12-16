@@ -4,11 +4,14 @@
 #include "mealkit/core/Compress.h"
 #include "mealkit/core/Hash.h"
 #include "mealkit/core/Log.h"
+#include "mealkit/core/Version.h"
 #include "mealkit/platform/Paths.h"
 
 #include <zstd.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -50,6 +53,7 @@ struct Mounted {
     FILE* f = nullptr;
     std::vector<Chunk> chunks; // chunk n is chunks[n - 1]
     u64 hash = 0;
+    PackManifest manifest;
     unsigned long long time = 0;
     std::map<std::string, Entry> entries; // relative path → entry
     std::set<std::string> folders;        // relative folders ("assets", "assets/ui")
@@ -207,9 +211,105 @@ void prefetchChunks(const std::vector<std::string>&) {}                // the ch
 bool fetchChunk(const std::string& file) { return fileExists(file); }
 #endif
 
+namespace {
+// "0.9.53" → {0, 9, 53}; false if it isn't dotted numbers
+bool parseDotted(const std::string& v, std::vector<u32>& out) {
+    size_t i = 0;
+    while (true) {
+        size_t j = i;
+        u64 n = 0;
+        while (j < v.size() && v[j] >= '0' && v[j] <= '9' && j - i < 9) n = n * 10 + static_cast<u64>(v[j++] - '0');
+        if (j == i || (j < v.size() && v[j] != '.')) return false;
+        out.push_back(static_cast<u32>(n));
+        if (j == v.size()) return true;
+        i = j + 1;
+    }
+}
+} // namespace
+
+bool engineAtLeast(const std::string& engineVersion, const std::string& required) {
+    std::vector<u32> have, need;
+    if (!parseDotted(required, need)) return false;
+    if (!parseDotted(engineVersion, have)) return true; // an engine that doesn't say its version (0.0.0 test builds) isn't blocked
+    for (size_t i = 0; i < std::max(have.size(), need.size()); ++i) {
+        const u32 a = i < have.size() ? have[i] : 0, b = i < need.size() ? need[i] : 0;
+        if (a != b) return a > b;
+    }
+    return true;
+}
+
+bool readPackManifest(const std::string& packFile, PackManifest& out, std::string& error) {
+    out = PackManifest{};
+    std::string stem = normalize(packFile);
+    stem = stem.substr(stem.find_last_of('/') == std::string::npos ? 0 : stem.find_last_of('/') + 1);
+    if (stem.size() > 4 && stem.compare(stem.size() - 4, 4, ".pak") == 0) stem.resize(stem.size() - 4);
+    out.id = stem;
+    FILE* f = std::fopen((packFile + ".info").c_str(), "rb"); // plain disk: the manifest is never inside a pack
+    if (!f) return true;
+    std::string text;
+    char buf[1024];
+    for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0 && text.size() < 16384;) text.append(buf, n);
+    std::fclose(f);
+    const auto fail = [&](size_t line, const std::string& why) {
+        error = packFile + ".info:" + std::to_string(line) + ": " + why;
+        return false;
+    };
+    size_t line = 0;
+    for (size_t pos = 0; pos <= text.size();) {
+        size_t end = text.find('\n', pos);
+        if (end == std::string::npos) end = text.size();
+        std::string l = text.substr(pos, end - pos);
+        pos = end + 1;
+        ++line;
+        if (!l.empty() && l.back() == '\r') l.pop_back();
+        const auto trim = [](std::string s) {
+            const size_t a = s.find_first_not_of(" \t");
+            if (a == std::string::npos) return std::string();
+            return s.substr(a, s.find_last_not_of(" \t") - a + 1);
+        };
+        l = trim(l);
+        if (l.empty() || l[0] == '#') continue;
+        const size_t eq = l.find('=');
+        if (eq == std::string::npos) return fail(line, "missing '='");
+        const std::string key = trim(l.substr(0, eq)), value = trim(l.substr(eq + 1));
+        if (key == "id") {
+            if (value.empty() || value.size() > 48) return fail(line, "id must be 1-48 characters");
+            for (char c : value)
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-'))
+                    return fail(line, "id may only have letters, digits, _ . -");
+            out.id = value;
+        } else if (key == "version") {
+            if (value.size() > 24) return fail(line, "version is longer than 24 characters");
+            out.version = value;
+        } else if (key == "title") {
+            out.title = value.substr(0, 96);
+        } else if (key == "order") {
+            char* tail = nullptr;
+            const long v = std::strtol(value.c_str(), &tail, 10);
+            if (value.empty() || *tail != 0 || v < -100000 || v > 100000) return fail(line, "order must be an integer");
+            out.order = static_cast<i32>(v);
+        } else if (key == "requires") {
+            if (std::vector<u32> parts; !parseDotted(value, parts)) return fail(line, "requires must be a dotted version like 0.9");
+            out.needsEngine = value;
+        } // unknown keys are ignored: a newer manifest still loads
+    }
+    if (!out.needsEngine.empty() && !engineAtLeast(MEALKIT_VERSION, out.needsEngine))
+        return error = packFile + " needs engine " + out.needsEngine + " (this is " + MEALKIT_VERSION + ")", false;
+    return true;
+}
+
+std::vector<PackManifest> mountedPackManifests() {
+    State& s = state();
+    std::lock_guard lock(s.mutex);
+    std::vector<PackManifest> out;
+    for (const auto& m : s.packs) out.push_back(m->manifest);
+    return out;
+}
+
 bool mountPack(const std::string& file, std::string& error) {
     auto m = std::make_unique<Mounted>();
     m->file = file;
+    if (!readPackManifest(file, m->manifest, error)) return false;
     m->time = fileWriteTime(file);
     m->f = openFile(file, "rb"); // before taking the lock: openFile asks the pack lookup too
     if (!m->f) return error = "cannot open " + file, false;

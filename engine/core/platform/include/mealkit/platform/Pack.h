@@ -47,8 +47,9 @@ private:
 // Chunk file n of a pack: "dir/game.pak", 3 → "dir/game.3.chunk"
 std::string packChunkFile(const std::string& pack, u32 n);
 
-// Mounts a pack: its folder becomes the root of the files inside. Several packs can be mounted; later ones win for the same path.
-// false and a reason if the file is missing or not a pack of this version
+// Mounts a pack: its folder becomes the root of the files inside (the first one mounted sets it; later packs, even from another folder, are
+// relative to that root). Several packs can be mounted; later ones win for the same path. Reads the manifest (readPackManifest) too.
+// false and a reason if the file is missing, not a pack of this version, or its manifest is bad
 bool mountPack(const std::string& file, std::string& error);
 void unmountPacks();
 bool packsMounted();
@@ -56,6 +57,24 @@ bool packsMounted();
 const std::string& packRoot();
 // contentHash of the mounted packs (0 without packs)
 u64 mountedPackHash();
+
+// Pack manifest (docs/DECISIONS.md 2026-12-16 "DLC and mod packs"): <pack>.pak.info beside the pack (not <pack>.pak.txt: the cook step writes its content list there), "key = value" lines, '#' starts a comment.
+// Keys: id (1-48 of A-Z a-z 0-9 _ . -), version (up to 24 chars), title, order (integer, lower mounts first), requires (engine version, "0.9" or
+// "0.9.50": this engine must be at least that). The manifest is for display, order and the join rejection text; it never joins the content hash
+// (which already covers only what the simulation reads). No manifest file: id = the file name without ".pak", the rest empty, order 0
+struct PackManifest {
+    std::string id;
+    std::string version;
+    std::string title;
+    std::string needsEngine; // manifest key "requires"
+    i32 order = 0;
+};
+// false and a reason if the manifest is there but malformed, or needs a newer engine
+bool readPackManifest(const std::string& packFile, PackManifest& out, std::string& error);
+// The manifests of the mounted packs, in mount order (the later ones win)
+std::vector<PackManifest> mountedPackManifests();
+// engine >= required, both dotted numbers ("0.9.53" >= "0.9"); false if required isn't a dotted number
+bool engineAtLeast(const std::string& engineVersion, const std::string& required);
 // Browser: downloads <gameName>.pak from beside the page into executableDirectory() (platform/web/Web.cpp), so the
 // pack search below finds it. Elsewhere nothing to do (true)
 bool downloadGamePack(const std::string& gameName, std::string& error);

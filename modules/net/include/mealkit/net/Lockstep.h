@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.10; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.11; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -58,6 +58,7 @@ using session::kPresenceCommand;
 using session::kTickWindow;
 using session::LobbyMember;
 using session::PlayerInput;
+using session::PackInfo;
 using session::RejectInfo;
 using session::RejectReason;
 using session::SessionState;
@@ -82,6 +83,8 @@ public:
     u64 contentHash() const override;
     // Hash components (ContentPart order, Count items): tells what differs on rejection
     void setContentParts(const u64* parts);
+    // Packs mounted here (id, version): a rejecting host sends them, and a rejected client says which ones differ from its own
+    void setPacks(const std::vector<PackInfo>& packs);
     // This build's simulation version and game version (game::BuildInfo). Peers with a different simulation version are rejected (buildId if 0)
     void setBuild(u64 simVersion, const std::string& gameVersion);
     // Client: why the host rejected the connection (after Ended)

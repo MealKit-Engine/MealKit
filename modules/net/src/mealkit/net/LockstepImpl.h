@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.10; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.11; change it in that repo (tools\module.ps1 update), not here.
 // Private to module-net: the session internals shared by Lockstep*.cpp (wire format, peers, tick slots, and
 // LockstepSession::Impl). Lockstep.cpp has the tick/delay core and the public API; LockstepHost.cpp, LockstepClient.cpp,
 // LockstepMigration.cpp and LockstepVoice.cpp have the host side, the client side, host migration and the voice channel.
@@ -294,6 +294,7 @@ struct LockstepSession::Impl {
     u32 inputDelay = 3;
     u64 contentHash = 0;
     u64 contentParts[static_cast<u32>(ContentPart::Count)] = {};
+    std::vector<PackInfo> packs; // mounted packs (rejection text)
     u64 simVersion = 0;      // buildId() if 0
     std::string gameVersion;
     RejectInfo rejectInfo;   // client: why we were rejected

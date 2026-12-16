@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.10; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.11; change it in that repo (tools\module.ps1 update), not here.
 // LockstepSession::Impl, part of module-net Lockstep (LockstepImpl.h). Host side: lobby, accepting and rejecting peers, bundles, chat relay, late join snapshots.
 #include "LockstepImpl.h"
 
@@ -57,6 +57,11 @@ void LockstepSession::Impl::sendReject(const Address& to, Reject reason, u32 con
     w.text(determinismGroup());
     w.text(platformName());
     w.put(static_cast<u8>(localInput));
+    w.put(static_cast<u8>(packs.size()));
+    for (const PackInfo& p : packs) {
+        w.text(p.id);
+        w.text(p.version);
+    }
     send(to, w);
 }
 

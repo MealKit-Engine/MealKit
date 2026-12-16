@@ -1002,6 +1002,56 @@ TEST_CASE(platform, pack_files) {
     }
 }
 
+TEST_CASE(platform, pack_manifest) {
+    // <pack>.pak.info: id, version, order, requires. No file → id is the file name. A pack from another folder mounts relative to the first
+    // pack's root, later packs win, and mountedPackManifests lists them in mount order
+    const std::string dir = executableDirectory() + "/test_pack_manifest";
+    createDirectories(dir + "/mods");
+    const auto put = [](const std::string& file, const std::string& text) {
+        FILE* f = std::fopen(file.c_str(), "wb");
+        if (f) std::fwrite(text.data(), 1, text.size(), f), std::fclose(f);
+    };
+    std::string error;
+    PackWriter base;
+    base.add("assets/a.txt", "base");
+    base.add("assets/b.txt", "base b");
+    TEST_CHECK(base.write(dir + "/game.pak", error));
+    PackWriter mod;
+    mod.add("assets/a.txt", "mod");
+    TEST_CHECK(mod.write(dir + "/mods/skins.pak", error));
+    put(dir + "/mods/skins.pak.info", "# a mod\r\nid = skins-1\nversion = 1.2\ntitle = Skins\norder = 20\nrequires = 0.1\nfuture = ignored\n");
+
+    PackManifest m;
+    TEST_CHECK(readPackManifest(dir + "/game.pak", m, error) && m.id == "game" && m.version.empty() && m.order == 0);
+    TEST_CHECK(readPackManifest(dir + "/mods/skins.pak", m, error) && m.id == "skins-1" && m.version == "1.2" && m.title == "Skins" && m.order == 20 &&
+               m.needsEngine == "0.1");
+    // Bad manifests are refused with the line; a pack that needs a newer engine is refused
+    put(dir + "/bad.pak.info", "id = has space\n");
+    TEST_CHECK(!readPackManifest(dir + "/bad.pak", m, error) && error.find(":1:") != std::string::npos);
+    put(dir + "/bad.pak.info", "id = ok\norder = x\n");
+    TEST_CHECK(!readPackManifest(dir + "/bad.pak", m, error) && error.find(":2:") != std::string::npos);
+    put(dir + "/bad.pak.info", "no equals\n");
+    TEST_CHECK(!readPackManifest(dir + "/bad.pak", m, error));
+    put(dir + "/bad.pak.info", "requires = 999.0\n");
+    TEST_CHECK(!readPackManifest(dir + "/bad.pak", m, error) && error.find("needs engine") != std::string::npos);
+    put(dir + "/bad.pak.info", "requires = abc\n");
+    TEST_CHECK(!readPackManifest(dir + "/bad.pak", m, error));
+    TEST_CHECK(engineAtLeast("0.9.53", "0.9") && engineAtLeast("0.9", "0.9.0") && !engineAtLeast("0.9", "0.9.1") && engineAtLeast("1.0", "0.99") &&
+               !engineAtLeast("0.8.9", "0.9") && !engineAtLeast("1", "x"));
+
+    TEST_CHECK(mountPack(dir + "/game.pak", error) && mountPack(dir + "/mods/skins.pak", error));
+    std::string text;
+    TEST_CHECK(readTextFile(dir + "/assets/a.txt", text) && text == "mod");      // the later pack wins
+    TEST_CHECK(readTextFile(dir + "/assets/b.txt", text) && text == "base b");   // the rest still comes from the first
+    const std::vector<PackManifest> mounted = mountedPackManifests();
+    TEST_CHECK(mounted.size() == 2 && mounted[0].id == "game" && mounted[1].id == "skins-1" && mounted[1].version == "1.2");
+    unmountPacks();
+    TEST_CHECK(mountedPackManifests().empty());
+    TEST_CHECK(!mountPack(dir + "/bad.pak", error)); // a bad manifest (and no pack) is refused
+    put(dir + "/mods/skins.pak.info", "id = x y\n");
+    TEST_CHECK(!mountPack(dir + "/mods/skins.pak", error) && error.find("skins.pak.info:1") != std::string::npos && !packsMounted());
+}
+
 // Format line "@format <kind> <N>" (mealkit/core/TextFormat.h, contract between tools)
 MEALKIT_STRUCT(FormatKind) { MEALKIT_FIELD(f32, weight, 1.0f, "weight"); }; // a row type of its own (the data tests have FormatKind)
 

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.28; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.29; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/MatchService.h"
 
 #include "mealkit/core/Log.h"
@@ -42,6 +42,7 @@ void MatchService::init(const MatchServiceConfig& config) {
     m_net.setEncryption(config.encrypt);
     m_net.setAutoDelay(config.autoDelay);
     m_net.setContentParts(config.contentParts);
+    m_net.setPacks(config.packs);
     m_net.setBuild(config.build.simVersion, config.build.gameVersion);
     if (name.empty()) name = userName();
     m_net.setLocalName(name);
