@@ -3,6 +3,11 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Manager: mods dialog follow-ups (2026-12-16; MealKit-Manager, after the mod tools)
+- The [Mods...] dialog shows each mod's `needs` line and warns when an installed mod needs one that is switched off or older than asked for (`modNeedProblems`; a need not among the installed mods may be a game pack, so it is no warning). [Prepare Models...] picks a mod folder and runs the project's engine's `mealkit_modcook` on it (`modCookTool` looks in `build/<os>/{Release,Editor,Profile,Debug}/bin`; disabled with a tooltip when none is built). `--mods-dialog <project folder>` opens the dialog for a screen check.
+- Checked: `mkmanager_tests` (needs line, off and too-old problems, the tool lookup) and the dialog captured in Korean on a fake game with three mods.
+- Not checked: [Prepare Models...] on a real engine build, the file dialogs, Windows.
+
 ## Model mods: `mealkit_modcook` (2026-12-16; ROADMAP Tier 5 #35; game 0.2.33)
 - `mealkit_modcook <mod folder>` (`engine/tools/ModCook.cpp`, built in development builds next to the game exes) writes `<file>.mkmodel` / `.mkcam` for each `.glb` / `.gltf` and `<file>.mkenv` for each `.hdr` under `<folder>/assets`, skipping a source that has a sibling at least as new. The conversion is the one `--cook` uses, now one function (`cookSource` in `game/Cook.cpp`), and `runCookMod` is declared in `game/ModPack.h`; shipping builds have a stub that says it needs a development build.
 - `--make-mod` packs the cooked siblings and leaves the sources out. A source without a sibling, or with an older one, is refused with the tool's name. A `.mkmodel` counts as read by the simulation (its collision hull and triangles are in the content hash), so a model mod is needed by everyone in a match; `.mkcam` and `.mkenv` are view-only.
