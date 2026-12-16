@@ -63,11 +63,18 @@ u64 mountedPackHash();
 // Keys: id (1-48 of A-Z a-z 0-9 _ . -), version (up to 24 chars), title, order (integer, lower mounts first), requires (engine version, "0.9" or
 // "0.9.50": this engine must be at least that). The manifest is for display, order and the join rejection text; it never joins the content hash
 // (which already covers only what the simulation reads). No manifest file: id = the file name without ".pak", the rest empty, order 0
+// Key needs: other packs this one is built on, "needs = base-mod, ui-pack >= 1.2" (an id, optionally ">=" a dotted version). The game mounts a mod only
+// when each of those is mounted at the right version, and mounts it after them (docs/DECISIONS.md 2026-12-16 "Mod dependencies")
+struct PackNeed {
+    std::string id;
+    std::string minVersion; // blank: any version
+};
 struct PackManifest {
     std::string id;
     std::string version;
     std::string title;
     std::string needsEngine; // manifest key "requires"
+    std::vector<PackNeed> needs;
     i32 order = 0;
 };
 // 1-48 of A-Z a-z 0-9 _ . -

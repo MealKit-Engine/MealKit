@@ -42,6 +42,7 @@ Nothing outside `assets/` is allowed (`mod.info` is the one exception): the proj
 | `title` | a readable name |
 | `order` | integer, default 0. Mods load from the lowest to the highest; the later one wins when two replace one file |
 | `requires` | the engine version the mod needs, like `0.9` |
+| `needs` | other mods this one is built on: `base-mod, ui-pack >= 1.2` (an id, optionally `>=` a version). They load first, and this mod is skipped when one is missing, too old, switched off or itself skipped; `--list-mods` says which |
 
 ## 2. Make the pack
 

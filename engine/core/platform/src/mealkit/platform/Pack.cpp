@@ -299,6 +299,23 @@ bool readManifestFile(const std::string& infoFile, const std::string& defaultId,
         } else if (key == "requires") {
             if (std::vector<u32> parts; !parseDotted(value, parts)) return fail(line, "requires must be a dotted version like 0.9");
             out.needsEngine = value;
+        } else if (key == "needs") {
+            for (size_t at = 0; at <= value.size();) {
+                size_t comma = value.find(',', at);
+                if (comma == std::string::npos) comma = value.size();
+                const std::string item = trim(value.substr(at, comma - at));
+                at = comma + 1;
+                if (item.empty()) continue;
+                PackNeed need;
+                const size_t ge = item.find(">=");
+                need.id = trim(item.substr(0, ge));
+                if (ge != std::string::npos) need.minVersion = trim(item.substr(ge + 2));
+                if (!validPackId(need.id)) return fail(line, "needs: \"" + need.id + "\" is not a mod id");
+                if (!need.minVersion.empty())
+                    if (std::vector<u32> parts; !parseDotted(need.minVersion, parts)) return fail(line, "needs: the version after >= must be dotted numbers like 1.2");
+                if (need.id == out.id) return fail(line, "needs: a mod can't need itself");
+                out.needs.push_back(std::move(need));
+            }
         } // unknown keys are ignored: a newer manifest still loads
     }
     if (!out.needsEngine.empty() && !engineAtLeast(MEALKIT_VERSION, out.needsEngine))
