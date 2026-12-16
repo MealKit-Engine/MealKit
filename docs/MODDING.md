@@ -3,6 +3,15 @@
 A mod is a small pack of files that a game loads on top of its own. A skin, a sound, a screen layout, the game text, a scene or tuning
 values: anything the game reads from its `assets/` folder can be replaced or added. You need the game and a text editor, nothing else.
 
+## 0. Start from a template
+
+```
+<game> --new-mod my-mod
+```
+
+writes `my-mod/mod.info` (every key, with comments) and an empty `my-mod/assets/`. `<game> --list-moddable` lists the game's own files
+under `assets/` that a mod can replace (the ones the simulation reads are marked: see "Playing with others"). Paths are the same as in the game.
+
 ## 1. The folder
 
 ```
@@ -40,7 +49,8 @@ as they are.
 
 ## 3. Install it
 
-Copy both files (`.pak` and `.pak.info`) into the game's `mods` folder, and start the game. The log says `Pack: ... (id my-mod ...)`.
+MealKit Manager does it for you: in the project's menu choose [Mods...], then [Install Mod...] and pick the `.pak` (the `.pak.info` beside it comes along); the same dialog switches a mod off and deletes it.
+By hand: copy both files (`.pak` and `.pak.info`) into the game's `mods` folder, and start the game. The log says `Pack: ... (id my-mod ...)`.
 
 | OS | folder |
 |---|---|
@@ -50,6 +60,15 @@ Copy both files (`.pak` and `.pak.info`) into the game's `mods` folder, and star
 
 `<game>` is the game's name in its project settings (`coop` for the co-op sample). `<game> --no-mods` starts without mods. A game can turn the folder off for good
 (project setting `modsFolder`). A mod with a broken `mod.info`, a repeated id or a newer engine requirement is skipped with a warning in the log.
+
+## Look at what is installed
+
+`<game> --list-mods` prints the mods folder: each pack as `loaded`, `disabled` or `skipped` (with the reason: a broken `mod.info`, a repeated id, a newer
+engine requirement), its order, how many of the game's files it replaces, whether it is view-only, and the files that another mod also has (the later one
+wins; the log warns about those too).
+
+To switch a mod off without deleting it, put its id on a line in `mods/disabled.txt` (`#` starts a comment); it stays in the folder and `--list-mods` shows
+it as `disabled`. The change counts from the next start.
 
 ## 4. Playing with others
 

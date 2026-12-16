@@ -78,6 +78,9 @@ bool readPackManifest(const std::string& packFile, PackManifest& out, std::strin
 bool readManifestFile(const std::string& infoFile, const std::string& defaultId, PackManifest& out, std::string& error);
 // The manifests of the mounted packs, in mount order (the later ones win)
 std::vector<PackManifest> mountedPackManifests();
+// The entry paths of each mounted pack ("assets/ui/hud.ui"), sorted, in the same order as mountedPackManifests. A mod pack lists only what was
+// mounted (the entries under its onlyUnder folder)
+std::vector<std::vector<std::string>> mountedPackEntries();
 // engine >= required, both dotted numbers ("0.9.53" >= "0.9"); false if required isn't a dotted number
 bool engineAtLeast(const std::string& engineVersion, const std::string& required);
 // Browser: downloads <gameName>.pak from beside the page into executableDirectory() (platform/web/Web.cpp), so the

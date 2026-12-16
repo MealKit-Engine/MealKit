@@ -314,6 +314,17 @@ std::vector<PackManifest> mountedPackManifests() {
     return out;
 }
 
+std::vector<std::vector<std::string>> mountedPackEntries() {
+    State& s = state();
+    std::lock_guard lock(s.mutex);
+    std::vector<std::vector<std::string>> out;
+    for (const auto& m : s.packs) {
+        out.emplace_back();
+        for (const auto& [path, entry] : m->entries) out.back().push_back(path); // std::map: sorted
+    }
+    return out;
+}
+
 bool mountPack(const std::string& file, std::string& error, std::string_view onlyUnder) {
     auto m = std::make_unique<Mounted>();
     m->file = file;
