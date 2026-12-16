@@ -145,7 +145,7 @@ bool PreferencesPanel::drawContent(Preferences& p) {
         changed = true;
     }
     if (ImGui::IsWindowAppearing()) snprintf(m_editor, sizeof(m_editor), "%s", p.externalEditor.c_str());
-    ImGui::InputText(propertyRow(tr("Code editor")).c_str(), m_editor, sizeof(m_editor));
+    ImGui::InputText(propertyRow(tr("Code editor"), tr("The program that opens code files at a line: code, devenv (Visual Studio), rider, clion, zed, subl, kate or notepad++, by name or full path. Set the same one for build errors and the log")).c_str(), m_editor, sizeof(m_editor));
     if (ImGui::IsItemDeactivatedAfterEdit()) {
         p.externalEditor = m_editor;
         changed = true;

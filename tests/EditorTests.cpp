@@ -24,6 +24,7 @@
 #include "mealkit/platform/Input.h"
 #include "mealkit/platform/Pack.h"
 #include "mealkit/platform/Paths.h"
+#include "mealkit/editor/CodeEditorCommand.h"
 #include "mealkit/editor/FuzzyMatch.h" // standard library only, so these two tests also run in the headless build
 #include "mealkit/editor/UndoStack.h"
 
@@ -46,6 +47,21 @@ TEST_CASE(editor, fuzzy_match) {
     TEST_CHECK(fuzzyScore("Save Scene", "xyz") == -1);
     TEST_CHECK(fuzzyScore("Save Scene", "cs") == -1); // order matters
     TEST_CHECK(fuzzyScore("\xEC\x94\xAC \xEC\xA0\x80\xEC\x9E\xA5", "\xE3\x85\x86\xE3\x85\x88") > 0); // ssi-eun jeo-jang by initials
+}
+
+TEST_CASE(editor, code_editor_command) {
+    using editor::codeEditorCommand;
+    const std::string f = "/p/a.cpp";
+    TEST_CHECK(codeEditorCommand("", f, 7).program == "code");
+    TEST_CHECK(codeEditorCommand("", f, 7).args == "-g \"/p/a.cpp:7\"");
+    TEST_CHECK(codeEditorCommand("C:\\Tools\\Cursor.exe", f, 7).args == "-g \"/p/a.cpp:7\"");
+    TEST_CHECK(codeEditorCommand("devenv.exe", f, 7).args == "/Edit \"/p/a.cpp\" /Command \"Edit.GoTo 7\"");
+    TEST_CHECK(codeEditorCommand("C:\\JetBrains\\rider64.exe", f, 7).args == "--line 7 \"/p/a.cpp\"");
+    TEST_CHECK(codeEditorCommand("/opt/clion/bin/clion.sh", f, 7).args == "--line 7 \"/p/a.cpp\"");
+    TEST_CHECK(codeEditorCommand("zed", f, 7).args == "\"/p/a.cpp:7\"");
+    TEST_CHECK(codeEditorCommand("kate", f, 7).args == "-l 7 \"/p/a.cpp\"");
+    TEST_CHECK(codeEditorCommand("Notepad++.exe", f, 7).args == "-n7 \"/p/a.cpp\"");
+    TEST_CHECK(codeEditorCommand("/usr/bin/rider", f, 7).program == "/usr/bin/rider"); // the program is kept as written
 }
 
 TEST_CASE(editor, undo_stack_steps) {
