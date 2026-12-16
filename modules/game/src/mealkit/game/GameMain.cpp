@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.27; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.28; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -506,7 +506,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
     render::DrawList drawList;
     f64 lastTime = nowSeconds();
     FrameStats perf; // performance numbers (window title/F1/perf log, mealkit/game/FrameStats.h)
-    Benchmark bench({win.benchmarkSeconds}); // --benchmark (accumulates perf batches)
+    Benchmark bench({win.benchmarkSeconds, win.benchmarkWarmup}); // --benchmark (accumulates perf batches)
 
     // Dev commands (game/DevCommands.h): the dev console (F2, dev builds) and the live agent/ service run the same table
     DevCommandTable devCommands;
