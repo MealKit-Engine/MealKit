@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.34; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.35; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/platform/Pack.h"
@@ -21,6 +21,7 @@ struct ModPackReport {
     std::string pack;                   // the pack written
     std::string id, version;
     size_t files = 0;
+    std::vector<std::string> scripts;   // packed assets/scripts/*.wasm (file names; written to the .pak.info "scripts" line for the Manager)
     std::vector<std::string> simFiles;  // packed paths the simulation reads (scenes, tuning, tables, dialogue, game.compose)
 };
 

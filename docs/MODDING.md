@@ -100,7 +100,7 @@ it as `disabled`. The change counts from the next start.
 
 A mod can carry **view scripts**: WebAssembly files in `assets/scripts/*.wasm`, run on each player's own screen only. Rules beyond what tuning and tables allow
 (simulation scripts) don't exist yet, so a script can't change the match: it can react to what happens (`mk_on_feedback`), play a feedback reaction or an effect,
-write a named text for the UI, and log. A mod with scripts is view-only for the match (`--make-mod` says so), and `--list-mods` shows its scripts.
+write a named text for the UI, and log. A mod with scripts is view-only for the match (`--make-mod` says so), and `--list-mods` shows its scripts and so does the Manager's Mods window (`--make-mod` writes a `scripts = a.wasm, b.wasm` line into the `.pak.info`; the game ignores it).
 
 - Write it in C, C++, Rust or AssemblyScript (anything that targets wasm32). `modules/script/sdk/mk.h` declares the functions (module `mk`); `sdk/example.c` is
   a complete script; build with `clang --target=wasm32 -nostdlib -O2 -Wl,--no-entry -Wl,--allow-undefined -fuse-ld=lld -o hud.wasm hud.c`.

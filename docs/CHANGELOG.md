@@ -3,6 +3,9 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Scripting: Manager label (2026-12-16; game 0.2.35, MealKit-Manager)
+- `--make-mod` writes `scripts = a.wasm, b.wasm` into the `.pak.info` (`ModPackReport::scripts`; the manifest reader ignores unknown keys, so the kernel is unchanged). The Manager's Mods window reads it (`InstalledMod::scripts`) and shows "Script: ... (runs on this screen only)" under the mod. A pack made by hand or by an older `--make-mod` has no line, so no label. Tests: `make_mod` (the line and the packed files) and the Manager's `testMods`; the window captured in Korean with the real `push-counter` pack.
+
 ## Scripting: view-side WebAssembly (2026-12-16; ROADMAP Tier 5 #31 first part; script 0.1.0, feedback 0.3.0, game 0.2.34)
 - Decided with the user (DECISIONS 2026-12-16 "Scripting"): view side only, WAMR interpreter, mods may carry scripts in a sandbox.
 - `third_party/wamr`: WAMR 2.4.6, interpreter only (fast interpreter, instruction metering, bulk memory; no AOT/JIT/WASI/threads/libc), our own `CMakeLists.txt` (its own directory scope, WAMR's assembly `invokeNative`, so C and ASM are enabled for it). The `aot/` and `compilation/` folders are kept only as the headers `common/` includes. Stripped, the probe executable is about 255 KB (libvmlib.a 627 KB).

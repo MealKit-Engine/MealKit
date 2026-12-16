@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.34; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.35; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -139,6 +139,15 @@ TEST_CASE(game, make_mod) {
     TEST_CHECK(game::makeModPack(dir + "/tunes/", dir + "/out/tunes.pak", r, error));
     TEST_CHECK(r.id == "tunes" && r.simFiles.size() == 2);
     TEST_CHECK(readPackManifest(dir + "/out/tunes.pak", m, error) && m.id == "tunes");
+
+    // View scripts: the .pak.info gets a "scripts" line for the Manager (the game's own manifest reader ignores it), the pack keeps the files
+    put("hud/assets/scripts/b.wasm", "\0asm");
+    put("hud/assets/scripts/a.wasm", "\0asm");
+    put("hud/assets/scripts/readme.txt", "x");
+    TEST_CHECK(game::makeModPack(dir + "/hud", dir + "/out/hud.pak", r, error) && r.scripts.size() == 2 && r.scripts[0] == "a.wasm" && r.simFiles.empty());
+    std::string infoText;
+    TEST_CHECK(readTextFile(dir + "/out/hud.pak.info", infoText) && infoText.find("scripts = a.wasm, b.wasm\n") != std::string::npos);
+    TEST_CHECK(readPackManifest(dir + "/out/hud.pak", m, error) && m.id == "hud");
 
     // Refused: outside assets/, models, no assets/, an id that isn't one
     put("bad1/assets/a.txt", "x");
