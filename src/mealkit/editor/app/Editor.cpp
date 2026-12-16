@@ -188,9 +188,13 @@ void Editor::update(f64 dt) {
     m_live.update();
     if (m_tables && !m_coeditWired) {
         m_tables->setCoedit(&m_coedit);
+        m_tuningPanel.setCoedit(&m_coedit);
+        m_coeditFan.a = m_tables;
+        m_coeditFan.b = &m_tuningPanel;
         m_coeditWired = true;
     }
-    if (m_coedit.mode() != TableCoeditHub::Mode::Off) m_coedit.poll(m_tables);
+    if (m_coedit.mode() != TableCoeditHub::Mode::Off) m_coedit.poll(&m_coeditFan);
+    if (m_coeditWired) m_coeditFan.coeditUpdate(); // also when the session just ended: the panels let go of it
     for (std::string note = m_coedit.takeNotice(); !note.empty(); note = m_coedit.takeNotice()) setStatus(note);
     updateHotReload(dt);
 
@@ -559,6 +563,7 @@ void Editor::drawCoeditMenu() {
         if (ImGui::MenuItem(tr("Leave"))) {
             m_coedit.stop();
             m_tables->setCoedit(&m_coedit);
+            m_tuningPanel.setCoedit(&m_coedit);
             setStatus(tr("Table co-edit ended"));
         }
     }

@@ -199,7 +199,6 @@ public:
             }
             handle(ev, tables);
         }
-        if (m_mode != Mode::Off && tables) tables->coeditUpdate();
     }
 
 private:

@@ -546,6 +546,13 @@ private:
     TablesApi* m_tables = findPanel<TablesApi>(m_panels);
     // Co-edit session of the table files (Edit > Table Co-edit)
     TableCoeditHub m_coedit;
+    struct CoeditFan : data::TableCoeditSink { // the session's side of the tables panel and the tuning panel
+        data::TableCoeditSink* a = nullptr;
+        data::TableCoeditSink* b = nullptr;
+        void coeditUpdate() override { if (a) a->coeditUpdate(); if (b) b->coeditUpdate(); }
+        void coeditBefore(const std::string& file) override { if (a) a->coeditBefore(file); if (b) b->coeditBefore(file); }
+        void coeditEvent(const std::string& file, const mkcontract::coedit::Op* remote) override { if (a) a->coeditEvent(file, remote); if (b) b->coeditEvent(file, remote); }
+    } m_coeditFan;
     bool m_coeditWired = false;
     char m_coeditAddress[96] = "127.0.0.1:7777";
     char m_coeditToken[32] = "";

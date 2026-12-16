@@ -2,6 +2,7 @@
 #include "mealkit/editor/app/EditorColors.h"
 
 #include "mealkit/core/Log.h"
+#include "mealkit/data/TableCoedit.h"
 #include "mealkit/editor/FieldEditor.h"
 #include "mealkit/editor/ImGuiLayer.h"
 #include "mealkit/editor/project/Project.h"
@@ -9,6 +10,7 @@
 #include "mealkit/platform/Paths.h"
 
 #include <imgui.h>
+#include <map>
 #include <imgui_internal.h>
 
 namespace mealkit::editor {
@@ -165,6 +167,7 @@ std::string TuningPanel::setValue(int which, const std::string& path, const std:
     reflect::toText(*doc.saved.type(), doc.saved.data(), file);
     doc.dirty = now != file;
     doc.undo.mark();
+    coeditFlush(doc); // an agent change is a co-edit change like the inspector's
     return {};
 }
 
@@ -235,6 +238,10 @@ void TuningPanel::drawDoc(Doc& doc, bool liveInMultiplayer, bool playing, bool m
                           const data::TableIndexList& index) {
     const reflect::TypeInfo* type = doc.value.type();
     ImGui::TextDisabled("assets\\%s (%s)%s", doc.file, type->name, doc.dirty ? " *" : "");
+    if (m_coedit && m_coedit->active()) {
+        ImGui::SameLine();
+        ImGui::Checkbox(tr("Apply other editors' changes to the running game"), &m_applyRemote);
+    }
     ImGui::BeginDisabled(!doc.dirty);
     if (iconButton(icon::kSave, tr("Save"))) save(doc);
     ImGui::EndDisabled();
@@ -277,11 +284,12 @@ void TuningPanel::drawDoc(Doc& doc, bool liveInMultiplayer, bool playing, bool m
         doc.undo.mark();
     }
     ImGui::PopItemWidth();
-    doc.undo.settle(ImGui::IsAnyItemActive(), [&] {
-        reflect::TextFields now;
-        reflect::toText(*type, doc.value.data(), now);
-        return now;
-    });
+    if (doc.undo.settle(ImGui::IsAnyItemActive(), [&] {
+            reflect::TextFields now;
+            reflect::toText(*type, doc.value.data(), now);
+            return now;
+        }))
+        coeditFlush(doc);
 }
 
 void TuningPanel::drawContent(int which, bool playing, bool multiplayer, const data::TableIndexList& index) {
@@ -295,6 +303,7 @@ void TuningPanel::revertDoc(int which) {
     Doc& doc = which == 0 ? m_tuning : m_viewTuning;
     load(doc);
     doc.undo.mark();
+    coeditFlush(doc);
 }
 
 void TuningPanel::step(int which, bool back) {
@@ -304,6 +313,77 @@ void TuningPanel::step(int which, bool back) {
     doc.value = reflect::Instance(*doc.value.type());
     reflect::fromText(*doc.value.type(), doc.value.data(), text);
     doc.dirty = doc.changed = true;
+    coeditFlush(doc);
+}
+
+// ---------------------------------------------------------------- Co-edit session
+
+TuningPanel::Doc* TuningPanel::docOf(const std::string& file) {
+    if (file == m_tuning.file) return &m_tuning;
+    if (file == m_viewTuning.file) return &m_viewTuning;
+    return nullptr;
+}
+
+void TuningPanel::setCoedit(data::TableCoeditPort* port) {
+    m_coedit = port;
+    m_tuning.sessionOpen = m_viewTuning.sessionOpen = false;
+}
+
+void TuningPanel::coeditUpdate() {
+    const bool on = m_coedit && m_coedit->active();
+    for (Doc* doc : {&m_tuning, &m_viewTuning}) {
+        if (!on) doc->sessionOpen = false;
+        else if (doc->value.type() && !doc->sessionOpen) coeditOpen(*doc);
+    }
+}
+
+void TuningPanel::coeditOpen(Doc& doc) {
+    doc.sessionOpen = true;
+    std::string text;
+    if (m_coedit->view(doc.file, text)) { // somebody has the file already: theirs is the one
+        coeditAdopt(doc, text, nullptr);
+        return;
+    }
+    reflect::TextFields now;
+    reflect::toText(*doc.value.type(), doc.value.data(), now);
+    m_coedit->send(data::openTuningOp(doc.file, now));
+}
+
+// What this editor changed since the session's version (with my unanswered ops) goes out as ops
+void TuningPanel::coeditFlush(Doc& doc) {
+    if (!m_coedit || !m_coedit->active() || !doc.sessionOpen || !doc.value.type()) return;
+    std::string text;
+    if (!m_coedit->view(doc.file, text)) return;
+    reflect::TextFields now;
+    reflect::toText(*doc.value.type(), doc.value.data(), now);
+    for (const mkcontract::coedit::Op& op : data::diffTuningOps(doc.file, data::tuningFromDocText(text), now)) m_coedit->send(op);
+}
+
+void TuningPanel::coeditAdopt(Doc& doc, const std::string& text, const mkcontract::coedit::Op* remote) {
+    if (!doc.value.type()) return;
+    const reflect::TextFields theirs = data::tuningFromDocText(text);
+    reflect::TextFields now;
+    reflect::toText(*doc.value.type(), doc.value.data(), now);
+    const auto same = [](const reflect::TextFields& a, const reflect::TextFields& b) { return std::map<std::string, std::string>(a.begin(), a.end()) == std::map<std::string, std::string>(b.begin(), b.end()); };
+    if (!same(now, theirs)) {
+        doc.value = reflect::Instance(*doc.value.type());
+        reflect::fromText(*doc.value.type(), doc.value.data(), theirs);
+        doc.dirty = true;
+        if (m_applyRemote) doc.changed = true; // into the running game
+        if (remote) m_status = trf("%s changed by another editor", doc.file);
+    }
+    if (remote) doc.undo.rewrite([&](reflect::TextFields& snapshot) { data::applyTuningOp(snapshot, *remote); });
+}
+
+void TuningPanel::coeditBefore(const std::string& file) {
+    if (Doc* doc = docOf(file)) coeditFlush(*doc);
+}
+
+void TuningPanel::coeditEvent(const std::string& file, const mkcontract::coedit::Op* remote) {
+    Doc* doc = docOf(file);
+    std::string text;
+    if (!doc || !doc->sessionOpen || !m_coedit || !m_coedit->view(file, text)) return;
+    coeditAdopt(*doc, text, remote);
 }
 
 } // namespace mealkit::editor
