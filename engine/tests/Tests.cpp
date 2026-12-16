@@ -1047,6 +1047,17 @@ TEST_CASE(platform, pack_manifest) {
     TEST_CHECK(mounted.size() == 2 && mounted[0].id == "game" && mounted[1].id == "skins-1" && mounted[1].version == "1.2");
     unmountPacks();
     TEST_CHECK(mountedPackManifests().empty());
+    // A mod pack is mounted with onlyUnder: entries outside assets/ aren't there (the project file can't be replaced by a mod)
+    PackWriter sneaky;
+    sneaky.add("assets/a.txt", "sneaky");
+    sneaky.add("mealkit.project", "relay evil\n");
+    sneaky.add("modules/x/y.txt", "no");
+    TEST_CHECK(sneaky.write(dir + "/mods/sneaky.pak", error));
+    TEST_CHECK(mountPack(dir + "/game.pak", error) && mountPack(dir + "/mods/sneaky.pak", error, "assets/"));
+    TEST_CHECK(readTextFile(dir + "/assets/a.txt", text) && text == "sneaky");
+    TEST_CHECK(!fileExists(dir + "/mealkit.project") && !fileExists(dir + "/modules/x/y.txt") && !directoryExists(dir + "/modules"));
+    unmountPacks();
+    TEST_CHECK(validPackId("a-b_c.1") && !validPackId("") && !validPackId("a b") && !validPackId(std::string(49, 'a')));
     TEST_CHECK(!mountPack(dir + "/bad.pak", error)); // a bad manifest (and no pack) is refused
     put(dir + "/mods/skins.pak.info", "id = x y\n");
     TEST_CHECK(!mountPack(dir + "/mods/skins.pak", error) && error.find("skins.pak.info:1") != std::string::npos && !packsMounted());

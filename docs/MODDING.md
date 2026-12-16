@@ -1,0 +1,64 @@
+# Making a mod
+
+A mod is a small pack of files that a game loads on top of its own. A skin, a sound, a screen layout, the game text, a scene or tuning
+values: anything the game reads from its `assets/` folder can be replaced or added. You need the game and a text editor, nothing else.
+
+## 1. The folder
+
+```
+my-mod/
+  mod.info                  optional
+  assets/
+    strings/en.txt          same path as in the game: this file replaces the game's
+    sounds/pop.wav          a file the game doesn't have is added
+```
+
+A file in your mod replaces the game's file with the same path, as a whole (a strings file keeps every key it should show).
+Nothing outside `assets/` is allowed (`mod.info` is the one exception): the project file, modules and code stay the game's.
+
+`mod.info` (all keys optional, `#` starts a comment):
+
+| key | meaning |
+|---|---|
+| `id` | name of the mod, 1-48 of letters, digits, `_ . -` (default: the folder name). Two mods with one id: the second is skipped |
+| `version` | shown to players when a join is refused |
+| `title` | a readable name |
+| `order` | integer, default 0. Mods load from the lowest to the highest; the later one wins when two replace one file |
+| `requires` | the engine version the mod needs, like `0.9` |
+
+## 2. Make the pack
+
+```
+<game> --make-mod my-mod
+```
+
+This writes `my-mod.pak` (the `id`) and `my-mod.pak.info` next to where you ran it; `--mod-out some/folder/name.pak` puts it elsewhere.
+The command stops with the reason if the folder has something a mod can't carry. It also prints whether the mod is view-only (below).
+
+Not yet possible: 3D models (`.glb`), camera files and HDR images. The game converts those when it is built and a shipped game can't read them
+as they are.
+
+## 3. Install it
+
+Copy both files (`.pak` and `.pak.info`) into the game's `mods` folder, and start the game. The log says `Pack: ... (id my-mod ...)`.
+
+| OS | folder |
+|---|---|
+| Windows | `%LOCALAPPDATA%\<game>\mods` |
+| Linux | `~/.local/share/<game>/mods` |
+| macOS | `~/Library/Application Support/<game>/mods` |
+
+`<game>` is the game's name in its project settings (`coop` for the co-op sample). `<game> --no-mods` starts without mods. A game can turn the folder off for good
+(project setting `modsFolder`). A mod with a broken `mod.info`, a repeated id or a newer engine requirement is skipped with a warning in the log.
+
+## 4. Playing with others
+
+- A **view-only** mod (skins, sounds, screens, text) changes nothing the simulation reads. Players in one match can have different mods, or none.
+- A mod that changes a file the simulation reads (scenes, tuning, tables, dialogue, `game.compose`) changes the game itself: **everyone in the match needs the same
+  pack**. Someone without it is refused, and the message says which pack: "needs pack my-mod 1.0". `--make-mod` lists those files when it makes the pack.
+
+A mod can't run code. Changing rules beyond what tuning and tables allow needs scripting, which isn't there yet.
+
+## Example
+
+`samples/coop/mods-example/pirate` replaces the English text of the co-op sample: `coop --make-mod mods-example/pirate`.

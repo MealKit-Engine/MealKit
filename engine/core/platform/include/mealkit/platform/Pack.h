@@ -50,7 +50,8 @@ std::string packChunkFile(const std::string& pack, u32 n);
 // Mounts a pack: its folder becomes the root of the files inside (the first one mounted sets it; later packs, even from another folder, are
 // relative to that root). Several packs can be mounted; later ones win for the same path. Reads the manifest (readPackManifest) too.
 // false and a reason if the file is missing, not a pack of this version, or its manifest is bad
-bool mountPack(const std::string& file, std::string& error);
+// onlyUnder (a mod pack: "assets/"): entries whose path doesn't start with it are left out, as if the pack didn't have them
+bool mountPack(const std::string& file, std::string& error, std::string_view onlyUnder = {});
 void unmountPacks();
 bool packsMounted();
 // Folder of the first mounted pack (findAsset's root while packs are mounted). Empty without packs
@@ -69,8 +70,12 @@ struct PackManifest {
     std::string needsEngine; // manifest key "requires"
     i32 order = 0;
 };
+// 1-48 of A-Z a-z 0-9 _ . -
+bool validPackId(const std::string& id);
 // false and a reason if the manifest is there but malformed, or needs a newer engine
 bool readPackManifest(const std::string& packFile, PackManifest& out, std::string& error);
+// The same for any manifest file (a mod folder's mod.info): defaultId is the id when the file is missing or has none. Messages name infoFile
+bool readManifestFile(const std::string& infoFile, const std::string& defaultId, PackManifest& out, std::string& error);
 // The manifests of the mounted packs, in mount order (the later ones win)
 std::vector<PackManifest> mountedPackManifests();
 // engine >= required, both dotted numbers ("0.9.53" >= "0.9"); false if required isn't a dotted number

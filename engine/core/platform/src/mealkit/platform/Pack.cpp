@@ -227,6 +227,13 @@ bool parseDotted(const std::string& v, std::vector<u32>& out) {
 }
 } // namespace
 
+bool validPackId(const std::string& id) {
+    if (id.empty() || id.size() > 48) return false;
+    for (char c : id)
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-')) return false;
+    return true;
+}
+
 bool engineAtLeast(const std::string& engineVersion, const std::string& required) {
     std::vector<u32> have, need;
     if (!parseDotted(required, need)) return false;
@@ -239,19 +246,23 @@ bool engineAtLeast(const std::string& engineVersion, const std::string& required
 }
 
 bool readPackManifest(const std::string& packFile, PackManifest& out, std::string& error) {
-    out = PackManifest{};
     std::string stem = normalize(packFile);
     stem = stem.substr(stem.find_last_of('/') == std::string::npos ? 0 : stem.find_last_of('/') + 1);
     if (stem.size() > 4 && stem.compare(stem.size() - 4, 4, ".pak") == 0) stem.resize(stem.size() - 4);
-    out.id = stem;
-    FILE* f = std::fopen((packFile + ".info").c_str(), "rb"); // plain disk: the manifest is never inside a pack
+    return readManifestFile(packFile + ".info", stem, out, error);
+}
+
+bool readManifestFile(const std::string& infoFile, const std::string& defaultId, PackManifest& out, std::string& error) {
+    out = PackManifest{};
+    out.id = defaultId;
+    FILE* f = std::fopen(infoFile.c_str(), "rb"); // plain disk: the manifest is never inside a pack
     if (!f) return true;
     std::string text;
     char buf[1024];
     for (size_t n; (n = std::fread(buf, 1, sizeof(buf), f)) > 0 && text.size() < 16384;) text.append(buf, n);
     std::fclose(f);
     const auto fail = [&](size_t line, const std::string& why) {
-        error = packFile + ".info:" + std::to_string(line) + ": " + why;
+        error = infoFile + ":" + std::to_string(line) + ": " + why;
         return false;
     };
     size_t line = 0;
@@ -273,10 +284,7 @@ bool readPackManifest(const std::string& packFile, PackManifest& out, std::strin
         if (eq == std::string::npos) return fail(line, "missing '='");
         const std::string key = trim(l.substr(0, eq)), value = trim(l.substr(eq + 1));
         if (key == "id") {
-            if (value.empty() || value.size() > 48) return fail(line, "id must be 1-48 characters");
-            for (char c : value)
-                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-'))
-                    return fail(line, "id may only have letters, digits, _ . -");
+            if (!validPackId(value)) return fail(line, "id must be 1-48 letters, digits, _ . -");
             out.id = value;
         } else if (key == "version") {
             if (value.size() > 24) return fail(line, "version is longer than 24 characters");
@@ -294,7 +302,7 @@ bool readPackManifest(const std::string& packFile, PackManifest& out, std::strin
         } // unknown keys are ignored: a newer manifest still loads
     }
     if (!out.needsEngine.empty() && !engineAtLeast(MEALKIT_VERSION, out.needsEngine))
-        return error = packFile + " needs engine " + out.needsEngine + " (this is " + MEALKIT_VERSION + ")", false;
+        return error = infoFile + " needs engine " + out.needsEngine + " (this is " + MEALKIT_VERSION + ")", false;
     return true;
 }
 
@@ -306,7 +314,7 @@ std::vector<PackManifest> mountedPackManifests() {
     return out;
 }
 
-bool mountPack(const std::string& file, std::string& error) {
+bool mountPack(const std::string& file, std::string& error, std::string_view onlyUnder) {
     auto m = std::make_unique<Mounted>();
     m->file = file;
     if (!readPackManifest(file, m->manifest, error)) return false;
@@ -346,6 +354,7 @@ bool mountPack(const std::string& file, std::string& error) {
         if ((e.flags & (kCompressed | kZstd)) == (kCompressed | kZstd) || (hd.version < 3 && (e.flags & kZstd))) return fail("damaged pack table");
         if (chunk == 0 && e.offset + e.stored > hd.tableOffset) return fail("damaged pack table");
         if (chunk > m->chunks.size()) m->chunks.resize(chunk);
+        if (!onlyUnder.empty() && path.compare(0, onlyUnder.size(), onlyUnder) != 0) continue; // outside the allowed folder: not mounted
         for (size_t slash = path.find('/'); slash != std::string::npos; slash = path.find('/', slash + 1))
             m->folders.insert(path.substr(0, slash));
         m->entries.emplace(std::move(path), e);

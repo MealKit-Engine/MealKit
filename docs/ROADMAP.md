@@ -227,6 +227,7 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 | 32 | **Fixed-point gameplay math** | A `Fixed` type in `core/DetMath.h` and a SimCheck rule that lets a project require it in its gameplay code. Jolt stays float. Compare on every CI platform | cross-platform runs (`docs/ROADMAP_HUMAN.md`) | M |
 | 33 | **General ECS** | An opt-in archetype storage for a kind, with the same id-order iteration and `MEALKIT_FIELD` hashing, and systems still listed in explicit order. The flat arrays stay the default | #32 not required | L |
 | 34 | **Plugin structure** (microkernel) | Engine modules as separate DLLs only in dev and editor builds (a module interface plus a load list; the module repos already match), shipping builds still link statically | none | M–L |
+| 35 | **Model mods** | `--make-mod` cooks models, cameras and HDR images (`.mkmodel`, `.mkcam`, `.mkenv`) so a mod can carry them without a development build. Needs the glTF importer in the game exe for this command only (not at play time), or a cook-only helper; a model's collision data joins the content hash, so the pack is then needed by everyone in a match | #23 | M |
 
 ## Gaps against common engine features (proposed 2026-11-25, not scheduled)
 
