@@ -26,7 +26,7 @@ void parallelFor(u32 count, u32 minChunk, const std::function<void(u32 begin, u3
 // A Task must be waited for or destroyed before the release() that ends the pool.
 class Task {
 public:
-    Task() = default;
+    Task(); // out of line: Impl is incomplete here, so a class holding a Task needs no complete Impl to construct
     Task(Task&&) noexcept;
     Task& operator=(Task&&) noexcept;
     ~Task();

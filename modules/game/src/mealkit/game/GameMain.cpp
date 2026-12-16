@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.26; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.27; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -289,6 +289,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
     if (!loadMatchData(gameTypes(module), dataOptions, models, data))
         MEALKIT_FATAL("Cannot load the match data (see log)");
     const ProjectFile& project = data.project;
+    models.setStreaming(project.settings.modelStreaming);
     RenderStyleState renderStyle;
     applyRenderStyle(project.settings, renderer, renderStyle); // lighting model/toon ramp (renderer.init already built the pipelines)
     if (spec.defaults && data.gameProject.data()) spec.defaults(opt, data.gameProject.data()); // same defaults as headless (port/player count)
@@ -655,6 +656,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
         const f64 now = nowSeconds();
         const f64 dt = std::min(now - lastTime, 0.25);
         lastTime = now;
+        models.pump(project.settings.modelStreamBudgetMs); // streamed models finished on workers go to the GPU (no-op when streaming is off)
         Input& input = window.input();
         if (exitDeadline > 0.0 && now >= exitDeadline) break;
 

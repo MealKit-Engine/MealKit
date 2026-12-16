@@ -85,6 +85,7 @@ Task& Task::operator=(Task&& other) noexcept {
     }
     return *this;
 }
+Task::Task() = default;
 Task::~Task() { wait(); }
 
 bool Task::isReady() const { return !m || !m->handle.IsValid() || m->handle.IsDone(); }

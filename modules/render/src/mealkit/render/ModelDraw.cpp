@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.8.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.8.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/ModelDraw.h"
 
 #include "mealkit/asset/Animation.h"
@@ -115,7 +115,7 @@ void addScatter(DrawList& out, asset::ModelCache& models, const scene::Entity& l
     asset::Scatter& s = models.scatter(f.file).scatter;
     if (s.items.empty()) return;
     if (!s.grouped) asset::groupScatter(s);
-    const asset::Model* model = f.model.empty() ? nullptr : models.get(f.model);
+    const asset::Model* model = f.model.empty() ? nullptr : models.view(f.model); // streamed: the box below shows until it is ready
     const MeshId box = model ? 0u : models.boxMesh();
     const f32 reach = f.drawDistance + asset::kScatterCellSize * 0.75f; // cell half diagonal
     for (const asset::ScatterCell& cell : s.cells) {
