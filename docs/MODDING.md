@@ -113,3 +113,4 @@ write a named text for the UI, and log. A mod with scripts is view-only for the 
 ## Example
 
 `samples/coop/mods-example/pirate` replaces the English text of the co-op sample: `coop --make-mod mods-example/pirate`.
+`samples/coop/mods-example/push-counter` carries a view script (`src/pushes.c` is its source) that counts pushes and shows "Pushes: N" on the HUD: `coop --make-mod mods-example/push-counter`. The sample links `mealkit_script` and makes a `script::FeedbackScripts` at match start (`app/GameSession.cpp`, `COOP_HAS_SCRIPT`).
