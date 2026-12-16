@@ -4,6 +4,7 @@
 # Platforms: windows-x64 and linux-x64 packages share one index. Every engine and tool entry has a "platform" field; an entry without one (older indexes) is windows-x64.
 # One tool keeps one entry per platform. The Manager package has one entry per platform too: "manager" is one entry (older indexes, one platform) or an array of them.
 # Format (format 1):
+# An editor language pack (mealkit-language-<code>-<version>.txt) sets that code's entry in "languages" (see below).
 # A MealKit Manager package (mealkit-manager-*.zip) sets the one "manager" entry instead; a tool package (mealkit-tool-<name>-*.zip,
 # tools\package_tool.ps1, needs -Engines) sets that tool's entry in "tools": { "name", "version", "url", "size", "sha256", "protocol", "engines": ["0.9"], "summary", "icon" } (the last two from its manifest, when it has them).
 #   { "format": 1, "manager": { "version": ..., "url": ..., "size": ..., "sha256": ... }, "engines": [ { "version": "0.9.4", "platform": "windows-x64", "url": "...", "size": 39366595, "sha256": "..." } ], "tools": [] }
@@ -22,24 +23,46 @@ $namePlain = $name -replace '-(windows-x64|linux-x64)\.zip$', '-windows-x64.zip'
 $engines = @()
 $tools = @()
 $managers = @()
+$languages = @()
 if (Test-Path $Index) {
     $old = Get-Content $Index -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($old.format -ne 1) { Write-Host "[MealKit] $Index has format $($old.format), this script writes 1"; exit 1 }
     if ($old.engines) { $engines = @($old.engines) }
     if ($old.tools) { $tools = @($old.tools) }
     if ($old.manager) { $managers = @($old.manager) }
+    if ($old.languages) { $languages = @($old.languages) }
 }
 function Save {
     $o = [ordered]@{ format = 1 }
     if ($managers.Count -eq 1) { $o.manager = $managers[0] } elseif ($managers.Count) { $o.manager = $managers } # one entry stays an object, like format 1 before Linux
     $o.engines = $engines
     $o.tools = $tools
+    if ($languages.Count) { $o.languages = $languages } # only when there is one: an older Manager ignores the key either way
     $json = [pscustomobject]$o | ConvertTo-Json -Depth 6
     [IO.File]::WriteAllText([IO.Path]::GetFullPath($Index), $json + "`n", (New-Object Text.UTF8Encoding $false))
 }
 function PlatformOf($e) { if ($e.platform) { return [string]$e.platform } return "windows-x64" }
 function Entry([string]$v) {
     return [pscustomobject]@{ version = $v; platform = $platform; url = $Url; size = (Get-Item $Zip).Length; sha256 = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower() }
+}
+
+# Editor language pack (mealkit-language-<code>-<version>.txt, the strings file itself, not a zip): one entry per language code, the newest, in "languages":
+# { "code", "name", "version", "url", "size", "sha256" }. The name is the file's "#name = <name>" header line (engine/res/strings), platform independent
+if ($name -match '^mealkit-language-([A-Za-z][A-Za-z0-9_-]*)-(\d+\.\d+\.\d+)\.txt$') {
+    $code = $Matches[1]
+    $v = $Matches[2]
+    $head = Get-Content $Zip -Raw -Encoding UTF8
+    if ($head -notmatch '(?m)^#name\s*=\s*(.+?)\s*$') { Write-Host "[MealKit] $name has no '#name = <name>' header line"; exit 1 }
+    $display = $Matches[1]
+    if ($head -notmatch '(?m)^#version\s*=\s*(\S+)\s*$' -or $Matches[1] -ne $v) { Write-Host "[MealKit] $name needs a '#version = $v' header line (the Manager compares it with the index)"; exit 1 }
+    $existing = $languages | Where-Object { $_.code -eq $code } | Select-Object -First 1
+    if ($existing -and [version]$existing.version -gt [version]$v) { Write-Host "[MealKit] $Index already has language $code $($existing.version), newer than $v"; exit 1 }
+    $entry = [pscustomobject]@{ code = $code; name = $display; version = $v; url = $Url; size = (Get-Item $Zip).Length; sha256 = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower() }
+    $languages = @($languages | Where-Object { $_.code -ne $code }) + $entry
+    $languages = @($languages | Sort-Object code)
+    Save
+    Write-Host "[MealKit] $Index`: language $code $v ($display)"
+    exit 0
 }
 
 # MealKit Manager package (its scripts\package.ps1): one entry per platform, the newest; the Manager's update check reads it

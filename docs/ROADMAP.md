@@ -180,7 +180,6 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 ### Tier 2: small library and format items
 | # | Item | Proposed approach | Needs | Size |
 |---|---|---|---|---|
-| 5 | **Editor language packs** | Step 1 is done (`docs/CHANGELOG.md` "Editor language packs, step 1"). Left: a "language" package type in the Manager (installed like modules) | none | S |
 | 6 | **D3D12 Memory Allocator** | D3D12MA (MIT) replaces the 11 `CreateCommittedResource` calls in `rhi/dx12/Dx12Device.cpp`, same allocation shape as VMA on Vulkan. Written on Linux, so it needs the DX12 hand check on Windows | none | M |
 | 7 | **Basis Universal / KTX2** | Measure two ways on the Android test phone and pick one: (a) the cook writes ASTC per platform (astc-encoder), (b) one KTX2 UASTC file transcoded at load to BC7, ASTC or ETC (transcoder only in the exe). Replaces the CPU BC decode (`docs/DECISIONS.md` 2026-12-01) | Android phone (see `docs/ROADMAP_HUMAN.md`) | M |
 

@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.59; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.60; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/Strings.h"
 
 #include "mealkit/core/Log.h"
@@ -139,19 +139,24 @@ void useLanguage(const std::string& code) {
 
 void initStrings(const std::string& engineDirectory, const std::string& language) {
     const std::string directory = engineDirectory + MEALKIT_SEP "engine" MEALKIT_SEP "res" MEALKIT_SEP "strings";
+    // The engine's packs first, then the ones MealKit Manager installed in <user folder>/languages (a code the engine has stays the engine's)
+    const std::string installed = editorUserDirectory() + MEALKIT_SEP "languages";
     g_languages.clear();
-    std::error_code ec;
-    for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::path(std::u8string(directory.begin(), directory.end())), ec)) {
-        if (!entry.is_regular_file() || entry.path().extension() != ".txt") continue;
-        const auto stem = entry.path().stem().u8string();
-        std::string code(stem.begin(), stem.end());
-        if (code.empty() || code == "en") continue; // English is the source text itself
-        std::string file;
-        if (!readTextFile(directory + MEALKIT_SEP + code + ".txt", file)) continue;
-        Table& t = tableFor(code.c_str());
-        parseTable(file, t);
-        std::string name = nameHeader(file);
-        g_languages.push_back({code, name.empty() ? code : std::move(name)});
+    for (const std::string& folder : {directory, installed}) {
+        std::error_code ec;
+        for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::path(std::u8string(folder.begin(), folder.end())), ec)) {
+            if (!entry.is_regular_file() || entry.path().extension() != ".txt") continue;
+            const auto stem = entry.path().stem().u8string();
+            std::string code(stem.begin(), stem.end());
+            if (code.empty() || code == "en") continue; // English is the source text itself
+            if (std::any_of(g_languages.begin(), g_languages.end(), [&](const Language& l) { return l.code == code; })) continue;
+            std::string file;
+            if (!readTextFile(folder + MEALKIT_SEP + code + ".txt", file)) continue;
+            Table& t = tableFor(code.c_str());
+            parseTable(file, t);
+            std::string name = nameHeader(file);
+            g_languages.push_back({code, name.empty() ? code : std::move(name)});
+        }
     }
     std::sort(g_languages.begin(), g_languages.end(), [](const Language& a, const Language& b) { return a.code < b.code; });
     if (g_languages.empty()) MEALKIT_WARN("Editor strings not found: %s", directory.c_str());
