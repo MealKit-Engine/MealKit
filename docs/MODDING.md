@@ -53,8 +53,19 @@ Nothing outside `assets/` is allowed (`mod.info` is the one exception): the proj
 This writes `my-mod.pak` (the `id`) and `my-mod.pak.info` next to where you ran it; `--mod-out some/folder/name.pak` puts it elsewhere.
 The command stops with the reason if the folder has something a mod can't carry. It also prints whether the mod is view-only (below).
 
-Not yet possible: 3D models (`.glb`), camera files and HDR images. The game converts those when it is built and a shipped game can't read them
-as they are.
+### 3D models, cameras and HDR images
+
+A shipped game can't read `.glb`, camera files and `.hdr` images as they are: the game converts them when it is built. For a mod, run the cook tool
+first (it comes with the engine's development build, `build/<os>/<config>/bin/mealkit_modcook`):
+
+```
+mealkit_modcook my-mod
+<game> --make-mod my-mod
+```
+
+`mealkit_modcook` writes `tree.glb.mkmodel` (and `.mkcam` for camera clips, `.mkenv` for an HDR image) next to each source and skips ones that are
+up to date. `--make-mod` then packs those files and leaves the sources out; it refuses a model without them, or with older ones, and says to run the tool.
+A model's collision shape is part of the content hash, so a pack with a `.mkmodel` is one that **everyone in a match needs** (`--make-mod` lists it).
 
 ## 3. Install it
 

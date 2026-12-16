@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.32; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.33; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -281,6 +281,35 @@ TEST_CASE(game, mod_needs) {
         writeTextFile(dir + "/m/mod.info", std::string("id = ui-pack\n") + bad + "\n");
         TEST_CHECK(!game::makeModPack(dir + "/m", dir + "/ui-pack2.pak", r, error) && error.find("needs") != std::string::npos);
     }
+}
+
+// --make-mod with cooked models (mealkit_modcook writes the siblings): the siblings go into the pack, the glTF/HDR sources stay out, a missing or stale
+// sibling is refused with the tool's name, and a model counts as read by the simulation (its collision is in the content hash)
+TEST_CASE(game, make_mod_cooked_models) {
+    const std::string dir = executableDirectory() + "/test_make_mod_cooked";
+    const auto put = [&](const std::string& rel, const std::string& text) {
+        createDirectories(dir + "/" + rel.substr(0, rel.find_last_of('/')));
+        writeTextFile(dir + "/" + rel, text);
+    };
+    put("m/assets/models/tree.glb", "glTF");
+    put("m/assets/models/tree.glb.mkmodel", "cooked");
+    put("m/assets/models/cam.glb", "glTF");
+    put("m/assets/models/cam.glb.mkcam", "cooked");
+    put("m/assets/env/sky.hdr", "#?RADIANCE");
+    put("m/assets/env/sky.hdr.mkenv", "cooked");
+    put("m/assets/strings/en.txt", "x");
+    game::ModPackReport r;
+    std::string error;
+    TEST_CHECK(game::makeModPack(dir + "/m", dir + "/out/m.pak", r, error));
+    TEST_CHECK(r.files == 4); // en.txt, tree.glb.mkmodel, cam.glb.mkcam, sky.hdr.mkenv: no source
+    TEST_CHECK(r.simFiles.size() == 1 && r.simFiles[0] == "assets/models/tree.glb.mkmodel");
+    TEST_CHECK(mountPack(dir + "/out/m.pak", error, "assets/"));
+    TEST_CHECK(fileExists(dir + "/out/assets/models/tree.glb.mkmodel") && !fileExists(dir + "/out/assets/models/tree.glb") && !fileExists(dir + "/out/assets/env/sky.hdr"));
+    unmountPacks();
+    put("n/assets/models/rock.glb", "glTF");
+    TEST_CHECK(!game::makeModPack(dir + "/n", dir + "/out/n.pak", r, error) && error.find("rock.glb") != std::string::npos && error.find("mealkit_modcook") != std::string::npos);
+    put("n/assets/models/rock.glb.mkmodel", "cooked");
+    TEST_CHECK(game::makeModPack(dir + "/n", dir + "/out/n.pak", r, error));
 }
 
 TEST_CASE(game, gym_protocol) {

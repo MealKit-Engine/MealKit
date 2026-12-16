@@ -738,6 +738,17 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     endif()
 endif()
 
+# --- ModCook: converts a mod folder's glTF/HDR files into cooked files for --make-mod (docs/MODDING.md). Development builds only: they hold the glTF reader ---
+if(MEALKIT_IS_ENGINE AND MEALKIT_DEV_BUILD AND TARGET mealkit) # the game module (Cook.cpp) is in the front end library
+    add_executable(mealkit_modcook tools/ModCook.cpp)
+    target_link_libraries(mealkit_modcook PRIVATE mealkit)
+    if(MSVC)
+        target_compile_options(mealkit_modcook PRIVATE /W4 /permissive- /utf-8)
+    else()
+        target_compile_options(mealkit_modcook PRIVATE -Wall -Wextra)
+    endif()
+endif()
+
 # --- Voice chat module (opt-in: a separate library, linked by games that use voice and by mealkit_tests; modules/voice is vendored) ---
 if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/voice/module.txt)
     add_library(mealkit_voice STATIC ../modules/voice/src/mealkit/voice/Voice.cpp ../modules/voice/include/mealkit/voice/Voice.h)
