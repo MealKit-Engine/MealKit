@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.58; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.59; change it in that repo (tools\module.ps1 update), not here.
 // MealKitEditor: the general-purpose editor. Opens a project folder, loads that project's game DLL, and plays it.
 //
 //   MealKitEditor.exe                         project manager (recent projects, open, new project)
@@ -98,6 +98,8 @@ struct Options {
     bool listTools = false;             // --list-tools: print found tools and exit (no window)
     u32 windowWidth = 1600;             // --window WxH: window size (checking layouts at other sizes)
     u32 windowHeight = 900;
+    int coeditHost = 0;      // --coedit-host <port>: hosts a table co-edit session at start (automated runs)
+    std::string coeditJoin;  // --coedit-join <addr:port>: joins one at start
     bool uiCheck = false;    // --ui-check: compare the layout of screens exported from Penpot with the Penpot boxes and exit (no window)
     std::string uiRender, uiRenderOut; // --ui-render <ui/x.ui> <png>: draw just one screen, save, and exit (pixel comparison)
 };
@@ -127,6 +129,8 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else if (a == "--players" && next(v)) o.players = static_cast<u32>(std::atoi(v));
         else if (a == "--upgrade") o.upgrade = true;
         else if (a == "--project-settings") o.projectSettings = true;
+        else if (a == "--coedit-host" && next(v)) o.coeditHost = std::atoi(v);
+        else if (a == "--coedit-join" && next(v)) o.coeditJoin = v;
         else if (a == "--tables") o.tables = true;
         else if (a == "--tuning") o.tuning = true;
         else if (a == "--problems") o.problems = true;
@@ -316,6 +320,7 @@ int main(int argc, char** argv) {
     if (opt.players > 1) editor.setPlayPlayers(opt.players);
     if (opt.upgrade) editor.requestUpgrade();
     if (opt.projectSettings) editor.openProjectSettings();
+    if (opt.coeditHost > 0 || !opt.coeditJoin.empty()) editor.setCoeditAuto(opt.coeditHost, opt.coeditJoin);
     if (opt.tables) editor.openTables();
     if (opt.tuning) editor.openTuning();
     if (opt.problems) editor.openProblems();

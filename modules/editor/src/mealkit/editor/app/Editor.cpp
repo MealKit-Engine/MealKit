@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.58; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.59; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -193,6 +193,14 @@ void Editor::update(f64 dt) {
         m_coeditFan.a = m_tables;
         m_coeditFan.b = &m_tuningPanel;
         m_coeditWired = true;
+    }
+    if (m_coeditWired && (m_coeditAutoHost > 0 || !m_coeditAutoJoin.empty())) { // --coedit-host / --coedit-join
+        std::string error;
+        const bool ok = m_coeditAutoHost > 0 ? m_coedit.host(static_cast<uint16_t>(m_coeditAutoHost), false, {}, error) : m_coedit.join(m_coeditAutoJoin, {}, error);
+        std::printf("COEDIT %s %s\n", ok ? "ready" : "failed", error.c_str());
+        std::fflush(stdout);
+        m_coeditAutoHost = 0;
+        m_coeditAutoJoin.clear();
     }
     if (m_coedit.mode() != TableCoeditHub::Mode::Off) m_coedit.poll(&m_coeditFan);
     if (m_coeditWired) m_coeditFan.coeditUpdate(); // also when the session just ended: the panels let go of it
