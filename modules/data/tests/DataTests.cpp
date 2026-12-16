@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.17; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.18; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the data module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only data
 #include <limits>
@@ -12,6 +12,7 @@
 #include "mealkit/core/Memory.h"
 #include "mealkit/core/Random.h"
 #include "mealkit/data/Tables.h"
+#include "mealkit/data/TableCoedit.h"
 #if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
 #include "mealkit/platform/ProcessPool.h"
 #include <chrono>
@@ -115,6 +116,58 @@ TEST_CASE(data, asset_file_path) {
     TEST_CHECK(assetFilePath("modules/inventory/tables/items.table") == "modules/inventory/assets/tables/items.table");
     TEST_CHECK(assetFilePath("modules/") == "assets/modules/");
     TEST_CHECK(assetFilePath("modules//x.ui") == "assets/modules//x.ui");
+}
+
+TEST_CASE(data, table_coedit) {
+    // Ops from the difference of two tables, applied to the first one, give the second (rows in the same order, cells the same)
+    Pcg32 rng(7);
+    const auto pick = [&](u32 n) { return static_cast<u32>(rng.next() % n); };
+    const char* pool[] = {"a", "b", "c", "d", "e", "f", "g", "h"};
+    const char* paths[] = {"weight", "title", "size.x", "size.y"};
+    const auto randomTable = [&] {
+        data::TableText t;
+        for (const char* id : pool)
+            if (pick(2)) {
+                t.ids.push_back(id);
+                t.rows.emplace_back();
+                for (const char* p : paths)
+                    if (pick(3)) t.rows.back().emplace_back(p, std::to_string(pick(5)));
+            }
+        for (size_t i = t.ids.size(); i > 1; --i) std::swap(t.ids[i - 1], t.ids[pick(static_cast<u32>(i))]); // order of rows changes (rows stay with their ids below)
+        return t;
+    };
+    const auto cellsOf = [](const data::TableText& t, size_t i) {
+        std::map<std::string, std::string> m;
+        for (const auto& [p, v] : t.rows[i]) m[p] = v;
+        return m;
+    };
+    int applied = 0;
+    for (int round = 0; round < 300; ++round) {
+        data::TableText before = randomTable(), after = randomTable();
+        // rows keep their cells when only the order changes: build `after` rows from `before` where the id is shared half of the time
+        for (size_t i = 0; i < after.ids.size(); ++i)
+            for (size_t j = 0; j < before.ids.size(); ++j)
+                if (after.ids[i] == before.ids[j] && pick(2)) after.rows[i] = before.rows[j];
+        data::TableText now = before;
+        const auto ops = data::diffTableOps("tables/t.table", before, after);
+        bool allApplied = true;
+        for (const auto& op : ops) allApplied = data::applyTableOp(now, op) && allApplied;
+        TEST_CHECK(allApplied);
+        TEST_CHECK(now.ids == after.ids);
+        bool same = now.ids == after.ids && now.rows.size() == after.rows.size();
+        for (size_t i = 0; same && i < after.ids.size(); ++i) same = cellsOf(now, i) == cellsOf(after, i);
+        TEST_CHECK(same);
+        applied += static_cast<int>(ops.size());
+    }
+    TEST_CHECK(applied > 300);
+    // The rules drop what is not there; an open op is the server's, not the table's
+    data::TableText t;
+    t.ids = {"a"};
+    t.rows = {{{"weight", "1"}}};
+    TEST_CHECK(!data::applyTableOp(t, data::openTableOp("f", t)));
+    data::TableText copy;
+    TEST_CHECK(data::tableFromFileText("# x\n@format table 1\n\nrow a\nweight 1\n", copy) && copy.ids.size() == 1 && copy.rows[0][0].second == "1");
+    TEST_CHECK(data::applyTableOp(t, data::replaceTableOp("f", copy)) && t.ids == copy.ids);
 }
 
 TEST_CASE(data, tables) {

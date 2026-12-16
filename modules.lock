@@ -3,7 +3,7 @@
 @format module-lock 1
 module asset https://github.com/MealKit-Engine/module-asset v0.9.0 ff50ba85c897b0563a7f366ea4d05ed1f1efe4b6 .
 module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
-module data https://github.com/MealKit-Engine/module-data v0.1.17 40d44e49caad7af34e8f307cf4da51079c474260 .
+module data https://github.com/MealKit-Engine/module-data v0.1.18 67fcf57d80a40de8f74170efc1b38a6c8aa216b4 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
 module editor https://github.com/MealKit-Engine/module-editor v0.2.56 6207bd63a229cb725ab5bc573a8e6ee38d6f4e93 .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.2.5 d90bd71c7abf223c94589d9816182f8b326102e7 .
