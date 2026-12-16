@@ -94,6 +94,24 @@ void Editor::runTestInput() {
         io.AddInputCharactersUTF8(rest.c_str());
     } else if (verb == "command") {
         queueCommand(rest);
+    } else if (verb == "dump-tables") { // what the tables and the tuning hold now (co-edit checks)
+        for (int d = 0; m_tables && d < m_tables->docCount(); ++d) {
+            std::printf("DUMP table %s dirty=%d rows=", m_tables->docName(d).c_str(), m_tables->docDirty(d) ? 1 : 0);
+            for (const std::string& id : m_tables->docIds(d)) std::printf("%s,", id.c_str());
+            std::printf("\n");
+        }
+        reflect::TextFields fields;
+        const reflect::View t = m_tuningPanel.tuning();
+        if (t.type) reflect::toText(*t.type, const_cast<void*>(t.data), fields);
+        std::printf("DUMP tuning");
+        for (const auto& [k, v] : fields) std::printf(" %s=%s;", k.c_str(), v.c_str());
+        std::printf("\n");
+        std::fflush(stdout);
+    } else if (verb == "tuning-set") { // path=text on game tuning, as an agent does
+        const size_t eq = rest.find('=');
+        const std::string why = m_tuningPanel.setValue(0, rest.substr(0, eq), eq == std::string::npos ? std::string() : rest.substr(eq + 1));
+        std::printf("INPUT tuning-set %s\n", why.empty() ? "ok" : why.c_str());
+        std::fflush(stdout);
     } else if (verb == "print") {
         const Entity* e = selected();
         std::printf("INPUT selected=%u multi=%zu sceneDirty=%d undo=%zu tuningDirty=%d folder=%s x=%.3f viewport=%.0f,%.0f,%.0f,%.0f fields=", m_selected, m_multi.size(), 0, size_t{0},

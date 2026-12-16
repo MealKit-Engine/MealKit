@@ -557,6 +557,11 @@ private:
     char m_coeditAddress[96] = "127.0.0.1:7777";
     char m_coeditToken[32] = "";
     bool m_coeditJoinOpen = false;
+public:
+    void setCoeditAuto(int hostPort, const std::string& join) { m_coeditAutoHost = hostPort, m_coeditAutoJoin = join; } // automated runs
+private:
+    int m_coeditAutoHost = 0;
+    std::string m_coeditAutoJoin;
     void drawCoeditMenu();
     void drawCoeditJoin();
     // Row ids of the open tables (empty without the tables panel)
