@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.30; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.31; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <string>
@@ -26,5 +26,46 @@ bool makeModPack(const std::string& folder, const std::string& outPack, ModPackR
 
 // What --make-mod runs: makeModPack and the printed report. Exit code (0 = written)
 int runMakeMod(const std::string& folder, const std::string& outPack);
+
+// True for packed paths the simulation reads (scenes, tuning, tables, dialogue, game.compose): they join the content hash
+bool readBySimulation(const std::string& path);
+
+// `<game> --new-mod <name>`: writes <name>/mod.info (every key, with comments) and <name>/assets/ in the current folder. Refuses a name that
+// isn't a valid mod id or a folder that exists. Exit code (0 = written)
+int runNewMod(const std::string& name);
+
+// What the game did with each pack of the user's mods folder (docs/MODDING.md "Look at what is installed"). mountGamePacks fills it
+struct ModStatus {
+    std::string file;                   // the .pak
+    std::string id, version, title;     // from the manifest (id: the file name when there is none)
+    int order = 0;
+    bool mounted = false;
+    bool disabled = false;              // its id is in mods/disabled.txt
+    std::string reason;                 // why it was skipped or disabled
+    size_t files = 0;                   // mounted entries
+    std::vector<std::string> simFiles;  // the ones the simulation reads: everyone in a match needs this pack
+    std::vector<std::string> replaces;  // the game's own files it replaces
+    std::vector<std::string> conflicts; // files an earlier mod also has, "<path> (<id>)": this mod wins
+};
+std::vector<ModStatus>& modStatuses();
+// Ids in <modsFolder>/disabled.txt (one per line, '#' starts a comment); empty without the file
+std::vector<std::string> readDisabledMods(const std::string& modsFolder);
+// After the packs are mounted: fills files, simFiles, replaces and conflicts of each mounted mod, and warns about conflicts. The first
+// gamePacks mounted packs are the game's own, the rest are the mounted mods in modStatuses() order
+void describeMods(size_t gamePacks);
+
+// `<game> --list-mods`: the mods folder as modStatuses() describes it. Exit code 0
+int runListMods(const std::string& modsFolder);
+// `<game> --extract-asset <path|folder|all> [--extract-to <folder>]`: writes the game's own files under assets/ out of its pack, the game's version (mods
+// are not mounted), under <folder>/assets/... (default ./extracted), so the folder can be edited and made into a mod with --make-mod. spec: "all", a
+// folder ("assets/ui" or "ui") or one file; a file already in <folder> is kept and counted as skipped. Needs a game pack. false and a reason if
+// nothing matches or a file can't be written
+struct ExtractReport {
+    size_t written = 0, skipped = 0;
+};
+bool extractAssets(const std::string& spec, const std::string& outFolder, ExtractReport& report, std::string& error);
+int runExtractAsset(const std::string& spec, const std::string& outFolder);
+// `<game> --list-moddable`: the game's own files under assets/ that a mod can replace, simulation files marked. In a dev folder (no pack) says so
+int runListModdable();
 
 } // namespace mealkit::game

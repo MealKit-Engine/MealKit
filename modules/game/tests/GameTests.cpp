@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.30; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.31; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -151,6 +151,82 @@ TEST_CASE(game, make_mod) {
     put("bad 4/assets/a.txt", "x");
     TEST_CHECK(!game::makeModPack(dir + "/bad 4", dir + "/out/bad4.pak", r, error) && error.find("not valid") != std::string::npos);
     TEST_CHECK(!fileExists(dir + "/out/bad1.pak") && !fileExists(dir + "/out/bad2.pak") && !fileExists(dir + "/out/bad4.pak"));
+}
+
+// --list-mods: disabled.txt, what a mod replaces of the game's files, a file two mods both have (the later wins), and the files the simulation reads
+TEST_CASE(game, mod_status) {
+    const std::string dir = executableDirectory() + "/test_mod_status";
+    createDirectories(dir + "/mods");
+    removeFile(dir + "/mods/disabled.txt"); // left by an earlier run
+    TEST_CHECK(game::readDisabledMods(dir + "/mods").empty());
+    writeTextFile(dir + "/mods/disabled.txt", "# off for now\n  pirate  # the joke one\r\n\nbig-ui\n");
+    const std::vector<std::string> off = game::readDisabledMods(dir + "/mods");
+    TEST_CHECK(off.size() == 2 && off[0] == "pirate" && off[1] == "big-ui");
+
+    std::string error;
+    const auto write = [&](const std::string& file, std::initializer_list<const char*> paths) {
+        PackWriter w;
+        for (const char* p : paths) w.add(p, "x");
+        TEST_CHECK(w.write(dir + "/" + file, error));
+    };
+    write("game.pak", {"assets/a.txt", "assets/b.txt", "assets/c.table"});
+    write("one.pak", {"assets/a.txt", "assets/new.txt"});
+    write("two.pak", {"assets/a.txt", "assets/c.table"});
+    TEST_CHECK(mountPack(dir + "/game.pak", error));
+    TEST_CHECK(mountPack(dir + "/one.pak", error, "assets/") && mountPack(dir + "/two.pak", error, "assets/"));
+    game::modStatuses().clear();
+    for (const char* id : {"one", "off", "two"}) {
+        game::ModStatus st;
+        st.id = id;
+        st.mounted = std::string(id) != "off"; // a disabled or skipped mod has no mounted pack and keeps no numbers
+        game::modStatuses().push_back(st);
+    }
+    game::describeMods(1);
+    const auto& list = game::modStatuses();
+    TEST_CHECK(list[0].files == 2 && list[0].replaces.size() == 1 && list[0].conflicts.empty() && list[0].simFiles.empty());
+    TEST_CHECK(list[1].files == 0);
+    TEST_CHECK(list[2].files == 2 && list[2].conflicts.size() == 1 && list[2].conflicts[0] == "assets/a.txt (one)" && list[2].replaces.size() == 1 &&
+               list[2].simFiles.size() == 1 && list[2].simFiles[0] == "assets/c.table");
+    unmountPacks();
+    game::modStatuses().clear();
+    TEST_CHECK(game::runNewMod("bad name") != 0); // not a valid id: nothing is written
+}
+
+// --extract-asset: the game's own files come out of its pack (a mod doesn't change them), under assets/..., and a file already there is kept
+TEST_CASE(game, extract_assets) {
+    const std::string dir = executableDirectory() + "/test_extract";
+    removeFile(dir + "/out/assets/a.txt");
+    removeFile(dir + "/out/assets/ui/hud.ui");
+    removeFile(dir + "/out/assets/ui/menu.ui");
+    removeFile(dir + "/out/assets/b.txt");
+    createDirectories(dir);
+    std::string error;
+    PackWriter g;
+    g.add("assets/a.txt", "game a");
+    g.add("assets/b.txt", "game b");
+    g.add("assets/ui/hud.ui", std::string("bin\0ary", 7));
+    g.add("assets/ui/menu.ui", "menu");
+    g.add("mealkit.project", "name x"); // not under assets/: never extracted
+    TEST_CHECK(g.write(dir + "/game.pak", error));
+    PackWriter m;
+    m.add("assets/a.txt", "MOD a");
+    TEST_CHECK(m.write(dir + "/mod.pak", error));
+    TEST_CHECK(mountPack(dir + "/game.pak", error) && mountPack(dir + "/mod.pak", error, "assets/"));
+    game::describeMods(1); // the first pack is the game's
+    game::ExtractReport r;
+    std::string text;
+    TEST_CHECK(game::extractAssets("ui", dir + "/out", r, error) && r.written == 2 && r.skipped == 0);
+    TEST_CHECK(readTextFile(dir + "/out/assets/ui/hud.ui", text) && text == std::string("bin\0ary", 7)); // bytes as they are
+    TEST_CHECK(game::extractAssets("assets/a.txt", dir + "/out", r, error) && r.written == 1);
+    TEST_CHECK(fileExists(dir + "/out/assets/a.txt")); // (the command itself mounts no mods, so it writes the game's own version)
+    writeTextFile(dir + "/out/assets/b.txt", "my edit");
+    TEST_CHECK(game::extractAssets("all", dir + "/out", r, error) && r.written == 0 && r.skipped == 4);
+    TEST_CHECK(readTextFile(dir + "/out/assets/b.txt", text) && text == "my edit"); // kept
+    TEST_CHECK(!fileExists(dir + "/out/mealkit.project"));
+    TEST_CHECK(!game::extractAssets("nothing", dir + "/out", r, error) && error.find("no file") != std::string::npos);
+    TEST_CHECK(!game::extractAssets("../x", dir + "/out", r, error) && !game::extractAssets("/etc", dir + "/out", r, error));
+    unmountPacks();
+    TEST_CHECK(!game::extractAssets("all", dir + "/out", r, error)); // no pack mounted
 }
 
 TEST_CASE(game, gym_protocol) {

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.30; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.31; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -84,6 +84,11 @@ struct WindowOptions {
     std::string benchmarkPath = "benchmark.txt";
     std::string makeModFolder; // --make-mod <folder>: pack a mod folder (game/ModPack.h) and exit
     std::string makeModOut;    // --mod-out <file.pak>: where (default <id>.pak)
+    std::string newModName;    // --new-mod <name>: write a mod folder to start from (game/ModPack.h) and exit
+    bool listMods = false;     // --list-mods: what the user's mods folder holds and what became of each (game/ModPack.h), then exit
+    std::string extractAsset;  // --extract-asset <path|folder|all>: write the game's own files out of its pack (game/ModPack.h) and exit
+    std::string extractTo;     // --extract-to <folder>: where (default ./extracted)
+    bool listModdable = false; // --list-moddable: the game's files a mod can replace, then exit
     std::string cookPath; // --cook: write the shipping pack and exit (game/Cook.h)
     bool cookWeb = false; // --cook-web: cook for the browser (smaller audio and textures, game/Cook.h)
     std::string packPath; // --pack: mount this pack instead of the *.pak next to the exe (play the cooked game in a dev build)

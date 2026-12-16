@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.30; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.31; change it in that repo (tools\module.ps1 update), not here.
 // Mod pack maker (ModPack.h).
 #include "mealkit/game/ModPack.h"
 
@@ -7,6 +7,9 @@
 #include "mealkit/platform/Paths.h"
 
 #include <algorithm>
+#include <cstdio>
+#include <map>
+#include <set>
 
 namespace mealkit::game {
 namespace {
@@ -33,14 +36,14 @@ bool needsCook(const std::string& path) {
     return false;
 }
 
+} // namespace
+
 // Files the simulation reads (they join the content hash): scenes, tuning, tables, dialogue, game.compose
 bool readBySimulation(const std::string& path) {
     for (const char* ext : {".scene", ".tuning", ".table", ".dialogue", ".compose"})
         if (endsWith(path, ext)) return true;
     return path.find("/dialogue/") != std::string::npos;
 }
-
-} // namespace
 
 bool makeModPack(const std::string& folderIn, const std::string& outPack, ModPackReport& report, std::string& error) {
     report = ModPackReport{};
@@ -103,6 +106,166 @@ int runMakeMod(const std::string& folder, const std::string& outPack) {
         MEALKIT_WARN("Mod: %zu file(s) are read by the simulation - everyone in a match needs this pack:", r.simFiles.size());
         for (const std::string& f : r.simFiles) MEALKIT_WARN("Mod:   %s", f.c_str());
     }
+    return 0;
+}
+
+namespace {
+size_t g_gamePacks = 0;
+} // namespace
+
+int runNewMod(const std::string& name) {
+    if (!validPackId(name)) {
+        MEALKIT_ERROR("Mod: \"%s\" is not a valid mod name (1-48 letters, digits, _ . -)", name.c_str());
+        return 1;
+    }
+    if (directoryExists(name) || fileExists(name)) {
+        MEALKIT_ERROR("Mod: %s already exists", name.c_str());
+        return 1;
+    }
+    if (!createDirectories(name + "/assets")) {
+        MEALKIT_ERROR("Mod: cannot create %s/assets", name.c_str());
+        return 1;
+    }
+    const std::string info =
+        "# Mod manifest (docs/MODDING.md). Every key is optional; '#' starts a comment.\n"
+        "id = " + name + "\n"
+        "version = 0.1\n"
+        "title = " + name + "\n"
+        "# Mods load from the lowest order to the highest; the later one wins when two replace one file\n"
+        "order = 0\n"
+        "# The engine version the mod needs, like 0.9\n"
+        "#requires = 0.9\n";
+    if (!writeTextFile(name + "/mod.info", info)) {
+        MEALKIT_ERROR("Mod: cannot write %s/mod.info", name.c_str());
+        return 1;
+    }
+    MEALKIT_INFO("Mod: wrote %s/mod.info and %s/assets/. Put files under assets/ with the same paths as the game's (`--list-moddable` lists them), then `--make-mod %s`", name.c_str(), name.c_str(), name.c_str());
+    return 0;
+}
+
+std::vector<ModStatus>& modStatuses() {
+    static std::vector<ModStatus> list;
+    return list;
+}
+
+std::vector<std::string> readDisabledMods(const std::string& modsFolder) {
+    std::vector<std::string> ids;
+    std::string text;
+    if (!readTextFile(modsFolder + "/disabled.txt", text)) return ids;
+    size_t pos = 0;
+    while (pos <= text.size()) {
+        size_t end = text.find('\n', pos);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(pos, end - pos);
+        pos = end + 1;
+        const size_t hash = line.find('#');
+        if (hash != std::string::npos) line.erase(hash);
+        const size_t a = line.find_first_not_of(" \t\r"), b = line.find_last_not_of(" \t\r");
+        if (a != std::string::npos) ids.push_back(line.substr(a, b - a + 1));
+    }
+    return ids;
+}
+
+void describeMods(size_t gamePacks) {
+    g_gamePacks = gamePacks;
+    const std::vector<std::vector<std::string>> entries = mountedPackEntries();
+    std::map<std::string, std::string> modProvider; // path -> id of the last mod that has it
+    std::set<std::string> gameFiles;
+    for (size_t i = 0; i < gamePacks && i < entries.size(); ++i) gameFiles.insert(entries[i].begin(), entries[i].end());
+    size_t k = gamePacks;
+    for (ModStatus& m : modStatuses()) {
+        if (!m.mounted) continue;
+        if (k >= entries.size()) break;
+        m.files = entries[k].size();
+        for (const std::string& path : entries[k]) {
+            if (readBySimulation(path)) m.simFiles.push_back(path);
+            const auto it = modProvider.find(path);
+            if (it != modProvider.end()) m.conflicts.push_back(path + " (" + it->second + ")");
+            else if (gameFiles.count(path)) m.replaces.push_back(path);
+            modProvider[path] = m.id;
+        }
+        if (!m.conflicts.empty())
+            MEALKIT_WARN("Mod %s replaces %zu file(s) that an earlier mod also has (e.g. %s): %s wins", m.id.c_str(), m.conflicts.size(), m.conflicts[0].c_str(), m.id.c_str());
+        ++k;
+    }
+}
+
+bool extractAssets(const std::string& specIn, const std::string& outFolderIn, ExtractReport& report, std::string& error) {
+    report = ExtractReport{};
+    if (!packsMounted() || g_gamePacks == 0) return error = "this build has no game pack: its assets are already loose files in the project's assets/ folder", false;
+    std::string spec = specIn, out = outFolderIn.empty() ? std::string("extracted") : outFolderIn;
+    std::replace(spec.begin(), spec.end(), '\\', '/');
+    std::replace(out.begin(), out.end(), '\\', '/');
+    while (out.size() > 1 && out.back() == '/') out.pop_back();
+    while (spec.compare(0, 2, "./") == 0) spec.erase(0, 2);
+    while (!spec.empty() && spec.back() == '/') spec.pop_back();
+    if (spec.empty()) return error = "give a file, a folder under assets/ or \"all\"", false;
+    if (spec.find("..") != std::string::npos || spec[0] == '/' || spec.find(':') != std::string::npos) return error = "\"" + specIn + "\" is not a path under assets/", false;
+    if (spec != "all" && spec.compare(0, 7, "assets/") != 0 && spec != "assets") spec = "assets/" + spec;
+    const std::vector<std::vector<std::string>> entries = mountedPackEntries();
+    std::set<std::string> paths;
+    for (size_t i = 0; i < g_gamePacks && i < entries.size(); ++i)
+        for (const std::string& p : entries[i])
+            if (p.compare(0, 7, "assets/") == 0 && (spec == "all" || spec == "assets" || p == spec || p.compare(0, spec.size() + 1, spec + "/") == 0)) paths.insert(p);
+    if (paths.empty()) return error = "no file of the game matches \"" + specIn + "\" (--list-moddable lists them)", false;
+    for (const std::string& path : paths) {
+        const std::string target = out + "/" + path;
+        if (fileExists(target)) {
+            ++report.skipped;
+            continue;
+        }
+        std::string bytes;
+        if (!readTextFile(packRoot() + "/" + path, bytes)) return error = "cannot read " + path + " from the pack", false;
+        const size_t slash = target.find_last_of('/');
+        if (!createDirectories(target.substr(0, slash)) || !writeTextFile(target, bytes)) return error = "cannot write " + target, false;
+        ++report.written;
+    }
+    return true;
+}
+
+int runExtractAsset(const std::string& spec, const std::string& outFolder) {
+    ExtractReport r;
+    std::string error;
+    if (!extractAssets(spec, outFolder, r, error)) {
+        MEALKIT_ERROR("Extract: %s", error.c_str());
+        return 1;
+    }
+    MEALKIT_INFO("Extract: %zu file(s) written to %s", r.written, outFolder.empty() ? "extracted" : outFolder.c_str());
+    if (r.skipped) MEALKIT_INFO("Extract: %zu file(s) already there were kept", r.skipped);
+    return 0;
+}
+
+int runListMods(const std::string& modsFolder) {
+    std::printf("Mods folder: %s\n", modsFolder.empty() ? "(none: this build has no pack, or modsFolder is off)" : modsFolder.c_str());
+    const std::vector<ModStatus>& list = modStatuses();
+    if (list.empty()) {
+        std::printf("No mods installed.\n");
+        return 0;
+    }
+    for (const ModStatus& m : list) {
+        const char* state = m.mounted ? "loaded" : m.disabled ? "disabled" : "skipped";
+        std::printf("%-8s %s%s%s%s  order %d%s\n", state, m.id.c_str(), m.version.empty() ? "" : " ", m.version.c_str(), m.title.empty() ? "" : (" - " + m.title).c_str(), m.order,
+                    m.mounted ? (m.simFiles.empty() ? "  view-only" : "  everyone in a match needs it") : "");
+        if (!m.reason.empty()) std::printf("         %s\n", m.reason.c_str());
+        if (!m.mounted) continue;
+        std::printf("         %zu file(s), %zu replace the game's, %zu are read by the simulation\n", m.files, m.replaces.size(), m.simFiles.size());
+        for (const std::string& c : m.conflicts) std::printf("         conflict: %s\n", c.c_str());
+    }
+    return 0;
+}
+
+int runListModdable() {
+    if (!packsMounted() || g_gamePacks == 0) {
+        std::printf("This build has no game pack (a dev folder reads its assets from the disk): look in the project's assets/ folder.\n");
+        return 0;
+    }
+    const std::vector<std::vector<std::string>> entries = mountedPackEntries();
+    std::set<std::string> paths;
+    for (size_t i = 0; i < g_gamePacks && i < entries.size(); ++i)
+        for (const std::string& p : entries[i])
+            if (p.compare(0, 7, "assets/") == 0) paths.insert(p);
+    for (const std::string& p : paths) std::printf("%s%s\n", p.c_str(), readBySimulation(p) ? "  [simulation: everyone in a match needs the pack]" : "");
+    std::printf("%zu file(s). A file with the same path in a mod replaces it, as a whole.\n", paths.size());
     return 0;
 }
 
