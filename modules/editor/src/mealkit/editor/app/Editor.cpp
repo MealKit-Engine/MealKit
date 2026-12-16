@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.56; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.57; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -187,6 +187,12 @@ void Editor::update(f64 dt) {
     }
 
     m_live.update();
+    if (m_tables && !m_coeditWired) {
+        m_tables->setCoedit(&m_coedit);
+        m_coeditWired = true;
+    }
+    if (m_coedit.mode() != TableCoeditHub::Mode::Off) m_coedit.poll(m_tables);
+    for (std::string note = m_coedit.takeNotice(); !note.empty(); note = m_coedit.takeNotice()) setStatus(note);
     updateHotReload(dt);
 
     if (!m_layoutLoad.empty()) { // only between frames
@@ -533,7 +539,56 @@ void Editor::updateHotReload(f64 dt) {
     }
 }
 
+void Editor::drawCoeditMenu() {
+    if (!ImGui::BeginMenu(tr("Table Co-edit"), m_tables != nullptr)) return;
+    if (m_coedit.mode() == TableCoeditHub::Mode::Off) {
+        std::string error;
+        if (ImGui::MenuItem(tr("Host on This Computer"))) {
+            if (!m_coedit.host(7777, false, {}, error)) setStatus(error, true);
+            else setStatus(trf("Table co-edit: hosting on port %d", m_coedit.port()));
+        }
+        if (ImGui::MenuItem(tr("Host for the Network (LAN)"))) {
+            if (!m_coedit.host(7777, true, {}, error)) setStatus(error, true);
+            else setStatus(trf("Table co-edit: hosting on port %d, token %s", m_coedit.port(), m_coedit.token().c_str()));
+        }
+        if (ImGui::MenuItem(tr("Join..."))) m_coeditJoinOpen = true;
+    } else {
+        ImGui::TextDisabled("%s", m_coedit.mode() == TableCoeditHub::Mode::Host
+                                      ? trf("Hosting :%d, %zu editor(s)", m_coedit.port(), m_coedit.participants()).c_str()
+                                      : (m_coedit.reconnecting() ? tr("Connecting again...") : trf("Joined, %zu editor(s)", m_coedit.participants()).c_str()));
+        if (m_coedit.mode() == TableCoeditHub::Mode::Host && m_coedit.lan()) ImGui::TextDisabled("%s", trf("Token: %s", m_coedit.token().c_str()).c_str());
+        if (ImGui::MenuItem(tr("Leave"))) {
+            m_coedit.stop();
+            m_tables->setCoedit(&m_coedit);
+            setStatus(tr("Table co-edit ended"));
+        }
+    }
+    ImGui::EndMenu();
+}
+
+void Editor::drawCoeditJoin() {
+    if (m_coeditJoinOpen) {
+        ImGui::OpenPopup(trl("Join Table Co-edit###coeditJoin"));
+        m_coeditJoinOpen = false;
+    }
+    if (!ImGui::BeginPopupModal(trl("Join Table Co-edit###coeditJoin"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+    ImGui::InputText(tr("Host (address:port)"), m_coeditAddress, sizeof(m_coeditAddress));
+    ImGui::InputText(tr("Token (LAN)"), m_coeditToken, sizeof(m_coeditToken));
+    bool close = false;
+    if (ImGui::Button(tr("Join"), ImVec2(120, 0))) {
+        std::string error;
+        if (m_coedit.join(m_coeditAddress, m_coeditToken, error)) setStatus(tr("Table co-edit: joined"));
+        else setStatus(error, true);
+        close = true;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(tr("Cancel"), ImVec2(120, 0))) close = true;
+    if (close) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 void Editor::drawPopups() {
+    drawCoeditJoin();
     if (!m_message.empty() && !ImGui::IsPopupOpen(trl("Notice###Message"))) ImGui::OpenPopup(trl("Notice###Message"));
     if (ImGui::BeginPopupModal(trl("Notice###Message"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         selectableText("##text", m_message, ImGui::GetFontSize() * 36.0f);

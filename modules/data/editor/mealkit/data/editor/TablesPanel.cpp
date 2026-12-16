@@ -1,5 +1,6 @@
-// Vendored copy of module-data v0.1.18; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.19; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/data/editor/TablesPanel.h"
+#include "mealkit/data/TableCoedit.h"
 
 #include "mealkit/core/Log.h"
 #include "mealkit/editor/FieldEditor.h"
@@ -229,11 +230,12 @@ void TablesPanel::drawContent(int which, void* owner, bool editing) {
         return;
     }
     drawDoc(doc, owner, editing);
-    doc.undo.settle(ImGui::IsAnyItemActive(), [&] {
-        data::TableText now;
-        data::tableToText(doc.data, now);
-        return now;
-    });
+    if (doc.undo.settle(ImGui::IsAnyItemActive(), [&] {
+            data::TableText now;
+            data::tableToText(doc.data, now);
+            return now;
+        }))
+        coeditFlush(doc);
 }
 
 bool TablesPanel::drawSelectedRow(int which, bool editing) {
@@ -251,17 +253,18 @@ bool TablesPanel::drawSelectedRow(int which, bool editing) {
         doc.undo.mark();
     }
     ImGui::PopID();
-    doc.undo.settle(ImGui::IsAnyItemActive(), [&] {
-        data::TableText now;
-        data::tableToText(doc.data, now);
-        return now;
-    });
+    if (doc.undo.settle(ImGui::IsAnyItemActive(), [&] {
+            data::TableText now;
+            data::tableToText(doc.data, now);
+            return now;
+        }))
+        coeditFlush(doc);
     return true;
 }
 
 void TablesPanel::revertDoc(int which) {
     Doc& doc = m_docs[static_cast<size_t>(which)];
-    UndoStack<data::TableText> history = doc.undo;
+    TableUndo history = doc.undo;
     load(doc);
     doc.undo = std::move(history);
     doc.undo.mark();
@@ -281,6 +284,81 @@ void TablesPanel::step(int which, bool back) {
     doc.selected = -1;
     m_idRow = -1;
     rebuildIndex();
+    coeditFlush(doc);
+}
+
+// ---------------------------------------------------------------- Co-edit session
+
+TablesPanel::Doc* TablesPanel::docOf(const std::string& file) {
+    for (Doc& d : m_docs)
+        if (file == d.info.path) return &d;
+    return nullptr;
+}
+
+void TablesPanel::setCoedit(data::TableCoeditPort* port) {
+    m_coedit = port;
+    for (Doc& d : m_docs) d.sessionOpen = false;
+}
+
+void TablesPanel::coeditUpdate() {
+    const bool on = m_coedit && m_coedit->active();
+    for (Doc& d : m_docs) {
+        if (!on) d.sessionOpen = false;
+        else if (d.data.rowType && !d.sessionOpen) coeditOpen(d);
+    }
+}
+
+void TablesPanel::coeditOpen(Doc& doc) {
+    doc.sessionOpen = true;
+    std::string text;
+    if (m_coedit->view(doc.info.path, text)) { // somebody has the table already: theirs is the one
+        coeditAdopt(doc, text, nullptr);
+        return;
+    }
+    data::TableText now;
+    data::tableToText(doc.data, now);
+    m_coedit->send(data::openTableOp(doc.info.path, now));
+}
+
+// What this editor changed since the session's version (with my unanswered ops) goes out as ops
+void TablesPanel::coeditFlush(Doc& doc) {
+    if (!m_coedit || !m_coedit->active() || !doc.sessionOpen || !doc.data.rowType) return;
+    std::string text;
+    data::TableText base, now;
+    if (!m_coedit->view(doc.info.path, text) || !data::tableFromFileText(text, base)) return;
+    data::tableToText(doc.data, now);
+    for (const mkcontract::coedit::Op& op : data::diffTableOps(doc.info.path, base, now)) m_coedit->send(op);
+}
+
+// The table becomes `text` (the server's version with my unanswered ops); a remote op also goes into the undo snapshots
+void TablesPanel::coeditAdopt(Doc& doc, const std::string& text, const mkcontract::coedit::Op* remote) {
+    data::TableText theirs, now;
+    if (!doc.data.rowType || !data::tableFromFileText(text, theirs)) return;
+    data::tableToText(doc.data, now);
+    if (now.ids != theirs.ids || now.rows != theirs.rows) {
+        const reflect::TypeInfo* rowType = doc.data.rowType;
+        doc.data = {};
+        std::string warnings;
+        data::tableFromText(*rowType, theirs, doc.data, &warnings);
+        doc.dirty = true;
+        if ((doc.info.flags & reflect::kTableView) != 0) doc.viewChanged = true;
+        if (doc.selected >= static_cast<int>(doc.data.ids.size())) doc.selected = -1;
+        m_idRow = -1;
+        rebuildIndex();
+    }
+    if (remote) doc.undo.rewrite([&](data::TableText& snapshot) { data::applyTableOp(snapshot, *remote); });
+}
+
+// Before the session's version changes (somebody's op comes in): what I changed is sent first, so it is not taken for theirs
+void TablesPanel::coeditBefore(const std::string& file) {
+    if (Doc* doc = docOf(file)) coeditFlush(*doc);
+}
+
+void TablesPanel::coeditEvent(const std::string& file, const mkcontract::coedit::Op* remote) {
+    Doc* doc = docOf(file);
+    std::string text;
+    if (!doc || !doc->sessionOpen || !m_coedit || !m_coedit->view(file, text)) return;
+    coeditAdopt(*doc, text, remote);
 }
 
 // The window between choosing a CSV and replacing the table: counts, what to check, and the changed cells
@@ -375,7 +453,7 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button(tr("Reload from File"))) { // undoable: unsaved edits come back with Undo
-        UndoStack<data::TableText> history = doc.undo;
+        TableUndo history = doc.undo;
         load(doc);
         doc.undo = std::move(history);
         doc.undo.mark();

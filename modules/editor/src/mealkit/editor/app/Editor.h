@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.56; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.57; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <mkkit/Commands.h>
@@ -25,6 +25,7 @@
 #include "mealkit/editor/project/ProjectSettingsPanel.h"
 #include "mealkit/editor/panels/TuningPanel.h"
 #include "mealkit/editor/project/Tools.h"
+#include "mealkit/editor/app/TableCoeditHub.h"
 #include "mealkit/editor/assets/TextEditorPanel.h"
 #include "mealkit/game/FrameStats.h"
 #include "mealkit/game/RenderStyle.h"
@@ -544,6 +545,14 @@ private:
     std::string m_gameStatus;
     ChildProcess m_layoutCheck; // mealkit_layoutcheck (when opening a project)
     TablesApi* m_tables = findPanel<TablesApi>(m_panels);
+    // Co-edit session of the table files (Edit > Table Co-edit)
+    TableCoeditHub m_coedit;
+    bool m_coeditWired = false;
+    char m_coeditAddress[96] = "127.0.0.1:7777";
+    char m_coeditToken[32] = "";
+    bool m_coeditJoinOpen = false;
+    void drawCoeditMenu();
+    void drawCoeditJoin();
     // Row ids of the open tables (empty without the tables panel)
     const data::TableIndexList& rowIndex() const;
     audio::Engine* m_audio = nullptr;

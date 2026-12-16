@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.56; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.57; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -130,6 +130,8 @@ void Editor::drawMenuBar() {
     if (ImGui::BeginMenu(tr("Edit"), editing)) {
         commandMenuItem("Undo");
         commandMenuItem("Redo");
+        ImGui::Separator();
+        drawCoeditMenu();
         ImGui::EndMenu();
     }
     // Every dockable window is here and only here; the other menus hold actions (and dialogs such as Settings and Build Profiles)

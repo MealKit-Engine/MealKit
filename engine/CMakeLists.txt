@@ -1120,7 +1120,7 @@ PanelList createModulePanels() {
 } // namespace mealkit::editor
 ]=])
     target_sources(mealkit_editor PRIVATE ${mealkit_panel_sources} ${mealkit_panels_cpp})
-    target_link_libraries(mealkit_editor PUBLIC mealkit PRIVATE mkcontract mkui) # mealkit.dll exports only its own objects, not mkcontract's or mkui's (UI editing: mkui/Source.h)
+    target_link_libraries(mealkit_editor PUBLIC mealkit PRIVATE mkcontract mkcontract_client mkui) # mealkit.dll exports only its own objects, not mkcontract's or mkui's (UI editing: mkui/Source.h)
     target_compile_definitions(mealkit_editor PUBLIC MEALKIT_EDITOR=1)
     target_include_directories(mealkit_editor PRIVATE ${MEALKIT_MODULE_SOURCES_DIRS} ${MEALKIT_MODULE_EDITOR_DIRS})
 

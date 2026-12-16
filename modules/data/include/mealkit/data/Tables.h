@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.18; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.19; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Hash.h"
