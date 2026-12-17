@@ -1,6 +1,6 @@
 # Tool design rules
 
-How the MealKit editor and the suite tools (MealKit Manager, MkAudio, MkUI, MkRender, MkQA) look and behave, so they read as one product.
+How the MealKit editor and the suite tools (MealKit Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) look and behave, so they read as one product.
 Decisions: `docs/DECISIONS.md` 2026-11-12 "One look for the editor and the tools, icons over words", 2026-11-13 "Suite look follows public design systems" and 2026-11-13 "Adobe Spectrum 2 replaces Fluent 2 and Radix as the token source".
 Sources: Adobe Spectrum 2 (colors, shape, type, spacing: the suite is creative tooling like Spectrum's own apps), GNOME HIG (progressive disclosure), Blender HIG and the IntelliJ Platform UI Guidelines (editor tools), Toss's writing (Korean text), Mozilla Fluent (localization). Research note: workspace `UX_DESIGN_REFERENCES_2026-11-13.md`.
 
@@ -8,7 +8,7 @@ Sources: Adobe Spectrum 2 (colors, shape, type, spacing: the suite is creative t
 
 Two kinds of screens:
 
-- **Work screens** (the editor, the panels and panel toolbars of MkAudio, MkUI, MkRender, MkQA): people spend hours here and learn the icons. A row of actions is a row of icon buttons, words go in tooltips (the Blender way, the rest of this section).
+- **Work screens** (the editor, the panels and panel toolbars of MkAudio, MkUI, MkRender, MkQA, MkFx): people spend hours here and learn the icons. A row of actions is a row of icon buttons, words go in tooltips (the Blender way, the rest of this section).
 - **Occasional screens** (the Manager, a tool's first screen and empty states, dialogs): people open them now and then. Actions are **icon + label** buttons, and each screen has **one main action** drawn as the accent-filled primary button (`New Project`, `Create`). Row actions that are rare (copy path, remove from list) stay in a `More` button and the right-click menu.
 
 - **Icon buttons are square and flat**: clear until hovered, filled with the selection color while a toggle is on (editor `iconButton`, `iconValueButton` for an icon with a count; Manager `App::iconButton`).
@@ -27,7 +27,7 @@ Two kinds of screens:
 ## 2. Glyphs
 
 The editor: Fluent UI System Icons (`third_party/fluent-icons`, MIT, 20 px regular faces) on every OS, merged into the UI font (docs/DECISIONS.md 2026-11-22). Glyphs are UTF-8 escapes with the Fluent icon name in a comment, for example `"\xEF\x84\x89" // add` (names from upstream `fonts/FluentSystemIcons-Regular.json`, `ic_fluent_<name>_20_regular`); `modules/editor/include/mealkit/editor/ImGuiLayer.h` `icon::` maps each action below to its Fluent glyph.
-The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA) use the same font from their own `third_party/fluent-icons`, copied next to the executable, and Pretendard from `third_party/pretendard` the same way. The code point column below is the old Segoe one, kept as the key of each glyph; each tool's icon constants carry the Fluent code point with the Fluent name in a comment.
+The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font from their own `third_party/fluent-icons`, copied next to the executable, and Pretendard from `third_party/pretendard` the same way. The code point column below is the old Segoe one, kept as the key of each glyph; each tool's icon constants carry the Fluent code point with the Fluent name in a comment.
 
 | Action | Glyph | Code point |
 |---|---|---|
@@ -97,7 +97,7 @@ Kind icons (module keywords, scene object kinds) are listed with their code: `mk
 
 Every size and color comes from these tables. Pick by the step's job, never a color by eye.
 
-**Colors are chosen in OKLCH** (L lightness, C chroma, h hue): change a token's OKLCH value and convert it to sRGB, never nudge a hex by eye. The **neutral scale** is one blue-gray hue (260) with chroma rising from 0.008 to 0.018 and lightness in even steps, so panels are not dead gray and the steps stay evenly spaced (look taken from Defold, measured in `notes/EDITOR_VISUAL_VS_DEFOLD_2026-12-02.md`). **Text has two levels**: gray 12 for everything, text strong only for the active tab, the selected row and panel titles. The **accent** is one blue and marks "where you are": the selected row's left bar (tabs carry no accent line; the selected tab joins its panel by color). Steps keep the numbering 1..12 so code picks a step by its job:
+**Colors are chosen in OKLCH** (L lightness, C chroma, h hue): change a token's OKLCH value and convert it to sRGB, never nudge a hex by eye. The **neutral scale** is one blue-gray hue (260) with chroma rising from 0.008 to 0.018 and lightness in even steps, so panels are not dead gray and the steps stay evenly spaced (look taken from Defold, measured in `notes/archive/EDITOR_VISUAL_VS_DEFOLD_2026-12-02.md`). **Text has two levels**: gray 12 for everything, text strong only for the active tab, the selected row and panel titles. The **accent** is one blue and marks "where you are": the selected row's left bar (tabs carry no accent line; the selected tab joins its panel by color). Steps keep the numbering 1..12 so code picks a step by its job:
 
 | Step | OKLCH (L C h) | Value | Job | ImGui |
 |---|---|---|---|---|
@@ -188,8 +188,9 @@ Every suite app is recognisable on the taskbar, in the Start menu and on the des
 - **The exe carries its own icon** as resource `1 ICON` in a `.rc` with `#pragma code_page(65001)`, like the editor's `engine/res/MealKitEditor.rc`. Sizes 16, 20, 24, 32, 40, 48, 64 and 256 px in one `.ico`, made by a script (`tools/make_suite_icons.py` draws every app, the editor's through `tools/make_editor_icon.py`; a new tool adds its function there), never drawn by hand per size.
 - **The window uses the same icon** (SDL apps: Windows takes the class icon from resource 1, so nothing else is needed; check the taskbar and Alt+Tab).
 - **Shortcuts and the Installed apps entry point at the exe's icon** (`<exe>,0`, Manager `install.ps1`). An exe without an icon resource shows the blank Windows app icon there.
-- **One family, the kit box**: every app is the same box with a lid (MealKit, a meal kit), drawn straight-on, in its own color, with one large white symbol on the front. The box says MealKit; the color and the symbol say which app: editor orange (cube), Manager blue (four tiles), MkAudio green (waveform), MkUI purple (window), MkRender teal (lit sphere), QA pink-red (check). A new tool picks an unused hue and one literal symbol, and adds its function to `make_suite_icons.py`.
-- **Windows 11 app icon rules** (Microsoft Learn, "App icon design"): 48×48 grid, rounded corners, subtle 120° gradients lighter at the top left, soft shadows between layers defined at 48 px and scaled, at most two metaphors (box + symbol), no letters. 24 px and below use a small drawing (thinner lid, larger and simpler symbol), not the large one scaled down. Check new icons on both the light and dark taskbar (`make_suite_icons.py --out DIR` writes `sheet.png`).
+- **One family, the tile**: every app is the same rounded tile (the top-left half one step lighter) in its own color, with one large white symbol in the middle. The color and the symbol say which app: editor orange (cube), Manager blue (four tiles), MkAudio green (waveform), MkUI purple (window), MkRender cyan (lit sphere), QA red (check), MkFx yellow (sparkles), each a Material color with its lighter half one step up. A new tool picks an unused hue and one literal symbol, and adds its function to `make_suite_icons.py`.
+- **Drawn the Papirus way** (since 2026-12-17, `docs/DECISIONS.md`; the Papirus icon theme's own conventions): 64×64 grid, flat fills with no gradients, every raised shape (tile, symbol) over a hard black 20 % copy one unit lower with no blur, a one-unit white 20 % highlight along the tile's top edge, rounded corners, one metaphor (the symbol), no letters. 24 px and below use a larger, simpler symbol, not the large one scaled down. Check new icons on both light and dark surfaces (`make_suite_icons.py --out DIR` writes `sheet.png`).
+- **Linux**: the window icon comes from the same drawing, a PNG embedded in the exe (MkKit `AppConfig::iconPng`, Manager `ManagerLogo.h`), and the app's `.desktop` entry (`Icon=` the `<App>.png` installed beside the exe, `StartupWMClass=` the exe name, which SDL uses as the X11 class and Wayland app_id) is written when it is installed.
 - **Title bar**: dark, in the background base color gray 1 `#111111` through DWM (`DWMWA_USE_IMMERSIVE_DARK_MODE`, `DWMWA_CAPTION_COLOR`; Manager `applyEditorCaption`), never the light system bar.
 
 ## 6. Bringing a tool to this look
@@ -213,8 +214,9 @@ A tool is on the suite look only when every line holds; until then it is on the 
 | MealKit Editor (editor 0.2.36) | 0.5.0 | kit (pill buttons elsewhere than the play button not yet) | yes | yes (`iconTitle`) | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
 | MealKit Manager | 0.5.0 (`Screen::Occasional`) | yes | yes, icon + label | no panels | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
 | MkAudio | 0.5.0 | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes |
-| MkUI Designer | 0.5.0 | yes | yes (panel buttons) | yes | yes | yes (no list search) | yes (language icon) | DWM | yes |
+| MkUI Designer | 0.5.0 | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes |
 | MkRender | 0.5.0 | yes | yes (panel buttons) | yes (`App::panelTitle`) | yes | yes | yes (language icon) | DWM | yes |
 | MkQA | 0.5.0 | yes (docked panels) | yes | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
+| MkFx | 0.8.0 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |
 
 The work left is ROADMAP "Design refresh for the rest of the suite". Update this table when a tool moves.

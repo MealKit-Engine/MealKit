@@ -1,23 +1,21 @@
-"""App icons for the MealKit suite (needs Pillow and numpy: pip install pillow numpy). docs/TOOL_DESIGN.md section 5.
+"""App icons for the MealKit suite (needs Pillow: pip install pillow). docs/TOOL_DESIGN.md section 5.
 
-    python tools/make_suite_icons.py            -> writes each tool's .ico into its sibling repo (..\\<repo>\\...)
+    python tools/make_suite_icons.py            -> writes each tool's .ico and .png (256 px) into its sibling repo (..\\<repo>\\...)
     python tools/make_suite_icons.py --out DIR  -> writes all of them (and the editor's) into DIR instead, plus sheet.png (preview)
 
 The editor icon (tools/make_editor_icon.py) uses the same drawing code from here.
 
-One shape for the whole suite: every app is the same kit box (a lid over a body, straight-on) in its own color, with one
-large white symbol on the front. The box says MealKit, the color and the symbol say which app.
-Windows 11 app icon rules (learn.microsoft.com, Windows apps > Design > Iconography > App icon design): 48x48 grid (U = one
-unit), rounded corners, 120 degree gradients lit from the top left, soft layer shadows defined at 48 px and scaled, at most
-two metaphors (box + symbol), no letters. Sizes up to 24 px use a small drawing: thinner lid, larger and simpler symbol.
-Drawn at 1024 px and scaled down to each size.
+One shape for the whole suite: every app is the same rounded tile in its own color (the top-left half one step lighter), with
+one large white symbol in the middle. The color and the symbol say which app.
+Drawn the Papirus way (docs/DECISIONS.md 2026-12-17): a 64 x 64 grid, flat Material colors with no gradients, every raised
+shape with a hard black 20 % copy one unit lower (no blur), a one-unit white 20 % highlight along the tile's top edge, no
+letters. Sizes up to 24 px use a larger, simpler symbol. Drawn at 1024 px (16 px per unit) and scaled down to each size.
 """
 
 import argparse
 import os
 
-import numpy as np
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKSPACE = os.path.dirname(ROOT)
@@ -30,45 +28,34 @@ def workspace_path(rel):
         if os.path.isdir(os.path.join(WORKSPACE, group, repo)):
             return os.path.join(WORKSPACE, group, rel)
     return os.path.join(WORKSPACE, rel)
+
+
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 SMALL_UP_TO = 24
 N = 1024
-U = N / 48.0
-WHITE = ((255, 255, 255), (226, 232, 242))
+U = N / 64.0
+SHADOW = 0.2
 
-# app -> (body light, body dark)
+# app -> (body, light): Material colors, the lighter half one step up
 COLORS = {
-    "MealKitEditor": ((255, 176, 72), (230, 108, 28)),
-    "MealKitManager": ((96, 156, 248), (38, 88, 200)),
-    "MkAudio": ((78, 206, 120), (22, 142, 82)),
-    "MkUI": ((186, 128, 248), (118, 66, 210)),
-    "MkRender": ((44, 200, 214), (10, 126, 160)),
-    "MkQA": ((252, 104, 132), (208, 48, 90)),
+    "MealKitEditor": ("#f57c00", "#ff9800"),
+    "MealKitManager": ("#1e88e5", "#42a5f5"),
+    "MkAudio": ("#43a047", "#66bb6a"),
+    "MkUI": ("#8e24aa", "#ab47bc"),
+    "MkRender": ("#00acc1", "#26c6da"),
+    "MkQA": ("#e53935", "#ef5350"),
+    "MkFx": ("#f9a825", "#fdd835"),
 }
+LIGHT_GRAY, MID_GRAY, SHADE_GRAY = "#e4e4e4", "#c8c8c8", "#d6d6d6"
+
+
+def rgb(c):
+    return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
 
 
 def p(*v):
     # Grid units -> pixels
     return [round(x * U) for x in v]
-
-
-def r(units):
-    return round(units * U)
-
-
-def tint(c, t):
-    return tuple(round(x + (255 - x) * t) for x in c)
-
-
-def gradient(c1, c2, angle=120):
-    # Linear gradient across the whole canvas; 120 degrees runs from the top left to the bottom right
-    a = np.deg2rad(angle - 90)
-    yy, xx = np.mgrid[0:N, 0:N] / (N - 1)
-    t = (xx - 0.5) * np.cos(a) + (yy - 0.5) * np.sin(a)
-    t = (t - t.min()) / (t.max() - t.min())
-    c1, c2 = np.array(c1, float), np.array(c2, float)
-    rgb = c1 + (c2 - c1) * t[..., None]
-    return Image.fromarray(np.dstack([rgb, np.full((N, N), 255.0)]).astype(np.uint8))
 
 
 def shape(draw_fn):
@@ -77,49 +64,38 @@ def shape(draw_fn):
     return m
 
 
-class Icon:
-    def __init__(self):
-        self.img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-        self.below = Image.new("L", (N, N), 0)  # where shadows of the next layers may fall
+def shifted(mask, units):
+    out = Image.new("L", (N, N), 0)  # down without wrapping the bottom rows round to the top
+    out.paste(mask, (0, round(units * U)))
+    return out
 
-    def shadow(self, mask, dy, blur, alpha, clip=None):
-        s = mask.filter(ImageFilter.GaussianBlur(blur * U))
-        moved = Image.new("L", (N, N), 0)  # shift down without wrapping the bottom rows round to the top
-        moved.paste(s, (0, round(dy * U)))
-        s = moved.point(lambda v: round(v * alpha))
-        if clip is not None:
-            s = ImageChops.multiply(s, clip)
-        layer = Image.new("RGBA", (N, N), (0, 0, 0, 0))
-        layer.putalpha(s)
-        self.img.alpha_composite(layer)
 
-    def layer(self, mask, c1, c2, shadow="object"):
-        if shadow == "object":  # a separate object resting on the surface: a soft shadow and a contact shadow
-            self.shadow(mask, 1.0, 1.0, 0.28)
-            self.shadow(mask, 0.0, 0.25, 0.18)
-        elif shadow == "inner":  # on top of the shape below: a tight shadow kept inside it
-            self.shadow(mask, 0.25, 0.4, 0.22, clip=self.below)
-        self.img.paste(gradient(c1, c2), (0, 0), mask)
+def scaled(mask, alpha):
+    return mask.point(lambda v: round(v * alpha))
 
 
 class Box:
-    """The shared kit box. Symbols are drawn in grid units around the centre of the visible front (g)."""
+    """The shared tile. Symbols are drawn in grid units around the centre of the tile (g)."""
 
     def __init__(self, colors, small):
-        self.ic = Icon()
+        self.img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
         self.small = small
-        self.colors = colors
-        c1, c2 = colors
-        if small:
-            body, lid, self.c, self.s = (5, 12, 43, 44), (3, 6, 45, 15), (24, 29.5), 1.3
-        else:
-            body, lid, self.c, self.s = (6, 14, 42, 43), (4, 7, 44, 18), (24, 30.5), 1.0
-        bodym = shape(lambda d: d.rounded_rectangle(p(*body), radius=r(3), fill=255))
-        self.ic.layer(bodym, c1, c2)
-        lidm = shape(lambda d: d.rounded_rectangle(p(*lid), radius=r(2.5), fill=255))
-        self.ic.shadow(lidm, 0.6, 0.6, 0.30, clip=bodym)  # the lid's shadow falls on the body only
-        self.ic.layer(lidm, tint(c1, 0.35), tint(c2, 0.22), shadow=None)
-        self.ic.below = bodym  # symbols cast their shadows on the body, never past it
+        self.body, self.lid = (rgb(c) for c in colors)
+        self.c, self.s = (32, 32), (1.8 if small else 1.45)
+        tile = shape(lambda d: d.rounded_rectangle(p(4, 4, 60, 60), radius=round(13 * U), fill=255))
+        self.raised(tile, self.body)
+        corner = shape(lambda d: d.polygon(p(4, 4, 60, 4, 4, 60), fill=255))  # the lighter top-left half
+        self.paint(ImageChops.multiply(tile, corner), self.lid)
+        self.paint(ImageChops.subtract(tile, shifted(tile, 1)), (255, 255, 255), SHADOW)  # highlight along the tile's top
+
+    def paint(self, mask, color, alpha=1.0):
+        layer = Image.new("RGBA", (N, N), color + (0,))
+        layer.putalpha(scaled(mask, alpha) if alpha != 1.0 else mask)
+        self.img.alpha_composite(layer)
+
+    def raised(self, mask, color):
+        self.paint(shifted(mask, 1), (0, 0, 0), SHADOW)
+        self.paint(mask, color)
 
     def g(self, x, y):
         return (self.c[0] + x * self.s, self.c[1] + y * self.s)
@@ -129,10 +105,25 @@ class Box:
 
     def rect(self, x0, y0, x1, y1, rad):
         a, b = self.g(x0, y0), self.g(x1, y1)
-        return lambda d: d.rounded_rectangle(p(a[0], a[1], b[0], b[1]), radius=r(rad * self.s), fill=255)
+        return shape(lambda d: d.rounded_rectangle(p(a[0], a[1], b[0], b[1]), radius=round(rad * self.s * U), fill=255))
 
-    def mark(self, draw_fn, c1=WHITE[0], c2=WHITE[1], shadow="inner"):
-        self.ic.layer(shape(draw_fn), c1, c2, shadow=shadow)
+    def poly(self, seq):
+        return shape(lambda d: d.polygon(self.pts(seq), fill=255))
+
+    def circle(self, x, y, rad):
+        cx, cy = self.g(x, y)
+        rr = rad * self.s
+        return shape(lambda d: d.ellipse(p(cx - rr, cy - rr, cx + rr, cy + rr), fill=255))
+
+    def stroke(self, seq, width):
+        wd = width * self.s
+        ends = [self.g(*q) for q in (seq[0], seq[-1])]
+        return shape(lambda d: (d.line(self.pts(seq), fill=255, width=round(wd * U), joint="curve"),
+                                [d.ellipse(p(x - wd / 2, y - wd / 2, x + wd / 2, y + wd / 2), fill=255) for x, y in ends]))
+
+    def mark(self, mask, color=(255, 255, 255)):
+        # A raised white symbol: its own hard shadow, then the fill
+        self.raised(mask, color)
 
 
 # ---------------------------------------------------------------- one symbol per app
@@ -140,77 +131,69 @@ class Box:
 
 def editor(b):
     # A solid cube in three whites: the engine's 3D
-    top, half, h = -10, 9, 10
-    q = half / 2
-    t = [(0, top), (half, top + q), (0, top + 2 * q), (-half, top + q)]
-    lf = [(-half, top + q), (0, top + 2 * q), (0, top + 2 * q + h), (-half, top + q + h)]
-    rt = [(0, top + 2 * q), (half, top + q), (half, top + q + h), (0, top + 2 * q + h)]
-    outline = [t[0], t[1], rt[2], rt[3], lf[3], t[3]]
-    b.ic.shadow(shape(lambda d: d.polygon(b.pts(outline), fill=255)), 0.5, 0.75, 0.30, clip=b.ic.below)
-    for face, c1, c2 in [(lf, (246, 248, 252), (226, 232, 242)), (rt, (208, 216, 232), (184, 194, 214)), (t, (255, 255, 255), (250, 251, 253))]:
-        b.mark(lambda d, f=face: d.polygon(b.pts(f), fill=255), c1, c2, shadow=None)
+    top = [(0, -11), (10, -6), (0, -1), (-10, -6)]
+    left = [(-10, -6), (0, -1), (0, 11), (-10, 6)]
+    right = [(10, -6), (0, -1), (0, 11), (10, 6)]
+    b.paint(shifted(b.poly([(0, -11), (10, -6), (10, 6), (0, 11), (-10, 6), (-10, -6)]), 1), (0, 0, 0), SHADOW)
+    for face, color in [(left, LIGHT_GRAY), (right, MID_GRAY), (top, "#ffffff")]:
+        b.paint(b.poly(face), rgb(color))
 
 
 def manager(b):
     # Four tiles: where projects, engines and tools are gathered
-    s, gap = (8.5, 2.6) if not b.small else (8, 3)
-    o = (s * 2 + gap) / 2
     for i in range(4):
-        x, y = -o + (i % 2) * (s + gap), -o + (i // 2) * (s + gap)
-        b.mark(b.rect(x, y, x + s, y + s, 2.2))
+        x, y = -11 + (i % 2) * 12, -11 + (i // 2) * 12
+        b.mark(b.rect(x, y, x + 10, y + 10, 2))
 
 
 def audio(b):
     # Waveform
-    heights, w, gap = ([9, 18, 12], 4.6, 3.2) if b.small else ([7, 14, 19, 12, 8], 3, 2.2)
-    x0 = -(len(heights) * w + (len(heights) - 1) * gap) / 2
-    for i, h in enumerate(heights):
-        x = x0 + i * (w + gap)
-        b.mark(b.rect(x, -h / 2, x + w, h / 2, w / 2))
+    bars = ([(-11, 12), (-3, 22), (5, 14)], 6) if b.small else ([(-14, 8), (-8, 16), (-2, 22), (4, 14), (10, 8)], 4)
+    for x, h in bars[0]:
+        b.mark(b.rect(x, -h / 2, x + bars[1], h / 2, bars[1] / 2))
 
 
 def ui(b):
-    # A window with a side column and content blocks
-    b.mark(b.rect(-11.5, -9.5, 11.5, 9.5, 2))
-    c1, c2 = b.colors
-    accent = (tint(c1, 0.15), tint(c2, 0.05))
-    block = ((200, 206, 224), (172, 180, 204))
-    b.mark(b.rect(-9, -4.5, -3.5, 7, 1), *accent, shadow=None)
+    # A window with a title bar, a side column and content blocks
+    b.mark(b.rect(-15, -11, 15, 10, 2))
+    b.paint(ImageChops.multiply(b.rect(-15, -11, 15, 10, 2), b.rect(-15, -11, 15, -7, 0)), rgb(LIGHT_GRAY))
+    b.paint(b.rect(-12, -4, -5, 7, 1), b.lid)
     if b.small:
-        b.mark(b.rect(-1.5, -4.5, 9, 7, 1), *block, shadow=None)
+        b.paint(b.rect(-3, -4, 12, 7, 1), rgb(MID_GRAY))
         return
-    b.mark(b.rect(-1.5, -4.5, 9, 0.6, 1), *block, shadow=None)
-    b.mark(b.rect(-1.5, 2.2, 9, 7, 1), *block, shadow=None)
-    b.mark(b.rect(-9, -7.6, -6.8, -6.4, 0.6), *accent, shadow=None)
+    b.paint(b.rect(-3, -4, 12, 0, 1), rgb(MID_GRAY))
+    b.paint(b.rect(-3, 2, 12, 7, 1), rgb(MID_GRAY))
 
 
 def render(b):
-    # A lit sphere: shading is what the renderer makes
-    cx, cy = b.g(0, -1)
-    rad = 9.8 * b.s
-    m = shape(lambda d: d.ellipse(p(cx - rad, cy - rad, cx + rad, cy + rad), fill=255))
-    b.ic.shadow(m, 0.6, 0.8, 0.32, clip=b.ic.below)
-    yy, xx = np.mgrid[0:N, 0:N].astype(float)
-    nx, ny = (xx - cx * U) / (rad * U), (yy - cy * U) / (rad * U)
-    nz = np.sqrt(np.clip(1.0 - nx * nx - ny * ny, 0, 1))
-    light = np.array([-0.5, -0.62, 0.6])
-    light /= np.linalg.norm(light)
-    diff = np.clip(nx * light[0] + ny * light[1] + nz * light[2], 0, 1)
-    dark, bright = np.array([120, 196, 214.0]), np.array([255, 255, 255.0])
-    rgb = dark + (bright - dark) * diff[..., None] ** 0.9
-    b.ic.img.alpha_composite(Image.fromarray(np.dstack([np.clip(rgb, 0, 255), np.array(m, float)]).astype(np.uint8)))
+    # A lit sphere, flat: the lit part is a white circle moved up-left and clipped to the sphere, the rest a gray crescent
+    sphere = b.circle(0, 0, 12)
+    b.paint(shifted(sphere, 1), (0, 0, 0), SHADOW)
+    b.paint(sphere, rgb(SHADE_GRAY))
+    b.paint(ImageChops.multiply(sphere, b.circle(-3, -3, 12)), (255, 255, 255))
+    if not b.small:
+        b.paint(b.circle(-5, -5, 2.5), b.lid, 0.25)
 
 
 def qa(b):
     # A check mark
-    pts = [(-8.5, 0.5), (-2.8, 6.2), (9, -6.5)]
-    wd = (4.6 if b.small else 4.2) * b.s
-    ends = [b.g(*q) for q in (pts[0], pts[2])]
-    b.mark(lambda d: (d.line(b.pts(pts), fill=255, width=r(wd), joint="curve"),
-                      [d.ellipse(p(x - wd / 2, y - wd / 2, x + wd / 2, y + wd / 2), fill=255) for x, y in ends]))
+    b.mark(b.stroke([(-11, 0), (-4, 7), (11, -8)], 6 if b.small else 5))
 
 
-SYMBOLS = {"MealKitEditor": editor, "MealKitManager": manager, "MkAudio": audio, "MkUI": ui, "MkRender": render, "MkQA": qa}
+def fx(b):
+    # Sparkles: four-pointed stars, the burst a particle effect makes
+    def star(cx, cy, rad, inner):
+        return [(cx, cy - rad), (cx + inner, cy - inner), (cx + rad, cy), (cx + inner, cy + inner),
+                (cx, cy + rad), (cx - inner, cy + inner), (cx - rad, cy), (cx - inner, cy - inner)]
+    if b.small:
+        b.mark(b.poly(star(0, 0, 13, 3.5)))
+        return
+    b.mark(b.poly(star(-3, 2, 12, 3)))
+    b.mark(b.poly(star(9, -8, 5.5, 1.5)))
+
+
+SYMBOLS = {"MealKitEditor": editor, "MealKitManager": manager, "MkAudio": audio, "MkUI": ui, "MkRender": render, "MkQA": qa,
+           "MkFx": fx}
 
 # Tools written by this script (the editor's .ico and .png are written by make_editor_icon.py)
 TOOLS = {
@@ -219,13 +202,16 @@ TOOLS = {
     "MkUI": os.path.join("MkUI", "tool", "res", "MkUI.ico"),
     "MkRender": os.path.join("MkRender", "tool", "res", "MkRender.ico"),
     "MkQA": os.path.join("MkQA", "tool", "res", "MkQA.ico"),
+    "MkFx": os.path.join("MkFx", "tool", "res", "MkFx.ico"),
 }
+# The PNG beside each .ico (Linux: the window icon and the .desktop entry's Icon=); the Manager's own stays 128 px
+PNG_SIZE = {"MealKitManager": 128}
 
 
 def draw(name, small=False):
     b = Box(COLORS[name], small)
     SYMBOLS[name](b)
-    return b.ic.img
+    return b.img
 
 
 class AppIcon:
@@ -244,7 +230,7 @@ class AppIcon:
 
 
 def sheet(icons, path):
-    # Preview: every app on the Windows light and dark surfaces at 128, 64, 48, 32, 24 and 16 px
+    # Preview: every app on light and dark surfaces at 128, 64, 48, 32, 24 and 16 px
     show, cell = [128, 64, 48, 32, 24, 16], 150
     w, h = cell * len(show) * 2, cell * len(icons)
     img = Image.new("RGBA", (w, h))
@@ -263,6 +249,7 @@ def main():
     parser.add_argument("--out", help="write every icon into this folder instead of the repos")
     args = parser.parse_args()
     if args.out:
+        os.makedirs(args.out, exist_ok=True)
         icons = {name: AppIcon(name) for name in SYMBOLS}
         for name, icon in icons.items():
             icon.save_ico(os.path.join(args.out, name + ".ico"))
@@ -272,7 +259,9 @@ def main():
         return
     for name, rel in TOOLS.items():
         out = workspace_path(rel)
-        AppIcon(name).save_ico(out)
+        icon = AppIcon(name)
+        icon.save_ico(out)
+        icon.at(PNG_SIZE.get(name, 256)).save(os.path.splitext(out)[0] + ".png")
         print("wrote", out)
 
 

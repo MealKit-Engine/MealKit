@@ -62,7 +62,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `blender-addon/` | Blender add-on (export and checks) |
 | `make_sample_models.py`, `make_sample_sounds.py`, `make_sample_terrain.py` | Sample models, sounds, terrain |
 | `make_empty2d_art.py` | Pixel art of the `empty2d` template |
-| `make_editor_icon.py`, `make_suite_icons.py` | Editor and suite app icons (Pillow, numpy) |
+| `make_editor_icon.py`, `make_suite_icons.py` | Editor and suite app icons (Pillow) |
 | `gen_api_index.py` | `API.txt` per kernel folder and module (index for agents) |
 | `relay.py` | WebSocket relay for multiplayer in browser builds |
 | `relay_test.py` | Starts a relay and passes voice-sized packets between two members (`python3 tools/relay_test.py`) |

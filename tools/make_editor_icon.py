@@ -1,9 +1,9 @@
-"""MealKit editor icon generator (needs Pillow and numpy: pip install pillow numpy).
+"""MealKit editor icon generator (needs Pillow: pip install pillow).
 
     python tools/make_editor_icon.py   -> engine/res/MealKitEditor.ico (window icon), MealKitEditor.png (default project icon),
                                           and ..\\MealKit-Manager\\src\\Logo.h (the same PNG embedded in the Manager) when that repo is beside the engine
 
-The orange kit box with a white cube, drawn by tools/make_suite_icons.py with the rest of the suite (docs/TOOL_DESIGN.md section 5).
+The orange tile with a white cube, drawn by tools/make_suite_icons.py with the rest of the suite (docs/TOOL_DESIGN.md section 5).
 """
 
 import io
