@@ -1,4 +1,4 @@
-// Vendored copy of module-online v0.2.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online v0.3.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the online module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only online
 #include <limits>
@@ -21,6 +21,7 @@
 #include "mealkit/core/Clock.h"
 #if MEALKIT_TEST_FRONT
 #include "mealkit/online/Online.h"
+#include "mealkit/online/Workshop.h"
 #endif
 #include "mealkit/platform/Socket.h"
 #include "mealkit/core/Reflect.h"
@@ -83,6 +84,20 @@ TEST_CASE(online, progress_local) {
         TEST_CHECK(!s.achievementUnlocked("second") && s.stat("kills") == 12 && s.leaderboard("arena").ownScore == 450);
     }
     removeFile(file);
+}
+
+// Workshop without a platform (docs/DECISIONS.md 2026-12-17): nothing is subscribed, a publish says why it can't start, and shutting down is harmless.
+// Only checked in a build without a backend: a Steam build would log into the client
+TEST_CASE(online, workshop_without_platform) {
+    if (online::Service::backend() != online::Backend::None) return;
+    TEST_CHECK(online::workshopSubscribed().empty());
+    online::WorkshopPublish what;
+    what.packFile = "does-not-exist.pak";
+    std::string error;
+    TEST_CHECK(!online::workshopPublish(what, error) && !error.empty());
+    TEST_CHECK(online::workshopPublishResult().state == online::WorkshopPublishState::Idle);
+    online::workshopShutdown();
+    online::workshopShutdown();
 }
 #endif
 

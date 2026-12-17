@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.36; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.37; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -290,6 +290,23 @@ TEST_CASE(game, mod_needs) {
         writeTextFile(dir + "/m/mod.info", std::string("id = ui-pack\n") + bad + "\n");
         TEST_CHECK(!game::makeModPack(dir + "/m", dir + "/ui-pack2.pak", r, error) && error.find("needs") != std::string::npos);
     }
+}
+
+// --publish-mod and its options are read; the mods listing tells a Workshop mod from one in the mods folder
+TEST_CASE(game, publish_mod_options) {
+    const auto parse = [](std::vector<const char*> args, game::WindowOptions& w) {
+        args.insert(args.begin(), "game");
+        game::MatchOptions o;
+        return game::parseGameArgs(static_cast<int>(args.size()), const_cast<char**>(args.data()), o, &w);
+    };
+    game::WindowOptions w;
+    TEST_CHECK(parse({"--publish-mod", "a.pak", "--workshop-id", "3012345678", "--workshop-preview", "p.png", "--workshop-note", "fix", "--workshop-public"}, w));
+    TEST_CHECK(w.publishMod == "a.pak" && w.workshopId == 3012345678ull && w.workshopPreview == "p.png" && w.workshopNote == "fix" && w.workshopPublic);
+    game::WindowOptions d;
+    TEST_CHECK(parse({"--publish-mod", "b.pak"}, d) && d.workshopId == 0 && !d.workshopPublic && d.workshopPreview.empty());
+    TEST_CHECK(game::ModStatus().source.empty() && game::ModStatus().workshopId == 0);
+    // A pack that doesn't exist is refused before any platform is asked
+    TEST_CHECK(game::runPublishMod({"no-such-file.pak", 0, "", "", false}) == 1);
 }
 
 // --make-mod with cooked models (mealkit_modcook writes the siblings): the siblings go into the pack, the glTF/HDR sources stay out, a missing or stale

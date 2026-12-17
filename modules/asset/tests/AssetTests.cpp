@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.10.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.10.1; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the asset module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only asset
 #include <limits>
@@ -14,9 +14,9 @@
 #include "mealkit/asset/Animation.h"
 #if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
 #include "mealkit/platform/ProcessPool.h"
+#endif
 #include <chrono>
 #include <thread>
-#endif
 #include "mealkit/core/Zip.h"
 #include "mealkit/jobs/Jobs.h"
 #include "mealkit/core/Clock.h"
