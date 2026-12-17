@@ -1012,6 +1012,11 @@ else()
     target_sources(mealkit PRIVATE ../modules/online/src/mealkit/online/OnlineNone.cpp)
 endif()
 
+# Workshop (online/Workshop.h): the Steam backend has its own; every other build answers "nothing subscribed"
+if(NOT mealkit_online STREQUAL "Steam")
+    target_sources(mealkit PRIVATE ../modules/online/src/mealkit/online/OnlineWorkshopNone.cpp)
+endif()
+
 # --- Dear ImGui (MEALKIT_DEBUG_UI): built into the engine library ---
 # In the Editor build it's inside mealkit.dll (also in the export def), so the editor and game DLL share one ImGui and one context.
 # In the Game build it goes into static mealkit and is used by the dev exe's debug overlay. ImGuizmo is editor only.

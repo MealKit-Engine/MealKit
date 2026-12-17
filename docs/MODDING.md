@@ -109,6 +109,26 @@ write a named text for the UI, and log. A mod with scripts is view-only for the 
 - The game opts in: link `mealkit_script` (like `mealkit_voice`) and make one `script::FeedbackScripts scripts(feedbackPlayer, log)` after the packs are
   mounted (`mealkit/script/Feedback.h`), `scripts.update(dt)` each frame, `scripts.value("name")` where a UI text is wanted. Without that, `.wasm` files are never read.
 
+## Steam Workshop
+
+A game built with the Steam backend (and `workshopMods` on, the default) mounts the packs of the Workshop items the player subscribed to, after the ones
+in the `mods` folder, with the same rules (`needs`, `disabled.txt`, conflicts, the view-only rule). A copy of the same id in the `mods` folder wins over the
+Workshop's, so an author can test a local build while subscribed. `--list-mods` marks them `[Workshop]`. A subscribed item that is still downloading or
+waiting for an update is listed with the reason and mounts on the next start. Automated runs (`--frames`, `--exit-tick`, `--benchmark`) don't log into
+Steam and so mount no Workshop mods; `--no-mods` turns it all off.
+
+Publishing: make the pack (`<game> --make-mod my-mod`), then with the Steam client running:
+
+```
+<game> --publish-mod my-mod.pak --workshop-preview preview.png
+<game> --publish-mod my-mod.pak --workshop-id 3012345678 --workshop-note "Fixed the HUD text" --workshop-public
+```
+
+The first call makes a new item, **private** (only you see it), and prints its id; keep it and pass `--workshop-id` to update the same item. Add
+`--workshop-public` when it should show to everyone. The title is the manifest's `title` (else the id). Steam asks the author to accept the Workshop terms once
+per account: the command says when that is still open. What is uploaded is only the `.pak` and its `.pak.info`; a script in the pack stays inside the sandbox.
+
+Publishing and subscribing work on the game's own Steam app (during development, app 480). A game opts out with `workshopMods false`.
 
 ## Example
 
