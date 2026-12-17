@@ -288,5 +288,5 @@ mealkit_verify_server --submit <host:port> [--timeout S] <rec>...      (시험�
 
 - ~~워커가 한 프로세스에서 여러 판을 연달아 돌려도 결과가 같은가~~ 판마다 새 프로세스로 가므로 불필요 (위 측정).
 - `platform/Process.h`: `ChildProcess`가 표준 출력/오류 수집(`poll`)과 강제 종료(`terminate`, 자식 트리 포함), 종료 코드(`exitCode`)를 지원한다. posix 구현을 확인했다 (2026-12-02): `/bin/sh -c`로 실행, 작업 디렉터리 지원, 출력은 비차단 파이프, `terminate`는 프로세스 그룹에 SIGTERM, 신호로 죽으면 종료 코드 `128 + 신호`. 타임아웃은 `ChildProcess`에 없어 `ProcessPool`이 잰다. SIGTERM을 무시하는 워커는 죽지 않는다 (SIGKILL 승격 없음, 아래 한계).
-- 2단계 `--verify-job <rec>`: 지금 `--replay-inputs`가 이미 `REPLAY ok|DESYNC tick=N` + `FINAL tick hash desync` 줄과 종료 코드(0 일치, 2 불일치, 1 오류)를 내므로, 새 모드는 이를 한 줄 결과(승패, 종료 사유 포함)로 정리하는 정도면 된다.
+- ~~2단계 `--verify-job <rec>`~~ 구현됨 (2026-12-02, `game/Headless.h` `verifyHeadless`, 위 "워커 출력 형식" 참조). 종료 코드는 0 일치, 2 해시 불일치, 3 거부, 1 오류.
 

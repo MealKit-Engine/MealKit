@@ -380,6 +380,38 @@ Invoke-Check det "Committed replays (samples/*/replays)" {
     return $true
 }
 
+# --verify-job (verification server worker): an untouched recording is ok, a recording with a changed hash is a mismatch at that tick (inputs alone decide the result),
+# a truncated file and a wrong-content file are rejected
+Invoke-Check det "Verify job (--verify-job)" {
+    param($log)
+    $rec = Get-ChildItem -Path (Join-Path $root "samples") -Recurse -Filter *.rec | Where-Object { $_.Directory.Name -eq "replays" } | Select-Object -First 1
+    if (-not $rec) { return "no recordings" }
+    $exe = Join-Path $release "$($rec.Directory.Parent.Name)_headless$exeExt"
+    $bytes = [IO.File]::ReadAllBytes($rec.FullName)
+    $tampered = Join-Path $out "verify-tampered.rec"
+    $copy = [byte[]]$bytes.Clone()
+    $copy[$copy.Length - 1] = $copy[$copy.Length - 1] -bxor 0xFF # last byte = the final tick's recorded hash
+    [IO.File]::WriteAllBytes($tampered, $copy)
+    $short = Join-Path $out "verify-short.rec"
+    [IO.File]::WriteAllBytes($short, [byte[]]$bytes[0..19])
+    $content = Join-Path $out "verify-content.rec"
+    $copy = [byte[]]$bytes.Clone()
+    $copy[32] = $copy[32] -bxor 0xFF # content hash (header offset 32)
+    [IO.File]::WriteAllBytes($content, $copy)
+    $cases = @(
+        @{ Name = "ok";       File = $rec.FullName; Code = 0; Pattern = "^VERIFY status=ok reason=none" },
+        @{ Name = "mismatch"; File = $tampered;     Code = 2; Pattern = "^VERIFY status=mismatch reason=hash_mismatch .*first_mismatch=\d+" },
+        @{ Name = "bad_file"; File = $short;        Code = 3; Pattern = "^VERIFY status=rejected reason=bad_file" },
+        @{ Name = "content";  File = $content;      Code = 3; Pattern = "^VERIFY status=rejected reason=content_mismatch" },
+        @{ Name = "too_many"; File = $rec.FullName; Code = 3; Pattern = "^VERIFY status=rejected reason=too_many_ticks"; Extra = "--verify-max-ticks 1" }
+    )
+    foreach ($c in $cases) {
+        $code = Run "$log.$($c.Name)" $exe "--verify-job `"$($c.File)`" $($c.Extra)"
+        if ($code -ne $c.Code -or -not (Has "$log.$($c.Name)" $c.Pattern)) { return "$($c.Name): exit $code, expected $($c.Code) ($($c.Pattern))" }
+    }
+    return $true
+}
+
 # Scenario tests (samples/*/tests/*.scenario, game/Scenario.h): game rules checked on the headless World.
 # If results change on purpose: <sample>_headless --test <file> --update-expected
 Invoke-Check det "Scenario tests (samples/*/tests)" {

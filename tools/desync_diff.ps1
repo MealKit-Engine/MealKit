@@ -108,14 +108,37 @@ function Compare-Dumps($a, $b) {
     if ($different) { $script:any = $true } # a function's Write-Output is output, so it's not used as a return value
 }
 
+# With 3+ dumps of the same match/tick: groups peers by hash at the first tick where they disagree; the minority group is the suspect (a bug on that machine, or a tampered client)
+function Show-Verdict($dumps) {
+    $first = $null
+    foreach ($t in $dumps[0].Hashes.Keys) {
+        $seen = @($dumps | Where-Object { $_.Hashes.Contains($t) } | ForEach-Object { $_.Hashes[$t] } | Select-Object -Unique)
+        $count = @($dumps | Where-Object { $_.Hashes.Contains($t) }).Count
+        if ($count -eq $dumps.Count -and $seen.Count -gt 1) { $first = $t; break }
+    }
+    if ($null -eq $first) { return }
+    $groups = @($dumps | Group-Object { $_.Hashes[$first] } | Sort-Object Count -Descending)
+    Write-Output "== verdict ($($dumps.Count) peers, first diverging tick $first)"
+    foreach ($g in $groups) { Write-Output "  hash $($g.Name): player $(@($g.Group | ForEach-Object { $_.Head['player'] }) -join ', ')" }
+    if ($groups.Count -gt 1 -and $groups[0].Count -gt $groups[1].Count) {
+        $odd = @($groups | Select-Object -Skip 1 | ForEach-Object { $_.Group } | ForEach-Object { "player $($_.Head['player'])" })
+        Write-Output "  odd one out (majority $($groups[0].Count) of $($dumps.Count)): $($odd -join ', ')"
+        Write-Output "  -> compare the odd one against any majority dump to see the differing fields/bodies"
+    } else {
+        Write-Output "  no majority (split $(@($groups | ForEach-Object { $_.Count }) -join '/')): cannot tell which peer is wrong from hashes alone"
+    }
+}
+
 try {
     $pairs = @()
+    $verdictGroups = @()
     if ($Folder -ne "") {
         $files = @(Get-ChildItem $Folder -Filter "desync_*.txt" | Sort-Object Name)
         if ($files.Count -lt 2) { Write-Output "Need at least two dumps in $Folder"; exit 2 }
         # Groups by the same match (seed)/tick and compares the first file with the rest
         foreach ($group in ($files | Group-Object { $_.Name -replace '_p\d+\.txt$', '' })) {
             $g = @($group.Group)
+            if ($g.Count -ge 3) { $verdictGroups += , $g }
             for ($i = 1; $i -lt $g.Count; $i++) { $pairs += , @($g[0].FullName, $g[$i].FullName) }
         }
         if ($pairs.Count -eq 0) { Write-Output "No two dumps of the same match and tick in $Folder"; exit 2 }
@@ -127,6 +150,7 @@ try {
     }
     $script:any = $false
     foreach ($p in $pairs) { Compare-Dumps (Read-Dump $p[0]) (Read-Dump $p[1]) }
+    foreach ($g in $verdictGroups) { Show-Verdict @($g | ForEach-Object { Read-Dump $_.FullName }) }
     if ($script:any) { exit 1 }
     Write-Output "SAME"
     exit 0
