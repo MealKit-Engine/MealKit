@@ -3,6 +3,7 @@
 
 #if MEALKIT_DEBUG_UI
 #include "mealkit/core/Log.h"
+#include "mealkit/core/Profile.h"
 #include "mealkit/platform/DynamicLibrary.h"
 #include "mealkit/platform/Paths.h"
 #include "mealkit/platform/System.h"
@@ -77,6 +78,7 @@ bool captureNextGpuFrame(bool openViewer) {
         // The RenderDoc window connects and receives the capture (if already connected, that window receives it)
         if (openViewer && !g_renderdoc->IsTargetControlConnected()) g_renderdoc->LaunchReplayUI(1, nullptr);
         MEALKIT_INFO("GPU capture: next frame (RenderDoc)");
+        MEALKIT_MESSAGE("GPU capture (RenderDoc): next frame, files in " + g_folder); // find the .rdc of a Tracy frame on the timeline
         return true;
     }
     if (g_pixCapture) {
@@ -84,6 +86,7 @@ bool captureNextGpuFrame(bool openViewer) {
         std::wstring wide(file.begin(), file.end()); // PIX may reject user folder paths that aren't ASCII
         const bool ok = g_pixCapture(wide.c_str(), 1) >= 0;
         MEALKIT_INFO("GPU capture: next frame (PIX) -> %s%s", file.c_str(), ok ? "" : " (failed)");
+        MEALKIT_MESSAGE("GPU capture (PIX): " + file);
         return ok;
     }
     return false;

@@ -545,9 +545,13 @@ struct Renderer::Impl {
         endPass();
         openPass = static_cast<i32>(pass);
         device.cmd().beginTimer(static_cast<u32>(pass));
+        device.cmd().beginEvent(gpuPassName(pass)); // same name in RenderDoc/PIX and the Tracy GPU zone
     }
     void endPass() {
-        if (openPass >= 0) device.cmd().endTimer(static_cast<u32>(openPass));
+        if (openPass >= 0) {
+            device.cmd().endEvent();
+            device.cmd().endTimer(static_cast<u32>(openPass));
+        }
         openPass = -1;
     }
 

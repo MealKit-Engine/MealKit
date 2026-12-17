@@ -144,6 +144,9 @@ struct Device::Impl {
 #if defined(TRACY_ENABLE)
     tracy::D3D12QueueCtx* tracyGpu = nullptr; // GPU time measurement (profile builds)
     std::optional<tracy::D3D12ZoneScope> tracyFrameZone;
+    static constexpr u32 kMaxTracyEvents = 8;
+    std::optional<tracy::D3D12ZoneScope> tracyEvents[kMaxTracyEvents]; // CommandList::beginEvent zones (nesting deeper than this isn't timed)
+    u32 tracyEventDepth = 0;
 #endif
 
     u64 signal();

@@ -1629,6 +1629,9 @@ void CommandList::copyToTexture(Texture texture, u32 x, u32 y, u32 width, u32 he
 }
 
 // A section runs from the start of the next pass to the end of the current or last one (WebGPU times passes only)
+void CommandList::beginEvent(const char*) {} // no debug groups on WebGPU
+void CommandList::endEvent() {}
+
 void CommandList::beginTimer(u32 timer) {
     Device::Impl* m = m_device->impl();
     if (timer >= kMaxGpuTimers || !m->inFrame || !m->timestamps) return;
