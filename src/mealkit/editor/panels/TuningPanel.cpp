@@ -39,6 +39,7 @@ void TuningPanel::setDocType(Doc& doc, const reflect::TypeInfo* type) {
     const bool hadSaved = doc.saved.type() != nullptr;
     if (hadSaved) reflect::toText(*doc.saved.type(), doc.saved.data(), saved);
     doc.saved = reflect::Instance();
+    doc.playBase = reflect::Instance(); // also of the old type; rebuilt below from playText
     if (hadSaved) doc.savedText = std::move(saved);
     doc.value = type ? reflect::Instance(*type) : reflect::Instance();
     if (!type) return;
@@ -59,6 +60,10 @@ void TuningPanel::setDocType(Doc& doc, const reflect::TypeInfo* type) {
         reflect::fromText(*type, doc.saved.data(), doc.savedText);
         doc.changed = true;
         resetUndo();
+    }
+    if (doc.playTracked) {
+        doc.playBase = reflect::Instance(*type);
+        reflect::fromText(*type, doc.playBase.data(), doc.playText);
     }
 }
 
@@ -112,6 +117,59 @@ std::string TuningPanel::writePlayCopy(const Doc& doc, const char* fileName) {
     return reflect::saveTextFile(*doc.value.type(), doc.value.data(), path, text::kTuning, "editor play (unsaved values)")
                ? path
                : std::string();
+}
+
+int TuningPanel::playDiff(const Doc& doc) {
+    if (!doc.playTracked || !doc.value.type()) return 0;
+    reflect::TextFields nowFields;
+    reflect::toText(*doc.value.type(), doc.value.data(), nowFields);
+    const std::map<std::string, std::string> now(nowFields.begin(), nowFields.end());
+    const std::map<std::string, std::string> before(doc.playText.begin(), doc.playText.end());
+    int count = 0;
+    for (const auto& [path, value] : now) {
+        const auto it = before.find(path);
+        if (it == before.end() || it->second != value) ++count;
+    }
+    for (const auto& entry : before)
+        if (!now.count(entry.first)) ++count;
+    return count;
+}
+
+void TuningPanel::beginPlay() {
+    for (Doc* doc : {&m_tuning, &m_viewTuning}) {
+        doc->playTracked = false;
+        if (!doc->value.type()) continue;
+        doc->playText.clear();
+        reflect::toText(*doc->value.type(), doc->value.data(), doc->playText);
+        doc->playBase = reflect::Instance(*doc->value.type());
+        reflect::fromText(*doc->value.type(), doc->playBase.data(), doc->playText);
+        doc->playTracked = true;
+    }
+}
+
+int TuningPanel::playChangeCount() const { return playDiff(m_tuning) + playDiff(m_viewTuning); }
+
+void TuningPanel::revertPlayChanges() {
+    for (Doc* doc : {&m_tuning, &m_viewTuning}) {
+        if (!playDiff(*doc)) continue;
+        doc->value = reflect::Instance(*doc->value.type());
+        reflect::fromText(*doc->value.type(), doc->value.data(), doc->playText);
+        reflect::TextFields now, file;
+        reflect::toText(*doc->value.type(), doc->value.data(), now);
+        reflect::toText(*doc->saved.type(), doc->saved.data(), file);
+        doc->dirty = now != file;
+        doc->changed = true;
+        doc->undo.mark();
+        coeditFlush(*doc);
+    }
+}
+
+void TuningPanel::endPlay() {
+    for (Doc* doc : {&m_tuning, &m_viewTuning}) {
+        doc->playTracked = false;
+        doc->playText.clear();
+        doc->playBase = reflect::Instance();
+    }
 }
 
 bool TuningPanel::takeChanged(Doc& doc) {
@@ -269,14 +327,21 @@ void TuningPanel::drawDoc(Doc& doc, bool liveInMultiplayer, bool playing, bool m
     ImGui::SameLine();
     checkbox(tr("Only changed"), &m_onlyChanged);
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
-    if (beginCombo(tr("Compare with"), doc.compareFile ? tr("File") : tr("Defaults"))) {
-        if (ImGui::Selectable(tr("Defaults"), !doc.compareFile)) doc.compareFile = false;
-        if (ImGui::Selectable(tr("File"), doc.compareFile)) doc.compareFile = true;
-        ImGui::EndCombo();
+    // From play start until the stop question is answered, the dots mark what play changed
+    const bool marksPlay = doc.playTracked && doc.playBase.type() == type;
+    if (marksPlay) {
+        ImGui::TextColored(color::kWarning, "%s", trf("Marked: changed since play started (%d)", playDiff(doc)).c_str());
+    } else {
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
+        if (beginCombo(tr("Compare with"), doc.compareFile ? tr("File") : tr("Defaults"))) {
+            if (ImGui::Selectable(tr("Defaults"), !doc.compareFile)) doc.compareFile = false;
+            if (ImGui::Selectable(tr("File"), doc.compareFile)) doc.compareFile = true;
+            ImGui::EndCombo();
+        }
     }
     const reflect::Instance defaults(*type);
-    FieldContext context{&index, doc.compareFile && doc.saved.type() ? doc.saved.data() : defaults.data()};
+    const void* base = marksPlay ? doc.playBase.data() : (doc.compareFile && doc.saved.type() ? doc.saved.data() : defaults.data());
+    FieldContext context{&index, base};
     context.filter = m_search;
     context.onlyChanged = m_onlyChanged;
     if (drawFields(*type, doc.value.data(), &context)) {

@@ -614,6 +614,30 @@ void Editor::drawPopups() {
         ImGui::EndPopup();
     }
 
+    if (m_playChanges > 0 && m_message.empty() && !ImGui::IsPopupOpen(trl("Play Changes###PlayChanges"))) ImGui::OpenPopup(trl("Play Changes###PlayChanges"));
+    if (ImGui::BeginPopupModal(trl("Play Changes###PlayChanges"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        selectableText("##count", trf("Values changed during play: %d", m_playChanges), ImGui::GetFontSize() * 36.0f);
+        selectableText("##help", tr("Save keeps them in the files. Revert puts the values back as they were when play started. Keep leaves them unsaved."), ImGui::GetFontSize() * 36.0f, true);
+        bool done = false;
+        if (ImGui::Button(tr("Save"), ImVec2(120, 0))) {
+            m_tuningPanel.saveDirty();
+            done = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("Revert"), ImVec2(120, 0))) {
+            m_tuningPanel.revertPlayChanges();
+            done = true;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(tr("Keep"), ImVec2(120, 0))) done = true;
+        if (done) {
+            m_playChanges = 0;
+            m_tuningPanel.endPlay();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+
     if (m_upgradeOffer && m_message.empty() && !ImGui::IsPopupOpen(trl("Project Upgrade###Upgrade")))
         ImGui::OpenPopup(trl("Project Upgrade###Upgrade"));
     if (ImGui::BeginPopupModal(trl("Project Upgrade###Upgrade"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
@@ -656,10 +680,16 @@ void Editor::setMode(Mode mode) {
             if (Entity* e = m_scene.find(id)) scene::setWorldTransform(m_scene, *e, world);
         m_spawnBackup.clear();
     }
+    const Mode previous = m_mode;
     m_mode = mode;
     m_looking = false;
     m_window->setCursorCaptured(false);
     if (mode == Mode::Edit) m_playStatus.clear();
+    if (mode == Mode::Play && previous != Mode::Play) m_tuningPanel.beginPlay();
+    if (mode == Mode::Edit && previous == Mode::Play) { // play changes stay: ask what to do with them, nothing reverts by itself
+        m_playChanges = m_tuningPanel.playChangeCount();
+        if (m_playChanges == 0) m_tuningPanel.endPlay();
+    }
     if (mode == Mode::Play) {
         m_logPanel.onPlayStart();
         m_sceneOpen = true; // the game must be seen

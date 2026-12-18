@@ -498,6 +498,7 @@ private:
     bool m_replayReported = false;
     bool m_playClientBots = true;
     std::string m_message;     // notification window contents
+    int m_playChanges = 0;     // values changed during the play that just stopped; > 0 shows the Save / Revert / Keep question
     f64 m_hotReloadTimer = 0.0;
     game::RenderStyleState m_renderStyle;
     bool m_automated = false;
