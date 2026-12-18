@@ -7,7 +7,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 ## Hardware (devices the user has to own and run on)
 
 - [ ] **Intel↔AMD determinism run**: not run yet (assumed passed, 2026-10-18). (The minimum spec PC re-measurement is gone: no minimum spec since `docs/DECISIONS.md` 2026-11-25; costs are measured on the reference PC.)
-- [ ] **A real gamepad**: XInput is untested with a pad; gamepad rumble (E2) is built and checked with it.
+- [ ] **A real gamepad**: XInput is untested with a pad; gamepad rumble (E2) is not written yet (no rumble or vibration code in the engine) and is built and checked with the pad.
 - [ ] **Real Steam connection tests** (assumed passed, 2026-10-18), **PIX capture** (code only).
 - [ ] **Steam login on Linux** (Linux editor, `docs/CHANGELOG.md` "Linux editor").
 - [ ] **Cross-platform determinism between real devices**: Windows ↔ Linux/Steam Deck, Windows ↔ macOS ARM64 with `mp_test.ps1 -Peer host|join -Remote <address>`; record the results, then merge the passing groups. Windows ↔ Linux can start now that the Linux game exe exists. If it fails: start "Fixed-point gameplay math" (`docs/ROADMAP.md` "Deferred features, now planned" #32) earlier.
@@ -24,7 +24,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **First beta release** (code side done: CHANGELOG "First beta release"), **R2 publishing**: upload the engine, Manager and tool zips (Windows and Linux) to GitHub Releases and publish `index.json`; the user picks which repo holds the index (`MealKit-Releases` or `MealKit-Modules`). This is the beta release itself. Also publishing a Linux Manager zip.
 - [ ] **GitHub settings check**: DCO app, branch protection on `main` (CI must pass), Discussions in `MealKit`, private vulnerability reporting, secret scanning, Dependabot alerts, topics, Pages source Actions for `MealKit-Modules`, the org `.github` repo pushed.
 - [ ] **Push the remaining local commits** (after the user runs full `tools\check.ps1`), and the first run of the new CI job `linux-frontend` on GitHub.
-- [ ] **Publish the template modules**: `matchflow`, `screens`, `camrig` as `KingProtea99/module-<name>` tag `v0.1.0` with entries in MealKit-Modules (repo creation under the user's account). Decide first: a view-side test build for view-only modules, or no tests for them.
+- [ ] **Tag the 0.2.0 template modules**: `matchflow`, `screens`, `camrig` (and `effects`) are published (`KingProtea99/module-<name>`, `v0.1.x` tags, entries in MealKit-Modules), and their 0.2.0 commits are pushed to `main`, but no `v0.2.0` tag exists, so the registry still lists the old versions (`matchflow` 0.1.0, `screens` 0.1.2, `camrig` 0.1.0, `effects` 0.1.1). Pushing the tags is the user's call (account).
 - [ ] **Read the Docs** for `MealKit-Docs` and the **Windows on ARM CI runner** (both waited on publication).
 - [ ] **Sponsorship** (the user is looking into it): `FUNDING.yml` in the org `.github` repo once decided. GitHub Sponsors pays out to South Korea (Stripe, W-8BEN); Open Source Collective needs about 100 stars; taxes to check first.
 - [ ] **Consoles** (Xbox, PlayStation, Switch): registration in each developer program and dev kits. Code goes in a private repo (NDA).
@@ -59,7 +59,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 What the planned items need from a person. The code side stays in `ROADMAP.md`.
 
 - [ ] **Voice chat (#3)**: the Steam and EOS voice paths (written, never run), a two-PC call with real microphones (echo, push-to-talk, latency by ear), the Android `RECORD_AUDIO` permission prompt on the phone (first start asks, allow turns the microphone on within a second, refuse stays listen-only; the APK build has never run with the new Java methods), a Steam and an EOS call between two accounts, and the browser microphone prompt. Agents check the codec, the jitter buffer and the hashes with the loopback test.
-- [ ] **D3D12MA (#6), Forward+ (#9: also run `mkrender_compute` and `mkrender_golden` on DX12 and Vulkan, then `sandbox --benchmark 10` with `forwardPlus true` in `mealkit.project` on a scene with 100+ lights, off against on, and read the `lightcull` row), GPU-driven rendering (#10), mesh shaders (#12), ray tracing (#13)**: the DX12 side is written on Linux, so each needs a Windows build and run; ray tracing and mesh shaders also need a GPU that supports them (DXR, mesh shader tier).
+- [ ] **D3D12MA (#6), Forward+ (#9: also run `mkrender_compute` and `mkrender_golden` on DX12 and Vulkan, then `sandbox --benchmark 10` with `forwardPlus On` (or the default `Auto`) in `mealkit.project` on a scene with 100+ lights, off against on, and read the `lightcull` row), GPU-driven rendering (#10), mesh shaders (#12), ray tracing (#13)**: the DX12 side is written on Linux, so each needs a Windows build and run; ray tracing and mesh shaders also need a GPU that supports them (DXR, mesh shader tier).
 - [ ] **Basis / KTX2 or ASTC (#7)**: the Galaxy M44 for the measurement that picks the format.
 - [ ] **Account servers (#26)**: a machine to host Nakama (or a PlayFab account), and the decision which one comes first.
 - [ ] **Module market (#27)**: GitHub OAuth app and Pages/Releases settings under the user's account.
@@ -73,9 +73,9 @@ Once the blocker above is resolved, move the item back to `docs/ROADMAP.md`.
 
 - [ ] **Multiplayer modes** (Relay) with the lobby browser and quick match (E3) and spectator slots (E4): Relay and the lobby browser need EOS and two PCs. Dedicated is done (`docs/CHANGELOG.md` "Dedicated server").
 - [ ] **Shipped sound size and streaming**: waits on the Ogg encoder choice above.
-- [ ] **Gamepad rumble (E2)**: needs a real pad to check.
+- [ ] **Gamepad rumble (E2)**: not written yet (no rumble code in the engine); needs a real pad to check.
 - [ ] R3. **Free camera in replays** (M). Input replays and a spectator camera mode (`Free` in `scene/Scene.h`) exist, so this may be mostly connecting them, plus hiding the UI and stepping time. For trailers, screenshots and QA; E4's spectators can reuse the camera. Open: shipping exe, editor or both; photo mode for players or dev-only?
-- [ ] R4. **Where dialogue state lives** (decision first, S): simulation or view state decides how it syncs in multiplayer. Record it in `docs/DECISIONS.md` before any module is written.
+- [ ] R4. **Where dialogue state lives** (S): the `dialogue` module 0.2.0 is already written and keeps the conversation state in the simulation (integers in `WorldState`, `.dialogue` files in the content hash; `module-dialogue/docs/index.md`), but no `docs/DECISIONS.md` row records that choice. Confirm it with the user and record it.
 
 ### Project surface shaders (technical artist T6~T9, T11~T14; waits on the surface API shape)
 Also the first piece of ROADMAP "Opt-in rendering features" (1): project surface shaders, with API and pipeline variant handling designed first.

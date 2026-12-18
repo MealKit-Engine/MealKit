@@ -66,13 +66,14 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 - Kernel memory: miniaudio allocation hooks and per-tag budgets.
 - `audio` stays in the engine until its glue moves into MkAudio.
 - Docs repo: `--dump-reference` reference generation and Weblate (agents already have `API.txt`, CHANGELOG "API index for agents").
+- Point lights above 4,096 per frame (`forwardPlusMaxLights` default): shared-memory light chunks in `LightCull.hlsl`, only when a game needs it (`notes/archive/LIGHT_LIMITS_DESIGN_2026-12-17.md` section 7). The 2-pass compaction was decided against (`docs/CHANGELOG.md` "Point light limits"); the rest of that design (settings, Auto, measurement, WebGPU compute) is built.
 - 2D, when a game asks: 2D shadows (occluders) and sprite normal maps. Sprites stay view only (`docs/DECISIONS.md` "2D games run on the 3D engine").
 
 ### [ ] External library review follow-ups (reviewed 2026-10-29)
 - **Tool repo library rules**: MkAudio, MkUI and Manager have only a README table. Align them with the engine's `mealkit.txt` + generated notices. The full SDL3 source (33 MB) lives in two repos: see whether only what the build needs can be kept.
 - **Line endings**: pin `third_party/` with `.gitattributes` in the tool repos so diffs are clean when bumping versions (the ImGui backends differ only in LF/CRLF).
 - **New version/CVE check tool**: a script (`tools\check_third_party.ps1`, run by hand since it needs the network) that queries upstream tags and OSV vulnerabilities from each `mealkit.txt` `source`/`version`.
-- **Standing rule**: stb_image stays on `STBI_ONLY_PNG/JPEG/HDR` (`ui/StbImpl.cpp`); when adding a format, check that format's CVEs first.
+- **Standing rule**: stb_image stays on `STBI_ONLY_PNG/JPEG/HDR` (`modules/ui/src/mealkit/ui/StbImpl.cpp`); when adding a format, check that format's CVEs first.
 
 ### [ ] Local multiplayer on one PC (shared screen/split screen) — when the first game genre fits
 - One peer provides several player slots (tick input stays 8 bytes per player); it can mix with online. Shared camera or split screen (several viewports, `buildFrame` per player), per-player UI focus, input actions assign devices to local players.
@@ -96,14 +97,14 @@ None touches `sim/`.
 Design: workspace `notes/MODULE_COMPOSITION_PROPOSAL_2026-12-03.md`; decisions in `docs/DECISIONS.md` 2026-12-03 and 2026-12-06; how it works in `docs/MODULES.md` "Composition". Stages 1~4 and most of stage 5 are done (`docs/CHANGELOG.md` "Module composition …"). Left, in order:
 
 1. Leftovers of stages 3 and 4: none (MkRender's system offers, the `screens` copies and flow `also` are done).
-2. Stage 5: the `dialogue` kit, which first needs `dialogue` registered as a system; publishing (tags `matchflow`/`screens`/`camrig` 0.2.0 and `effects` 0.2.0 exist locally, nothing is pushed; the registry list is rebuilt by CI from the tags); adding a kit from the editor or MkRender; a health bar and speed wired without game code; a game or sample that runs `matchflow` through composition (FuseTag calls `advanceMatch` itself).
+2. Stage 5: the `dialogue` kit (the `dialogue` source module 0.2.0 is published and in the registry, but it registers no system yet, so composition cannot use it); tagging (`matchflow`, `screens`, `camrig` and `effects` have 0.2.0 in `module.txt` and the commits are pushed, but only `v0.1.x` tags exist, so the registry still lists `matchflow` 0.1.0, `screens` 0.1.2, `camrig` 0.1.0, `effects` 0.1.1; the registry list is rebuilt by CI from the tags); adding a kit from the editor or MkRender; a health bar and speed wired without game code; a game or sample that runs `matchflow` through composition (FuseTag calls `advanceMatch` itself).
 3. Designer feedback loop: data hot reload, balance runs, and errors with fix buttons beyond the two order mistakes (the other messages only say what to change); the code-free task tests (a designer starter guide exists: manual "Composing a game from modules").
 
 ---
 
 ## Tool suite (runs separately from the stages)
 
-MealKit is a suite with the engine + general-purpose editor at the center, where small tools for workflows that differ per role are built as **separate repos** and tied together by editor shortcuts (`docs/DECISIONS.md` 2026-10-26). All free, code is MIT. Jobs that already have good free external tools stay external tool + engine plugin. Tools are split off one at a time; when to start is the user's call. Done so far: the contract between tools (MealKit-Contract), MkAudio (runtime + authoring tool), MkQA, MkUI (runtime + Designer).
+MealKit is a suite with the engine + general-purpose editor at the center, where small tools for workflows that differ per role are built as **separate repos** and tied together by editor shortcuts (`docs/DECISIONS.md` 2026-10-26). All free, code is MIT. Jobs that already have good free external tools stay external tool + engine plugin. Tools are split off one at a time; when to start is the user's call. Done so far (separate repos in `<workspace>/tools`): the contract between tools (MealKit-Contract), the shared kit MkKit, MealKit-Manager, MkAudio (runtime + authoring tool), MkQA, MkUI (runtime + Designer), MkRender (scene editing and the render backends), MkFx (particle effect editor) and MealKit-MCP (a Node MCP server).
 
 | Tool (working name) | Role | Now | Direction |
 |---|---|---|---|
@@ -118,7 +119,16 @@ Items, in suggested order:
   - **Editor**: tree and table arrows, still ImGui's triangles.
   - **Tokens and text (2026-11-13, `docs/DECISIONS.md` "Suite look follows public design systems")**: the TOOL_DESIGN 3.1 colors, ramp and spacing in MkAudio, MkUI, MkRender and QA (Tokens column of section 7); QA and each tool's first screen to icon + label buttons with one primary button (MkRender done).
   - **Manager screens**: a left navigation instead of the top tabs; a project details pane (module summary with `Update all`, engine and folder under a collapsed "Details"), so the Modules tab is not the only place to see updates.
-- [ ] **MkQA next candidates**: running `tests/*.scenario` with results, turning a report's recording into a scenario, `mp_test` runs.
+- [ ] **MkQA next candidates**: none listed (running `tests/*.scenario` with results, Save as Scenario from a report and `mp_test` runs are in MkQA, `../tools/MkQA/README.md`).
+- [ ] **Real-time co-edit** (built 2026-12-15 to 2026-12-16, recorded 2026-12-19 from the code; `docs/CHANGELOG.md` "Real-time co-edit", `docs/DECISIONS.md` 2026-12-19; design `notes/archive/REALTIME_COEDIT_DESIGN_2026-12-15.md` and `notes/archive/COEDIT_TABLES_SCOPE_2026-12-16.md`; no MkRender window or editor is needed for the unit tests). Several MkRender windows edit one scene through an ordering server, and several MealKit editors edit table and tuning files the same way. Parts:
+  - [x] Stage 0: edit API (`SceneEdit`), every scene change is a co-edit op, op based undo, `--check-edits` (MkRender `tool/SceneEdit.cpp`, test `mkrender_sceneedit_test`).
+  - [x] Stage 1: op format and rules (`mkcontract/Coedit.h`), ordering server (`CoeditSession.h`), TCP transport (`CoeditNet.h`), MkRender host and join (`--coedit-host`, `--coedit-join`, File menu "Host co-edit..." / "Join co-edit...", `tool/CoeditLink.*`, `tool/CoeditApp.cpp`).
+  - [x] Stage 2: reconnect with the missed ops, room token, LAN listening (`--coedit-lan`), `move` and prefab placement in a session.
+  - [x] Stage 3: other editors' selections, `elem` ops (tile cells, path points), brush strokes as `asset` ops (terrain, splat, scatter), the server without an editor (`mkcoedit_server`).
+  - [x] Tables and tuning (Contract v0.12.0 `table` op and `TableDoc`; module-data `TableCoedit.h`; module-editor `TableCoeditHub.h`, Edit > Table Co-edit, `TuningPanel`).
+  - [ ] Stage 4: host migration (nothing in the code), play beyond a LAN address (no relay).
+  - [ ] Table co-edit leftovers: a hub test inside `mealkit_tests` (the hub was only tested by a throw-away program), showing other editors' rows (tables have no presence), CSV import as one `r` op (now it goes as cell and row ops).
+  - [ ] The end-to-end scripts `tools/MkRender/tests/coedit_e2e*.py` are run by hand; they are not in CTest or CI. Checks that need a person (two editor windows side by side, Windows and macOS builds, engine CI) are not recorded in `docs/ROADMAP_HUMAN.md` yet.
 - [ ] **UI 3 leftovers**: the old preview-tool proposal is covered by MkUI Designer; check whether it still lacks a gamepad focus walk and `--ui-check` box differences, and add them to MkUI if so.
 - [ ] **UI features** (one at a time as games need them, each with its cost measured against the default preset's budget): virtualized long lists, UI cost numbers (quads, layout ms) in the benchmark budget, keyframe timeline animation (planned #17), per-player focus for local multiplayer, right-to-left and complex-script shaping.
 - [ ] **Audio features** (in MkAudio, runtime + tool together, one at a time): master limiter + loudness meter (LUFS), bus effect chains (EQ, compressor/limiter, delay) and sidechain compression in place of volume-only ducking, clip sets loaded/unloaded per scene with a memory budget warning, a voice/profiler timeline over the live `audio/` state, dialogue lines (queue, priority, tied to subtitles), Steam Audio HRTF (planned #19).
@@ -129,10 +139,9 @@ Items, in suggested order:
 
 Pick items before work starts, and put open design questions in `docs/DECISIONS.md` first. Editor-only, doesn't change the shipping exe, and adds no authoring tools inside the editor (criterion ④). Scene tree, inspector, viewport, gizmo and select-by-kind items belong to MkRender (`../tools/MkRender/docs/ROADMAP.md` 4); game UI items belong to MkUI Designer. Numbers are those of the 2026-11-04 list; done items are in `docs/CHANGELOG.md`.
 
-- **Tables** (`module-data`, `TablesPanel.cpp`, `Tables.cpp`; `.table` stays the source, Excel or Google Sheets only for editing): watch the CSV for changes, so a save in the spreadsheet offers the reimport by itself. The import checks should cover the known Excel traps: CSV saved as cells are formatted (`0.125` shown with 2 decimals is written as `0.13`), automatic conversion of ids and values (`1-2` to a date, `1.10` to `1.1`, leading zeros), "CSV" saved as CP949 on Korean Windows instead of UTF-8, and the file locked while Excel has it open. No formulas in the engine.
-- **Shared UI**: icons with tooltips on the viewport toolbar (35); status-bar hints for menu items (`commandMenuItem` has no description yet) and for the play tool.
+- **Tables** (`module-data`, `TablesPanel.cpp`; `.table` stays the source, Excel or Google Sheets only for editing): watch the remembered CSV for changes, so a save in the spreadsheet offers the reimport by itself (Reimport, the preview and the Excel trap checks are done, `docs/CHANGELOG.md` "Tables: Reimport"). No formulas in the engine.
 - **Play changes stay** (decided 2026-11-25, `docs/DECISIONS.md`; workspace `notes/EDITOR_UX_PROPOSALS_2026-11-25.md`): values changed in [Tuning] and inspectors during play stay unsaved changes; changed fields get a mark, and stopping play shows "N values changed during play: Save / Revert". Nothing reverts by itself.
-- **[Debug] split into windows** (decided 2026-11-25): [Console] (problems over log lines), [Profiler] and [Simulation State] become dockable windows, the [Window] menu is grouped (Edit / Debug / Data / Preview), a "Debug" layout preset docks them as tabs and a "Build" preset puts [Build Profiles] + [Build Output] large. Saved `layout.ini` window names move to the new names on load. Select by condition is deferred.
+- **[Debug] split into windows** (decided 2026-11-25; [Console], [Profiler] and [Simulation State] are already dockable windows and the [Window] menu is grouped): a "Debug" layout preset that docks them as tabs, the "Build" preset putting [Build Profiles] + [Build Output] large (the profiles window floats now), and saved `layout.ini` window names moving to the new names on load if any name changed. Select by condition is deferred.
 - **Play timeline** (33): a mark for the tick where a rewind replay differs from the recording (`SimDebug::replayError` is only text, so `Timeline` needs a tick field and `kApiVersion` goes up) and simulation event ticks (solo play only, decided 2026-11-24).
 
 ## Technical artist proposals (proposed 2026-11-04, not scheduled)
@@ -229,7 +238,7 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 
 From a review of terms in other teams' engine talks (Unreal, Unity, own engines) against MealKit. **Nothing here is decided yet**; pick items before work starts. Everything stays opt-in and keeps the two fixed rules, ECS and determinism (`docs/DECISIONS.md` 2026-11-25). Already present or deliberately left out (OpenGL/DX11, deferred rendering, general ECS, shader graph, particle editor, own DB/backend) aren't repeated here.
 
-**Suggested order**: G12 for designers; G18 and G25 before the first mobile or shipped game; G9 when a game asks; G6 only after the genre question is answered.
+**Suggested order**: G12 for designers; G18 before the first mobile or shipped game; G9 when a game asks; G6 only after the genre question is answered.
 
 Re-reviewed 2026-11-25 against a second term list (Unreal 5, Unity 6, GAS, Niagara, MetaHuman, froxel fog, mesh shaders, IOCP, FlatBuffers, StateTree, ONNX, MCP and so on). Most of it was already present or decided: the gameplay ability pieces (`cooldown`, `health`, the combat set), gameplay tags (G8, done as the `tags` source module: hierarchical names with parent matching, `docs/CHANGELOG.md` "Combat framework"), IK, root motion and motion warping, ragdoll, terrain, PCG (`procgen`), `ai` (utility + states; behavior trees only as data if a game finds it too flat), RenderDoc/PIX/Tracy, glTF with FBX through Blender (G5), `--gym` (G7, ONNX left out on purpose), compute (G1), post and outline passes, froxel fog, mesh shaders and ray tracing (later opt-ins under "Visual feedback proposals"), and `--query` / MCP-style asking (A6, `docs/ROADMAP_HUMAN.md`). Left out by design: IOCP for the UDP lockstep path (no MMO server; a TCP server on IOCP is proposed separately, `docs/IOCP_SERVER_DESIGN.md`, `docs/DECISIONS.md` 2026-12-02), FlatBuffers (input-only packets of 8 bytes per player), a DB/cache/message queue backend, StateTree-style graphs, a MetaHuman-class character creator, Substance and modeling tools (criterion ④). What is genuinely missing:
 
@@ -253,7 +262,6 @@ Re-reviewed 2026-12-07 for needs that appear nowhere in these documents (a keywo
 - [ ] G22. **Screen reader and text-to-speech for menus** (M). Reading focused MkUI widgets aloud through the platform's accessibility API, alongside the existing color-blind setting and subtitles. Open: one engine interface with per-OS backends in `platform/`, which widgets carry a spoken label. Console certification and some stores ask for it.
 - [ ] G23. **Chat filtering and reporting** (S–M). A word filter for lobby chat and player names (per-language lists in the project), block and report actions that call `online::Service` where the backend has them. Store and console review items; today chat has none.
 - [ ] G24. **Crowds: skinned instancing** (M–L). Many copies of one skinned character drawn with shared animation data (baked pose textures or one palette per animation frame), beyond animation LOD (optimization #7). View only. Wait for a game with crowds.
-- [ ] G25. **`SaveData` field versioning** (S). What happens when a game renames, removes or retypes a `SaveData` field between releases: a version number in the save file and a migrate step, like `@format` for engine formats. No rule for it was found in these documents; check the current `SaveData` reader first.
 
 - [ ] G6. **Server-authoritative networking** (snapshot interpolation, dead reckoning, client prediction, dedicated server): "Not included" in the deferred table. Only if the target genre needs competitive PvP with many players or MO/MMO; the dedicated server questions are answered and the dedicated server is built (`docs/CHANGELOG.md` "Dedicated server"), so what is left is only the genre question. Network relevance filtering (was G10) belongs here too: lockstep doesn't need it, since every peer holds the full state.
 
@@ -308,7 +316,7 @@ A pass over every game development role, applying criterion ④ role by role. **
 |---|---|---|
 | Systems and balance design | [Data], [Balance], [Tests] | (none left) |
 | Level design | Scenes, terrain brushes, prefabs, D9 triggers, platforms, timers, `path` objects for AI patrols, `joint` objects | |
-| Narrative | No dialogue system | R4, when a game needs it |
+| Narrative | `dialogue` source module 0.2.0 (`.dialogue` scripts, choices, flags, typewriter reveal, a dialogue box; its state is in the simulation) | R4 (a DECISIONS row for where dialogue state lives), the composition system |
 | Texture art | Texture cache, [Look Dev] [Materials] page | — |
 | Animation | State table, animation events, 2D blend spaces, two-bone IK, visual root motion, motion warping | Sim-side root motion (planned #15) |
 | Technical art | [Look Dev] [Materials] page, pixel inspector, proposals | T3, T6~T8 |

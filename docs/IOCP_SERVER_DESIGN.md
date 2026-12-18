@@ -9,6 +9,8 @@
 - 게임 본체 네트워킹은 UDP 락스텝(플레이어당 8바이트 입력)이라 IOCP가 필요 없다. `ROADMAP.md`의 "Left out by design: IOCP"는 이 판단에서 나왔다.
 - 이번 목표는 **TCP 접속자가 많은 전용 서버**를 위한 IOCP 도입이다. 이 문서는 선택지와 트레이드오프, 권장안을 정리한다.
 
+> **정정 (2026-12-19):** 위 "사용처는 `live/Server.h`와 WebSocket 릴레이 클라이언트뿐"에 검증 서버 수신부가 더해졌다: `mealkit_verify_server --listen`(`engine/tools/VerifyServer.cpp`)도 폴링 `TcpListener`/`TcpStream`을 쓴다 (8절). 그리고 `TcpListener::open`은 `backlog` 인자(기본 16)를 받는다 (`engine/core/platform/include/mealkit/platform/Socket.h`).
+
 ## 2. 접근 방식 비교
 
 | | A. 현 구조 유지 (select/폴링) | B. IOCP 신규 계층 (권장) | C. 기존 `TcpStream` 내부를 IOCP로 교체 | D. 외부 라이브러리 (Asio, libuv) |
@@ -101,6 +103,8 @@ public:
 - 메인 스레드: `poll()`로만 소비. 기존 서비스 코드와 같은 스레드 규칙을 유지한다.
 - 빌드 옵션 `MEALKIT_IOCP`(기본 OFF)으로 분리해 Android/Web/기존 빌드에 영향이 없게 한다.
 
+> **정정 (2026-12-19):** 이 절의 `mealkit/net/IoServer.h`, `platform/win32/IoServer.cpp`, `MEALKIT_IOCP`는 제안일 뿐 코드에 없다 (`IoServer`, `MEALKIT_IOCP`를 `engine/`, `modules/`, `cmake/`, `CMakeLists.txt`에서 찾아도 없음). 구현된 것은 8절의 검증 워커 풀과 수신부뿐이며 IOCP는 보류다 (`docs/DECISIONS.md` 2026-12-02 "IOCP ... opt-in module").
+
 ## 5. 단계별 계획
 
 1. **헤더 + 에코 서버 PoC**: accept/recv/send, 세션 풀, 참조 카운트. 단위 테스트(`engine/tests/Tests.cpp`)에 루프백 에코 추가.
@@ -108,6 +112,8 @@ public:
 3. **견고성**: 송신 큐 상한, 비정상 종료 처리, 유휴 타임아웃, `DisconnectEx`와 소켓 재사용.
 4. **부하 시험**: 접속 수천 개 + 소형 패킷 지속 송수신으로 CPU/메모리/지연 측정. 폴링 방식과 비교해 도입 효과를 수치로 확인.
 5. **(선택) epoll 백엔드**, `ROADMAP.md`의 "Left out by design" 문구 수정, `CHANGELOG.md` 기록.
+
+> **정정 (2026-12-19):** 이 절의 IOCP 구현 계획(1~3단계와 epoll)은 구현되지 않았고, 4단계 부하 시험만 폴링 방식으로 8절 "5단계 부하 시험 결과"에서 수행됐다. 현재 `docs/ROADMAP.md`에는 "Left out by design: IOCP" 문구가 없고 IOCP는 한 줄 언급(재검토 목록)만 남아 있어 고칠 문구가 없다. 실제로 진행한 단계는 8절의 "단계" 목록이다.
 
 ## 6. 위험과 완화
 
@@ -125,6 +131,8 @@ public:
 확정 (2026-12-02, `DECISIONS.md` 참조):
 
 1. **목표 동접 서버 1대당 1,000~5,000, Windows IOCP 우선.** 인터페이스는 완료 이벤트 큐 기준으로 잡아 epoll 백엔드를 후속으로 붙일 수 있게 한다. 부하 시험(5절 4단계)에서 폴링 대비 이득이 확인되지 않으면 재검토한다.
+
+> **정정 (2026-12-19):** 부하 시험 결과 IOCP는 보류되어 있고 opt-in 모듈로 두며, 필요로 하는 게임이 생길 때 구현한다 (8절 "판단", `docs/DECISIONS.md` 2026-12-02). 코드에 IOCP 구현은 없다.
 
 미정:
 

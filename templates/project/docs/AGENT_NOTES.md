@@ -18,7 +18,7 @@ The detailed rules of this project, by topic. `CLAUDE.md` (and `AGENTS.md`) keep
 - Engine modules (renderer, physics, networking, sound, UI ...) are folders in `modules/` like source modules (`module.txt` with `type engine`); only those are built into the game. `@MEALKIT_ROOT@\tools\module.ps1 remove audio -Project .` leaves sound out (code using it stays inside `#if MEALKIT_HAS_AUDIO`), `add <name>[@version]`/`update <name>` bring one in or move it. Engine updates don't change them: `update` each.
 - After upgrading the engine, accept when the editor asks to "upgrade project" (or `@MEALKIT_ROOT@\tools\upgrade_project.ps1 -Project .`).
   It replaces only build files and leaves files you edited as `<file>.new`. Don't delete `.mealkit-template`.
-- The engine decides the folder layout: directly under `assets/` only kind folders (`scenes models textures sounds effects ui fonts tables strings lut`) and fixed files; external tool sources (`.blend`, `.psd`, Penpot) go in `art/`.
+- The engine decides the folder layout: directly under `assets/` only kind folders (`scenes prefabs models textures sounds effects ui fonts tables strings lut probes terrain animation cutscenes dialogue`) and fixed files; external tool sources (`.blend`, `.psd`, Penpot) go in `art/`.
   External libraries get attached to the game exe/DLL when placed in `third_party/<lib>/` with the original `LICENSE` and a `mealkit.txt` (name, version, license, source, usedIn, and `cmakeTarget` if there's something to build) (SIM011 in `sim/`).
   `@MEALKIT_ROOT@\tools\check_layout.ps1 -Project .` checks it, and Export fails with the same check.
 
@@ -62,6 +62,6 @@ The detailed rules of this project, by topic. `CLAUDE.md` (and `AGENTS.md`) keep
 
 ## Feedback and sound
 
-- Sound, shake, flash, and screen freeze attached to tick events (`world.events`, `GameEvent` kinds are `MEALKIT_ENUM`) go in the feedback table `assets/feedback.table` (editor [Feedback] panel), not code. Game code only calls `ctx.feedback.trigger(e, localPlayer)`.
+- Sound, shake, flash, and screen freeze attached to tick events (`world.events`, `GameEvent` kinds are `MEALKIT_ENUM`) go in the feedback file `assets/game.feedback` (editor [Feedback] panel), not code. Game code only calls `ctx.feedback.trigger(e, localPlayer)`.
 - Sound is played only from `source/view/` with `ctx.audio.play("event", position, {{"parameter", value}})` (`mealkit/audio/Audio.h`). Events (clips, volume, attenuation, concurrent play limits) and buses are in `assets/sounds.events` (authoring tool MkAudio, editor [Tools] menu; preview in the [Sound] panel),
   clips are WAVs in `assets/sounds/` (music uses `stream true`). `sim/` doesn't know sound and only leaves tick events in `world.events`.

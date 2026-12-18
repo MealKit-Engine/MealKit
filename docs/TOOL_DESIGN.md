@@ -2,7 +2,7 @@
 
 How the MealKit editor and the suite tools (MealKit Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) look and behave, so they read as one product.
 Decisions: `docs/DECISIONS.md` 2026-11-12 "One look for the editor and the tools, icons over words", 2026-11-13 "Suite look follows public design systems" and 2026-11-13 "Adobe Spectrum 2 replaces Fluent 2 and Radix as the token source".
-Sources: Adobe Spectrum 2 (colors, shape, type, spacing: the suite is creative tooling like Spectrum's own apps), GNOME HIG (progressive disclosure), Blender HIG and the IntelliJ Platform UI Guidelines (editor tools), Toss's writing (Korean text), Mozilla Fluent (localization). Research note: workspace `UX_DESIGN_REFERENCES_2026-11-13.md`.
+Sources: Adobe Spectrum 2 (colors, shape, type, spacing: the suite is creative tooling like Spectrum's own apps), GNOME HIG (progressive disclosure), Blender HIG and the IntelliJ Platform UI Guidelines (editor tools), Toss's writing (Korean text), Mozilla Fluent (localization). Research note: `notes/archive/UX_DESIGN_REFERENCES_2026-11-13.md` (workspace).
 
 ## 1. Icons and words
 
@@ -68,14 +68,14 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 
 | Panel | Glyph | Code point | Where |
 |---|---|---|---|
-| Scene or object tree (Hierarchy, Tree) | BulletedTree | U+E8FD | editor, MkRender, MkUI |
-| Inspector, properties, detail | (editor `icon::kInspector`) | U+E9E9 | editor, MkRender, MkUI, MkAudio (Event), MkQA (Detail) |
-| Assets, files | Folder | U+E8B7 | editor, MkRender, MkUI |
+| Scene or object tree (Hierarchy, Tree, Composition, effect list) | BulletedTree | U+E8FD | editor, MkRender (Hierarchy, Composition), MkUI (Tree), MkFx (Effects) |
+| Inspector, properties, detail | (editor `icon::kInspector`) | U+E9E9 | editor, MkRender, MkUI (Properties), MkAudio (Event), MkQA (Detail), MkFx (Effect) |
+| Assets, files | Folder | U+E8B7 | editor, MkRender (Assets), MkUI (Files) |
 | Scene view | (editor `icon::kCube`) | U+F158 | editor |
-| Preview | (editor `icon::kPreview`) | U+E7F4 | editor, MkUI, MkAudio |
-| Data, values, tables | (editor `icon::kData`) | U+E8EF | editor, MkUI |
+| Preview | (editor `icon::kPreview`) | U+E7F4 | editor, MkUI, MkAudio, MkFx, MkRender (Look Dev) |
+| Data, values, tables | (editor `icon::kData`) | U+E8EF | editor, MkUI (Values) |
 | Environment (sky, light, post) | Brightness | U+E706 | MkRender |
-| Stats, performance | (editor `icon::kPerformance`) | U+E9D9 | editor, MkRender |
+| Stats, performance | (editor `icon::kPerformance`) | U+E9D9 | editor, MkRender (Stats) |
 | Library, prefabs | Library | U+E8F1 | MkUI |
 | Source text | Code | U+E943 | MkUI |
 | Problems | Warning | U+E7BA | MkUI |
@@ -136,7 +136,7 @@ State colors stay as text and icon colors: notice orange `#F39523` (oklch 0.750 
 
 ### 3.2 Rules
 
-The editor, the suite tools and the Manager take the tokens, theme, fonts, widgets and the command table from MkKit (repo `MkKit`, a tag copied into each `third_party/mkkit`; the engine copies with `tools\update_mkkit.ps1`; DECISIONS 2026-11-30): `applyStyle` (`Screen::Work`; `Screen::Occasional` for the Manager's one-window layout), `loadFonts`, `checkbox`/`radioButton`/`iconButton`/`actionButton`, `searchField`/`emptyState`, `Notices`/`jobLine`, `History`/`UndoStack`, `Commands`/`Palette`/`Shell`, `Form.h`. Change them in MkKit, tag, and move every consumer (`tools/bump_mkkit.ps1 -Ref <tag>`); no app keeps its own copy, and each tool's `mkkit_vendor_test` fails on an edited copy.
+The editor, the suite tools and the Manager take the tokens, theme, fonts, widgets and the command table from MkKit (repo `MkKit`, a tag copied into each `third_party/mkkit`; the engine copies with `tools\update_mkkit.ps1`; DECISIONS 2026-11-30): `applyStyle` (`Screen::Work`; `Screen::Occasional` for the Manager's one-window layout), `loadFonts`, `checkbox`/`radioButton`/`iconButton`/`actionButton`, `searchField`/`emptyState`, `Notices`/`jobLine`, `History`/`UndoStack`, `Commands`/`Palette`/`Shell`, `Form.h`. Change them in MkKit, tag, and move every consumer (MkKit's `tools/bump_mkkit.ps1 -Ref <tag>`); no app keeps its own copy, and each tool's `mkkit_vendor_test` fails on an edited copy.
 
 - **Neutral dark layers**: a background base (gray 1, also the window title bar color through DWM) behind panels (gray 2). Panels are set apart by space and the darker base, not by lines.
 - **Tabs are flat**: no fill and no underline. The selected tab joins its panel. The tab strip and the status bar sit on the gutter.
@@ -153,11 +153,11 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
 ## 4. Behaviour
 
 - **Text** (Toss's writing): short, plain words, no internal terms (`junction`, `manifest`) on screen. Korean sentences use 해요체 (`폴더를 찾을 수 없어요`), buttons and menu items a verb noun (`열기`, `업데이트`). Say the result (`모듈 2개 업데이트`) and, for errors, what to do next.
-- **Every visible string goes through `tr()`** and has its Korean line; sentences with numbers are one `tr` string with the number in it, never English pieces joined together. Text in a static table is marked `trn("...")` and shown through `tr()`. Each tool's `<tool>_strings_test` fails on `tr()`/`trf()`/`trn()` text and panel titles without a Korean line. Log lines stay English.
+- **Every visible string goes through `tr()`** and has its Korean line; sentences with numbers are one `tr` string with the number in it, never English pieces joined together. Text in a static table is marked `trn("...")` and shown through `tr()`. The strings test of each tool (`mkaudio_strings_test`, `mkui_strings_test`, `mkrender_strings_test`, `mkfx_strings_test`; inside `mkqa_tests` and `mkmanager_tests` for MkQA and the Manager) fails on `tr()`/`trf()`/`trn()` text and panel titles without a Korean line. Log lines stay English.
 - **Commands** (MkKit `Commands.h`; the editor's table is the original): every action of an app is one line in its command table (English name for `tr()`, shortcut, enabled, run). Menus, shortcuts, the command palette and the shortcuts list read that table, so a shortcut shown in a menu is the one that works. No app reads a shortcut with `ImGui::IsKeyPressed` (dialog keys are `confirmPressed`/`cancelPressed`). A shortcut that belongs to a list or view applies only while it has the focus (`keysApply`).
   - **Ctrl+P** opens the command palette: the app's commands and its things (events, screens, objects, reports, projects), Korean or English, with gaps and Korean initial consonants.
   - **F1** lists every command with its key; click one to change it. Each app keeps the user's keys in its own folder (`shortcuts.txt`; the editor `editor_shortcuts.txt`).
-  - **Suite shortcuts** (`mkkit::keys`): the same job has the same key.
+  - **Suite shortcuts** (`mkkit::keys`; Ctrl+1..9 is read by MkKit's page switch in `Controls.cpp`): the same job has the same key.
 
     | Key | Job |
     |---|---|
@@ -190,12 +190,13 @@ Every suite app is recognisable on the taskbar, in the Start menu and on the des
 - **Shortcuts and the Installed apps entry point at the exe's icon** (`<exe>,0`, Manager `install.ps1`). An exe without an icon resource shows the blank Windows app icon there.
 - **One family, the tile**: every app is the same rounded tile (the top-left half one step lighter) in its own color, with one large white symbol in the middle. The color and the symbol say which app: editor orange (cube), Manager blue (four tiles), MkAudio green (waveform), MkUI purple (window), MkRender cyan (lit sphere), QA red (check), MkFx yellow (sparkles), each a Material color with its lighter half one step up. A new tool picks an unused hue and one literal symbol, and adds its function to `make_suite_icons.py`.
 - **Drawn the Papirus way** (since 2026-12-17, `docs/DECISIONS.md`; the Papirus icon theme's own conventions): 64×64 grid, flat fills with no gradients, every raised shape (tile, symbol) over a hard black 20 % copy one unit lower with no blur, a one-unit white 20 % highlight along the tile's top edge, rounded corners, one metaphor (the symbol), no letters. 24 px and below use a larger, simpler symbol, not the large one scaled down. Check new icons on both light and dark surfaces (`make_suite_icons.py --out DIR` writes `sheet.png`).
-- **Linux**: the window icon comes from the same drawing, a PNG embedded in the exe (MkKit `AppConfig::iconPng`, Manager `ManagerLogo.h`), and the app's `.desktop` entry (`Icon=` the `<App>.png` installed beside the exe, `StartupWMClass=` the exe name, which SDL uses as the X11 class and Wayland app_id) is written when it is installed.
-- **Title bar**: dark, in the background base color gray 1 `#111111` through DWM (`DWMWA_USE_IMMERSIVE_DARK_MODE`, `DWMWA_CAPTION_COLOR`; Manager `applyEditorCaption`), never the light system bar.
+- **Engine logo** (not an app icon): the taped kit box in `docs/brand/` (`tools/make_logo.py`, `docs/DECISIONS.md` 2026-12-17), used for the GitHub organisation, social preview and docs. It has no letters and isn't used as a window icon; the apps use the tiles above.
+- **Linux**: the window icon comes from the same drawing, a PNG embedded in the exe (MkKit `SdlAppDesc::iconPng` / `setWindowIcon`, embedded with `mkkit_embed_file`; Manager `ManagerLogo.h`), and the app's `.desktop` entry (`Icon=` the `<App>.png` installed beside the exe, `StartupWMClass=` the exe name, which SDL uses as the X11 class and Wayland app_id) is written when it is installed.
+- **Title bar**: dark, in the background base color gray 1 `#1F2226` through DWM (`DWMWA_USE_IMMERSIVE_DARK_MODE`, `DWMWA_CAPTION_COLOR`; MkKit `applyDarkCaption` in `Caption.h`, called by `runSdlApp`), never the light system bar.
 
 ## 6. Bringing a tool to this look
 
-A tool is on the suite look only when every line holds; until then it is on the list in section 7. A new tool starts from MkKit's template (`tools/new_tool.ps1 -Name <name> -To <folder>`), which passes lines 1 to 5, 8 and 9 from its first screen.
+A tool is on the suite look only when every line holds; until then it is on the list in section 7. A new tool starts from MkKit's template (MkKit's `tools/new_tool.ps1 -Name <name> -To <folder>`), which passes lines 1 to 5, 8 and 9 from its first screen.
 
 1. MkKit vendored and linked; the window runs through its `runSdlApp` (or `createContext` for an app with its own renderer), which applies the theme. A difference a layout needs is a named variant in the kit (`Screen::Occasional`), not a changed copy.
 2. Colors, sizes and spacing from the tokens of section 3.1 (`mkkit/Tokens.h`). Fonts: the ramp of section 3.1 in the two weights of `mkkit::fonts()`, with the icon font merged (section 2).
@@ -207,16 +208,16 @@ A tool is on the suite look only when every line holds; until then it is on the 
 8. Actions: every menu item and shortcut from the command table (`Shell`), Ctrl+P and F1 working, the suite shortcuts of section 4, names marked `trn()`.
 9. Feedback: notices, job lines, search fields, empty states and undo from MkKit (section 4), no hand-made copy.
 
-## 7. Where each app stands (2026-11-30)
+## 7. Where each app stands (2026-12-19)
 
 | App | MkKit | Theme, tokens (3.1) | Icon font, icon buttons | Panel tab icons | Command table, Ctrl+P, F1 | Notices, search, empty states, undo | Korean text | Title bar | App icon |
 |---|---|---|---|---|---|---|---|---|---|
-| MealKit Editor (editor 0.2.36) | 0.5.0 | kit (pill buttons elsewhere than the play button not yet) | yes | yes (`iconTitle`) | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
-| MealKit Manager | 0.5.0 (`Screen::Occasional`) | yes | yes, icon + label | no panels | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
-| MkAudio | 0.5.0 | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes |
-| MkUI Designer | 0.5.0 | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes |
-| MkRender | 0.5.0 | yes | yes (panel buttons) | yes (`App::panelTitle`) | yes | yes | yes (language icon) | DWM | yes |
-| MkQA | 0.5.0 | yes (docked panels) | yes | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
-| MkFx | 0.8.0 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |
+| MealKit Editor (engine 0.9.54) | 0.8.0 | kit (pill buttons elsewhere than the play button not yet) | yes | yes (`iconTitle`) | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
+| MealKit Manager 0.6.2 | 0.9.0 (`Screen::Occasional`) | yes | yes, icon + label | no panels | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
+| MkAudio 0.5.2 | 0.9.0 | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes |
+| MkUI Designer 0.21.2 | 0.9.0 | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes |
+| MkRender 0.18.0 | 0.9.0 | yes | yes (panel buttons) | yes (`App::panelTitle`) | yes | yes | yes (language icon) | DWM | yes |
+| MkQA 0.2.1 | 0.9.0 | yes (docked panels) | yes | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
+| MkFx 0.1.1 | 0.9.0 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |
 
-The work left is ROADMAP "Design refresh for the rest of the suite". Update this table when a tool moves.
+The work left is ROADMAP "Design refresh for the rest of the suite". The MkKit column is the tag in each `third_party/mkkit/VERSION.txt` (MkKit itself is at 0.9.1). Update this table when a tool moves.

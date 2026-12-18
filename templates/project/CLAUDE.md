@@ -10,7 +10,7 @@ Talk with the user in Korean. Code comments, log messages, and scene file keys a
 - Run: `build\<os>\Release\bin\@NAME@.exe --help` (game), `editor.bat` (editor)
 - Determinism test: `powershell -ExecutionPolicy Bypass -File @MEALKIT_ROOT@\tools\mp_test.ps1 -Clients 3 -Ticks 900 -Exe build\<os>\Release\bin\@NAME@.exe` → must PASS
 - Check the game screen: `build\<os>\Release\bin\@NAME@.exe --bot --exit-tick 300 --capture out.png 240`
-- Check the editor screen: `@MEALKIT_ROOT@\build\Editor\bin\MealKitEditor.exe --project . --frames 60 --select 5 --capture out.png` (add `--play --bot` for play mode)
+- Check the editor screen: `@MEALKIT_ROOT@\build\<os>\Editor\bin\MealKitEditor.exe --project . --frames 60 --select 5 --capture out.png` (add `--play --bot` for play mode)
 
 ## Core rules
 

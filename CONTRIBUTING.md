@@ -15,7 +15,7 @@ Contributions are accepted under the [Developer Certificate of Origin](https://d
 ## Absolute rules
 
 - Always 3D and multiplayer by default: `net` is an engine module in the default preset, and determinism rules hold for every game, with or without it. The default preset stays light and fast; features over its budget are opt-in with no GPU cost when off.
-- OS APIs are called only inside `engine/core/platform/src/mealkit/platform/<os>/`, graphics APIs only inside `modules/rhi/src/mealkit/rhi/<api>/` (`tools\check_platform.ps1`). The renderer uses only `rhi::Device`/`CommandList`, and shader bindings have one shape in `shaders/Bindless.hlsli`. DX12 is the reference backend; a graphics feature is done when it works on Vulkan too. No external RHI libraries, no OpenGL/DX11.
+- OS APIs are called only inside `engine/core/platform/src/mealkit/platform/<os>/`, graphics APIs only inside MkRender's `mkrhi` backends (separate repo `<workspace>/tools/MkRender`, pinned in `third_party/mkrender`; `modules/rhi` is the glue, `tools\check_platform.ps1`). The renderer uses only `rhi::Device`/`CommandList`, and shader bindings have one shape in `shaders/Bindless.hlsli`. DX12 is the reference backend; a graphics feature is done when it works on Vulkan too. No external RHI libraries, no OpenGL/DX11.
 - Console SDKs and code built on them (NDA) never go in this repository.
 - The engine builds only the deterministic simulation, lockstep networking, the renderer and the editor; everything else uses finished external tools and libraries. Workflows with no suitable free tool become separate MealKit tool repositories (MIT).
 - Simulation code (`samples/*/sim/`, a project's `source/sim/`, `modules/physics`) follows the determinism rules in `docs/CODING_MODEL.md`: no CRT trigonometry (`mealkit/core/DetMath.h`), `/fp:precise`, only `Pcg32` for randomness, fixed iteration and body creation order, and state that lives across ticks is a `MEALKIT_FIELD` inside `WorldState`. Game `sim/` is checked by SimCheck at build time.
@@ -34,10 +34,10 @@ Windows with Visual Studio 2022 (or Build Tools) with C++:
 ```bat
 build.bat            :: Release: build\windows\Release\bin (sandbox.exe, coop.exe, headless, tests)
 build.bat Editor     :: build\windows\Editor\bin\MealKitEditor.exe
-build.bat Export     :: shipping folders in samples\<name>\export
+build.bat Export     :: shipping folders in samples\<name>\export\<os>\<name>
 ```
 
-Other configurations: `Debug`, `Profile` (Tracy), `ClangCL`, `Vulkan`, `VulkanEditor`. Linux/macOS currently build the headless targets: `pwsh build.ps1 Headless`. To check that build on Windows before pushing (core only, clang-cl, as CI builds it on Linux/macOS): `build.bat HeadlessOnly`, then `tools\ci_test.ps1 -Bin build\windows\HeadlessOnly\bin -Name local -Out build\ci-local`.
+Other configurations: `Debug`, `Profile` (Tracy), `ClangCL`, `Vulkan`, `VulkanEditor`, `Presets`; the full list is in the header of `tools/build.ps1`. Linux builds the same configurations with the X11 + Vulkan front end (`pwsh build.ps1 Editor`, `pwsh build.ps1 Release`); `pwsh build.ps1 Headless` builds only the headless targets and tests (macOS and Linux CI). To check that build on Windows before pushing (core only, clang-cl, as CI builds it on Linux/macOS): `build.bat HeadlessOnly`, then `tools\ci_test.ps1 -Bin build\windows\HeadlessOnly\bin -Name local -Out build\ci-local`.
 
 ## Checks
 
@@ -52,7 +52,7 @@ Run the checks that match what you changed:
 - Run `check.ps1` on its own (not while building or editing) and with the editor closed; logs are in `build\check\`.
 - If you change simulation results on purpose, re-record `samples/*/replays/*.rec` with `tools\record_replay.ps1`, update scenarios with `<sample>_headless --test <file> --update-expected`, commit them in the sample repo, tag it, and `tools\sample.ps1 bump <name>` in the engine, in the same change.
 - Multiplayer: `tools\mp_test.ps1 -Clients 3 -Ticks 900` (`-Headless`, distant peers `-Lag 120 -Jitter 30 -Loss 3`).
-- CI (`.github/workflows/ci.yml`) builds Windows MSVC/Editor/clang-cl and Linux/macOS headless, and compares per-tick hashes across them.
+- CI (`.github/workflows/ci.yml`) builds Windows MSVC/Editor/clang-cl, the Presets, Linux/macOS headless, and the Linux X11 + Vulkan and macOS front ends, and compares per-tick hashes across them.
 
 ## Adding an external library
 

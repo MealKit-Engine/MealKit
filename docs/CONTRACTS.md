@@ -24,9 +24,10 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 | `assets/input.bindings` | `bindings` | 1 (0.9.28; `tools\convert_formats.ps1` converts the old `table` file) |
 | `assets/game.feedback` | `feedback` | 1 (0.9.28; was `assets/feedback.table`) |
 | `assets/animation/*.anim` | `anim` | 1 (0.9.28; was `tables/animation.table`) |
+| `assets/game.compose` (module composition, `docs/MODULES.md` "Composition") | `compose` | 1 (added after the review) |
 | `assets/cutscenes/*.cutscene` | `cutscene` | 1 (0.9.28; was `tables/cutscenes.table`) |
 | `assets/dialogue/*.dialogue` | `dialogue` | 1 (read by the `dialogue` source module) |
-| `*.scene` | `scene` | 4 (reads 1~3 and old `version N` lines) |
+| `*.scene` | `scene` | 4 at the review (reads 1~3 and old `version N` lines); now 5 (`kSceneFormatVersion` in MkRender `tool/SceneFile.h`; the samples hold scenes of versions 2~5) |
 | `assets/prefabs/*.prefab` | `prefab` | 1 |
 | `*.ui`, `theme.ui` | `ui` | 1 |
 | `assets/strings/<language>.txt` | `strings` | 1 |
@@ -36,7 +37,7 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 | `mealkit-tool.txt` (tool manifest) | `tool` | 1 |
 | `module.txt` with `type engine` (engine module manifest, same format as source modules) | `module` | 1 |
 | `modules.lock` (engine) | `module-lock` | 1 |
-| `assets/sounds.events` | `audio-events` | owned by MkAudio, versioned by MealKit-Contract (`docs/CONTRACT.md` there) |
+| `assets/sounds.events` | `audio-events` | owned by MkAudio, versioned by MealKit-Contract (`docs/CONTRACT.md` in that repo, `<workspace>/tools/MealKit-Contract`) |
 
 **Player-side files** live on players' PCs and outlive game versions, so they are kept the same way, and a MINOR that changes one still reads the old version:
 

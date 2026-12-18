@@ -32,12 +32,12 @@ What stays in the engine itself. Everything here runs with no window, no GPU, no
 |---|---|---|
 | Memory | allocators, arenas, tags and budgets (below) | new; `debug/AllocCount` moves here |
 | Types and math | `Types.h`, `Math.h`, `DetMath.h`, `Random.h` (`Pcg32`), `Hash.h` | `core/` |
-| Containers for state | `Pool<T>`, `Id<T>`, `TickEvents`, `TickTimer` | `sim/` (generic, no game logic) |
+| Containers for state | `Pool<T>`, `Id<T>`, `TickEvents`, `TickTimer` | `sim/` (generic, no game logic). Built as the `sim` module, not in the kernel: `mealkit/sim/Pool.h`, `TickEvents.h`, `TickTimer.h` (`modules/sim`) |
 | Data description | `Reflect.h` (`MEALKIT_STRUCT`/`FIELD`/`ENUM`), `TextFormat.h`, `Version.h` | `core/` |
-| Diagnostics | `Log.h`, `Profile.h` (Tracy), `MEALKIT_ASSERT`, debug draw queue (empty inline in shipping) | `core/`, `debug/DebugDraw.h` |
+| Diagnostics | `Log.h`, `Profile.h` (Tracy), `MEALKIT_ASSERT`, debug draw queue (empty inline in shipping) | `core/`; the debug draw queue is in the `debug` module (`mealkit/debug/DebugDraw.h`), not the kernel |
 | Platform basics | files, paths (`assetFilePath`), packs, time, threads, processes, dynamic libraries | `platform/` minus window, input, gamepad, dialogs, ImGui |
 | Jobs | `parallelFor`, `run` → `Task` | `jobs/` |
-| Modules | manifests, init/shutdown in dependency order, service registry | new |
+| Modules | the module list in dependency order (`core/Modules.h`, `--modules`), the service registry (`core/Services.h`), system registry and composition (`core/SystemRegistry.h`, `core/Composition.h`) | new |
 | Compression, zip, contract | `Compress`, `Zip`, mkcontract glue | `core/` |
 
 Not in the kernel: the frame loop (owned by the `game` module, so the call order stays visible in one place), and anything that knows about matches.
@@ -64,11 +64,11 @@ TagStats stats(Tag tag);          // shown in FrameStats and the editor [Debug] 
 }
 ```
 
-- **Tags are modules.** Each module declares its tag in its manifest, and its allocations through `mem::heap(tag)` or its arenas are counted under it. Projects may set per-tag budgets in `mealkit.project`, warned (not blocked) the same way as asset and GPU budgets.
+- **Tags are modules.** Each module declares its tag in its manifest, and its allocations through `mem::heap(tag)` or its arenas are counted under it. Per-tag budgets in `mealkit.project` (warned, not blocked, like asset and GPU budgets) are **not built yet** (`docs/ROADMAP.md` "Small leftovers"); counting and `stats(tag)` are.
 - **Pool storage** is counted under the tag "sim" with the stateless `mem::Allocator`, not taken from the match arena: Pools are copied (shadow simulation, rewind, snapshots) and grow mid-match, which a reset-all arena would break. The match arena is for data that lives exactly one match and isn't copied.
 - **The frame arena** replaces per-frame `std::vector` growth found by the frame allocation check, only where measurement shows allocations.
 - Counting the global `operator new` stays a dev game exe feature (as `AllocCount` today). The editor DLL counts only tagged allocations.
-- Third-party libraries get their allocator hooks pointed at a tag where they offer one. Jolt's hooks are process-wide and shared by the job pool and physics, so they're installed once (`jobs/JoltAllocator.cpp`, tag "jolt"); miniaudio and meshoptimizer follow.
+- Third-party libraries get their allocator hooks pointed at a tag where they offer one. Jolt's hooks are process-wide and shared by the job pool and physics, so they're installed once (`engine/core/jobs/src/mealkit/jobs/JoltAllocator.cpp`, tag "jolt"). The miniaudio and meshoptimizer hooks are **not built yet** (`docs/ROADMAP.md` "Small leftovers").
 
 ## Engine modules
 
@@ -80,10 +80,10 @@ module-render/               repo root = the module
   LICENSE                     MIT
   include/mealkit/render/     public headers only
   src/                        implementation and private headers
-  shaders/
+  shaders/                    (none in the current modules: the shaders are in MkRender, `third_party/mkrender`)
   editor/                     editor panels of this module (built only in Editor builds)
   tests/                      TEST_CASE(render, ...), built into mealkit_tests and by the module's own CI
-  third_party/                libraries only this module uses (Jolt in module-physics), same rules as the engine's
+  third_party/                libraries only this module uses, same rules as the engine's (no module has one yet: Jolt is in the engine's `third_party/JoltPhysics`)
   .github/workflows/          one line calling the shared workflow ("Module CI")
 ```
 
@@ -121,7 +121,7 @@ summary Renderer (forward pipeline, lights, shadows, post, particles)
 | `layer` | `platform` (OS and API backends), `kernel`, `core` (simulation), `framework` (window, drawing, sound, input, UI), `app` (game, editor, debug tools). A module includes only its own layer and the layers below (`check_modules.ps1`) |
 | `kind` | `sim` (in the simulation version hash, follows the determinism rules, allowed from `sim/`), `view` (not allowed from `sim/`), `tool` (editor and dev builds only, never in shipping) |
 | `requires` | Modules this one may include and link, as `name minVersion`. Must form a graph without cycles. Replaces the folder order in `check_layers.ps1` |
-| `provides` | Optional. For backend modules that implement another module's interface: `rhi-dx12` and `rhi-vulkan` both `provides rhi-backend`; a project picks one |
+| `provides` | Optional. For backend modules that implement another module's interface: `online-steam` and `online-eos` both `provides online-backend` (there are no `rhi-*` modules: the graphics backends are in MkRender) |
 | `public` | Public headers, relative to `include/mealkit/<name>/`. Replaces that module's lines in `engine/public_headers.txt` |
 
 `mealkit_add_engine_module()` in `cmake/MealKit.cmake` reads the manifest, creates the static library, and sets includes and links from `requires`. Modules don't write their own dependency lines, so the manifest and the build can't disagree. The format line and reading go into mkcontract, since the Manager and module CI read manifests too.
@@ -138,7 +138,7 @@ powershell -ExecutionPolicy Bypass -File <engine>\tools\module.ps1 remove audio 
 powershell -ExecutionPolicy Bypass -File <engine>\tools\module.ps1 list -Project <folder>
 ```
 
-- Layers in use: `platform` = the kernel's `platform`; `kernel` = `core`, `jobs`; `core` = physics, sim, data, scene, asset, session, net; `framework` = rhi, render, input, audio, ui, loc, settings, feedback, camera, live (the dev connection, used by audio and game), online and its backends (a backend takes its interface's layer); `app` = game, editor, debug.
+- Layers in use: `platform` = the kernel's `platform`; `kernel` = `core`, `jobs`; `core` = physics, sim, data, scene, asset, session, net; `framework` = rhi, render, input, audio, ui, loc, settings, feedback, camera, script, voice, live (the dev connection, used by audio and game), online and its backends (a backend takes its interface's layer); `app` = game, editor, debug.
 - `add <name>` takes the engine's copy (its `modules/<name>`, the locked version); `add <name>@<version>` takes tag `v<version>` of the module's repo from `modules.lock` (the checkout in the workspace when there is one). Files and where they came from go in `module.files`, so `update` replaces only files the game didn't change and writes `<file>.new` for the others, as for source modules. Copied: every file but `.git/`, `.github/`, `backends/` (separate modules), `CLAUDE.md`, `README*`.
 - `remove` refuses while another module's `requires` lists it or game code includes `mealkit/<name>/` outside `#if MEALKIT_HAS_<NAME>` (`-Force` anyway).
 - A game project builds with exactly the engine modules in its `modules/`; with none there it has only the kernel. The engine's own samples (`samples/<name>`) and the editor's `mealkit.dll` use every engine module, so engine changes reach the samples at once. Game code that includes a module the project lacks (outside `#if MEALKIT_HAS_<NAME>`) stops the configure step with the module names and the lines.
@@ -176,6 +176,7 @@ Generated from each `modules/<name>/module.txt` (2026-12-07); `tools\check_modul
 | `camera` | view | asset render scene | `camera/` |
 | `online` | view | net | `online/` interface; `online-steam`, `online-eos` (same repo) as `provides online-backend` |
 | `voice` | view | net settings | `voice/` Opus voice chat (`docs/CHANGELOG.md` "Voice chat V1") |
+| `script` | view | feedback | `script/` view-side WebAssembly scripts (WAMR interpreter in a sandbox, never in the simulation; `docs/MODDING.md` "Scripts") |
 | `debug` | tool | render rhi | debug UI, ImGui |
 | `game` | view | asset data debug feedback input live loc physics render rhi scene session settings ui | `game/` GameMain, Simulation, GameData, Loadout, InputRecord, Headless, MatchService, Frontend, Cook |
 | `editor` | tool | `game` and the modules it draws with; other modules' panels come through `mealkit/editor/Panel.h` | `editor/` |
@@ -203,8 +204,8 @@ Every module also requires `core`, which isn't written.
 
 ### Services and `GameContext`
 
-- The kernel has a **service registry**: a module registers its long-lived objects at init (`kernel.provide<render::Renderer>(renderer)`), and others get them with `kernel.get<render::Renderer>()`. Init and shutdown run in dependency order (ties broken by name), printed with `--modules`, so the order is visible and the same on every PC.
-- `GameContext` stays in the `game` module with its reference members (`ctx.renderer`, `ctx.audio`, ...), because `game` requires all of those. `ctx.session` becomes `game::Session&`. Games written today don't change beyond that.
+- The kernel has a **service registry**: a module registers its long-lived objects at init (`services::provide(renderer)` or a `ServiceScope<render::Renderer>`, `mealkit/core/Services.h`), and others get them with `services::get<render::Renderer>()`. The registry itself creates nothing: the owners (`game::runGame`, the editor) create services in the order of `engineModules()` (dependency order, ties broken by name, generated from the manifests, `core/Modules.h`) and withdraw them in reverse (`ServiceScope`); `--modules` prints that order and the services provided, so it is visible and the same on every PC.
+- `GameContext` stays in the `game` module with its reference members (`ctx.renderer`, `ctx.audio`, ...), because `game` requires all of those. `ctx.session` is a `session::Session&` (the `session` module). Games written today don't change beyond that.
 - Modules outside the `solo` preset (`net`, `online`, a future `terrain`) are reached with `ctx.get<T>()`. Including the header already requires the module, so `get` can't return null.
 - The kernel doesn't run a frame loop or call modules each frame. `game::GameMain` and the editor call subsystems in their written order, as now (`docs/CODING_MODEL.md` "Execution order and time").
 
@@ -226,9 +227,9 @@ The docs say **engine module** (`type engine`: built into the engine libraries, 
 |---|---|
 | `MealKit` | kernel (`engine/core/`), `cmake/` (`mealkit_add_game`, `mealkit_add_engine_module`), `tools/` (build, check, project and module tools), `templates/`, `samples.lock` (the samples are fetched from `sample-<name>` repos into `samples/`), `modules.lock`, vendored modules in `modules/`, the integration CI, and the shared module workflow |
 | `module-<name>` | one engine module each, from the table above (`module-render`, `module-physics`, `module-net`, ...) |
-| `module-rhi` | `rhi` with its backends `rhi-dx12` and `rhi-vulkan` (one folder each under `backends/`, each still its own module and manifest), so a graphics change on both backends stays one commit |
-| `module-online` | `online` with `online-steam` and `online-eos` the same way (SDKs stay outside the repo, stub approach) |
-| `MkAudio` | the existing engine-free `mkaudio` runtime and tool, plus the `audio` glue module in `module/` |
+| `module-rhi` | `rhi`, the glue to MkRender's `mkrhi`. The DX12, Vulkan and WebGPU backends are in MkRender (`third_party/mkrender/src/mkrhi/<api>/`), not engine modules: there are no `rhi-dx12`/`rhi-vulkan` modules |
+| `module-online` | `online` with `online-steam` and `online-eos` (one folder each under `backends/`, each its own module and manifest; SDKs stay outside the repo, stub approach) |
+| `MkAudio` | the engine-free `mkaudio` runtime and tool (pinned in `third_party/mkaudio`). The `audio` glue module is not in this repo yet: it is `modules/audio` in the engine repo, with no `module-audio` repo and no `modules.lock` line (`docs/ROADMAP.md` "Small leftovers") |
 | `MkUI` | the engine-free `mkui` runtime, MkUI Designer and the Penpot plugin (pinned in `third_party/mkui`) |
 | `module-ui` | the `ui` glue module |
 | `module-editor` | the `editor` module (the general-purpose editor app) |
@@ -240,10 +241,10 @@ Repos are under `github.com/MealKit-Engine/`, MIT, KingProtea99 as author. The l
 ### Lock file and vendored copies
 
 ```
-# MealKit/modules.lock
+# MealKit/modules.lock (shape only; the real lines, tags and commits are in the file, 24 entries)
 @format module-lock 1
-module render  https://github.com/MealKit-Engine/module-render  v0.1.0  3f2a…
-module physics https://github.com/MealKit-Engine/module-physics v0.1.0  9c1d…
+module render  https://github.com/MealKit-Engine/module-render  v0.1.0  3f2a…  .
+module online-steam https://github.com/MealKit-Engine/module-online v0.1.0 9c1d…  backends/online-steam
 ```
 
 - **An engine version is a tested set**: the root `VERSION` plus `modules.lock`. Games pin an engine version, not module versions one by one, so the combinations that exist are the ones CI tested.
@@ -253,7 +254,7 @@ module physics https://github.com/MealKit-Engine/module-physics v0.1.0  9c1d…
 
 ### Module CI (per module repo)
 
-Each module repo has one workflow line calling `MealKit-Engine/MealKit/.github/workflows/engine-module.yml@v1`. It checks out the engine (`engine-ref`, default `main`), replaces that module's vendored copy with the repo under test, builds Release on Windows, runs its `tests/`, and for `kind sim` modules runs the headless determinism group on Windows and Linux. The engine repo's own CI builds every preset, samples, goldens and the full determinism group against the lock.
+Each module repo has one workflow line calling `MealKit-Engine/MealKit/.github/workflows/engine-module.yml@v1`. It checks out the engine (`engine-ref`, default `main`), replaces that module's vendored copy with the repo under test, builds Release on Windows, runs its `tests/`, and for `kind sim` modules runs the determinism group on Windows (`ci_test.ps1 -Config Release`) and a headless build with the same group on Linux. The engine repo's own CI builds every preset, samples, goldens and the full determinism group against the lock.
 
 ## Checks
 
@@ -264,7 +265,7 @@ Each module repo has one workflow line calling `MealKit-Engine/MealKit/.github/w
 | public headers | per-module `public` lines, gathered by the script; CONTRACTS paths stay `mealkit/<module>/<header>` |
 | `check_platform.ps1` | OS APIs in `core/src/platform/<os>/` and `window`, graphics APIs in `rhi-<api>` |
 | `check_libs.ps1` | engine-free libraries (mkaudio, mkui) include no MealKit header |
-| CI | the engine builds `kernel`, `headless`, `solo` and `standard`, plus Vulkan; exe size reported per preset. Each module repo runs the shared workflow |
+| CI | `.github/workflows/ci.yml`: Windows MSVC, clang-cl and Editor builds with the checks above, a Presets job (`sandbox_solo`, `sandbox_noaudio`), Linux and macOS headless builds, and the Linux X11 + Vulkan front end; exe size reported per library and module. Each module repo runs the shared workflow |
 
 ## Decisions (2026-11-08, with the user)
 
@@ -272,6 +273,7 @@ Each module repo has one workflow line calling `MealKit-Engine/MealKit/.github/w
 2. Static modules chosen at build time; no runtime plugins.
 3. `net` is an optional module (in the default `standard` preset). The absolute rule becomes "multiplayer by default"; the determinism rules stay for every game.
 4. One repo per module from the first public release, with the lock file and vendored copies in `MealKit`. Backend modules live in their interface's repo (`module-rhi`, `module-online`).
+   > **Correction (2026-12-19):** only `module-online` carries backend modules (`backends/online-eos`, `backends/online-steam`, `modules.lock`). The graphics backends are in MkRender (`third_party/mkrender/src/mkrhi/<api>/`), so `module-rhi` has no `backends/` and there are no `rhi-dx12`/`rhi-vulkan` modules. `audio` is vendored in the engine repo with no `module-audio` repo (`modules/audio`, not in `modules.lock`).
 5. Everything is built before publication.
 
 ## Middleware (view-side libraries)

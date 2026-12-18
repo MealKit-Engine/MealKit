@@ -9,7 +9,7 @@ Since 2026-11-09 engine modules live in the same `modules/<name>/` with the same
 A module is **a source folder copied into the project's `modules/<name>/`**. The build gathers that folder's `sim/` and `view/` like game code and includes them in SimCheck and the simulation version hash. Assets are read via `modules/<name>/...` paths.
 Game code puts module state in as a `WorldState` field and calls module functions from `World::step()`. The engine doesn't call them automatically.
 **One module = one git repo**, official or not. When a one-line info file per module is placed in the repo **`MealKit-Modules` (registry)**, CI verifies it and builds `index.json` and a search site. The editor, Manager, and `tools\module.ps1` find modules by name in that list and add them.
-There are no modules in the engine repo. Only copies of modules used by the reference samples exist, like in any other game.
+There are no source modules in the engine repo (its `modules/` holds the vendored engine modules, `docs/ENGINE_MODULES.md`). The reference samples (own repos, `docs/SAMPLES.md`) carry copies of source modules in their `modules/`, like any other game: sandbox has `ai`, `camrig`, `cooldown`, `effects`, `health`, `matchflow`, `screens`, `stats`, `tags`; coop has `camrig`, `matchflow`, `screens`.
 
 ## Why this approach
 
@@ -153,8 +153,7 @@ order
 - Components are in the state hash, snapshots (rewind, late join) and desync dumps like other state. The editor's [State] panel shows their fields.
 - The file is in the content hash and always cooked into the pack. A peer with a different one is refused (reported as the `Dialogue` content part, which games and the `screens` module name `content.simFiles`: "dialogue or module composition").
 - Mistakes (unknown system, kind or setting, order mismatch) leave nothing attached. The editor does not start Play on them; a game exe or headless run logs them and runs without the systems.
-- A system can limit how it is composed (`Info::kinds`: object kinds it attaches to; `Info::after`: systems that must be earlier in `order` when also composed). Both are checked like other mistakes. MkRender doesn't filter its list by `kinds` yet.
-- Settings are fixed for the match: editing the file takes effect on the next play, and there is no [Tuning] panel for them yet.
+- A system can limit how it is composed (`Info::kinds`: object kinds it attaches to; `Info::after`: systems that must be earlier in `order` when also composed). Both are checked like other mistakes.- Settings are fixed for the match: editing the file takes effect on the next play, and there is no [Tuning] panel for them yet.
 - The editor's [State] panel also lists the last 64 flow actions (`systems::flowTrace`).
 - Events are collected per tick in `Runner::events()`; flow rows act on them (below).
 - A **value wire** feeds one system from another of the same object: under a `use`, `<input> @<system>.<output>` (`maxHealth @effects.maxHealth`). Systems declare `outputs` and `inputs`; the input is set before every step of its system, so put the source earlier in `order`.
@@ -295,7 +294,7 @@ author KingProtea99
 | MealKit Manager [Modules] tab | The same list and search as the site. Adds to the chosen project (calls that project engine's `tools\module.ps1`). The downloaded list is cached in `%LOCALAPPDATA%\MealKit\module-index.json`, and the cache is shown when offline (`module.ps1` uses the same cache. The list URL is `raw.githubusercontent.com/MealKit-Engine/MealKit-Modules/main/index.json`, changed with `-Index`/`MEALKIT_MODULE_INDEX`) |
 | Editor [File] > [Modules...] (`editor/ModulesPanel`) | An installed module table (name, version and new version, modified file/`.new` counts, source, [Update]/[Remove]/[Docs]) and the registry list ([Add]). Not changed during play; changes rebuild game code |
 
-The editor and Manager get installed modules (`installed` lines) and the registry (`module` lines, or `error` lines if download fails) with one `module.ps1 search -Tsv -Project <folder>`. The line shape is known in three places together: `module.ps1`, the editor's `ModulesPanel.cpp`, and Manager's `parseModuleList` in `Catalog.cpp`.
+The editor and Manager get installed modules (`installed` lines) and the registry (`module` lines, or `error` lines if download fails) with one `module.ps1 search -Tsv -Project <folder>`. The line shape is written by `module.ps1` and read by one parser, `parseModuleList` in MealKit-Contract (`mkcontract/Modules.h`), which the editor's `ModulesPanel.cpp` (`modules/editor/src/mealkit/editor/project/`) and the Manager both use.
 
 When adding a registry module for the first time, it warns once (the same for any module). "This code runs inside the editor and the game. Registry CI only checks the build and doesn't review the code."
 
@@ -323,7 +322,7 @@ tools\module.ps1 versions <name> [-Project <folder>] [-Tsv]          registry ve
 
 - **The installed list is the `modules/` folder itself.** There's no separate list in `mealkit.project`. The list and folders can't drift apart.
 - Modules are committed to the project repo. Teammates and CI build without downloading anything. The network is used only for `search`, `add`, `update`.
-- The reference sample `samples/sandbox` also commits a `modules/cooldown/` copy just like any other game. This is the only source module in the engine repo.
+- The reference samples commit their module copies like any other game (`samples/sandbox/modules/*`, `samples/coop/modules/*`; the samples are fetched from their own repos, `docs/SAMPLES.md`). The engine repo has no source modules of its own.
 
 ## Module CI (per module repo)
 

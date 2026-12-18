@@ -9,9 +9,9 @@ The engine and editor are in `@MEALKIT_ROOT@`; this folder holds only **game cod
 |---|---|
 | `mealkit.project` | Project settings: name, engine location (`engine`), start scene (`scene`), game items (`game.*`). Edited in the editor via [File] > [Project Settings] |
 | `source/` | Game code. `sim/` (deterministic game rules, checked by SimCheck at build time), `view/` (camera, controls, drawing), `app/` (`GameSession` runs a game, `main.cpp` the shipping exe (one line `MEALKIT_GAME_MAIN`, the rest is the engine), `GameModule.cpp` the DLL entry point for the editor) |
-| `assets/` | **Only what ships.** Directly under it, only kind folders (`scenes/ models/ textures/ sounds/ effects/ ui/ fonts/ tables/ strings/ lut/ animation/ cutscenes/ dialogue/`) and fixed files (`game.tuning`, `view.tuning`, `input.bindings`, `game.feedback`, `sounds.events`). Subfolders inside kind folders are free |
+| `assets/` | **Only what ships.** Directly under it, only kind folders (`scenes/ prefabs/ models/ textures/ sounds/ effects/ ui/ fonts/ tables/ strings/ lut/ probes/ terrain/ animation/ cutscenes/ dialogue/`) and fixed files (`game.tuning`, `view.tuning`, `input.bindings`, `game.feedback`, `sounds.events`). Subfolders inside kind folders are free |
 | `art/` | External tool sources (`.blend`, Penpot, PSD, sound projects). Not included in shipping or the content hash |
-| `modules/` | Source modules (stage 4) |
+| `modules/` | Modules the game uses: engine modules (`module.txt` with `type engine`, built into the game) and source modules, added and updated with `@MEALKIT_ROOT@\tools\module.ps1` |
 | `third_party/` | External libraries the game uses. Each `<lib>/` has the original `LICENSE` and a `mealkit.txt` (name, version, license, licenseFile, source, usedIn, kept). Can't be used in `sim/` |
 | `build/<os>/Editor/` | Game code `@NAME@_game.dll` loaded by the editor |
 | `build/<os>/Release/` | Shipping `@NAME@.exe` (determinism tests, running directly) |
@@ -26,7 +26,7 @@ The engine and editor are in `@MEALKIT_ROOT@`; this folder holds only **game cod
    The scene, camera, and selection stay as they are. During play, it switches after stopping.
 4. Scene editing and `F5` play happen in the editor. During editor play, the same game code runs as a DLL.
 5. **Shipping build**: editor `Build → Shipping Build` (`Ctrl+B`) or `build.bat Export` → `export\<os>\@NAME@\`.
-6. Checking multiplayer: `Tasks: Run Task` → `Multiplayer Determinism Test` (must PASS).
+6. Checking multiplayer: `powershell -ExecutionPolicy Bypass -File @MEALKIT_ROOT@\tools\mp_test.ps1 -Clients 3 -Ticks 900 -Exe build\<os>\Release\bin\@NAME@.exe` (must PASS). The VS Code launch configurations `Game Host (Release)` and `Game Join 127.0.0.1 (Release)` (written by `tools\ide.ps1`) start two peers by hand.
 7. Debugging: VS Code `F5` → `Editor (debug game code)` sets breakpoints in game code inside the editor.
 
 ## Rules

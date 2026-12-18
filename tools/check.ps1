@@ -48,7 +48,7 @@ $folderGroups = @{
 }
 # Path rules (first match from the top). Values: group name, "folder:<engine folder>", "unit-all", "det!", "full" (everything except export), "" = no checks
 $pathRules = @(
-    @('\.md$', ''), @('^docs/', ''), @('^\.github/', ''), @('^\.claude/', ''), @('^\.git(ignore|attributes)$', ''),
+    @('^docs/[^/]+\.md$', 'static'), @('\.md$', 'static'), @('^docs/', ''), @('^\.github/', ''), @('^\.claude/', ''), @('^\.git(ignore|attributes)$', ''),
     @('^samples/[^/]+/art/ui/preview/', 'tools'), @('^samples/[^/]+/art/', ''),
     @('^engine/public_headers\.txt$', 'static'), @('^(engine/core|modules)/[^/]+/module\.txt$', 'static'), @('^(?:engine/core|modules)/([^/]+)/', 'folder:$1'), @('^third_party/mkui/', 'folder:ui'), @('^third_party/mkrender/', 'folder:render'),
     @('^engine/tests/golden/', 'render'), @('^engine/tests/perf/', 'game'), @('^engine/tests/', 'unit-all'),
@@ -266,6 +266,13 @@ Invoke-Check static "API index (API.txt)" {
 Invoke-Check static "MkKit copy" {
     param($log)
     return (Run $log "cmake" "-DMKKIT_DIR=`"$root/third_party/mkkit`" -P `"$root/third_party/mkkit/cmake/CheckVendor.cmake`"") -eq 0
+}
+# Paths in present-state docs exist, modules.lock matches the module docs, workspace notes are indexed in the right folder (tools/check_docs.ps1)
+Invoke-Check static "Docs match the code (paths, modules, notes)" {
+    param($log)
+    $output = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/check_docs.ps1" 2>&1
+    $output | Out-File -Encoding utf8 $log
+    return $LASTEXITCODE -eq 0
 }
 Invoke-Check static "Platform layer (OS APIs)" {
     param($log)
