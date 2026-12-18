@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.62; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.63; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Reflect.h"
@@ -35,6 +35,13 @@ public:
 
     // Resolves game tuning row references against the current tables and adds missing row references to problems ([Tables] panel list)
     void resolveRows(const data::TableIndexList& index, std::vector<std::string>* problems);
+
+    // Play changes stay (docs/DECISIONS.md 2026-11-25): beginPlay() remembers the values play starts with, the fields that differ from them are
+    // marked while the doc is open, and when play stops the editor asks about them. Nothing reverts by itself.
+    void beginPlay();
+    int playChangeCount() const;  // fields of both docs that differ from the values at play start
+    void revertPlayChanges();     // puts the play-start values back (undoable)
+    void endPlay();               // forgets the play-start values
 
     bool dirty() const { return m_tuning.dirty || m_viewTuning.dirty; }
     void saveDirty(); // saves only edited files
@@ -73,7 +80,11 @@ private:
         std::string slot[2];      // A and B: preset name, empty = the file
         int active = -1;          // slot shown now (-1 = neither applied yet)
         bool compareFile = false; // dots and "Only changed" against the file instead of the defaults
+        bool playTracked = false; // beginPlay() ran and endPlay() has not
+        reflect::TextFields playText;
+        reflect::Instance playBase; // the same values as an instance: the base of the dots while tracked
     };
+    static int playDiff(const Doc& doc);
 
     Doc* docOf(const std::string& file);
     void coeditOpen(Doc& doc);

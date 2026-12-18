@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Play changes stay (2026-12-19; ROADMAP "Editor usability", decided 2026-11-25 in `docs/DECISIONS.md`)
+- `TuningPanel::beginPlay()` (called by `Editor::setMode` when play starts) remembers the game and view tuning values as text plus an instance; `playChangeCount()` counts the fields that differ; `revertPlayChanges()` puts the play-start values back (undoable, passed to co-edit); `endPlay()` forgets them.
+- While the values are remembered, the [Tuning] dots mark what differs from play start (instead of defaults or file) and the "Compare with" combo gives way to "Marked: changed since play started (N)".
+- When play stops with N > 0, the "Play Changes" window asks Save (`saveDirty`) / Revert / Keep. Keep leaves the values as unsaved changes (status bar "Unsaved: N"). Nothing reverts by itself.
+- Not covered: object fields in the inspector (scene edits during play are not tracked) and tables; only the two tuning documents. Not run by hand or by `check.ps1`: the Editor build compiles.
+- The progress center, toasts and bell of `notes/EDITOR_UX_PROPOSALS_2026-11-25.md` 6.1 and 6.2 already exist (`Editor::collectProgress`, `drawProgressSummary`, `setStatus` + `mkkit::Notices`); that note's "not found" remark was wrong.
+
 ## Real-time co-edit (built 2026-12-15 to 2026-12-16; added to this log 2026-12-19 from code inspection and git log, not written at the time; MealKit-Contract 0.6.0 to 0.12.0, MkRender, module-data 0.1.18 to 0.1.20, module-editor 0.2.57 to 0.2.59)
 - Design and decisions: `notes/archive/REALTIME_COEDIT_DESIGN_2026-12-15.md`, `notes/archive/COEDIT_TABLES_SCOPE_2026-12-16.md`, `docs/DECISIONS.md` 2026-12-19 "Addition for 2026-12-15 to 2026-12-16".
 - **Stage 0, edit API (MkRender e42ad7b)**: `tool/SceneEdit.*`: every scene change is a co-edit op, undo and redo are op based, `--check-edits` compares the scene with the recorded ops every frame (always on in debug builds). Test `mkrender_sceneedit_test`.
