@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.40; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.41; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/RenderStyle.h"
 
 #include "mealkit/core/Log.h"
@@ -17,6 +17,7 @@ bool applyRenderStyle(const ProjectSettings& settings, render::Renderer& rendere
     renderer.setSoftParticles(settings.softParticles && renderer.softParticlesSupported());
     renderer.setDecals(settings.decals); // no supported() test: drawDecals does nothing without the scene depth (WebGPU), and the scene may not exist yet here
     renderer.setAmbientOcclusion(settings.ambientOcclusion, settings.ambientOcclusionRadius, settings.ambientOcclusionStrength, settings.ambientOcclusionSamples); // like decals: no supported() test
+    renderer.setLightShafts(settings.lightShafts, settings.lightShaftsIntensity, settings.lightShaftsLength);
     render::ForwardPlusSettings forwardPlus;
     const bool supported = renderer.forwardPlusSupported();
     forwardPlus.enabled = supported && settings.forwardPlus == ForwardPlusSetting::On;
