@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.18; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.19; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -41,6 +41,7 @@ MEALKIT_STRUCT(PointLightFields) {
     MEALKIT_FIELD(f32, range, 6.0f, "Range (m)|gizmo=radius");
     MEALKIT_FIELD(f32, spotAngle, 0.0f, "Spot cone half angle (degrees, 0 = point light; points along the object's +z)");
     MEALKIT_FIELD(f32, spotSoftness, 0.3f, "Spot edge softness (0..1 of the angle)");
+    MEALKIT_FIELD(f32, lightSize, 0.0f, "Light radius for soft shadow edges (m, 0 = fixed filter; costs more per lit pixel)");
     MEALKIT_FIELD(bool, castShadow, false, "Casts shadows (needs shadowLocalSlots > 0 in the project settings; a spot takes 1 shadow tile, a point light 6)");
 };
 
