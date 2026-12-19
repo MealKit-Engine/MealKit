@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.16; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.17; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the scene module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only scene
 #include <limits>
