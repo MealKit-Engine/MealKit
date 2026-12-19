@@ -300,7 +300,7 @@ Goal: **a designer adds light and glow to an event with one `game.feedback` reac
 | J | Subsurface wrap | Softer skin and wax | ~0 (one term in the sun lighting; the material table grew from 128 to 144 bytes per material) | Built 2026-12-19 as the `mealkit_subsurface` extras (`docs/CHANGELOG.md` "Subsurface wrap"). Left: wrap through point lights, a back-lit transmission term for thin things (leaves, ears), a Blender add-on panel |
 | K | Hatching | Drawn look for Toon shadows | ~0 (not measured: a few instructions in the Toon pixel shader) | Built 2026-12-19 as the `hatching` project settings (`docs/CHANGELOG.md` "Hatching"). Left: object or UV space lines that do not swim with the camera, hatching for PBR, a per material switch |
 
-Suggested order: A and C → F and B → D, then the shockwave column → the rest when a game needs them. TAA and depth of field are built (`docs/CHANGELOG.md` "TAA", "Depth of field"). Later opt-ins, not ruled out (no minimum spec, `docs/DECISIONS.md` 2026-11-25): SSR (needs a normal and roughness prepass first), froxel volumetric fog, ray tracing, mesh shaders, deferred shading.
+Suggested order: A and C → F and B → D, then the shockwave column → the rest when a game needs them. TAA, depth of field and camera motion blur are built (`docs/CHANGELOG.md` "TAA", "Depth of field", "Camera motion blur"). Later opt-ins, not ruled out (no minimum spec, `docs/DECISIONS.md` 2026-11-25): SSR (needs a normal and roughness prepass first), froxel volumetric fog, ray tracing, mesh shaders, deferred shading.
 
 ## Roles and tools review (proposed 2026-11-04, not scheduled)
 
