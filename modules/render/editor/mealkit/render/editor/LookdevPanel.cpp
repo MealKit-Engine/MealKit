@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.8.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.9.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/editor/LookdevPanel.h"
 #include "mealkit/editor/FieldEditor.h"
 #include "mealkit/editor/ImGuiLayer.h"
@@ -210,6 +210,7 @@ void LookdevPanel::drawMaterials() {
     feature(asset::kMaterialWind, trf("Wind %.2f m", d.windStrength));
     feature(asset::kMaterialRim, trf("Rim %.2f", d.rimStrength));
     feature(asset::kMaterialDissolve, trf("Dissolve edge %.2f", d.dissolveEdge));
+    feature(asset::kMaterialGlow, trf("Glow pulse %.2f at %.1f Hz", d.glowDepth, d.glowSpeed));
     text(tr("Features"), features.empty() ? std::string(tr("none")) : features);
     std::string meshes;
     for (const std::string& m : info.meshes) meshes += (meshes.empty() ? "" : ", ") + m;
