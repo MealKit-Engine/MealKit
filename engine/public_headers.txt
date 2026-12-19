@@ -71,4 +71,5 @@ ui/Ui.h
 loc/Strings.h
 settings/Settings.h
 voice/Service.h
+script/Feedback.h
 debug/DebugDraw.h
