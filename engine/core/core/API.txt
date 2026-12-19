@@ -230,15 +230,15 @@
 +core/Reflect.h:433 template <class E> const std::string& enumName(E value)  // Name of a MEALKIT_ENUM value (empty string for values without a name)
 +core/Reflect.h:442 template <class V> constexpr bool hasStringField()  // Whether V (or structs/arrays inside it) has std::string fields.
 +core/Reflect.h:458 template <class T> u64 hashOf(const T& value, u32 skipFlags = 0)  // Convenience functions for code that knows the type (game code)
-+core/Reflect.h:466 enum TableFlags : u32  // Definition data table registration (MEALKIT_TABLE).
-+core/Reflect.h:470 struct TableInfo
-+core/Reflect.h:475 using TableList = std::vector<TableInfo>
-+core/Reflect.h:478 inline TableList& moduleTables()  // MEALKIT_TABLE list declared in this module (game exe or game DLL).
-+core/Reflect.h:483 template <class Row> bool registerTable(const char* path, u32 flags)
-+core/Reflect.h:491 inline std::vector<const TypeInfo*>& moduleObjectTypes()  // MEALKIT_OBJECT list declared in this module (game exe or game DLL).
-+core/Reflect.h:496 template <class T> bool registerObjectType()
-+core/Reflect.h:503 inline std::vector<const TypeInfo*>& moduleViewModels()  // MEALKIT_VIEWMODEL list declared in this module (game screen UI bindings, editor [UI] pr...
-+core/Reflect.h:508 template <class T> bool registerViewModel()
++core/Reflect.h:477 enum TableFlags : u32  // Definition data table registration (MEALKIT_TABLE).
++core/Reflect.h:481 struct TableInfo
++core/Reflect.h:486 using TableList = std::vector<TableInfo>
++core/Reflect.h:489 inline MEALKIT_MODULE_LOCAL TableList& moduleTables()  // MEALKIT_TABLE list declared in this module (game exe or game DLL).
++core/Reflect.h:494 template <class Row> bool registerTable(const char* path, u32 flags)
++core/Reflect.h:502 inline std::vector<const TypeInfo*>& moduleObjectTypes()  // MEALKIT_OBJECT list declared in this module (game exe or game DLL).
++core/Reflect.h:507 template <class T> bool registerObjectType()
++core/Reflect.h:514 inline MEALKIT_MODULE_LOCAL std::vector<const TypeInfo*>& moduleViewModels()  // MEALKIT_VIEWMODEL list declared in this module (game screen UI bindings, editor [UI] pr...
++core/Reflect.h:519 template <class T> bool registerViewModel()
  core/Services.h:21 template <class T> constexpr std::string_view typeName()
  core/Services.h:37 void provide(std::string_view key, void* object)
  core/Services.h:38 void withdraw(std::string_view key, void* object)
@@ -274,7 +274,7 @@
 +core/SystemRegistry.h:130 template <class T, Info::f32 (*F)(const T&, u32)> void onOutput()
 +core/SystemRegistry.h:134 template <class T, Info::void (*F)(T&, u32, f32)> void onInput()
 +core/SystemRegistry.h:138 template <class T, Info::bool (*F)(Context&, T&, u32, u32, f32)> void onAct()
-+core/SystemRegistry.h:146 inline std::vector<Info>& moduleSystems()  // Systems declared in this binary (game exe or game DLL), sorted by name: static initiali...
++core/SystemRegistry.h:146 inline MEALKIT_MODULE_LOCAL std::vector<Info>& moduleSystems()  // Systems declared in this binary (game exe or game DLL), sorted by name: static initiali...
 +core/SystemRegistry.h:151 inline const Info* find(const char* name)
 +core/SystemRegistry.h:157 inline bool registerSystem(const char* name, void (*describe)(Info&))
  core/TextFormat.h:18 struct Format

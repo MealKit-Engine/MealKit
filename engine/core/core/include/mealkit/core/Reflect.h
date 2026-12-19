@@ -486,7 +486,7 @@ struct TableInfo {
 using TableList = std::vector<TableInfo>;
 
 // MEALKIT_TABLE list declared in this module (game exe or game DLL). The engine (mealkit.dll) doesn't call it (the game DLL passes it via MEALKIT_GAME_MODULE).
-MEALKIT_MODULE_LOCAL inline TableList& moduleTables() {
+inline MEALKIT_MODULE_LOCAL TableList& moduleTables() {
     static TableList list;
     return list;
 }
@@ -511,7 +511,7 @@ bool registerObjectType() {
 }
 
 // MEALKIT_VIEWMODEL list declared in this module (game screen UI bindings, editor [UI] preview). The game DLL passes it via MEALKIT_GAME_MODULE.
-MEALKIT_MODULE_LOCAL inline std::vector<const TypeInfo*>& moduleViewModels() {
+inline MEALKIT_MODULE_LOCAL std::vector<const TypeInfo*>& moduleViewModels() {
     static std::vector<const TypeInfo*> list;
     return list;
 }
