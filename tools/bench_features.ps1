@@ -30,6 +30,7 @@ $features = [ordered]@{
     "taa"              = "taa true"
     "depth of field"   = "depthOfField true`ndepthOfFieldFocus 10"
     "motion blur"      = "motionBlur true"
+    "ssr"              = "screenSpaceReflections true"
     "volumetric fog"   = "volumetricFog true`nvolumetricFogDensity 0.03"
     "probe gi (2/frame)" = "probeGi true"
     "probe gi (16/frame)" = "probeGi true`nprobeGiPerFrame 16"
