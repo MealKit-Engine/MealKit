@@ -289,7 +289,7 @@ Goal: **a designer adds light and glow to an event with one `game.feedback` reac
 
 | # | Technique | What it gives | Rough cost | Notes |
 |---|---|---|---|---|
-| A | Decals (projected boxes) | Scorch marks, footprints, blob shadows; events leave traces | 0.2–0.5 ms | Also a `decal` feedback column. Box projection in the forward pass via a per-instance decal list like point lights. Open: feedback-only or also placed scene objects |
+| A | Decals (projected boxes) | Scorch marks, footprints, blob shadows; events leave traces | 0.05 ms measured | Built 2026-12-19 for feedback decals (`docs/CHANGELOG.md` "Decals"). Left: decals placed as scene objects, lighting (they are unlit), a quality preset, the [Feedback] panel preview, the DX12 hand check (`docs/ROADMAP_HUMAN.md`) |
 | C | Soft particles | Particles stop cutting lines into surfaces | ~0.1 ms | Renderer and RHI done in MkRender (`docs/CHANGELOG.md` "Soft particles in MkRender"; `.fx` `softness` was only the edge blur). Engine side built 2026-12-17 (`.fx` `softDepth`, project setting `softParticles`, `docs/CHANGELOG.md`). Left: a quality preset (none exist yet), the DX12 hand check, `--benchmark` cost on the reference PC |
 | F | Animated emissive (glTF `extras`) | Glowing runes, screens, lava without keys | ~0 | Material feature like rim; Blender add-on field |
 | B | SSAO (half-res GTAO/SAO) | Objects sit on the ground | 0.6–1.0 ms | Needs scene depth; Toon can use it as a band darkener |
