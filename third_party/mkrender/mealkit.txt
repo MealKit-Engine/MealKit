@@ -2,7 +2,7 @@
 # THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "Placing external libraries".
 # Update with tools\update_mkrender.ps1 -From <MkRender checkout>; work on both with -DMEALKIT_MKRENDER_DIR=<checkout>.
 name mkrender (MkRender: mkrhi graphics layer, mkrender renderer)
-version v0.18.0 (f079de7) + decals 758d3ad, glow af11595, ssao 0359e8c, distortion 4e9088c, ssao fix c1627fd, shafts 1055f44, hatching b9429b4, subsurface dd88d8f, contact shadows d0b44e7, edge outline fb7e9f6, spot lights c2486e9, local light shadows 8d92a0a, soft local shadows 06c7ba0, soft sun shadows 9aa31f5, gtao 00c3200, half res contact shadows fed4440, taa a756f48, dof 2465d90, motion blur b03ed63, volumetric fog ceda9a7, quality level 8b2c0f6, probe gi 1044b4d, probe gi cost 99deed2, probe gi lights c565f85
+version v0.18.0 (f079de7) + decals 758d3ad, glow af11595, ssao 0359e8c, distortion 4e9088c, ssao fix c1627fd, shafts 1055f44, hatching b9429b4, subsurface dd88d8f, contact shadows d0b44e7, edge outline fb7e9f6, spot lights c2486e9, local light shadows 8d92a0a, soft local shadows 06c7ba0, soft sun shadows 9aa31f5, gtao 00c3200, half res contact shadows fed4440, taa a756f48, dof 2465d90, motion blur b03ed63, volumetric fog ceda9a7, quality level 8b2c0f6, probe gi 1044b4d, probe gi cost 99deed2, probe gi lights c565f85, probe gi shadows 16efa2e
 license MIT
 licenseFile LICENSE
 source https://github.com/MealKit-Engine/MkRender
