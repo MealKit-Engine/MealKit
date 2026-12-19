@@ -11,7 +11,8 @@ param(
     [int]$Rounds = 3,
     [switch]$Levels,
     [string[]]$Only = @(),
-    [string]$Out = ""
+    [string]$Out = "",
+    [int]$Lights = 0 # > 0: the scene is the sample's project scene plus this many point lights on a grid over 60 m (many lights: the sandbox alone has one)
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -48,6 +49,23 @@ if (-not (Test-Path $exe)) { throw "$exe not found: build the engine first" }
 $project = Join-Path $root "samples/$Sample/mealkit.project"
 if (-not (Test-Path $project)) { throw "$project not found (tools/sample.ps1 sync)" }
 $original = [IO.File]::ReadAllText($project)
+$restore = $original # what the finally writes back (the scene line below is only for the runs)
+$lightScene = $null
+if ($Lights -gt 0) {
+    $sceneName = [regex]::Match($original, "(?m)^scene\s+(\S+)").Groups[1].Value
+    $src = Join-Path $root "samples/$Sample/assets/$sceneName"
+    if (-not (Test-Path $src)) { throw "$src not found" }
+    $lightScene = Join-Path (Split-Path $src) "_bench_lights.scene"
+    $side = [int][Math]::Ceiling([Math]::Sqrt($Lights))
+    $text = [IO.File]::ReadAllText($src).TrimEnd() + "`n"
+    for ($i = 0; $i -lt $Lights; $i++) {
+        $x = (($i % $side) + 0.5) / $side * 60 - 30; $z = ([Math]::Floor($i / $side) + 0.5) / $side * 60 - 30
+        $hue = @("#FFD6A0", "#A0D6FF", "#FFA0D6", "#B0FFA0")[$i % 4]
+        $text += ("`nentity`nid {0}`nname bench light {0}`nkind point_light`nposition {1} 1.2 {2}`nrotation 0 0 0 1`nscale 1 1 1`ncolor FFFFFFFF`nflags 0`nfield color {3}`nfield intensity 2`nfield range 6`nend`n" -f (1000 + $i), $x.ToString("0.###", [Globalization.CultureInfo]::InvariantCulture), $z.ToString("0.###", [Globalization.CultureInfo]::InvariantCulture), $hue)
+    }
+    [IO.File]::WriteAllText($lightScene, $text)
+    $original = $original.TrimEnd() + "`nscene scenes/_bench_lights.scene`n"
+}
 $work = Join-Path ([IO.Path]::GetTempPath()) ("mk_bench_" + [Guid]::NewGuid().ToString("N").Substring(0, 8))
 New-Item -ItemType Directory -Path $work | Out-Null
 
@@ -79,7 +97,8 @@ try {
         }
     }
 } finally {
-    [IO.File]::WriteAllText($project, $original)
+    [IO.File]::WriteAllText($project, $restore)
+    if ($lightScene) { Remove-Item $lightScene -ErrorAction SilentlyContinue }
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 }
 
