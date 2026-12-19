@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.44; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.45; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Benchmark.h"
 #include "mealkit/game/BenchmarkExtras.h"
 
