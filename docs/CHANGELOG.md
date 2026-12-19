@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Editor hot reload no longer crashes on Linux (2026-12-19)
+- **Symptom**: the editor died with SIGSEGV about 1.5 s after every game DLL reload (9 of 9 tries, FuseTag, Linux).
+- **Cause 1** (module-data v0.1.21): `TablesPanel::Doc` kept `TableInfo::path`, a pointer into the unloaded DLL, and `syncDocs()` compared against it. Docs now hold `name` as a `std::string`.
+- **Cause 2** (`core/Reflect.h`, `core/SystemRegistry.h`): `moduleTables()`, `moduleViewModels()` and `moduleSystems()` are inline functions with a static list. On Linux the game DLL bound to `libmealkit.so`'s exported copy, so each reload appended to a list that still held the old DLL's pointers. `MEALKIT_MODULE_LOCAL` (hidden visibility) gives every binary its own list.
+- **Checks**: 4 editor runs with 2 reloads each stayed alive (before: 9 of 9 crashed); `mealkit_tests` (Editor build) PASS.
+- **Not done**: Windows was not tried (DLLs already have separate statics there); other inline-static registries (objects, enums) weren't found exported from `libmealkit.so` and were left alone.
+
 ## Skinned character velocity (2026-12-19; quality plan phase 4 follow-up)
 - **Decision** (DECISIONS 2026-12-19): the caller passes last frame's palette, as option A did for the transform. No renderer-side history.
 - **Renderer** (MkRender 1781e57): `DrawList::addSkinned(mesh, instance, bones, boneCount, prevBones = nullptr)` and `Renderer::drawSkinned(..., prevBones)`; the previous palette is stored after the current one in the list. `drawSkinned` copies it into the ring (only while TAA or motion blur is on, main view) and `drawMesh` records a velocity draw with both palette offsets. The velocity pass draws these with a skin variant of `VSVelocity` (`SKINNED=1`, `g_VelocitySkinVS`, skin pipeline layout): the current and previous skinned positions, the previous instance transform when the instance carries `kInstancePrev` and the current one when not (a character that only animates). `ForwardPush.paletteOffset` is this frame's palette and `highlight` last frame's in this pass. Meshes without a previous palette keep the camera-only velocity. Up to 256 velocity draws per frame shared with the moving instances.

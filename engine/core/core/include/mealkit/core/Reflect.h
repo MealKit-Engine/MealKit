@@ -462,6 +462,17 @@ u64 hashOf(const T& value, u32 skipFlags = 0) {
     return h.value;
 }
 
+#ifndef MEALKIT_MODULE_LOCAL
+// Per-binary registries (game exe or game DLL) must not be shared through symbol interposition: on Linux the game DLL's
+// inline statics would bind to the engine library's copy, and a hot reload would append to a list that still holds the
+// unloaded DLL's pointers. Hidden visibility gives every binary its own list (Windows DLLs already do).
+#if defined(__GNUC__) || defined(__clang__)
+#define MEALKIT_MODULE_LOCAL __attribute__((visibility("hidden")))
+#else
+#define MEALKIT_MODULE_LOCAL
+#endif
+#endif
+
 // Definition data table registration (MEALKIT_TABLE). Table file is a path relative to assets, row type is a MEALKIT_STRUCT.
 enum TableFlags : u32 {
     kTableView = 1u << 0, // view-only table (sounds/feedback/icons): outside the content hash, reloaded immediately when edited during play
@@ -475,7 +486,7 @@ struct TableInfo {
 using TableList = std::vector<TableInfo>;
 
 // MEALKIT_TABLE list declared in this module (game exe or game DLL). The engine (mealkit.dll) doesn't call it (the game DLL passes it via MEALKIT_GAME_MODULE).
-inline TableList& moduleTables() {
+MEALKIT_MODULE_LOCAL inline TableList& moduleTables() {
     static TableList list;
     return list;
 }
@@ -500,7 +511,7 @@ bool registerObjectType() {
 }
 
 // MEALKIT_VIEWMODEL list declared in this module (game screen UI bindings, editor [UI] preview). The game DLL passes it via MEALKIT_GAME_MODULE.
-inline std::vector<const TypeInfo*>& moduleViewModels() {
+MEALKIT_MODULE_LOCAL inline std::vector<const TypeInfo*>& moduleViewModels() {
     static std::vector<const TypeInfo*> list;
     return list;
 }

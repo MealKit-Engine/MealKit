@@ -143,7 +143,7 @@ struct Info {
 
 // Systems declared in this binary (game exe or game DLL), sorted by name: static initialization order differs between builds,
 // so it must not show.
-inline std::vector<Info>& moduleSystems() {
+MEALKIT_MODULE_LOCAL inline std::vector<Info>& moduleSystems() {
     static std::vector<Info> list;
     return list;
 }
