@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.51; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.52; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Frontend.h"
 
 #if MEALKIT_HAS_AUDIO
@@ -27,6 +27,7 @@ void Frontend::init(const FrontendConfig& config) {
     t.ui = &m_ui;
     t.actions = &m_actions;
     t.projectLanguage = config.language.empty() ? config.projectLanguage : config.language;
+    t.lockQuality = config.lockQuality;
     m_settings.init(t, config.settingsFile);
 
     if (config.viewTuningType) m_viewTuning.open(*config.viewTuningType, config.viewTuningPath);

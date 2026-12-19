@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.51; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.52; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -616,6 +616,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
         c.limiter = &limiter;
         c.language = win.language;
         c.projectLanguage = project.settings.language;
+        c.lockQuality = project.settings.qualityLock;
         c.bindingsUserFile = run.playerFiles ? userFolder(project.settings) + "/" + input::kBindingsFile : std::string();
         c.settingsFile = playerFiles ? userFolderPath + "/" + settings::kSettingsFile : std::string();
         c.viewTuningType = module.viewTuningType ? module.viewTuningType() : nullptr; // reread when the file changes
