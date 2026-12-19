@@ -2,7 +2,7 @@
 # THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "Placing external libraries".
 # Update with tools\update_mkrender.ps1 -From <MkRender checkout>; work on both with -DMEALKIT_MKRENDER_DIR=<checkout>.
 name mkrender (MkRender: mkrhi graphics layer, mkrender renderer)
-version v0.18.0 (f079de7) + decals 758d3ad, glow af11595, ssao 0359e8c, distortion 4e9088c, ssao fix c1627fd, shafts 1055f44, edge outline fb7e9f6, spot lights c2486e9
+version v0.18.0 (f079de7) + decals 758d3ad, glow af11595, ssao 0359e8c, distortion 4e9088c, ssao fix c1627fd, shafts 1055f44, contact shadows d0b44e7, edge outline fb7e9f6, spot lights c2486e9
 license MIT
 licenseFile LICENSE
 source https://github.com/MealKit-Engine/MkRender

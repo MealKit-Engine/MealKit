@@ -372,7 +372,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.18.0 (f079de7) + decals 758d3ad, glow af11595, ssao 0359e8c, distortion 4e9088c, ssao fix c1627fd, shafts 1055f44, edge outline fb7e9f6, spot lights c2486e9
+mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.18.0 (f079de7) + decals 758d3ad, glow af11595, ssao 0359e8c, distortion 4e9088c, ssao fix c1627fd, shafts 1055f44, contact shadows d0b44e7, edge outline fb7e9f6, spot lights c2486e9
 ==============================================================================
 MIT License
 

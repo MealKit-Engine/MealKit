@@ -296,7 +296,7 @@ Goal: **a designer adds light and glow to an event with one `game.feedback` reac
 | E | Height fog + sun light shafts | Atmosphere, depth | height fog was already built; shafts ~0.35 ms measured while the sun is on screen | Shafts built 2026-12-19 as the `lightShafts` project settings (`docs/CHANGELOG.md` "Sun light shafts"). Left: a quality preset, shafts through particles and fog density, the DX12 hand check (`docs/ROADMAP_HUMAN.md`) |
 | G | Spot lights + cookies | Flashlights, stage lights | light table 48 instead of 32 bytes per light | Built 2026-12-19 (`docs/CHANGELOG.md` "Spot lights and cookies"). Left: a cookie field on the scene object (needs an asset texture reference), spot gizmo in the editor, shadows for spots |
 | H | Edge-detect outline (post) | Cleaner Toon outlines with inner lines | measured +0.25 ms at 1280x720 | Built 2026-12-19 as the `edgeOutline` project settings (`docs/CHANGELOG.md` "Edge outline"). Left: a color setting, normal/id based edges for flat creases the depth does not bend, a Toon preset that turns it on |
-| I | Screen space contact shadows | Small sharp shadows near the camera | 0.3 ms | Short depth ray march toward the sun |
+| I | Screen space contact shadows | Small sharp shadows near the camera | measured +0.6 ms at 1280x720 (sun facing floor everywhere) | Built 2026-12-19 as the `contactShadows` project settings (`docs/CHANGELOG.md` "Contact shadows"). Left: half resolution + blur to cut the cost and the dither, telling sun light from ambient (it darkens both), a quality preset |
 | J | Subsurface wrap | Softer skin and wax | ~0 | Wrap term + tint per material |
 | K | Hatching | Drawn look for Toon shadows | ~0 | Driven by the toon ramp value |
 
