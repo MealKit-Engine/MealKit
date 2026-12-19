@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.52; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.53; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -624,6 +624,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
         front.init(c);
         if (win.openSettings) front.settings().open();
     }
+    if (win.quality >= 0) renderer.setQualityLevel(static_cast<u32>(win.quality)); // after the settings were applied (the benchmarks compare the levels)
     // Dynamic resolution: off for automated runs (tests/benchmarks) so images don't vary with GPU speed. --render-scale fixes the scale
     if (automated || win.renderScale > 0.0f) {
         const render::ResolutionSettings& r = renderer.resolution();

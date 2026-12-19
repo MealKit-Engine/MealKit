@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.52; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.53; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -58,6 +58,7 @@ struct WindowOptions {
     u32 width = 1280, height = 720;
     bool windowGiven = false; // --size/--vsync/--fps given: for this run the command line wins over display items in player settings
     f32 renderScale = 0.0f;   // --render-scale: fixed 3D resolution scale (dynamic resolution off, 0 = per settings)
+    int quality = -1;         // --quality: graphics preset level 0 Low, 1 Medium, 2 High (Renderer::setQualityLevel; -1 = per settings)
     bool debugLayer = false;
     bool bot = false;        // local player driven by scripted input (always for headless)
     bool rewindTest = false; // at the end, rewind the recording, rerun it, and print the result
