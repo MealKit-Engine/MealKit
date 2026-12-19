@@ -298,7 +298,7 @@ Goal: **a designer adds light and glow to an event with one `game.feedback` reac
 | H | Edge-detect outline (post) | Cleaner Toon outlines with inner lines | measured +0.25 ms at 1280x720 | Built 2026-12-19 as the `edgeOutline` project settings (`docs/CHANGELOG.md` "Edge outline"). Left: a color setting, normal/id based edges for flat creases the depth does not bend, a Toon preset that turns it on |
 | I | Screen space contact shadows | Small sharp shadows near the camera | measured +0.6 ms at 1280x720 (sun facing floor everywhere) | Built 2026-12-19 as the `contactShadows` project settings (`docs/CHANGELOG.md` "Contact shadows"). Left: half resolution + blur to cut the cost and the dither, telling sun light from ambient (it darkens both), a quality preset |
 | J | Subsurface wrap | Softer skin and wax | ~0 (one term in the sun lighting; the material table grew from 128 to 144 bytes per material) | Built 2026-12-19 as the `mealkit_subsurface` extras (`docs/CHANGELOG.md` "Subsurface wrap"). Left: wrap through point lights, a back-lit transmission term for thin things (leaves, ears), a Blender add-on panel |
-| K | Hatching | Drawn look for Toon shadows | ~0 | Driven by the toon ramp value |
+| K | Hatching | Drawn look for Toon shadows | ~0 (not measured: a few instructions in the Toon pixel shader) | Built 2026-12-19 as the `hatching` project settings (`docs/CHANGELOG.md` "Hatching"). Left: object or UV space lines that do not swim with the camera, hatching for PBR, a per material switch |
 
 Suggested order: A and C → F and B → D, then the shockwave column → the rest when a game needs them. Later opt-ins, not ruled out (no minimum spec, `docs/DECISIONS.md` 2026-11-25): SSR, TAA, froxel volumetric fog, ray tracing, mesh shaders, deferred shading.
 
