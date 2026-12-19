@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.9.4; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.9.5; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/ModelDraw.h"
 
 #include "mealkit/asset/Animation.h"
