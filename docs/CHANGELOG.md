@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Composition: a game steps single systems; traces name component items (2026-12-19; FuseTag migration, Crows pilot)
+- **Decision** (DECISIONS 2026-12-19): a migrated rule keeps its place in `World::step`, so the first migration moves code without changing the order.
+- **Core** (`core/Composition.h`): `Runner::stepByGame({"sys", ...})` marks systems that `Runner::step` skips (kept across `setup`); `Runner::stepSystem(store, tick, "sys")` steps one of them where the game wants it (same feed, step and collect as `step`; the events it fires are appended to `events()`). `ContainerOps::label` (`core/Reflect.h`) names a container item for traces; `ComponentStore` gives `<kind>.<system>#<slot>`.
+- **Module game 0.2.59**: `--state-trace` walks containers (pools, component stores) with those labels, so a trace line is `parts[Player.game.crows#3].stage 2` and survives a layout change; it was invisible before.
+- **FuseTag**: Crows is the system `game.crows` on kind `Player` (component with inputs the game writes before stepping, state, and tuning in `game.compose`). Proved with the state trace (old and new binary, timers shortened so two recordings reach stage 3: no differing field), then the 4 hash replays were re-recorded once. `tests/check_trace.ps1` compares per tick as a set and takes `-Map` for paths that moved.
+- **Not done** (needed for Health, Match, Players): a system reading another system's or the game's state, events that carry more than one number, engine-owned stores. A scenario that addresses `parts[N]` by position shifts when a column is added (`rule_rows.scenario` did).
+
 ## Editor hot reload no longer crashes on Linux (2026-12-19)
 - **Symptom**: the editor died with SIGSEGV about 1.5 s after every game DLL reload (9 of 9 tries, FuseTag, Linux).
 - **Cause 1** (module-data v0.1.21): `TablesPanel::Doc` kept `TableInfo::path`, a pointer into the unloaded DLL, and `syncDocs()` compared against it. Docs now hold `name` as a `std::string`.

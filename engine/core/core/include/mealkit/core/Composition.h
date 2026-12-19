@@ -2,6 +2,7 @@
 
 #include "mealkit/core/SystemRegistry.h"
 
+#include <initializer_list>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -207,8 +208,20 @@ public:
     bool act(ComponentStore& store, const char* kind, IdT id, const char* system, const char* action, f32 amount, u32 tick) {
         return actOn(store, kind, id.slot, id.generation, system, action, amount, tick);
     }
-    // Steps the systems in the composition's order, and runs the flow rows where the order says `flow`
+    // Steps the systems in the composition's order, and runs the flow rows where the order says `flow`. Systems named in
+    // stepByGame are left out.
     void step(ComponentStore& store, u32 tick);
+
+    // Systems the game steps itself, with stepSystem, at the point in its own rules where what they need is known (the order of
+    // the game's rules is part of the rules, and the systems see only their own state: the game writes their inputs just
+    // before). A hand-stepped system still belongs in `order` (it is checked like the others, its wires are fed when it
+    // steps). Call before setup; it stays for the runner's life. Docs: docs/DECISIONS.md 2026-12-19.
+    void stepByGame(std::initializer_list<const char*> systems) {
+        m_byGame.assign(systems.begin(), systems.end());
+    }
+    // Steps one system by name (every column that has it, in the composition's order) and collects its events. Only for
+    // systems named in stepByGame.
+    void stepSystem(ComponentStore& store, u32 tick, const char* system);
 
     // The settings a view system was given in game.compose (`use screens` with its fields), nullptr if it isn't used or is
     // not of type T. For view code: the simulation never reads them. Inline for the same reason as setup.
@@ -265,6 +278,8 @@ private:
         u32 output = 0, input = 0;
     };
     void feed(ComponentStore& store, size_t column);
+    void stepColumn(ComponentStore& store, size_t column, u32 tick);
+    bool steppedByGame(const Info& info) const;
 
     struct Tag {
         std::string kind;
@@ -275,6 +290,7 @@ private:
     std::vector<Link> m_links;
     std::vector<Wire> m_wires;
     std::vector<Tag> m_tags;
+    std::vector<std::string> m_byGame; // stepByGame: not part of setup, set by the game before it
     std::vector<const Info*> m_used; // systems the composition attaches
     std::vector<std::pair<const Info*, reflect::Instance>> m_views; // view systems and their settings
     bool m_hasFlowStep = false;

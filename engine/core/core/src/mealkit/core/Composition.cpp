@@ -200,6 +200,10 @@ const reflect::ContainerOps& ComponentStore::reflectOps() {
             const Column* c = static_cast<const ComponentStore*>(p)->columnOf(slot);
             return c ? c->info->value : nullptr;
         },
+        [](const void* p, u32 slot) {
+            const Column* c = static_cast<const ComponentStore*>(p)->columnOf(slot);
+            return c ? c->kind + "." + c->info->name + "#" + std::to_string(slot) : std::string();
+        },
     };
     return ops;
 }
@@ -541,13 +545,29 @@ void Runner::step(ComponentStore& store, u32 tick) {
             runFlow(store, tick);
             continue;
         }
-        ComponentStore::Column& c = store.m_columns[i];
-        feed(store, i);
-        if (!c.info->step) continue;
-        Context context = this->context(i, tick);
-        c.info->step(context, c.items.data(), c.live.data(), c.capacity());
-        collect(store, i);
+        if (steppedByGame(*store.m_columns[i].info)) continue;
+        stepColumn(store, i, tick);
     }
+}
+
+void Runner::stepSystem(ComponentStore& store, u32 tick, const char* system) {
+    for (const size_t i : m_order)
+        if (i != kFlowStep && std::strcmp(store.m_columns[i].info->name, system) == 0) stepColumn(store, i, tick);
+}
+
+bool Runner::steppedByGame(const Info& info) const {
+    for (const std::string& name : m_byGame)
+        if (name == info.name) return true;
+    return false;
+}
+
+void Runner::stepColumn(ComponentStore& store, size_t column, u32 tick) {
+    ComponentStore::Column& c = store.m_columns[column];
+    feed(store, column);
+    if (!c.info->step) return;
+    Context context = this->context(column, tick);
+    c.info->step(context, c.items.data(), c.live.data(), c.capacity());
+    collect(store, column);
 }
 
 void Runner::feed(ComponentStore& store, size_t column) {

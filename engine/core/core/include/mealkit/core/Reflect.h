@@ -172,6 +172,9 @@ struct ContainerOps {
     bool (*load)(void* container, ByteReader& r);
     // Containers whose items differ in type (systems::ComponentStore): the item's type per slot. nullptr = all are ValueInfo::element
     const ValueInfo* (*element)(const void* container, u32 slot) = nullptr;
+    // A name for the item that does not change with the layout of the slots ("Player.game.crows#2"), for traces that compare
+    // runs across changes of the composition. nullptr = the slot number.
+    std::string (*label)(const void* container, u32 slot) = nullptr;
 };
 
 struct ValueInfo {
