@@ -30,6 +30,8 @@ $features = [ordered]@{
     "depth of field"   = "depthOfField true`ndepthOfFieldFocus 10"
     "motion blur"      = "motionBlur true"
     "volumetric fog"   = "volumetricFog true`nvolumetricFogDensity 0.03"
+    "probe gi (2/frame)" = "probeGi true"
+    "probe gi (16/frame)" = "probeGi true`nprobeGiPerFrame 16"
 }
 $all = ($features.Values | ForEach-Object { $_ }) -join "`n"
 $features["all of the above"] = $all

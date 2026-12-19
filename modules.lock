@@ -7,7 +7,7 @@ module data https://github.com/MealKit-Engine/module-data v0.1.20 33cc943ac92e54
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
 module editor https://github.com/MealKit-Engine/module-editor v0.2.63 fadc22c5a56e99059959fb14202231b095fb117e .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.5.0 78160197c51ea39ee8ce148e0af8377e5ce31ba2 .
-module game https://github.com/MealKit-Engine/module-game v0.2.53 c9a1e24990fad9ae7e2d87bcd6f5724a25a0d762 .
+module game https://github.com/MealKit-Engine/module-game v0.2.54 3594a99fbab943e1f556425fe460f82187c7fd1a .
 module input https://github.com/MealKit-Engine/module-input v0.3.0 2a9aca8f91bb58bea75178a098842a5be2737fcc .
 module live https://github.com/MealKit-Engine/module-live v0.1.4 234d2e6269561cebda10a57678e25e1cd6ef5e03 .
 module loc https://github.com/MealKit-Engine/module-loc v0.2.2 6607cb63314988ee99d813fbbb9aa1db630e67fc .
