@@ -283,7 +283,6 @@ Goal: **a designer adds light and glow to an event with one `game.feedback` reac
 - [ ] **Accessibility**: one "flashing lights" setting multiplying `light`, `hitFlash`, `bloomKick`, `exposureKick` and `flash` (open: one slider or two), and a photosensitivity guard limiting large whole-screen brightness changes to 3 per second.
 - [ ] **Object glow pulse** (`emissivePulse`, `emissivePulseSeconds`, target from `targetFrom`): the hit or activated object's emissive and rim light up and fade. Open: where the per-instance emissive scale lives (share the flash byte or add a word to the 64-byte instance).
 - [ ] **Editor**: View Mode > Event Lights (each active event light as a wire sphere with its range); the preview fires `hitFlash`/`emissivePulse` at the look dev object. Open: hit flash colors other than white (instance data size).
-- [ ] **Shockwave distortion** (`shockwave`, `shockwaveRadius`, `shockwaveSeconds`): a ring that bends the picture outward; needs the distortion pass (D below) and follows the shake setting.
 
 **Shading techniques** (each a toggle; cost is a guess for the reference PC, measured with `--benchmark` before deciding; ordered by effect per millisecond; overlaps with "Opt-in rendering features" are built there)
 
@@ -293,7 +292,7 @@ Goal: **a designer adds light and glow to an event with one `game.feedback` reac
 | C | Soft particles | Particles stop cutting lines into surfaces | ~0.1 ms | Renderer and RHI done in MkRender (`docs/CHANGELOG.md` "Soft particles in MkRender"; `.fx` `softness` was only the edge blur). Engine side built 2026-12-17 (`.fx` `softDepth`, project setting `softParticles`, `docs/CHANGELOG.md`). Left: a quality preset (none exist yet), the DX12 hand check, `--benchmark` cost on the reference PC |
 | F | Animated emissive (glTF `extras`) | Glowing runes, screens, lava without keys | ~0 | Built 2026-12-19 as the `mealkit_glow` extras (`docs/CHANGELOG.md` "Animated emissive"). Left: DX12 hand check, an emissive map that scrolls, a per-instance phase |
 | B | SSAO (half-res, Alchemy style) | Objects sit on the ground | 0.55 ms measured (8 samples) | Built 2026-12-19 as the `ambientOcclusion` project settings (`docs/CHANGELOG.md` "Ambient occlusion"). Left: a quality preset, a Toon band-darkening mode, depth-aware upsampling, occlusion in offscreen targets, the DX12 hand check (`docs/ROADMAP_HUMAN.md`) |
-| D | Screen distortion pass | Heat haze, shockwaves, water refraction | 0.2 ms | A small distortion target sampled in the uber pass |
+| D | Screen distortion (analytic list in the uber pass) | Heat haze, shockwaves, water refraction | ~0 when unused | Built 2026-12-19 (`docs/CHANGELOG.md` "Screen distortion"): `render::Distortion` rings and discs, used by the feedback `shockwave` column. Left: occlusion by objects, a distortion texture for water refraction, an editor preview, the DX12 hand check |
 | E | Height fog + sun light shafts | Atmosphere, depth | 0.3–0.5 ms | Light shafts as a quarter-res radial blur |
 | G | Spot lights + cookies | Flashlights, stage lights | like point lights | Same per-instance light table plus a cone; no shadows |
 | H | Edge-detect outline (post) | Cleaner Toon outlines with inner lines | 0.3 ms | On top of the hull outline |
