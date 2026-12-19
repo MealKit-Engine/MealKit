@@ -17,6 +17,16 @@ else()
     target_compile_options(mealkit_meshopt PRIVATE -w)
 endif()
 
+# --- Recast (navmesh bake: asset/NavMeshBake.h; dev builds only, the simulation never calls it) ---
+file(GLOB MEALKIT_RECAST_SOURCES ${MEALKIT_THIRD_PARTY}/recastnavigation/src/*.cpp)
+add_library(mealkit_recast STATIC ${MEALKIT_RECAST_SOURCES})
+target_include_directories(mealkit_recast SYSTEM PUBLIC ${MEALKIT_THIRD_PARTY}/recastnavigation/src)
+if(MSVC)
+    target_compile_options(mealkit_recast PRIVATE /W0)
+else()
+    target_compile_options(mealkit_recast PRIVATE -w)
+endif()
+
 # --- LZ4 (late-join snapshot compression) ---
 set_source_files_properties(${MEALKIT_THIRD_PARTY}/lz4/lz4.c PROPERTIES LANGUAGE CXX) # the project only enables C++
 add_library(mealkit_lz4 STATIC ${MEALKIT_THIRD_PARTY}/lz4/lz4.c)
@@ -130,6 +140,7 @@ set(MEALKIT_CORE_SOURCES
     ../modules/sim/include/mealkit/sim/Movement.h
     ../modules/sim/include/mealkit/sim/Ragdoll.h
     ../modules/sim/include/mealkit/sim/NavGrid.h
+    ../modules/sim/include/mealkit/sim/NavMesh.h
     ../modules/sim/include/mealkit/sim/Table.h
     ../modules/sim/include/mealkit/sim/Commands.h
     ../modules/input/include/mealkit/input/Actions.h
@@ -161,6 +172,8 @@ set(MEALKIT_CORE_SOURCES
     ../modules/asset/include/mealkit/asset/Cooked.h
     ../modules/asset/src/mealkit/asset/Cooked.cpp
     ../modules/asset/src/mealkit/asset/ModelImport.cpp # glTF import, only with MEALKIT_ASSET_IMPORT (empty in shipping builds)
+    ../modules/asset/include/mealkit/asset/NavMeshBake.h
+    ../modules/asset/src/mealkit/asset/NavMeshBake.cpp # Recast navmesh bake, only with MEALKIT_ASSET_IMPORT
     ../modules/asset/include/mealkit/asset/Terrain.h
     ../modules/asset/include/mealkit/asset/Scatter.h
     ../modules/asset/src/mealkit/asset/Scatter.cpp
@@ -635,7 +648,7 @@ else()
     target_compile_options(${mealkit_core_target} PUBLIC -Wall -Wextra -fno-rtti -ffp-contract=off -fno-fast-math)
 endif()
 
-target_link_libraries(${mealkit_core_target} PUBLIC mealkit_tracy PRIVATE Jolt mealkit_meshopt mealkit_lz4 mealkit_zstd mealkit_monocypher)
+target_link_libraries(${mealkit_core_target} PUBLIC mealkit_tracy PRIVATE Jolt mealkit_meshopt mealkit_recast mealkit_lz4 mealkit_zstd mealkit_monocypher)
 if(WIN32)
     target_link_libraries(${mealkit_core_target} PUBLIC ws2_32 shell32 ole32)
 else()

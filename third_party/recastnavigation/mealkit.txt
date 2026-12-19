@@ -1,0 +1,11 @@
+# MealKit third-party metadata ("key value" lines). tools\gen_notices.ps1 builds third_party/VERSIONS.txt and
+# THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "외부 라이브러리 두기".
+name Recast Navigation (Recast only)
+version v1.6.0
+license Zlib
+licenseFile LICENSE.txt
+source https://github.com/recastnavigation/recastnavigation
+usedIn engine (navmesh bake, dev builds only)
+inGame no
+kept src/ (Recast/Source and Recast/Include; no Detour, DetourCrowd or TileCache)
+why builds the polygon mesh that asset/NavMeshBake.h turns into a sim::NavMesh in integer millimeters. It runs only when baking in the editor or a dev build (MEALKIT_ASSET_IMPORT); the simulation never calls it.

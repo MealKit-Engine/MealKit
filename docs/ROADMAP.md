@@ -203,7 +203,7 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 | # | Item | Proposed approach | Needs | Size |
 |---|---|---|---|---|
 | 15 | **Sim-side root motion** | A per-clip curve baked into whole millimeters per tick (like `path`), sampled by the animation state's tick; per-clip flag, so existing clips keep the visual-offset path. Changes the simulation version: regenerate replays | none | M |
-| 16 | **Recast navmesh** | Recast only at bake time in the editor; the baked polygons are stored in integer millimeters and the runtime A* is our own integer code, so no float navmesh library runs in the simulation. Compare the result on all CI platforms | none | L |
+| 16 | **Recast navmesh** | Runtime, bake function and `ai` route built (`docs/CHANGELOG.md` "Recast navmesh"). Left: collect the scene's static triangles, an editor command that bakes and writes the mesh into the project, loading it at match start; compare the baked mesh and paths on all CI platforms | none | S–M |
 | 17 | **UI keyframe animation** | MkUI timeline: tracks (property, keys, easing), played from a state or a trigger; a timeline panel in the Designer. View only | none | M–L |
 | 18 | **Text shaping** | HarfBuzz (MIT) plus a bidi pass as an opt-in module for projects whose languages need it (Arabic, Thai, Hindi); off for Korean, English, Japanese | MkUI font path check | M–L |
 | 19 | **Steam Audio** | An opt-in MkAudio spatializer: HRTF first, then occlusion from scene geometry; recheck the Apache-2.0 license and report the exe size | none | L |

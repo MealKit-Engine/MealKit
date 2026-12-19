@@ -27,6 +27,7 @@ sim/Commands.h
 sim/Movement.h
 sim/Ragdoll.h
 sim/NavGrid.h
+sim/NavMesh.h
 sim/Table.h
 physics/PhysicsWorld.h
 jobs/Jobs.h
@@ -41,6 +42,7 @@ asset/ModelCache.h
 asset/AnimIk.h
 asset/AnimStates.h
 asset/Cutscene.h
+asset/NavMeshBake.h
 
 # Game boundary, running a match, entry points
 game/GameInstance.h
