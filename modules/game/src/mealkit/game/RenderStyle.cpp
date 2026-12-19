@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.50; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.51; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/RenderStyle.h"
 
 #include "mealkit/core/Log.h"
@@ -13,6 +13,7 @@ constexpr u32 kMaxRampWidth = 1024; // only the first row of the ramp is used. L
 
 bool applyRenderStyle(const ProjectSettings& settings, render::Renderer& renderer, RenderStyleState& state) {
     renderer.setTaa(settings.taa, settings.taaFeedback);
+    renderer.setVolumetricFog(settings.volumetricFog, settings.volumetricFogDensity, 0.5f, settings.volumetricFogDistance, settings.volumetricFogHeightFalloff);
     renderer.setMotionBlur(settings.motionBlur, settings.motionBlurShutter);
     renderer.setDepthOfField(settings.depthOfField, settings.depthOfFieldFocus, settings.depthOfFieldBlur);
     renderer.setLightsPerObject(settings.pointLightsPerObject); // just a few values, so passed every time
