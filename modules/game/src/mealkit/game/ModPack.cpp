@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.46; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.47; change it in that repo (tools\module.ps1 update), not here.
 // Mod pack maker (ModPack.h).
 #include "mealkit/game/ModPack.h"
 
