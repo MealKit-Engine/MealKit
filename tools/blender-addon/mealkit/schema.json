@@ -23,7 +23,9 @@
     {"key": "dissolveColor", "label": "Dissolve edge glow", "feature": "dissolve", "color": true, "default": [4, 1.6, 0.4]},
     {"key": "glow", "label": "Emissive pulse depth (0..1)", "feature": "glow", "color": false, "default": 0.5},
     {"key": "glowSpeed", "label": "Emissive pulse speed (Hz)", "feature": "glow", "color": false, "default": 1},
-    {"key": "glowFlicker", "label": "Emissive flicker (0..1)", "feature": "glow", "color": false, "default": 0}
+    {"key": "glowFlicker", "label": "Emissive flicker (0..1)", "feature": "glow", "color": false, "default": 0},
+    {"key": "subsurface", "label": "Subsurface wrap (0..1)", "feature": "subsurface", "color": false, "default": 0.5},
+    {"key": "subsurfaceTint", "label": "Subsurface tint color", "feature": "subsurface", "color": true, "default": [1, 0.35, 0.25]}
   ],
   "modelKinds": {
     "kinds": [

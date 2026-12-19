@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.11.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.12.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the asset module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only asset
 #include <limits>
@@ -176,6 +176,12 @@ TEST_CASE(asset, material_extras) {
     TEST_CHECK(glowProblems.empty() && g.features == 0 && g.glowSpeed == 2.0f && g.glowFlicker == 0.5f);
     asset::applyMaterialExtras(R"({"mealkit_glow": 0.8})", g, glowProblems);
     TEST_CHECK(glowProblems.empty() && g.features == render::kMaterialGlow && g.glowDepth == 0.8f);
+    render::MaterialData s;
+    std::vector<std::string> sssProblems;
+    asset::applyMaterialExtras(R"({"mealkit_subsurfaceTint": [1, 0.2, 0.1]})", s, sssProblems);
+    TEST_CHECK(sssProblems.empty() && s.features == 0 && s.subsurfaceTint[1] == 0.2f); // color alone leaves it off
+    asset::applyMaterialExtras(R"({"mealkit_subsurface": 0.7})", s, sssProblems);
+    TEST_CHECK(sssProblems.empty() && s.features == render::kMaterialSubsurface && s.subsurfaceWrap == 0.7f);
     asset::applyMaterialExtras(nullptr, d, problems); // no extras
     asset::applyMaterialExtras("not json", d, problems);
     TEST_CHECK(problems.size() == 4 && d.features == 0);

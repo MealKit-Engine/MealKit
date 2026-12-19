@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.11.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.12.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/Cooked.h"
 
 #include <cstring>
