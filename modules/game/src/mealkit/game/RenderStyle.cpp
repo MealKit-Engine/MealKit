@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.48; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.49; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/RenderStyle.h"
 
 #include "mealkit/core/Log.h"
@@ -13,6 +13,7 @@ constexpr u32 kMaxRampWidth = 1024; // only the first row of the ramp is used. L
 
 bool applyRenderStyle(const ProjectSettings& settings, render::Renderer& renderer, RenderStyleState& state) {
     renderer.setTaa(settings.taa, settings.taaFeedback);
+    renderer.setDepthOfField(settings.depthOfField, settings.depthOfFieldFocus, settings.depthOfFieldBlur);
     renderer.setLightsPerObject(settings.pointLightsPerObject); // just a few values, so passed every time
     renderer.setShadows({settings.shadows, settings.shadowCascades, settings.shadowMapSize, settings.shadowDistance, settings.shadowLocalSlots, settings.shadowLocalSize, settings.shadowSunSoftness});
     renderer.setSoftParticles(settings.softParticles && renderer.softParticlesSupported());
