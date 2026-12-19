@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.20; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.21; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/data/editor/TablesPanel.h"
 #include "mealkit/data/TableCoedit.h"
 
@@ -30,7 +30,7 @@ std::string backslashes(std::string path) {
 
 std::string TablesPanel::csvPathOf(const Doc& doc) const {
     for (const auto& [table, file] : m_csvPaths)
-        if (table == doc.info.path) return isAbsolutePath(file) ? file : nativePath(m_projectDir + "/" + file);
+        if (table == doc.name) return isAbsolutePath(file) ? file : nativePath(m_projectDir + "/" + file);
     return {};
 }
 
@@ -39,12 +39,12 @@ void TablesPanel::rememberCsvPath(const Doc& doc, const std::string& path) {
     const std::string prefix = nativePath(m_projectDir + "/");
     if (stored.compare(0, prefix.size(), prefix) == 0) stored = stored.substr(prefix.size());
     for (auto& entry : m_csvPaths)
-        if (entry.first == doc.info.path) {
+        if (entry.first == doc.name) {
             entry.second = stored;
             stored.clear();
             break;
         }
-    if (!stored.empty()) m_csvPaths.emplace_back(doc.info.path, stored);
+    if (!stored.empty()) m_csvPaths.emplace_back(doc.name, stored);
     std::string text;
     for (const auto& [table, file] : m_csvPaths) text += table + " " + file + "\n";
     createDirectories(m_projectDir + "/build/editor");
@@ -71,7 +71,7 @@ void TablesPanel::setProjectDirectory(const std::string& directory) {
     m_projectDir = directory;
     loadCsvPaths();
     for (Doc& doc : m_docs) {
-        doc.path = backslashes(m_projectDir + "/" + assetFilePath(doc.info.path));
+        doc.path = backslashes(m_projectDir + "/" + assetFilePath(doc.name));
         if (doc.data.rowType) load(doc);
     }
 }
@@ -103,12 +103,13 @@ void TablesPanel::setEngineTables(const reflect::TableList& tables) {
 void TablesPanel::syncDocs(const std::vector<reflect::TableInfo>& infos) {
     std::vector<Doc> next;
     for (const reflect::TableInfo& info : infos) {
-        auto it = std::find_if(m_docs.begin(), m_docs.end(), [&](const Doc& d) { return d.path.empty() ? false : std::strcmp(d.info.path, info.path) == 0; });
+        auto it = std::find_if(m_docs.begin(), m_docs.end(), [&](const Doc& d) { return d.path.empty() ? false : d.name == info.path; });
         Doc doc;
         if (it != m_docs.end()) {
             doc = std::move(*it);
             const bool reloadType = !doc.data.rowType;
             doc.info = info;
+            doc.name = info.path;
             if (reloadType) { // rebuild from text with the new DLL's type
                 std::string warnings;
                 data::tableFromText(*info.rowType, doc.backup, doc.data, &warnings);
@@ -117,6 +118,7 @@ void TablesPanel::syncDocs(const std::vector<reflect::TableInfo>& infos) {
             }
         } else {
             doc.info = info;
+            doc.name = info.path;
             doc.path = backslashes(m_projectDir + "/" + assetFilePath(info.path));
             load(doc);
         }
@@ -159,7 +161,7 @@ bool TablesPanel::save(Doc& doc) {
         return false;
     }
     doc.dirty = false;
-    doc.status = trf("Saved %s", doc.info.path);
+    doc.status = trf("Saved %s", doc.name.c_str());
     return true;
 }
 
@@ -211,9 +213,9 @@ void TablesPanel::collectProblems(std::vector<std::pair<int, std::string>>& out)
         found.clear();
         for (size_t i = 0; i < doc.data.rows.size(); ++i)
             data::resolveRows(*doc.data.rowType, doc.data.rows[i].data(), m_index, &found,
-                              std::string(doc.info.path) + " " + doc.data.ids[i] + ": ");
+                              std::string(doc.name) + " " + doc.data.ids[i] + ": ");
         for (size_t i = 0; i < doc.data.rows.size(); ++i)
-            collectRequired(*doc.data.rowType, doc.data.rows[i].data(), std::string(doc.info.path) + " " + doc.data.ids[i] + ": ", found);
+            collectRequired(*doc.data.rowType, doc.data.rows[i].data(), std::string(doc.name) + " " + doc.data.ids[i] + ": ", found);
         for (std::string& text : found) out.emplace_back(static_cast<int>(d), std::move(text));
     }
 }
@@ -291,7 +293,7 @@ void TablesPanel::step(int which, bool back) {
 
 TablesPanel::Doc* TablesPanel::docOf(const std::string& file) {
     for (Doc& d : m_docs)
-        if (file == d.info.path) return &d;
+        if (file == d.name) return &d;
     return nullptr;
 }
 
@@ -311,13 +313,13 @@ void TablesPanel::coeditUpdate() {
 void TablesPanel::coeditOpen(Doc& doc) {
     doc.sessionOpen = true;
     std::string text;
-    if (m_coedit->view(doc.info.path, text)) { // somebody has the table already: theirs is the one
+    if (m_coedit->view(doc.name, text)) { // somebody has the table already: theirs is the one
         coeditAdopt(doc, text, nullptr);
         return;
     }
     data::TableText now;
     data::tableToText(doc.data, now);
-    m_coedit->send(data::openTableOp(doc.info.path, now));
+    m_coedit->send(data::openTableOp(doc.name, now));
 }
 
 // What this editor changed since the session's version (with my unanswered ops) goes out as ops
@@ -325,9 +327,9 @@ void TablesPanel::coeditFlush(Doc& doc) {
     if (!m_coedit || !m_coedit->active() || !doc.sessionOpen || !doc.data.rowType) return;
     std::string text;
     data::TableText base, now;
-    if (!m_coedit->view(doc.info.path, text) || !data::tableFromFileText(text, base)) return;
+    if (!m_coedit->view(doc.name, text) || !data::tableFromFileText(text, base)) return;
     data::tableToText(doc.data, now);
-    for (const mkcontract::coedit::Op& op : data::diffTableOps(doc.info.path, base, now)) m_coedit->send(op);
+    for (const mkcontract::coedit::Op& op : data::diffTableOps(doc.name, base, now)) m_coedit->send(op);
 }
 
 // The table becomes `text` (the server's version with my unanswered ops); a remote op also goes into the undo snapshots
@@ -532,7 +534,7 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
         ImGui::SetTooltip("%s", lastCsv.empty() ? tr("Import or export a CSV first: the table remembers its file") : lastCsv.c_str());
     ImGui::SameLine();
     if (ImGui::Button(tr("Export CSV..."))) {
-        const std::string base = fileName(doc.info.path);
+        const std::string base = fileName(doc.name);
         const std::string name = base.substr(0, base.rfind('.')) + ".csv";
         const std::string csv = saveFileDialog(owner, lastCsv.empty() ? name : fileName(lastCsv), lastCsv.empty() ? m_projectDir : parentDirectory(lastCsv), kCsvFilters, 2, "csv");
         if (!csv.empty()) {

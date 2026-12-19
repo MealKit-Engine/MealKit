@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.20; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.21; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/editor/Panel.h"
@@ -31,7 +31,7 @@ public:
     bool drawSelectedRow(int which, bool editing) override;
     void setRowPaneShown(bool shown) override { m_rowPane = shown; }
     int docCount() const override { return static_cast<int>(m_docs.size()); }
-    std::string docName(int which) const override { return m_docs[static_cast<size_t>(which)].info.path; }
+    std::string docName(int which) const override { return m_docs[static_cast<size_t>(which)].name; }
     bool docDirty(int which) const override { return m_docs[static_cast<size_t>(which)].dirty; }
     const std::vector<std::string>& docIds(int which) const override { return m_docs[static_cast<size_t>(which)].data.ids; }
     void selectRow(int which, int row) override { m_docs[static_cast<size_t>(which)].selected = row; m_scrollToRow = row; }
@@ -61,7 +61,8 @@ public:
 
 private:
     struct Doc {
-        reflect::TableInfo info{};
+        reflect::TableInfo info{}; // info.path points into the game DLL, so it dangles while the DLL is unloaded: use name
+        std::string name;          // copy of info.path
         std::string path; // absolute path
         data::TableData data;
         data::TableText backup; // when swapping the DLL
