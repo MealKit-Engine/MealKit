@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.65; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.67; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/play/GameModuleHost.h"
 
 #include "mealkit/core/Log.h"
@@ -112,12 +112,11 @@ bool GameModuleHost::sourceChangedAndStable() {
 bool GameModuleHost::olderThanEngine(const std::string& dllPath, const std::string& engineDirectory) {
     const u64 game = fileWriteTime(dllPath);
     if (game == 0) return false;
-    // mealkit.dll's time isn't used: it's relinked even when only engine .cpp changes, but the game DLL isn't relinked.
-    // The linker rewrites the import lib only when exports change → matches when the game DLL needs relinking.
+    // The library's own time isn't used: it's relinked even when only engine .cpp changes, which game code doesn't need.
+    // Windows: the linker rewrites the import lib only when exports change. Elsewhere there is no import lib and the headers
+    // alone decide (a symbol that is gone without a header change makes the load fail with its name).
     const std::string bin = executableDirectory();
-    u64 engine = fileWriteTime(toUtf8(fromUtf8(bin).parent_path() / "engine" / "mealkit.lib"));
-    if (engine == 0) engine = fileWriteTime(engineLibraryPath()); // layouts without an import lib (Linux: libmealkit.so)
-    // When only headers changed (struct layout, inline functions), game code must be recompiled even if exports are the same.
+    u64 engine = fileWriteTime(toUtf8(fromUtf8(bin).parent_path() / "engine" / "mealkit.lib"));    // When only headers changed (struct layout, inline functions), game code must be recompiled even if exports are the same.
     // Header folders as the game's compile line has them: the kernel (engine/core/<part>/include), engine modules (modules/<name>/include)
     // and the pinned MkRender/MkUI/MkAudio/MkContract headers (third_party/mk*/include). The layout moved from engine/src in 2026-11-08;
     // a scan of a folder that no longer exists silently finds nothing, so every root is listed from what is on disk.

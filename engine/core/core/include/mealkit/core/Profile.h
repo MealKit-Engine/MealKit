@@ -12,4 +12,4 @@
 #define MEALKIT_ZONE(name) ZoneScopedN(name)
 #define MEALKIT_FRAME_MARK() FrameMark
 
-#define MEALKIT_MESSAGE(text) do { const std::string_view mealkitMessage_(text); TracyMessage(mealkitMessage_.data(), mealkitMessage_.size()); } while (0)
+#define MEALKIT_MESSAGE(text) do { auto&& mealkitText_ = text; const std::string_view mealkitMessage_(mealkitText_); TracyMessage(mealkitMessage_.data(), mealkitMessage_.size()); } while (0)

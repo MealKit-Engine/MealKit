@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Fix: nothing to play after a failed build on Linux; golden shots ignore the mouse (2026-12-21; editor 0.2.66)
+- `check.ps1` "Editor keeps the old DLL on failure" failed: without an import lib the editor compared the game library with `libmealkit.so`, which is relinked on any engine change, so a failed build left no code to load. Only the engine headers decide there now.
+- MkRender `--render-golden` ignores mouse input on the view (`da865fb`): the wheel or a drag over its window moved the shot camera. One `arena_overview` failure looked like that; the cause is inferred (the shot passed 5 of 5 reruns).
+- Engine copies brought back in step with their repos: rhi 0.2.2 (the GPU capture Tracy messages had only been in the engine), asset 0.14.1 (a vendored-copy header committed into the source), editor 0.2.67 (API index version). `MEALKIT_MESSAGE` no longer keeps a view of a destroyed temporary in Profile builds (not built with Profile).
+- **Verified (Linux)**: the failing case by hand (relinked library, forbidden include: previous game module loaded), MkRender build and tests, full `check.ps1`: 50 passed, 1 warned (performance baseline: allocations 10.6 a frame, limit 5), 5 skipped (Windows-only, no RenderDoc).
+
 ## Chevron arrows in the suite tools (2026-12-21; Manager, MkAudio, MkUI, MkRender, MkQA, MkFx)
 - Each tool's Dear ImGui copy takes the engine's `RenderArrow` patch (`third_party/imgui/mealkit.txt` in each repo); all six copies matched the engine's unpatched file.
 - `TOOL_DESIGN.md`: dock tabs are names only, as built (DECISIONS 2026-12-21); the stale "pill buttons" note on the editor row is gone.
