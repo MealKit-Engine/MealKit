@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.11; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.12; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the net module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only net
 #include <limits>

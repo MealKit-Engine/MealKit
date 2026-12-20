@@ -1,4 +1,4 @@
-// Vendored copy of module-script v0.1.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-script v0.1.1; change it in that repo (tools\module.ps1 update), not here.
 // A small view script: counts "Hit" events, shows the count as the value "hits" (for a UI label), and echoes a reaction.
 #include "mk.h"
 

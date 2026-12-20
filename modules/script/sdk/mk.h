@@ -1,4 +1,4 @@
-// Vendored copy of module-script v0.1.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-script v0.1.1; change it in that repo (tools\module.ps1 update), not here.
 // MealKit script SDK: the declarations a script (a wasm32 module) uses. Include this and write the hooks you need.
 //   clang --target=wasm32 -nostdlib -O2 -Wl,--no-entry -Wl,--allow-undefined -Wl,-z,stack-size=4096 -fuse-ld=lld -o hud.wasm hud.c
 // Put hud.wasm in your game's or mod's assets/scripts/. No C library is linked: use the functions below and plain arithmetic.

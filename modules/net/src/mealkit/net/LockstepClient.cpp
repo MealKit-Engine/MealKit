@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.11; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.12; change it in that repo (tools\module.ps1 update), not here.
 // LockstepSession::Impl, part of module-net Lockstep (LockstepImpl.h). Client side: connecting, sending inputs and chat, receiving bundles, late start.
 #include "LockstepImpl.h"
 

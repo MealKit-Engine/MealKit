@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.11; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.12; change it in that repo (tools\module.ps1 update), not here.
 // Private to module-net: the session internals shared by Lockstep*.cpp (wire format, peers, tick slots, and
 // LockstepSession::Impl). Lockstep.cpp has the tick/delay core and the public API; LockstepHost.cpp, LockstepClient.cpp,
 // LockstepMigration.cpp and LockstepVoice.cpp have the host side, the client side, host migration and the voice channel.

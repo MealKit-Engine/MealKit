@@ -1,4 +1,4 @@
-// Vendored copy of module-script v0.1.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-script v0.1.1; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the script module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only script
 // The three test scripts are wasm32 modules compiled from small C files with

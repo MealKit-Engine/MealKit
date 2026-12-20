@@ -1,4 +1,4 @@
-// Vendored copy of module-script v0.1.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-script v0.1.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/script/Feedback.h"
 
 namespace mealkit::script {
