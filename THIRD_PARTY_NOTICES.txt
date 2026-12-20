@@ -132,7 +132,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-Dear ImGui v1.92.9b-docking (b48d1af) (editor only)
+Dear ImGui v1.92.9b-docking (b48d1af) (editor only; patched: RenderArrow (imgui_draw.cpp, "MealKit patch") draws a chevron, reapply after an update)
 ==============================================================================
 The MIT License (MIT)
 

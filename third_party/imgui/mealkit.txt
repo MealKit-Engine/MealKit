@@ -7,6 +7,6 @@ licenseFile LICENSE.txt
 source https://github.com/ocornut/imgui
 usedIn editor only
 inGame no
-note editor only
+note editor only; patched: RenderArrow (imgui_draw.cpp, "MealKit patch") draws a chevron, reapply after an update
 kept core files + backends/imgui_impl_win32, imgui_impl_dx12, imgui_impl_vulkan
 why editor UI (never linked into the shipped game exe).
