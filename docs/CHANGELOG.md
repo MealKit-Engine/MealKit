@@ -3,6 +3,10 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Right-click menus in the suite tools (2026-12-21; MkFx, MkAudio, MkUI, MkQA; part of "Design refresh for the rest of the suite")
+- Every icon button has a right-click item with its name (MkAudio, MkUI and MkQA in their `iconButton` wrapper, MkFx per button), and the main lists have row menus: MkFx effects, MkAudio events, MkUI tree nodes, MkQA reports and scenarios.
+- **Verified (Linux)**: builds and each tool's tests. **Not verified**: clicking through the menus, Windows.
+
 ## MkRender DX12 and Vulkan run on Windows (2026-12-20; MkRender `2f8f8e6`)
 - The DX12 code written on Linux was built and run on Windows (Intel integrated graphics): DX12 and Vulkan builds through `mk-build.ps1`, both including `mkrender_golden` (53 shots, 0 failures, with the pixel inspector readback checked on the shots) and `mkrender_compute` (0 failures). DX12: all 7 ctest tests passed.
 - **Left**: the editor's pixel inspector by hand and the Forward+ sandbox benchmark (`docs/ROADMAP_HUMAN.md`). Ray tracing and mesh shaders were not part of this run.
