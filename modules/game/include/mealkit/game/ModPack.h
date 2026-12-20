@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.61; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.62; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/platform/Pack.h"

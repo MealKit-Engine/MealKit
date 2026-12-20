@@ -782,6 +782,7 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/script/module.txt AND NOT EMSCR
     target_include_directories(mealkit_script PUBLIC ../modules/script/include)
     target_link_libraries(mealkit_script PUBLIC ${mealkit_core_target} PRIVATE mealkit_wamr)
     set_target_properties(mealkit_script PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_compile_definitions(mealkit_script PRIVATE WASM_RUNTIME_API_EXTERN=) # WAMR is static: MSVC must not import it
     if(TARGET mealkit) # the feedback glue needs the front end (feedback::Player)
         target_sources(mealkit_script PRIVATE ../modules/script/src/mealkit/script/Feedback.cpp ../modules/script/include/mealkit/script/Feedback.h)
         target_link_libraries(mealkit_script PUBLIC mealkit)

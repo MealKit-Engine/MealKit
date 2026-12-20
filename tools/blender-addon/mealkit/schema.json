@@ -25,7 +25,17 @@
     {"key": "glowSpeed", "label": "Emissive pulse speed (Hz)", "feature": "glow", "color": false, "default": 1},
     {"key": "glowFlicker", "label": "Emissive flicker (0..1)", "feature": "glow", "color": false, "default": 0},
     {"key": "subsurface", "label": "Subsurface wrap (0..1)", "feature": "subsurface", "color": false, "default": 0.5},
-    {"key": "subsurfaceTint", "label": "Subsurface tint color", "feature": "subsurface", "color": true, "default": [1, 0.35, 0.25]}
+    {"key": "subsurfaceTint", "label": "Subsurface tint color", "feature": "subsurface", "color": true, "default": [1, 0.35, 0.25]},
+    {"key": "water", "label": "Water wave height (m)", "feature": "water", "color": false, "default": 0.12},
+    {"key": "waterWaveLength", "label": "Water wavelength (m)", "feature": "water", "color": false, "default": 9},
+    {"key": "waterWaveSpeed", "label": "Water wave speed (1 = deep water)", "feature": "water", "color": false, "default": 1},
+    {"key": "waterFoamWidth", "label": "Water shoreline foam width (m)", "feature": "water", "color": false, "default": 0.6},
+    {"key": "waterDeepColor", "label": "Water deep color", "feature": "water", "color": true, "default": [0.01, 0.05, 0.07]},
+    {"key": "waterDepth", "label": "Water depth for the deep color (m)", "feature": "water", "color": false, "default": 2},
+    {"key": "waterNormalTiling", "label": "Water detail normal tiling (m)", "feature": "water", "color": false, "default": 6},
+    {"key": "waterFlow", "label": "Water detail scroll (repeats per second)", "feature": "water", "color": false, "default": 0.02},
+    {"key": "waterReflection", "label": "Water reflection strength", "feature": "water", "color": false, "default": 1},
+    {"key": "waterFoam", "label": "Water foam strength (0..1)", "feature": "water", "color": false, "default": 0.8}
   ],
   "modelKinds": {
     "kinds": [

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.61; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.62; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -111,6 +111,7 @@ TEST_CASE(game, scenario) {
     removeFile(path);
 }
 
+#if MEALKIT_TEST_FRONT // mod packs (ModPack.cpp) are front end sources
 // --make-mod: a folder of assets/... becomes a mod pack with its manifest; anything outside assets/ and models (which need the cook step) are
 // refused; the files the simulation reads are named
 TEST_CASE(game, make_mod) {
@@ -337,6 +338,7 @@ TEST_CASE(game, make_mod_cooked_models) {
     put("n/assets/models/rock.glb.mkmodel", "cooked");
     TEST_CHECK(game::makeModPack(dir + "/n", dir + "/out/n.pak", r, error));
 }
+#endif
 
 TEST_CASE(game, gym_protocol) {
     game::gym::Request r;
