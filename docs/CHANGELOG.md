@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Token colors and first-screen buttons in the suite tools (2026-12-21; MkAudio, MkUI, MkQA, MkRender, MkFx; part of "Design refresh for the rest of the suite")
+- State, warning and error text uses MkKit's `warning()`, `danger()`, `good()` and `accent()` instead of hand-written colors. Viewport overlays and previews keep their own drawing colors.
+- MkAudio and MkUI: "Open Project Folder" on the start screen is an icon + label primary button. MkQA: the report and test actions are icon + label buttons, with [Save as Scenario] and [Run All] primary.
+- With this, the icon font line (Fluent in place of Segoe, `docs/DECISIONS.md` 2026-11-22) was checked in the code and removed from ROADMAP as done.
+- **Verified (Linux)**: builds and each tool's tests; screenshots of the MkAudio and MkUI start screens and the MkQA tests page. **Not verified**: the MkQA report detail page, Windows.
+
 ## Chevron arrows in the editor (2026-12-21; part of "Design refresh for the rest of the suite")
 - The vendored Dear ImGui's `RenderArrow` draws a chevron outline instead of a filled triangle: tree nodes, headers, table sort marks, combos and submenus. Reapply it after an ImGui update (`third_party/imgui/mealkit.txt`). The suite tools keep their own ImGui copies and their triangles.
 
