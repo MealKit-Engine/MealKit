@@ -23,6 +23,49 @@ namespace {
 
 std::string shortcutsPath() { return editorUserDirectory() + MEALKIT_SEP "editor_shortcuts.txt"; }
 
+// One line shown in the status bar while a menu item is hovered (commands not listed show none). The text is
+// translated with tr() when shown; menu items have no tooltip to reuse, unlike icon buttons
+struct CommandHint {
+    const char* name;
+    const char* hint;
+};
+const CommandHint kCommandHints[] = {
+    {"Open...", mkkit::trn("Open a scene file")},
+    {"Save", mkkit::trn("Save the scene and the data changes")},
+    {"Open Replay...", mkkit::trn("Play back a recorded replay or crash report")},
+    {"Settings...", mkkit::trn("Project settings, preferences, tools and shortcuts")},
+    {"Project Settings...", mkkit::trn("Edit the project's settings")},
+    {"Preferences...", mkkit::trn("Editor look, language and behavior")},
+    {"Keyboard Shortcuts", mkkit::trn("See and change the keyboard shortcuts")},
+    {"Command Palette", mkkit::trn("Find commands, objects, scenes and assets by name")},
+    {"Undo", mkkit::trn("Undo the last change in the focused data window")},
+    {"Redo", mkkit::trn("Redo the change that was undone")},
+    {"Play", mkkit::trn("Play the game in the editor")},
+    {"Play From Here", mkkit::trn("Play with the players starting where the viewport camera is")},
+    {"Toggle Orthographic", mkkit::trn("Switch the viewport between perspective and orthographic")},
+    {"Modules", mkkit::trn("Show or hide the Modules window")},
+    {"Inspector", mkkit::trn("Show or hide the Inspector window")},
+    {"Assets", mkkit::trn("Show or hide the Assets window")},
+    {"Viewport", mkkit::trn("Show or hide the Viewport window")},
+    {"Console", mkkit::trn("Show or hide the Console window")},
+    {"Build Output", mkkit::trn("Show or hide the Build Output window")},
+    {"Profiler", mkkit::trn("Show or hide the Profiler window")},
+    {"Simulation State", mkkit::trn("Show or hide the Simulation State window")},
+    {"Memory", mkkit::trn("Show or hide the Memory page")},
+    {"Sound Monitor", mkkit::trn("Show or hide the Sound Monitor page")},
+    {"Tests", mkkit::trn("Show or hide the Tests page")},
+    {"Balance", mkkit::trn("Show or hide the Balance page")},
+    {"Cost", mkkit::trn("Show or hide the Cost page")},
+    {"Reset Layout", mkkit::trn("Put the windows back in the default layout")},
+    {"Build Game Code (Hot Reload)", mkkit::trn("Build the game code and load it into the running editor")},
+    {"Build Active Profile", mkkit::trn("Build the game with the active build profile")},
+    {"Build and Run", mkkit::trn("Build the game with the active build profile, then run it")},
+    {"Cancel Build", mkkit::trn("Stop the build that is running")},
+    {"Build Profiles...", mkkit::trn("Show or hide the Build Profiles window")},
+    {"Open Release Folder", mkkit::trn("Open the folder the release build is written to")},
+    {"Open Project Folder", mkkit::trn("Open the project folder in the file manager")},
+};
+
 } // namespace
 
 void Editor::buildCommands() {
@@ -146,8 +189,16 @@ void Editor::buildCommands() {
 
 // Menu item: name, shortcut, and enabled state come from the command table. Checkmark if selected is given
 void Editor::commandMenuItem(const char* name, const bool* selected, const char* glyph) {
-    MEALKIT_ASSERT(m_commands.find(name)); // names used in menus must be in the command table
+    const mkkit::Command* command = m_commands.find(name);
+    MEALKIT_ASSERT(command); // names used in menus must be in the command table
     m_commands.menuItem(name, selected && *selected, glyph);
+    // A command that isn't available draws no item, so the last item isn't its own
+    if (!command || !mkkit::Commands::available(*command) || !ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) return;
+    for (const CommandHint& h : kCommandHints)
+        if (std::strcmp(h.name, name) == 0) {
+            hoverHint(tr(h.hint));
+            return;
+        }
 }
 
 void Editor::runShortcuts() {

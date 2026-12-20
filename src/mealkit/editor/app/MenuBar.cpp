@@ -258,8 +258,9 @@ void Editor::drawMenuBar() {
     ImGui::EndDisabled();
     ImGui::PopStyleVar();
     ImGui::PopStyleColor(2);
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort))
-        ImGui::SetTooltip("%s", editing && !m_gameLoaded ? m_gameStatus.c_str() : editing ? tr("Play (F5)") : tr("Stop (F5)"));
+    const char* playTip = editing && !m_gameLoaded ? m_gameStatus.c_str() : editing ? tr("Play (F5)") : tr("Stop (F5)");
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", playTip);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) hoverHint(playTip);
 
     // The bar's controls sit directly on it until hovered. Switching scenes is in the Scene menu and the status bar's scene name
     ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
@@ -295,9 +296,10 @@ void Editor::drawMenuBar() {
                                         "On a mismatch it stops and shows the first diverging tick and state fields (2x simulation CPU)"));
             ImGui::EndCombo();
         }
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-            ImGui::SetTooltip("%s", multiplayer ? tr("With several players the editor hosts and opens more player windows (current scene and tuning, same PC)")
-                                                : tr("Play options"));
+        const char* optionsTip = multiplayer ? tr("With several players the editor hosts and opens more player windows (current scene and tuning, same PC)")
+                                             : tr("Play options");
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", optionsTip);
+        if (ImGui::IsItemHovered()) hoverHint(optionsTip);
         ImGui::PopStyleColor();
     } else {
         ImGui::PopStyleColor();
