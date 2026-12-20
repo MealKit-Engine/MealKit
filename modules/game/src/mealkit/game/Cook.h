@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.62; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.63; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <string>
@@ -16,6 +16,9 @@
 // How: glTF → .mkmodel (+ .mkcam for cameras), .hdr → .mkenv (asset/Cooked.h), the rest as is, all LZ4 in the pack (platform/Pack.h).
 // mealkit.project goes in too (without the engine/engineVersion lines that hold dev PC paths). Next to the pack, <out.pak>.txt has the
 // content hash and the file list (MealKitExport.cmake writes the hash into build.txt).
+//
+// Sound (desktop cook): plain PCM/float WAVs are packed as Ogg Vorbis at the project's `shippedSoundQuality` (same path; the decoder
+// goes by content). A WAV that wouldn't get smaller, or isn't plain PCM/float, goes in as it is.
 //
 // web (--cook-web, the browser export): the pack is downloaded before the game starts, so it's cooked smaller. Plain PCM/float WAVs
 // become IMA ADPCM at 24 kHz or less (about 1/8, same path; miniaudio decodes it), and PNGs under the project's `webHalfTextures`

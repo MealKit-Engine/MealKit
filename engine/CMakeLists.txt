@@ -60,6 +60,22 @@ else()
     target_compile_options(mealkit_monocypher PRIVATE -w)
 endif()
 
+# --- libogg + libvorbis (Ogg Vorbis encoder for the cook step; games decode with stb_vorbis, so only dev builds have it) ---
+if(MEALKIT_DEV_BUILD)
+    enable_language(C) # libvorbis doesn't compile as C++
+    file(GLOB MEALKIT_VORBIS_SOURCES CONFIGURE_DEPENDS ${MEALKIT_THIRD_PARTY}/ogg/src/*.c ${MEALKIT_THIRD_PARTY}/vorbis/lib/*.c)
+    add_library(mealkit_vorbisenc STATIC ${MEALKIT_VORBIS_SOURCES})
+    set_target_properties(mealkit_vorbisenc PROPERTIES POSITION_INDEPENDENT_CODE ON)
+    target_include_directories(mealkit_vorbisenc SYSTEM PUBLIC ${MEALKIT_THIRD_PARTY}/ogg/include ${MEALKIT_THIRD_PARTY}/vorbis/include)
+    target_include_directories(mealkit_vorbisenc PRIVATE ${MEALKIT_THIRD_PARTY}/vorbis/lib)
+    if(MSVC)
+        target_compile_options(mealkit_vorbisenc PRIVATE /W0)
+    else()
+        target_compile_options(mealkit_vorbisenc PRIVATE -w)
+        target_link_libraries(mealkit_vorbisenc PRIVATE m)
+    endif()
+endif()
+
 # --- Opus (voice chat codec; linked by mealkit_tests now and by the opt-in voice module later) ---
 # Plain floating-point C, no SIMD or DNN. Compiled as C++ like LZ4 and Monocypher (the project only enables C++).
 file(GLOB MEALKIT_OPUS_SOURCES CONFIGURE_DEPENDS ${MEALKIT_THIRD_PARTY}/opus/celt/*.c ${MEALKIT_THIRD_PARTY}/opus/silk/*.c ${MEALKIT_THIRD_PARTY}/opus/silk/float/*.c ${MEALKIT_THIRD_PARTY}/opus/src/*.c)
@@ -750,6 +766,10 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     if(EMSCRIPTEN)
         target_link_options(mealkit_stringcheck PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
     endif()
+endif()
+
+if(MEALKIT_DEV_BUILD AND TARGET mealkit) # Cook.cpp is in the front end library
+    target_link_libraries(mealkit PRIVATE mealkit_vorbisenc)
 endif()
 
 # --- ModCook: converts a mod folder's glTF/HDR files into cooked files for --make-mod (docs/MODDING.md). Development builds only: they hold the glTF reader ---

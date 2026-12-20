@@ -1,0 +1,9 @@
+name libvorbis
+version 1.3.7
+license BSD-3-Clause
+licenseFile LICENSE
+source https://xiph.org/downloads/
+usedIn dev builds (the cook step's Ogg Vorbis encoder)
+inGame no
+kept include/vorbis/ (codec.h, vorbisenc.h), lib/ without vorbisfile.c and the tuning tools
+why shipped sound is encoded to Ogg Vorbis at cook time; games decode it with stb_vorbis. The tarball sha256 is 0e982409a9c3fc82ee06e08205b1355e5c6aa4c36bca58146ef399621b0ce5ab.

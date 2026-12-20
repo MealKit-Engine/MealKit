@@ -11,7 +11,7 @@ Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (
 2. **Module composition** leftovers (section below).
 3. **The pool**, picked before work starts (suggested order when nothing above is blocked; it interleaves with the tiers when the user picks): AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps → the rest of the tool suite rows → optimization #5~#7 only after a measured bottleneck.
 
-Work that needs a person, a device, an account or a decision (the first beta release, shipped sound size, gamepad rumble, multiplayer modes with the lobby browser, stage 5 and the hand checks of items written on Linux) is in `docs/ROADMAP_HUMAN.md`.
+Work that needs a person, a device, an account or a decision (the first beta release, gamepad rumble, multiplayer modes with the lobby browser, stage 5 and the hand checks of items written on Linux) is in `docs/ROADMAP_HUMAN.md`.
 
 ## Decision criteria
 
@@ -320,7 +320,7 @@ A pass over every game development role, applying criterion ④ role by role. **
 | Technical art | [Look Dev] [Materials] page, pixel inspector, proposals | T3, T6~T8 |
 | VFX | Own particle runtime | Mesh and GPU particles as opt-ins |
 | UI/UX | MkUI Designer; Penpot optional | Nothing (Figma when designers can only use Figma) |
-| Sound and music | DAW → MkAudio | "Audio features"; shipped sound size |
+| Sound and music | DAW → MkAudio | "Audio features" |
 | Localization | Per-language string files, font glyph check, pseudo-localization in MkUI Designer | R5 |
 | Build and release | D1 shared folder, Manager packages | R2 publishing, R6; D1's check on a real PC |
 | Data analysis | No telemetry | R7 |

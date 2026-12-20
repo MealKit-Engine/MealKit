@@ -3,6 +3,10 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## MkRender DX12 and Vulkan run on Windows (2026-12-20; MkRender `2f8f8e6`)
+- The DX12 code written on Linux was built and run on Windows (Intel integrated graphics): DX12 and Vulkan builds through `mk-build.ps1`, both including `mkrender_golden` (53 shots, 0 failures, with the pixel inspector readback checked on the shots) and `mkrender_compute` (0 failures). DX12: all 7 ctest tests passed.
+- **Left**: the editor's pixel inspector by hand and the Forward+ sandbox benchmark (`docs/ROADMAP_HUMAN.md`). Ray tracing and mesh shaders were not part of this run.
+
 ## Water material `kMaterialWater` (2026-12-20; MkRender; ROADMAP G13 view side)
 - **Material** (`Mesh.h`): `kMaterialWater` (implies `kMaterialBlend`, so PSMagic, drawn last back to front, no shadow) with `waterDeepColor`, `waterDepth`, `waterWave[4]` (height, wavelength, speed, foam width), `waterSurface[4]` (detail tiling, scroll, reflection, foam strength); base color is the shallow color and opacity, `normalTexture` the detail normals (value noise without one). `toGpu` carries them in the outline/rim/dissolve slots (like terrain), so no material table growth. glTF extras: `water`, `waterWaveLength` ... `waterFoam` (`tool/Model.cpp`).
 - **Shader** (`Forward.hlsl` `waterShade`): four world-space sines in the vertex shader (height and slope), two detail normal layers scrolling apart and fading with distance, Schlick Fresnel (f0 0.02) between the body and the sky/probe reflection (kept above the horizon), GGX sun glint with the sun shadow, body color and opacity from the water depth (scene depth along the view ray down to the bed), a transparent hairline where the surface meets the bed, and shoreline foam (two moving noise layers, lapping).
@@ -3944,3 +3948,12 @@ Principle: **what, where, and how much are handled in the editor (data); how it 
 - Verified (Windows): MkUI tests 180 checks (new `testBindingConversions`: map entries, `*`, word values, unknown map, fallback only for missing fields, range on width and opacity, bad lines); engine Release build and `mealkit_tests --only ui`; MealKit-Docs `build.py check` passes except the 52 sentences of the uncommitted `composing_a_game.po`.
 - Not verified: the engine's reflection binder with `map` (the tests use `ValueModel`, whose enum and bool values print the same way), the Designer's text preview with a map (it reads the same function), Linux, `tools\check.ps1`.
 - UI 2 left: control templates.
+
+## Shipped sound as Ogg Vorbis (2026-12-20; module-game v0.2.63)
+
+- **Cook**: plain PCM/float WAVs are packed as Ogg Vorbis under the same path at `shippedSoundQuality` (default 5, 0 = keep WAV). A file that wouldn't get smaller, or isn't plain PCM/float, goes in unchanged. The browser cook still makes IMA ADPCM.
+- **Libraries**: `third_party/ogg` (libogg 1.3.6) and `third_party/vorbis` (libvorbis 1.3.7), encoder files only, built as `mealkit_vorbisenc` in dev builds (C is enabled there). Tarball hashes matched Xiph's SHA256SUMS.
+- **Sizes**: sandbox sounds 2.23 MB -> 0.29 MB, FuseTag 8.54 MB -> 0.88 MB.
+- **Verified (Windows)**: engine Release build; sandbox cook and a 300-tick bot run of the pack with no warnings; the encoder's output for all 15 sandbox and 43 FuseTag sounds decodes to the source length with stb_vorbis, and the FuseTag ones also through miniaudio's callback (push mode) path, including a second pass after seeking to 0.
+- **Known limit**: miniaudio reports length 0 for an Ogg read through callbacks, so a looped `stream true` event that was culled and comes back restarts from the beginning (no current project has a streamed event).
+- **Not verified**: listening, Linux/macOS builds, the Editor configuration, a full Export, `tools\check.ps1`.
