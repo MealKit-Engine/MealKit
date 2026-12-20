@@ -3,6 +3,11 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Notices in the UI language and hint lines (2026-12-21; MkRender, MkAudio, MkUI; closes "Design refresh for the rest of the suite")
+- MkRender: `App::say` takes a `trn()` format, writes the English line to the log and shows the notice in the UI language. Lines that come from the edit and co-edit library, loader warnings and `--script` messages stay English in both.
+- Explanation lines that were always on screen in MkAudio (container, parameter, buses, stems, snapshots, reverb, live), MkUI (values, properties) and MkRender (tiles, align, composition, sky, terrain, cutscene) are tooltips now; the MkAudio Live and MkUI running-game texts are empty states. Start screens, dialogs and lines that say what is missing stay.
+- **Verified (Linux)**: builds and tests of MkAudio, MkUI and MkRender; a screenshot of MkRender in Korean (notice and Inspector empty state). **Not verified**: the new tooltips by hover, a side-by-side with the editor at the same DPI (section 6 line 7), Windows.
+
 ## Checklist pass over the suite tools (2026-12-21; MkAudio, MkUI, MkRender, MkQA, MkFx; part of "Design refresh for the rest of the suite")
 - `docs/TOOL_DESIGN.md` section 6 checked by searching the tool sources and by screenshots with the sandbox sample. Fixed: MkRender's one direct `ImGui::Checkbox` (co-edit LAN) goes through MkKit's; MkRender `--lang` was set after the language had loaded and had no effect; MkUI's start window had its own title bar; the empty texts of MkUI Properties, the MkRender Inspector and MkQA's scenario list use MkKit `emptyState`.
 - Left (ROADMAP): MkRender notices are English log lines, and panels still have permanent explanation lines.

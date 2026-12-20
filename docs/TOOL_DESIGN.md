@@ -220,4 +220,4 @@ A tool is on the suite look only when every line holds; until then it is on the 
 | MkQA 0.2.1 | 0.9.0 | yes (docked panels) | yes | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
 | MkFx 0.1.1 | 0.9.0 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |
 
-The work left is ROADMAP "Design refresh for the rest of the suite". The MkKit column is the tag in each `third_party/mkkit/VERSION.txt` (MkKit itself is at 0.9.1). Update this table when a tool moves.
+What the design refresh built is in CHANGELOG (2026-12-21). The MkKit column is the tag in each `third_party/mkkit/VERSION.txt` (MkKit itself is at 0.9.1). Update this table when a tool moves.
