@@ -3,6 +3,11 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Checklist pass over the suite tools (2026-12-21; MkAudio, MkUI, MkRender, MkQA, MkFx; part of "Design refresh for the rest of the suite")
+- `docs/TOOL_DESIGN.md` section 6 checked by searching the tool sources and by screenshots with the sandbox sample. Fixed: MkRender's one direct `ImGui::Checkbox` (co-edit LAN) goes through MkKit's; MkRender `--lang` was set after the language had loaded and had no effect; MkUI's start window had its own title bar; the empty texts of MkUI Properties, the MkRender Inspector and MkQA's scenario list use MkKit `emptyState`.
+- Left (ROADMAP): MkRender notices are English log lines, and panels still have permanent explanation lines.
+- **Verified (Linux)**: builds and tests of MkUI, MkQA and MkRender; screenshots of MkRender in English and the MkUI start screen. **Not verified**: the three new empty states on screen, a side-by-side with the editor at the same DPI, Ctrl+P and F1 by hand, Windows.
+
 ## Dialog buttons in the suite tools (2026-12-21; MkAudio, MkUI, MkRender, MkQA, MkFx; part of "Design refresh for the rest of the suite")
 - The unsaved-changes, name, save-prefab, host/join co-edit and delete dialogs use icon + label buttons with one primary button (the Manager's already did). "Don't save" takes the undo glyph (it reverts the edits).
 - **Verified (Linux)**: builds and each tool's tests; screenshot of the MkFx "New effect" dialog. **Not verified**: the other dialogs on screen, clicking through, Windows.
