@@ -3,6 +3,10 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Dialog buttons in the suite tools (2026-12-21; MkAudio, MkUI, MkRender, MkQA, MkFx; part of "Design refresh for the rest of the suite")
+- The unsaved-changes, name, save-prefab, host/join co-edit and delete dialogs use icon + label buttons with one primary button (the Manager's already did). "Don't save" takes the undo glyph (it reverts the edits).
+- **Verified (Linux)**: builds and each tool's tests; screenshot of the MkFx "New effect" dialog. **Not verified**: the other dialogs on screen, clicking through, Windows.
+
 ## Token colors and first-screen buttons in the suite tools (2026-12-21; MkAudio, MkUI, MkQA, MkRender, MkFx; part of "Design refresh for the rest of the suite")
 - State, warning and error text uses MkKit's `warning()`, `danger()`, `good()` and `accent()` instead of hand-written colors. Viewport overlays and previews keep their own drawing colors.
 - MkAudio and MkUI: "Open Project Folder" on the start screen is an icon + label primary button. MkQA: the report and test actions are icon + label buttons, with [Save as Scenario] and [Run All] primary.
