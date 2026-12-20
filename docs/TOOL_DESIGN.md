@@ -12,7 +12,7 @@ Two kinds of screens:
 - **Occasional screens** (the Manager, a tool's first screen and empty states, dialogs): people open them now and then. Actions are **icon + label** buttons, and each screen has **one main action** drawn as the accent-filled primary button (`New Project`, `Create`). Row actions that are rare (copy path, remove from list) stay in a `More` button and the right-click menu.
 
 - **Icon buttons are square and flat**: clear until hovered, filled with the selection color while a toggle is on (editor `iconButton`, `iconValueButton` for an icon with a count; Manager `App::iconButton`).
-- **Panel tabs show a glyph and the name** (`[tree]  Hierarchy`): on a work screen with five or more panels the glyph finds the tab before the word does, and the same glyph stands for the panel in the Window menu. The glyph comes from the "Panels" table in section 2; the title keeps a fixed id after `###` (`icon::kTree + std::string("  ") + tr("Hierarchy") + "###Hierarchy"`) so the saved dock layout survives a language or glyph change. Editor helper `iconTitle`.
+- **Panel tabs show the name only** (a glyph on every tab made the strip busy; `docs/DECISIONS.md` 2026-12-21). The title keeps a fixed id after `###` so the saved dock layout survives a language change. MkKit `panelTitle` and the editor's `iconTitle` still take the panel's glyph from the "Panels" table in section 2.
 - **Icon-only buttons** for toolbars, row actions, panel headers and the status bar. Each has a tooltip with its name, plus its shortcut when it has one (`Open in Editor  Enter`), and the tooltip still shows while the button is disabled. A tooltip may add one more line that says why it is disabled or what it keeps (`Files you changed are kept as .new`).
 - **Words stay** where an icon would make people guess:
   - the confirm and cancel buttons of dialogs (`Create`, `Remove`, `Cancel`),
@@ -64,7 +64,7 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Information / warning / error | Info / Warning / Error | U+E946 / U+E7BA / U+EA39 |
 | Visible / hidden, lock / unlock | View / Hide, Lock / Unlock | U+E890 / U+ED1A, U+E72E / U+E785 |
 
-**Panels** (tab titles, section 1). A panel of the same job uses the same glyph in every app; a tool with a new kind of panel adds it here first.
+**Panels** (for `panelTitle`/`iconTitle`, section 1; tabs don't draw them). A panel of the same job uses the same glyph in every app; a tool with a new kind of panel adds it here first.
 
 | Panel | Glyph | Code point | Where |
 |---|---|---|---|
@@ -201,7 +201,7 @@ A tool is on the suite look only when every line holds; until then it is on the 
 1. MkKit vendored and linked; the window runs through its `runSdlApp` (or `createContext` for an app with its own renderer), which applies the theme. A difference a layout needs is a named variant in the kit (`Screen::Occasional`), not a changed copy.
 2. Colors, sizes and spacing from the tokens of section 3.1 (`mkkit/Tokens.h`). Fonts: the ramp of section 3.1 in the two weights of `mkkit::fonts()`, with the icon font merged (section 2).
 3. Layout: content on panels over the gutter, tab strip and status bar on the gutter; no full-width ImGui window title bars inside the OS window.
-4. Buttons: icon buttons from (glyph, name) on work screens, icon + label and one primary button on occasional screens (section 1), glyphs from the table in section 2. Panel tabs with their glyph from the "Panels" table; checkboxes and radio buttons through the helper of section 3.2.
+4. Buttons: icon buttons from (glyph, name) on work screens, icon + label and one primary button on occasional screens (section 1), glyphs from the table in section 2. Panel tabs with names only (section 1); checkboxes and radio buttons through the helper of section 3.2.
 5. Text: every string through `tr()` with its Korean line, written per section 4.
 6. Title bar and app icon per section 5.
 7. A screenshot of the tool beside the editor at the same DPI shows the same colors and spacing.
@@ -210,14 +210,14 @@ A tool is on the suite look only when every line holds; until then it is on the 
 
 ## 7. Where each app stands (2026-12-19)
 
-| App | MkKit | Theme, tokens (3.1) | Icon font, icon buttons | Panel tab icons | Command table, Ctrl+P, F1 | Notices, search, empty states, undo | Korean text | Title bar | App icon |
-|---|---|---|---|---|---|---|---|---|---|
-| MealKit Editor (engine 0.9.54) | 0.8.0 | kit (pill buttons elsewhere than the play button not yet) | yes | yes (`iconTitle`) | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
-| MealKit Manager 0.6.2 | 0.9.0 (`Screen::Occasional`) | yes | yes, icon + label | no panels | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
-| MkAudio 0.5.2 | 0.9.0 | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes |
-| MkUI Designer 0.21.2 | 0.9.0 | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes |
-| MkRender 0.18.0 | 0.9.0 | yes | yes (panel buttons) | yes (`App::panelTitle`) | yes | yes | yes (language icon) | DWM | yes |
-| MkQA 0.2.1 | 0.9.0 | yes (docked panels) | yes | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
-| MkFx 0.1.1 | 0.9.0 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |
+| App | MkKit | Theme, tokens (3.1) | Icon font, icon buttons | Command table, Ctrl+P, F1 | Notices, search, empty states, undo | Korean text | Title bar | App icon |
+|---|---|---|---|---|---|---|---|---|
+| MealKit Editor (engine 0.9.54) | 0.8.0 | kit | yes | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
+| MealKit Manager 0.6.2 | 0.9.0 (`Screen::Occasional`) | yes | yes, icon + label | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
+| MkAudio 0.5.2 | 0.9.0 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkUI Designer 0.21.2 | 0.9.0 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkRender 0.18.0 | 0.9.0 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkQA 0.2.1 | 0.9.0 | yes (docked panels) | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
+| MkFx 0.1.1 | 0.9.0 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |
 
 What the design refresh built is in CHANGELOG (2026-12-21). The MkKit column is the tag in each `third_party/mkkit/VERSION.txt` (MkKit itself is at 0.9.1). Update this table when a tool moves.

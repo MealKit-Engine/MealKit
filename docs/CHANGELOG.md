@@ -3,6 +3,11 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Chevron arrows in the suite tools (2026-12-21; Manager, MkAudio, MkUI, MkRender, MkQA, MkFx)
+- Each tool's Dear ImGui copy takes the engine's `RenderArrow` patch (`third_party/imgui/mealkit.txt` in each repo); all six copies matched the engine's unpatched file.
+- `TOOL_DESIGN.md`: dock tabs are names only, as built (DECISIONS 2026-12-21); the stale "pill buttons" note on the editor row is gone.
+- **Verified (Linux)**: builds and tests of the six tools; screenshot of MkAudio's combos. **Not verified**: Windows.
+
 ## Notices in the UI language and hint lines (2026-12-21; MkRender, MkAudio, MkUI; closes "Design refresh for the rest of the suite")
 - MkRender: `App::say` takes a `trn()` format, writes the English line to the log and shows the notice in the UI language. Lines that come from the edit and co-edit library, loader warnings and `--script` messages stay English in both.
 - Explanation lines that were always on screen in MkAudio (container, parameter, buses, stems, snapshots, reverb, live), MkUI (values, properties) and MkRender (tiles, align, composition, sky, terrain, cutscene) are tooltips now; the MkAudio Live and MkUI running-game texts are empty states. Start screens, dialogs and lines that say what is missing stay.
