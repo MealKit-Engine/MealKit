@@ -36,6 +36,7 @@ set(WAMR_BUILD_BULK_MEMORY 1)
 set(WAMR_BUILD_SIMD 0)
 set(WAMR_BUILD_REF_TYPES 0)
 set(WAMR_BUILD_INSTRUCTION_METERING 1)
+add_definitions(-DWASM_ENABLE_HOST_SOCKET_INIT=1) # no WASI sockets; else runtime teardown calls WSACleanup on the game's Winsock
 set(WAMR_ROOT_DIR ${CMAKE_CURRENT_LIST_DIR})
 include(${WAMR_ROOT_DIR}/build-scripts/runtime_lib.cmake)
 add_library(mealkit_wamr STATIC ${WAMR_RUNTIME_LIB_SOURCE})
