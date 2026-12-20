@@ -1139,6 +1139,7 @@ TEST_CASE(jobs, jobs_parallel_for) {
 
 int main(int argc, char** argv) {
     log::setDialogs(false);
+    std::setvbuf(stdout, nullptr, _IONBF, 0); // a killed or crashed run keeps the lines printed so far
 #if MEALKIT_TEST_UI
     if (argc > 1 && std::string(argv[1]) == "--write-asset-schema") // the Blender add-on's schema.json (asset_schema test)
         return writeTextFile(std::string(MEALKIT_ENGINE_DIR) + "/tools/blender-addon/mealkit/schema.json", asset::modelSchemaJson()) ? 0 : 1;

@@ -39,7 +39,17 @@ function Run-Exe([string]$exe, [string[]]$arguments, [string]$log) {
 # --- Unit tests + detmath-bits
 $tests = Join-Path $Bin "mealkit_tests$exeSuffix"
 $log = Join-Path $Out "unit-tests.log"
-$code = Run-Exe $tests @() $log
+# Redirected to files and killed after 10 minutes: a hung test then shows the last ones that ran instead of holding the job
+$errLog = "$log.err"
+$proc = Start-Process -FilePath $tests -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError $errLog
+$null = $proc.Handle # keeps ExitCode readable on Windows PowerShell 5.1
+if ($proc.WaitForExit(600000)) { $code = $proc.ExitCode }
+else {
+    $proc.Kill()
+    $code = "timeout"
+    Write-Host "unit tests hung; last lines of the output:"
+    Get-Content $log, $errLog -Tail 40 | Write-Host
+}
 $bits = Select-String -Path $log -Pattern "^detmath-bits (\w+)" | Select-Object -First 1
 if ($code -ne 0 -or -not $bits) {
     $failed += "unit tests (exit $code)"
