@@ -1471,7 +1471,15 @@ wasm_interp_dump_op_count()
 #else /* else of WASM_ENABLE_LABELS_AS_VALUES */
 
 #define HANDLE_OP(opcode) case opcode:
-#define HANDLE_OP_END() continue
+/* MealKit patch: the switch dispatch (MSVC, clang-cl) also counts instructions,
+   else a script in a loop never stops */
+#define HANDLE_OP_END()          \
+    if (1) {                     \
+        CHECK_INSTRUCTION_LIMIT(); \
+        continue;                \
+    }                            \
+    else                         \
+        (void)0
 
 #endif /* end of WASM_ENABLE_LABELS_AS_VALUES */
 

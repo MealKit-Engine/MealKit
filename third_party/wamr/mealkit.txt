@@ -9,3 +9,4 @@ usedIn engine (script module)
 inGame yes
 kept core/ (interpreter, common, shared utils, mem-alloc and the linux/darwin/windows/android platform layers; the aot/ headers common/ includes but not the AOT runtime itself; no JIT, fast-jit, WASI or other libraries), build-scripts/ (the cmake files runtime_lib.cmake reads), our CMakeLists.txt
 why runs the WebAssembly view scripts of a game and its mods (docs/DECISIONS.md 2026-12-16 "Scripting"): interpreter only, instruction metering and a memory limit for the sandbox.
+patched core/iwasm/interpreter/wasm_interp_fast.c HANDLE_OP_END checks the instruction limit in the switch dispatch too (MSVC, clang-cl); keep it when updating
