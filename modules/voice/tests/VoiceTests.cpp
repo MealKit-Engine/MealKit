@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.8.4; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.8.5; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the voice module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only voice
 #include <limits>
@@ -268,19 +268,27 @@ TEST_CASE(voice, voice_pump) {
 #endif
 
 #if MEALKIT_TEST_VOICE
+namespace {
+struct NetScope {
+    NetScope() { net::startup(); }
+    ~NetScope() { net::cleanup(); }
+};
+} // namespace
+#endif
+
+#if MEALKIT_TEST_VOICE
 
 #if MEALKIT_TEST_FRONT
 // voice::Service: Off sends nothing even with the key down, the session handler is connected, and a blocked name is not heard
 TEST_CASE(voice, voice_service) {
     constexpr u16 kPort = 27943;
+    const NetScope netScope; // sockets need Winsock before host() on Windows
     net::LockstepSession host, guest;
     host.setLocalName("Host");
     guest.setLocalName("Guest");
     TEST_CHECK(host.host(kPort, 4, 2, true));
     net::Address address;
-    net::startup();
     TEST_CHECK(net::resolveAddress("127.0.0.1", kPort, address));
-    net::cleanup();
     TEST_CHECK(guest.join(address));
     net::LockstepSession* sessions[2] = {&host, &guest};
     voice::Service svcHost, svcGuest;
@@ -333,12 +341,11 @@ TEST_CASE(voice, voice_service) {
 // Team chat: the host forwards channel 1 only to the sender's group (groups are the host game's decision), channel 0 to everyone
 TEST_CASE(voice, voice_team) {
     constexpr u16 kPort = 27947;
+    const NetScope netScope; // sockets need Winsock before host() on Windows
     net::LockstepSession host, a, b;
     TEST_CHECK(host.host(kPort, 4, 2, true));
     net::Address address;
-    net::startup();
     TEST_CHECK(net::resolveAddress("127.0.0.1", kPort, address));
-    net::cleanup();
     TEST_CHECK(a.join(address));
     net::LockstepSession* sessions[3] = {&host, &a, &b};
     auto pump = [&](auto&& done, f64 seconds) {
@@ -510,9 +517,7 @@ TEST_CASE(voice, voice_session) {
     net::LockstepSession host, a, b;
     TEST_CHECK(host.host(kPort, 4, 2, true));
     net::Address address;
-    net::startup();
     TEST_CHECK(net::resolveAddress("127.0.0.1", kPort, address));
-    net::cleanup();
     TEST_CHECK(a.join(address));
     net::LockstepSession* sessions[3] = {&host, &a, &b};
     auto pump = [&](auto&& done, f64 seconds) {
