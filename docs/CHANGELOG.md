@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Material graph custom HLSL node (2026-12-21; technical artist T15)
+
+A [Custom HLSL] node, like Unity's Custom Function: inputs `a` to `d` (each keeps the width fed to it; unconnected = the typed number), the code as a function body with `input` in reach (or one expression), a result of float to float3. The code is stored in the `.matgraph` (one `code` line, new lines escaped) and generated as `mkCustom<node>` before `surf()`. It is edited in the side pane; compile errors show there. This is how loops and branches get into a graph; an existing HLSL file still isn't turned into one.
+
+- **Checked (Linux, Vulkan)**: the graph test, a capture of a looping custom node and its preview. **Not checked**: typing in the editor by hand, Windows.
+
 ## Material graph node previews (2026-12-21; technical artist T15)
 
 Each node of the [Material Graph] shows what it puts out, as in Unity's Shader Graph: numbers grey, two numbers red and green, colors as they are; a node that depends on the view direction on a sphere, the rest on a flat square; the arrow above folds it. No extra compile: the preview shader takes a `pick` value that selects a node, and one material per node draws into an 8 x 8 atlas (64 nodes at most; typed values and parameters have none). The [View] menu now lists [Material Graph] (it was only in the command palette), and the preview uses the project's lighting model.
