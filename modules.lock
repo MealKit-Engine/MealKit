@@ -5,7 +5,7 @@ module asset https://github.com/MealKit-Engine/module-asset v0.17.0 a8b987d61b6f
 module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
 module data https://github.com/MealKit-Engine/module-data v0.1.22 0169dcdef115df2e386d7f6a9d51645d97b477d9 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
-module editor https://github.com/MealKit-Engine/module-editor v0.2.69 4a47900d901d84a22c819ab4da0e2ee52d497c86 .
+module editor https://github.com/MealKit-Engine/module-editor v0.2.70 6f9d0bf2e5db3ab19afd57aab1d806e4f444c970 .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.5.1 bbca0ee325dc1cbf8ec05c5e9ba2d1179ed6db1e .
 module game https://github.com/MealKit-Engine/module-game v0.2.66 1b97b248684883f7739dbd042c8b6c3622eaaab5 .
 module input https://github.com/MealKit-Engine/module-input v0.3.0 2a9aca8f91bb58bea75178a098842a5be2737fcc .
@@ -16,7 +16,7 @@ module online https://github.com/MealKit-Engine/module-online v0.3.0 273244494d3
 module online-eos https://github.com/MealKit-Engine/module-online v0.3.0 273244494d3ee6f866b091f00035e5ec4b5753e2 backends/online-eos
 module online-steam https://github.com/MealKit-Engine/module-online v0.3.0 273244494d3ee6f866b091f00035e5ec4b5753e2 backends/online-steam
 module physics https://github.com/MealKit-Engine/module-physics v0.2.0 accb3c44eadf0bfe47d86bc4399d263760b35c16 .
-module render https://github.com/MealKit-Engine/module-render v0.14.0 cae35ff2ae1b2051bd60e5f0f4205e58f365fc05 .
+module render https://github.com/MealKit-Engine/module-render v0.15.0 016a9e1ba1bab68c89b49158adb55e9d8b592257 .
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.2 bb891474769bc9ef91222e159291cb6a0741c89b .
 module scene https://github.com/MealKit-Engine/module-scene v0.3.19 4950e02321bf8998fcc458698bc21c251bf9086c .
 module script https://github.com/MealKit-Engine/module-script v0.1.1 1dc6579daf8abeb51ea168978cdd111b9695b0f6 .

@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.69; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.70; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <mkkit/Commands.h>
@@ -8,7 +8,8 @@
 #include "mealkit/asset/Cutscene.h"
 #include "mealkit/audio/Audio.h"
 #include "mealkit/feedback/Feedback.h"
-#include "mealkit/render/ModelDraw.h" // asset::ModelCache + its drawing
+#include "mealkit/render/ModelDraw.h"
+#include "mealkit/render/SurfaceParams.h" // asset::ModelCache + its drawing
 #include "mealkit/camera/Brain.h"
 #include "mealkit/core/Composition.h"
 #include "mealkit/editor/builds/BuildPanel.h"
@@ -635,6 +636,7 @@ private:
     void updateProblems(f64 dt);
     // Project surface shaders (assets/shaders): compiles them, adds budget warnings and keeps build/editor/surfaces.txt for Blender
     void checkSurfaceShaders();
+    void writeShaderEditorSettings(const std::map<std::string, std::vector<render::SurfaceParam>>& byFile);
     void drawSurfaceShaders(); // the table on the [Cost] page
     std::string m_surfaceReport;                                 // last written, to write only changes
     std::map<std::string, std::vector<std::string>> m_surfaceUsers; // shader name -> models, rescanned while the table shows

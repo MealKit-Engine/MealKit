@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.14.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.15.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/SurfaceParams.h"
 
 #include <algorithm>
@@ -86,6 +86,17 @@ bool parseSurfaceParams(const std::string& source, const std::string& file, std:
 std::string cookedTexturePath(const std::string& path, asset::TextureUsage usage) {
     const char* kind = usage == asset::TextureUsage::Color ? "color" : usage == asset::TextureUsage::Normal ? "normal" : "data";
     return path + "." + kind + ".mktex";
+}
+
+std::string surfaceEditorPreamble(const std::vector<SurfaceParam>& params) {
+    std::vector<SurfaceParam> all;
+    for (const SurfaceParam& p : params)
+        if (std::none_of(all.begin(), all.end(), [&p](const SurfaceParam& a) { return a.name == p.name; })) all.push_back(p);
+    return "// Written by the MealKit editor for code completion and checking; the game doesn't compile it\n"
+           "#ifndef MK_SURFACE_EDITOR\n#define MK_SURFACE_EDITOR\n#include \"SurfaceTexture.hlsli\"\n" +
+           surfaceParamsHlsl(all) + "#include \"Surface.hlsli\"\n"
+           // The extension compiles a surface file as a DXC library, and SPIR-V refuses one without an entry point
+           "[shader(\"compute\")] [numthreads(1, 1, 1)] void mkEditorEntry() {}\n#endif\n";
 }
 
 std::string surfaceParamsHlsl(const std::vector<SurfaceParam>& params) {

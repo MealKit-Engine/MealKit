@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.14.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.15.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/MeshData.h"
@@ -35,6 +35,11 @@ using SurfaceTextureLoader = std::function<u32(const std::string& path, asset::T
 bool parseSurfaceParams(const std::string& source, const std::string& file, std::vector<SurfaceParam>& out, std::string& error);
 // struct SurfaceParams and mkSurfaceParams for MkRender's Surface.hlsli ("" without parameters)
 std::string surfaceParamsHlsl(const std::vector<SurfaceParam>& params);
+// The preamble a code editor puts before every HLSL file of the project: what the engine puts before a surface shader.
+// params = every shader's (one struct with all the names, the first declaration of a name wins)
+std::string surfaceEditorPreamble(const std::vector<SurfaceParam>& params);
+// Where the public surface includes are ("" in a shipping build)
+std::string surfaceIncludeDirectory();
 // The material block: defaults, then the authored values that name a parameter with the same count
 void packSurfaceParams(const std::vector<SurfaceParam>& params, const std::vector<asset::SurfaceValue>& values, f32 (&out)[16],
                        const SurfaceTextureLoader& texture = {});

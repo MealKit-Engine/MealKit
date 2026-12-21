@@ -76,9 +76,8 @@ Once the blocker above is resolved, move the item back to `docs/ROADMAP.md`.
 - [ ] R3. **Free camera in replays** (M). Input replays and a spectator camera mode (`Free` in `scene/Scene.h`) exist, so this may be mostly connecting them, plus hiding the UI and stepping time. For trailers, screenshots and QA; E4's spectators can reuse the camera. Open: shipping exe, editor or both; photo mode for players or dev-only?
 - [ ] R4. **Where dialogue state lives** (S): the `dialogue` module 0.2.0 is already written and keeps the conversation state in the simulation (integers in `WorldState`, `.dialogue` files in the content hash; `module-dialogue/docs/index.md`), but no `docs/DECISIONS.md` row records that choice. Confirm it with the user and record it.
 
-### Project surface shaders (technical artist T6~T9, T11~T14; API shape and DXC decided in `docs/DECISIONS.md` 2026-12-21)
+### Project surface shaders (technical artist T12~T14; API shape and DXC decided in `docs/DECISIONS.md` 2026-12-21)
 Also the first piece of ROADMAP "Opt-in rendering features" (1): project surface shaders, with API and pipeline variant handling designed first.
-- [ ] T11. **Shared library and external editor setup** (S). An engine include with noise, UV and color helpers as part of the surface API, generated VS Code HLSL settings (include paths, defines), and a cookbook page with water and lava.
 
 #### Later, when a game asks
 - T12. Project post effects: one full-screen function in the same form as surface functions, an opt-in pass with no cost when off.

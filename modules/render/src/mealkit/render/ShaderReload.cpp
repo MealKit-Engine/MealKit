@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.14.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.15.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/ShaderReload.h"
 
 #include "mealkit/render/SurfaceCook.h"
@@ -40,6 +40,14 @@ std::string writeCookedSurface(const std::string& params, const std::string (&co
     for (const auto& format : code)
         for (const std::string& bytes : format) blob(bytes);
     return out;
+}
+
+std::string surfaceIncludeDirectory() {
+#if MEALKIT_SHADER_HOT_RELOAD
+    return MEALKIT_SHADER_SOURCE_DIR;
+#else
+    return {};
+#endif
 }
 
 bool readCookedSurface(const std::string& bytes, bool spirv, std::string& params, std::string (&out)[ShaderReloader::kSurfaceVariants]) {

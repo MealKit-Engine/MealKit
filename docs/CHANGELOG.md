@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Surface shader library and VS Code setup (2026-12-21; technical artist T11, render 0.15.0, editor 0.2.70)
+
+`shaders/SurfaceLib.hlsli` (MkRender): noise, Voronoi, UV, color and Fresnel helpers, part of the public surface API. The editor writes `.vscode/settings.json` (unless the project has its own) and `build/editor/surface_preamble.hlsl` for `antaalt.shader-validator`. The manual has a surface shader cookbook; the sandbox water and lava use the helpers.
+
+- **Checked (Linux)**: the unit test, a `-WX` compile of every helper, MkRender golden shots, and DXC called the way the extension's source calls it (preamble, lib profile, SPIR-V). **Not checked**: inside VS Code itself, Windows paths.
+
 ## Surface shader textures (2026-12-21; technical artist T7b, asset 0.17.0, render 0.14.0, game 0.2.66)
 
 `//@param texture|data|normal <name> [path]` declares a texture; `surf()` reads it with `sampleParam(input.params.<name>, uv)` (`sampleNormal` for normal maps). A material picks another PNG with the Blender panel's file button (`mealkit_param_<name>`, a path under `assets`). Unset or unreadable reads white, or a flat normal. Cooked packs carry the compressed textures. The sandbox lava samples `textures/lava_crust.png`.
