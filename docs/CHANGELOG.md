@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Material graph node previews (2026-12-21; technical artist T15)
+
+Each node of the [Material Graph] shows what it puts out, as in Unity's Shader Graph: numbers grey, two numbers red and green, colors as they are; a node that depends on the view direction on a sphere, the rest on a flat square; the arrow above folds it. No extra compile: the preview shader takes a `pick` value that selects a node, and one material per node draws into an 8 x 8 atlas (64 nodes at most; typed values and parameters have none). The [View] menu now lists [Material Graph] (it was only in the command palette), and the preview uses the project's lighting model.
+
+- **Checked (Linux, Vulkan)**: captures of the node kinds side by side, the graph test. **Not checked**: folding by mouse, Windows (DXIL).
+
 ## Material graph preview (2026-12-21; technical artist T15)
 
 The [Material Graph] window draws the graph on a sphere or a plane. The code is generated with the parameter defaults written in and textures as bindless indices, compiled with DXC on a thread for the three lighting models (with the flags and `shaders/` of that MkRender build, so no engine or material is needed) and set as a surface shader on the preview's own material; a failed compile keeps the last picture and shows the first error.
