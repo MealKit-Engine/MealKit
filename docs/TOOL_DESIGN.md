@@ -174,8 +174,10 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
 - **Pages** (occasional screens): few of them, switched by a segmented control in the header (the Manager's `Projects | Tools`), Ctrl+1..9 switch pages, Ctrl+N makes the main new thing, F5 refreshes; the switch tooltips show the shortcut. Things changed now and then (engines, language, default folders) go in a Settings modal behind a gear button (Ctrl+,), not in more pages. Work inside one project (its modules) belongs to the editor, not to the launcher.
 - **Notices** (MkKit `Notices`): what just happened. A success goes after a few seconds; a failure stays until closed and can be copied. Work screens show them as a toast at the bottom right of the view; occasional screens use a strip.
 - **Status strip** (occasional screens): no permanent status bar. A strip shows only while a job the user started runs, for a few seconds after it succeeds, and until closed after it fails; background checks stay silent unless their result needs attention. The app version goes in the app name's tooltip and Settings.
+- **Status bar** (work screens; MkKit `statusBar`): one line at the bottom. Left, the state of the documents (unsaved, problems; a click goes to them); right, what is selected. Notices stay toasts.
+- **Projects** (tools that open one; MkKit `ProjectPicker`, DECISIONS 2026-12-22): without a project the window is the start screen, the suite's recent projects and [Open folder...]. With one, its icon and name sit in the menu bar; that menu switches projects and opens this one in the editor or another tool. A project opened in a tool joins the shared recent list. Switching or closing with unsaved work asks once (`unsavedDialog`: Save, Don't Save, Cancel). `mealkit.project` is read through `mkcontract/Project.h` only.
 - **Undo**: documents are kept as snapshots in MkKit `History` (`UndoStack` for panels that mark changes); one drag or typed value is one step.
-- **Lists**: click selects, double-click or Enter opens, Delete removes, the arrow keys move the selection. A right-click menu has the row's actions. Column headers sort where order matters. A truncated path shows in full in its tooltip.
+- **Lists** (MkKit `listRow`: picture, name, second line, state): click selects, double-click or Enter opens, Delete removes, the arrow keys move the selection. A right-click menu has the row's actions. Column headers sort where order matters. A truncated path shows in full in its tooltip.
 - **Empty states**: one sentence that says what is missing, and the button that fixes it, in the middle of the space (MkKit `emptyState`). No empty tables.
 - **Search** (MkKit `searchField`): Ctrl+F focuses it, Esc clears it, it shows `matches / total` while filtering, and a line says when nothing matches (`noMatches`).
 - **Long jobs**: show a turning arc with the job name and the seconds so far (MkKit `jobLine`). A failed job leaves a short status line and an output button with Copy.
@@ -208,16 +210,18 @@ A tool is on the suite look only when every line holds; until then it is on the 
 8. Actions: every menu item and shortcut from the command table (`Shell`), Ctrl+P and F1 working, the suite shortcuts of section 4, names marked `trn()`.
 9. Feedback: notices, job lines, search fields, empty states and undo from MkKit (section 4), no hand-made copy.
 
-## 7. Where each app stands (2026-12-19)
+## 7. Where each app stands (2026-12-22)
 
 | App | MkKit | Theme, tokens (3.1) | Icon font, icon buttons | Command table, Ctrl+P, F1 | Notices, search, empty states, undo | Korean text | Title bar | App icon |
 |---|---|---|---|---|---|---|---|---|
-| MealKit Editor (engine 0.9.54) | 0.8.0 | kit | yes | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
-| MealKit Manager 0.6.2 | 0.9.0 (`Screen::Occasional`) | yes | yes, icon + label | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
-| MkAudio 0.5.2 | 0.9.0 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
-| MkUI Designer 0.21.2 | 0.9.0 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
-| MkRender 0.18.0 | 0.9.0 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
-| MkQA 0.2.1 | 0.9.0 | yes (docked panels) | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
-| MkFx 0.1.1 | 0.9.0 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |
+| MealKit Editor (engine 0.9.55) | 0.9.1 | kit | yes | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
+| MealKit Manager 0.7.0 | 0.10.0 (`Screen::Occasional`) | yes | yes, icon + label | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
+| MkAudio 0.5.2 | 0.9.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkUI Designer 0.21.2 | 0.9.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkRender 0.18.0 | 0.9.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkQA 0.2.2 | 0.9.1 | yes (docked panels) | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
+| MkFx 0.2.0 | 0.10.0 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |
 
-What the design refresh built is in CHANGELOG (2026-12-21). The MkKit column is the tag in each `third_party/mkkit/VERSION.txt` (MkKit itself is at 0.9.1). Update this table when a tool moves.
+What the design refresh built is in CHANGELOG (2026-12-21). The MkKit column is the tag in each `third_party/mkkit/VERSION.txt` (MkKit itself is at 0.10.0). Update this table when a tool moves.
+
+The start screen, project menu, list rows with pictures and status bar of section 4 are in MkFx; the Manager has the shared project icon and row text. MkQA, MkAudio, MkUI, MkRender and the editor don't have them yet.
