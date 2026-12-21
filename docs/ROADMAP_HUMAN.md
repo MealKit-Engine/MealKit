@@ -78,7 +78,7 @@ Once the blocker above is resolved, move the item back to `docs/ROADMAP.md`.
 
 ### Project surface shaders (technical artist T6~T9, T11~T14; API shape and DXC decided in `docs/DECISIONS.md` 2026-12-21)
 Also the first piece of ROADMAP "Opt-in rendering features" (1): project surface shaders, with API and pipeline variant handling designed first.
-- [ ] T7. ★ **Parameters declared in the shader** (M). A block at the top of the file (name, type, range, default, texture) read at compile time and shown as Blender panel fields and [Look Dev] sliders; saving goes to the glTF source through Blender.
+- [ ] T7b. **Texture parameters for surface shaders** (M). `//@param` numbers are done (`docs/CHANGELOG.md` "Project surface shader parameters"); textures need picking in Blender, cooking and a budget rule.
 - [ ] T8. ★ **Compile errors where the TA looks** (S). Failed reloads go to [Debug] > [Problems] and a notification, opening `file:line` in the code editor, with lines mapped back to the surface file. A broken shader keeps the previous one.
 - [ ] T9. ★ **Shader budgets** (M). Project limits on texture samples and estimated instructions per surface shader from DXC's output, reported as warnings in [Debug] > [Problems] and the Blender add-on. A list shows every project shader with its pipeline count, numbers and users.
 - [ ] T11. **Shared library and external editor setup** (S). An engine include with noise, UV and color helpers as part of the surface API, generated VS Code HLSL settings (include paths, defines), and a cookbook page with water and lava.

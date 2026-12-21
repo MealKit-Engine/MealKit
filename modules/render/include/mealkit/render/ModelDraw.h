@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.10.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.11.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/ModelCache.h"
@@ -21,7 +21,7 @@ public:
     void replaceMesh(MeshId id, const MeshData& mesh) override;
     u32 createMaterial(const MaterialData& material) override;
     void updateMaterial(u32 index, const MaterialData& material) override;
-    void setMaterialSurface(u32 material, const std::string& name) override; // <assets>/shaders/<name>.surface.hlsl
+    void setMaterialSurface(u32 material, const std::string& name, const std::vector<asset::SurfaceValue>& values) override; // <assets>/shaders/<name>.surface.hlsl
     u32 createTexture(const asset::CompressedTexture& texture) override;
     asset::TextureCompressor textureCompressor() const override;
     u32 createEnvironment(const std::string& file, std::string& error) override;

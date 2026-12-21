@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.15.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.16.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the asset module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only asset
 #include <limits>
@@ -735,3 +735,14 @@ TEST_CASE(asset, navmesh_bake) {
 #endif
 
 } // namespace
+
+TEST_CASE(asset, surface_param_extras) {
+    asset::MaterialData data;
+    std::vector<std::string> problems;
+    std::string surface;
+    std::vector<asset::SurfaceValue> values;
+    asset::applyMaterialExtras(R"({"mealkit_surface": "lava", "mealkit_param_glow": 7.5, "mealkit_param_tint": [1, 0.5, 0], "mealkit_param_bad": "x"})",
+                               data, problems, &surface, &values);
+    TEST_CHECK(surface == "lava" && values.size() == 2 && problems.size() == 1);
+    TEST_CHECK(values[0].name == "glow" && values[0].count == 1 && values[0].value[0] == 7.5f && values[1].count == 3);
+}

@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.15.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.16.0; change it in that repo (tools\module.ps1 update), not here.
 // glTF import (asset/Cooked.h importModel): only in builds with MEALKIT_ASSET_IMPORT (dev builds, editor, headless). The shipping exe reads
 // cooked models only, so cgltf and meshoptimizer aren't linked into it.
 #include "mealkit/asset/Cooked.h"
@@ -525,7 +525,8 @@ bool importModel(const std::string& path, CookedModel& model, TextureCompressor 
                 if (m->alpha_mode == cgltf_alpha_mode_blend) md.features |= kMaterialBlend;
                 if (m->double_sided) md.features |= kMaterialDoubleSided;
                 std::vector<std::string> problems; // style preset material features (Blender custom properties → extras)
-                applyMaterialExtras(m->extras.data, md, problems, &model.notes[materialIndex].surface);
+                applyMaterialExtras(m->extras.data, md, problems, &model.notes[materialIndex].surface,
+                                    &model.notes[materialIndex].surfaceValues);
                 for (const std::string& p : problems) {
                     MEALKIT_WARN("Model %s, material '%s': %s", path.c_str(), m->name ? m->name : "?", p.c_str());
                     model.notes[materialIndex].ignored.push_back(p);

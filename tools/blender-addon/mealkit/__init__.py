@@ -279,6 +279,51 @@ def surface_items(self, context):
     return SURFACE_ITEMS
 
 
+SURFACE_TYPES = {"float": 1, "float2": 2, "float3": 3, "float4": 4, "color": 3}
+
+
+def surface_params(context, name):
+    """[(name, type, default list, (min, max) or None)] from the file's //@param lines. Keep alike with the engine's parser
+    (module-render SurfaceParams.cpp), which reports the bad lines: they are skipped here."""
+    project = project_folder(context)
+    path = os.path.join(project, "assets", "shaders", name + ".surface.hlsl") if project else ""
+    params = []
+    if not os.path.isfile(path):
+        return params
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if not line.startswith("//@param"):
+                continue
+            words = line[len("//@param"):].replace(",", " ").replace("(", " ").replace(")", " ").split()
+            if len(words) < 3 or words[0] not in SURFACE_TYPES or not words[1].isidentifier():
+                continue
+            count = SURFACE_TYPES[words[0]]
+            rest = words[2:]
+            try:
+                default = [float(w) for w in rest[:count]]
+                limits = (float(rest[count + 1]), float(rest[count + 2])) if rest[count:count + 1] == ["range"] else None
+            except (ValueError, IndexError):
+                continue
+            if len(default) == count:
+                params.append((words[1], words[0], default, limits))
+    return params
+
+
+def add_surface_params(context, material):
+    """Creates the custom properties of the parameters the material doesn't have yet, at their defaults."""
+    for name, kind, default, limits in surface_params(context, material.get("mealkit_surface", "")):
+        key = "mealkit_param_" + name
+        if key in material:
+            continue
+        material[key] = default[0] if len(default) == 1 else default
+        ui = material.id_properties_ui(key)
+        if kind == "color":
+            ui.update(subtype="COLOR", min=0.0, soft_max=1.0)
+        elif limits:
+            ui.update(min=limits[0], max=limits[1])
+
+
 def draw_surface(layout, context, material):
     names = surface_shaders(context)
     name = material.get("mealkit_surface")
@@ -288,6 +333,15 @@ def draw_surface(layout, context, material):
         row.operator("mealkit.feature_remove", text="", icon="X").key = "mealkit_surface"
         if name not in names:
             layout.label(text=f"No assets/shaders/{name}.surface.hlsl in the project", icon="ERROR")
+        params = surface_params(context, name)
+        for param, _, _, _ in params:
+            key = "mealkit_param_" + param
+            if key in material:
+                layout.prop(material, f'["{key}"]', text=param)
+        if any("mealkit_param_" + p[0] not in material for p in params):
+            layout.operator("mealkit.surface_params", text="Add shader parameters")
+        if params:
+            layout.operator("mealkit.surface_paste", text="Paste values from Look Dev")
     elif names:
         row.operator_menu_enum("mealkit.surface_set", "shader", text="Add Surface shader")
 
@@ -299,6 +353,36 @@ class MEALKIT_OT_surface_set(bpy.types.Operator):
 
     def execute(self, context):
         context.material["mealkit_surface"] = self.shader
+        add_surface_params(context, context.material)
+        return {"FINISHED"}
+
+
+class MEALKIT_OT_surface_params(bpy.types.Operator):
+    bl_idname = "mealkit.surface_params"
+    bl_label = "Add MealKit surface shader parameters"
+
+    def execute(self, context):
+        add_surface_params(context, context.material)
+        return {"FINISHED"}
+
+
+class MEALKIT_OT_surface_paste(bpy.types.Operator):
+    """Sets the values copied with [Copy values] in the editor's Look Dev"""
+    bl_idname = "mealkit.surface_paste"
+    bl_label = "Paste MealKit surface values"
+
+    def execute(self, context):
+        try:
+            values = json.loads(context.window_manager.clipboard)
+            items = [(k, v) for k, v in values.items() if k.startswith("mealkit_param_")]
+        except (ValueError, AttributeError):
+            items = []
+        if not items:
+            self.report({"ERROR"}, "The clipboard has no surface shader values")
+            return {"CANCELLED"}
+        add_surface_params(context, context.material)
+        for key, value in items:
+            context.material[key] = [float(x) for x in value] if isinstance(value, list) else float(value)
         return {"FINISHED"}
 
 
@@ -374,7 +458,7 @@ class MEALKIT_OT_feature_remove(bpy.types.Operator):
 
 
 CLASSES = (MealKitProblem, MealKitSceneSettings, MEALKIT_OT_check, MEALKIT_OT_export, MEALKIT_OT_export_scene, MEALKIT_OT_feature_add,
-           MEALKIT_OT_feature_remove, MEALKIT_OT_surface_set,
+           MEALKIT_OT_feature_remove, MEALKIT_OT_surface_set, MEALKIT_OT_surface_params, MEALKIT_OT_surface_paste,
            MEALKIT_PT_export, MEALKIT_PT_material)
 
 

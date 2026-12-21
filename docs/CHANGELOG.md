@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Project surface shader parameters (2026-12-21; technical artist T7, render 0.11.0, asset 0.16.0)
+
+A surface shader declares parameters in comment lines, `//@param <float|float2|float3|float4|color> <name> <default> [range(min, max)]`, and reads them as `input.params.<name>` (16 floats per material at most). A bad line fails the compile with `file(line)`.
+
+- The Blender panel shows them as fields (extras `mealkit_param_<name>`, cooked model version 4). [Look Dev] > [Materials] has sliders that only preview, and [Copy values], which the panel's [Paste values from Look Dev] reads.
+- MkRender's material record grew from 144 to 208 bytes (`setMaterialSurfaceParams`). The cooked `.mksurf` carries the declarations (magic MSF2).
+- Sandbox `water` and `lava` use them.
+- **Not done**: texture parameters; saving from the editor (`docs/DECISIONS.md` 2026-12-21). **Not verified**: DX12, Android, live editing of declarations.
+
 ## Project surface shaders, first part (2026-12-21; MkRender, asset, render, game, Blender add-on; technical artist T6, partly)
 - `assets/shaders/<name>.surface.hlsl` with `Surface surf(SurfaceInput)` (MkRender `shaders/Surface.hlsli`; pixel only, `docs/DECISIONS.md` 2026-12-21). A material picks it with glTF extras `mealkit_surface` (Blender material panel).
 - A mesh is drawn once more per surface shader it uses; other materials' pixels are discarded. Cooked model version 3.

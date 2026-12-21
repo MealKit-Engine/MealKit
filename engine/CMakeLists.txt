@@ -206,6 +206,7 @@ set(MEALKIT_CORE_SOURCES
     ../modules/render/include/mealkit/render/Culling.h
     ../modules/render/include/mealkit/render/Mesh.h
     ../modules/render/include/mealkit/render/Renderer.h
+    ../modules/render/include/mealkit/render/SurfaceParams.h
     ../modules/render/include/mealkit/render/Fwd.h
     ../modules/render/include/mealkit/render/MkRenderConfig.h
     ../modules/rhi/include/mealkit/rhi/Rhi.h # header only (GpuInfo in Renderer.h). Backend implementations are front end
@@ -285,7 +286,8 @@ set(MEALKIT_FRONT_SOURCES
     ../modules/render/src/mealkit/render/ShaderReload.h
     ../modules/rhi/include/mealkit/rhi/GpuCapture.h
     ../modules/rhi/src/mealkit/rhi/GpuCapture.cpp
-    ../modules/render/src/mealkit/render/ShaderReload.cpp)
+    ../modules/render/src/mealkit/render/ShaderReload.cpp
+    ../modules/render/src/mealkit/render/SurfaceParams.cpp)
 
 # Platform layer implementations (docs/CODING_MODEL.md "Graphics APIs and OS features"): OS APIs are called only inside platform/<os>/.
 # posix/ has what headless (Linux/macOS) needs (time, files, UDP, logging), dynamic libraries, child processes and images.

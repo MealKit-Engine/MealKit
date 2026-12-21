@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.10.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.11.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/editor/Panel.h"
@@ -28,7 +28,9 @@ public:
     // ImGui window (inside Editor::renderUi)
     void drawContent(render::Renderer& renderer) override;
     // [Materials] page (T4): read-only list of the shown model's materials; the selected row's triangles are tinted in the image
-    void drawMaterials();
+    void drawMaterials(render::Renderer& renderer);
+    // Sliders for the selected material's surface shader parameters (preview only) and a button that copies them for Blender
+    void drawSurfaceParams(render::Renderer& renderer, u32 material);
     void drawView();
     void drawImage(render::Renderer& renderer);
     // For automated capture (--lookdev): lighting index (HDRI list after the color presets), lighting model index (-1 = project setting)

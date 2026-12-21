@@ -487,7 +487,8 @@ def pool_grid(half=4.0, cells=8):
     positions, normals, indices = [], [], []
     for z in range(cells + 1):
         for x in range(cells + 1):
-            positions.append((-half + 2 * half * x / cells, 0.0, -half + 2 * half * z / cells))
+            # a little above the origin, so it doesn't fight with a floor it lies on (Look Dev's stand)
+            positions.append((-half + 2 * half * x / cells, 0.02, -half + 2 * half * z / cells))
             normals.append((0.0, 1.0, 0.0))
     for z in range(cells):
         for x in range(cells):
