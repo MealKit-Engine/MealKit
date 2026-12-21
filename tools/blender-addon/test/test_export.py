@@ -60,7 +60,7 @@ def main():
     # Surface shader: picked from the project's assets/shaders, exported as the string extra mealkit_surface
     os.makedirs(os.path.join(root, "assets", "shaders"), exist_ok=True)
     with open(os.path.join(root, "assets", "shaders", "lava.surface.hlsl"), "w", encoding="utf-8") as f:
-        f.write("//@param color tint 1 0.5 0\n//@param float glow 5 range(0, 20)\nSurface surf(SurfaceInput input) { return input.base; }\n")
+        f.write("//@param color tint 1 0.5 0\n//@param float glow 5 range(0, 20)\n//@param data crust textures/crust.png\nSurface surf(SurfaceInput input) { return input.base; }\n")
     bpy.context.scene.mealkit.project = root
     expect(mealkit.surface_shaders(bpy.context) == ["lava"], "surface shaders are listed from the project")
     with bpy.context.temp_override(material=painted):
@@ -68,6 +68,11 @@ def main():
     expect(painted.get("mealkit_surface") == "lava", "surface shader set on the material")
     expect(painted.get("mealkit_param_glow") == 5.0 and list(painted["mealkit_param_tint"]) == [1.0, 0.5, 0.0],
            "shader parameters added at their defaults")
+    expect(painted.get("mealkit_param_crust") == "textures/crust.png", "texture parameter added with its default path")
+    os.makedirs(os.path.join(root, "assets", "textures"), exist_ok=True)
+    with bpy.context.temp_override(material=painted):
+        bpy.ops.mealkit.surface_texture(key="mealkit_param_crust", filepath=os.path.join(root, "assets", "textures", "other.png"))
+    expect(painted["mealkit_param_crust"] == "textures/other.png", "picked texture stored relative to assets")
     bpy.context.window_manager.clipboard = '{"mealkit_param_glow": 7.5, "mealkit_other": 1}'
     if bpy.context.window_manager.clipboard:  # no clipboard in background mode on some systems
         with bpy.context.temp_override(material=painted):
@@ -127,6 +132,7 @@ def main():
         expect(any(m.get("extras", {}).get("mealkit_surface") == "lava" for m in mats.values()), "surface shader exported as an extra")
         expect(extras.get("mealkit_param_glow") == 7.5 and len(extras.get("mealkit_param_tint", [])) == 3,
                "shader parameters exported as extras")
+        expect(extras.get("mealkit_param_crust") == "textures/other.png", "texture parameter exported as a path")
         accessors = gltf.get("accessors", [])
         colored = [p for p in prims if "COLOR_0" in p["attributes"]]
         expect(bool(colored) and accessors[colored[0]["attributes"]["COLOR_0"]]["type"] == "VEC4",

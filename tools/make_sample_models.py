@@ -498,6 +498,28 @@ def pool_grid(half=4.0, cells=8):
     return positions, normals, indices
 
 
+def make_lava_crust(size=128):
+    # A tiling gray noise for the lava surface shader's "data crust" parameter
+    out = os.path.join(os.path.dirname(OUT_DIR), "textures")
+    os.makedirs(out, exist_ok=True)
+
+    def noise(x, y, cells):
+        fx, fy = x * cells / size, y * cells / size
+        ix, iy = int(fx), int(fy)
+        tx, ty = fx - ix, fy - iy
+        tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+        a, b = hash01(ix % cells, iy % cells, cells), hash01((ix + 1) % cells, iy % cells, cells)
+        c, d = hash01(ix % cells, (iy + 1) % cells, cells), hash01((ix + 1) % cells, (iy + 1) % cells, cells)
+        return (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty
+
+    def pixel(x, y):
+        v = int(255 * (0.55 * noise(x, y, 8) + 0.3 * noise(x, y, 16) + 0.15 * noise(x, y, 32)))
+        return (v, v, v, 255)
+
+    with open(os.path.join(out, "lava_crust.png"), "wb") as f:
+        f.write(png_bytes(size, size, pixel))
+
+
 def make_pools():
     # Project surface shader demos (assets/shaders, assets/scenes/surfaces.scene). View only: no collision
     out = os.path.join(OUT_DIR, "props")
@@ -755,5 +777,6 @@ if __name__ == "__main__":
     make_styles()
     make_probe_ball()
     make_pools()
+    make_lava_crust()
     make_rig()
     make_intro_cutscene()

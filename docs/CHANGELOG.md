@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Surface shader textures (2026-12-21; technical artist T7b, asset 0.17.0, render 0.14.0, game 0.2.66)
+
+`//@param texture|data|normal <name> [path]` declares a texture; `surf()` reads it with `sampleParam(input.params.<name>, uv)` (`sampleNormal` for normal maps). A material picks another PNG with the Blender panel's file button (`mealkit_param_<name>`, a path under `assets`). Unset or unreadable reads white, or a flat normal. Cooked packs carry the compressed textures. The sandbox lava samples `textures/lava_crust.png`.
+
+- **Public API**: new `shaders/SurfaceTexture.hlsli` (MkRender). Cooked model version 5: export again.
+- **Checked (Linux, Vulkan)**: unit tests, the add-on test, MkRender golden shots, a cooked pack run without the PNG. **Not checked**: DX12, Android, WebGPU (cooking for the web packs no surface shaders), the Blender file picker by hand.
+
 ## Surface shader budgets (2026-12-21; technical artist T9, render 0.13.0, editor 0.2.69, game 0.2.65)
 
 The editor compiles every `assets/shaders/*.surface.hlsl` and counts instructions and texture samples in DXC's listing (net change from the plain material, the most expensive lighting model). Above `surfaceInstructionBudget` (300) or `surfaceSampleBudget` (4) in `mealkit.project` (0: no limit) a warning goes to the problems list. [Debug] > [Cost] lists each shader with its counts, pipelines and models. The editor writes `build/editor/surfaces.txt`, and the Blender panel shows the warning from it.

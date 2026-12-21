@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.13.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.14.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/ShaderReload.h"
 
 #include "mealkit/render/SurfaceCook.h"
@@ -87,7 +87,7 @@ bool compileVariants(const std::string& dxc, const std::string& sourceDir, const
         MEALKIT_ERROR("Surface shader %s failed to compile\n%s", file.c_str(), error.c_str());
         return false;
     }
-    if (!writeTextFile(wrapper, surfaceParamsHlsl(params) + "#include \"Surface.hlsli\"\n#include \"" + file + "\"\n#define MK_SURFACE 1\n#include \"Forward.hlsl\"\n")) return false;
+    if (!writeTextFile(wrapper, "#include \"SurfaceTexture.hlsli\"\n" + surfaceParamsHlsl(params) + "#include \"Surface.hlsli\"\n#include \"" + file + "\"\n#define MK_SURFACE 1\n#include \"Forward.hlsl\"\n")) return false;
     const std::string entry = flags.find("-spirv") != std::string::npos ? " -fspv-entrypoint-name=PSMain" : "";
     for (u32 i = 0; i < ShaderReloader::kSurfaceVariants; ++i) {
         const std::string line = "\"" + dxc + "\" -nologo -T " + kProfiles[1] + " -E PSMain " + flags + entry + " -D LIGHTING_MODEL=" +

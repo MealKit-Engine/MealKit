@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.13.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.14.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/render/SurfaceParams.h"

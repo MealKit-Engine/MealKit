@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.65; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.66; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Scenario.h"
 
 #include "mealkit/platform/Paths.h"

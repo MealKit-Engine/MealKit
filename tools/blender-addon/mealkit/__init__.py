@@ -280,6 +280,7 @@ def surface_items(self, context):
 
 
 SURFACE_TYPES = {"float": 1, "float2": 2, "float3": 3, "float4": 4, "color": 3}
+SURFACE_TEXTURES = ("texture", "data", "normal")
 
 
 def surface_params(context, name):
@@ -296,6 +297,9 @@ def surface_params(context, name):
             if not line.startswith("//@param"):
                 continue
             words = line[len("//@param"):].replace(",", " ").replace("(", " ").replace(")", " ").split()
+            if len(words) >= 2 and words[0] in SURFACE_TEXTURES and words[1].isidentifier():
+                params.append((words[1], words[0], words[2] if len(words) > 2 else "", None))
+                continue
             if len(words) < 3 or words[0] not in SURFACE_TYPES or not words[1].isidentifier():
                 continue
             count = SURFACE_TYPES[words[0]]
@@ -315,6 +319,9 @@ def add_surface_params(context, material):
     for name, kind, default, limits in surface_params(context, material.get("mealkit_surface", "")):
         key = "mealkit_param_" + name
         if key in material:
+            continue
+        if kind in SURFACE_TEXTURES:
+            material[key] = default  # a path under assets ("" = none)
             continue
         material[key] = default[0] if len(default) == 1 else default
         ui = material.id_properties_ui(key)
@@ -359,10 +366,13 @@ def draw_surface(layout, context, material):
         for warning in surface_report(context, name):
             layout.label(text=warning, icon="ERROR")
         params = surface_params(context, name)
-        for param, _, _, _ in params:
+        for param, kind, _, _ in params:
             key = "mealkit_param_" + param
             if key in material:
-                layout.prop(material, f'["{key}"]', text=param)
+                line = layout.row(align=True)
+                line.prop(material, f'["{key}"]', text=param)
+                if kind in SURFACE_TEXTURES:
+                    line.operator("mealkit.surface_texture", text="", icon="FILEBROWSER").key = key
         if any("mealkit_param_" + p[0] not in material for p in params):
             layout.operator("mealkit.surface_params", text="Add shader parameters")
         if params:
@@ -388,6 +398,37 @@ class MEALKIT_OT_surface_params(bpy.types.Operator):
 
     def execute(self, context):
         add_surface_params(context, context.material)
+        return {"FINISHED"}
+
+
+class MEALKIT_OT_surface_texture(bpy.types.Operator):
+    """Picks a texture under the project's assets folder"""
+    bl_idname = "mealkit.surface_texture"
+    bl_label = "Pick MealKit surface texture"
+    key: bpy.props.StringProperty()
+    filepath: bpy.props.StringProperty(subtype="FILE_PATH")
+    filter_glob: bpy.props.StringProperty(default="*.png;*.jpg;*.jpeg", options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        project = project_folder(context)
+        if project:
+            self.filepath = os.path.join(project, "assets", "textures", "")
+        self.material = context.material
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        project = project_folder(context)
+        material = getattr(self, "material", None) or context.material
+        assets = os.path.join(project, "assets") if project else ""
+        try:
+            relative = os.path.relpath(bpy.path.abspath(self.filepath), assets).replace("\\", "/") if assets else ".."
+        except ValueError:  # another drive
+            relative = ".."
+        if relative.startswith(".."):
+            self.report({"ERROR"}, "The texture has to be in the project's assets folder")
+            return {"CANCELLED"}
+        material[self.key] = relative
         return {"FINISHED"}
 
 
@@ -483,7 +524,7 @@ class MEALKIT_OT_feature_remove(bpy.types.Operator):
 
 
 CLASSES = (MealKitProblem, MealKitSceneSettings, MEALKIT_OT_check, MEALKIT_OT_export, MEALKIT_OT_export_scene, MEALKIT_OT_feature_add,
-           MEALKIT_OT_feature_remove, MEALKIT_OT_surface_set, MEALKIT_OT_surface_params, MEALKIT_OT_surface_paste,
+           MEALKIT_OT_feature_remove, MEALKIT_OT_surface_set, MEALKIT_OT_surface_params, MEALKIT_OT_surface_paste, MEALKIT_OT_surface_texture,
            MEALKIT_PT_export, MEALKIT_PT_material)
 
 

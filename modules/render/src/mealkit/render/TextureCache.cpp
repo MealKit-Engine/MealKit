@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.13.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.14.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/TextureCache.h"
 
 #include "mealkit/core/Log.h"
@@ -13,8 +13,24 @@ namespace {
 
 bool readCache(const std::string& path, CompressedTexture& out) {
     std::string file;
+    return readTextFile(path, file) && readCompressedTextureBytes(file, out);
+}
+
+} // namespace
+
+std::string compressedTextureBytes(const CompressedTexture& t) {
+    mkrender::CompressedTexture m;
+    m.width = t.width;
+    m.height = t.height;
+    m.mipLevels = t.mipLevels;
+    m.format = static_cast<decltype(m.format)>(t.format);
+    m.data = t.data;
+    return mkrender::textureFileBytes(m);
+}
+
+bool readCompressedTextureBytes(const std::string& bytes, CompressedTexture& out) {
     mkrender::CompressedTexture t;
-    if (!readTextFile(path, file) || !mkrender::readTextureFile(file, t)) return false;
+    if (!mkrender::readTextureFile(bytes, t)) return false;
     out.width = t.width;
     out.height = t.height;
     out.mipLevels = t.mipLevels;
@@ -22,8 +38,6 @@ bool readCache(const std::string& path, CompressedTexture& out) {
     out.data = std::move(t.data);
     return true;
 }
-
-} // namespace
 
 std::string textureCacheFolder() { return projectRoot() + "/build/cache/textures"; }
 
