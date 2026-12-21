@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.9.5; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.10.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/rhi/Rhi.h"
@@ -27,6 +27,13 @@ public:
     // mkrender_shader variants in MkRender's CMakeLists.txt; none if empty)
     void add(const char* file, Apply apply, const char* vsEntry = "VSMain", const char* psEntry = "PSMain",
              const char* defines = "");
+    // Project surface shaders (<name>.surface.hlsl, MkRender shaders/Surface.hlsli): one pixel shader per lighting model
+    static constexpr u32 kSurfaceVariants = 3; // = mkrender::kLightingModelCount
+    using SurfaceApply = std::function<bool(const rhi::ShaderCode (&ps)[kSurfaceVariants])>;
+    // Compiles now (blocks). false = an error, already logged with DXC's file:line
+    bool compileSurface(const std::string& file, std::string (&out)[kSurfaceVariants]);
+    // Recompiles in update() when the file changes; an error keeps the previous shader
+    void watchSurface(const std::string& file, SurfaceApply apply);
     // Every frame, outside a frame. Checks file times every 0.5 s, and compiles in a process without waiting
     void update();
     bool enabled() const;
@@ -35,5 +42,9 @@ private:
     struct Impl;
     std::unique_ptr<Impl> m;
 };
+
+// The .mksurf container (render/SurfaceCook.h): [0] = DXIL, [1] = SPIR-V
+std::string writeCookedSurface(const std::string (&code)[2][ShaderReloader::kSurfaceVariants]);
+bool readCookedSurface(const std::string& bytes, bool spirv, std::string (&out)[ShaderReloader::kSurfaceVariants]);
 
 } // namespace mealkit::render

@@ -482,6 +482,31 @@ def make_styles():
     ])
 
 
+def pool_grid(half=4.0, cells=8):
+    """A flat square facing up (surface shader demos: the shader works in world space, so no uvs)."""
+    positions, normals, indices = [], [], []
+    for z in range(cells + 1):
+        for x in range(cells + 1):
+            positions.append((-half + 2 * half * x / cells, 0.0, -half + 2 * half * z / cells))
+            normals.append((0.0, 1.0, 0.0))
+    for z in range(cells):
+        for x in range(cells):
+            a = z * (cells + 1) + x
+            b = a + cells + 1
+            indices += [a, b, a + 1, a + 1, b, b + 1]
+    return positions, normals, indices
+
+
+def make_pools():
+    # Project surface shader demos (assets/shaders, assets/scenes/surfaces.scene). View only: no collision
+    out = os.path.join(OUT_DIR, "props")
+    os.makedirs(out, exist_ok=True)
+    for name, color, roughness in (("water", (0.03, 0.2, 0.3), 0.15), ("lava", (0.08, 0.03, 0.02), 0.9)):
+        write_style_glb(os.path.join(out, name + "_pool.glb"), name + "_pool", [
+            pool_grid() + (None, pbr(name, color, roughness=roughness, surface=name, noCollide=1)),
+        ])
+
+
 def make_probe_ball():
     # Mirror bead for checking reflection probes (assets/scenes/probes.scene): metal 1, roughness 0.08, so the surroundings reflect as is
     out = os.path.join(OUT_DIR, "props")
@@ -728,5 +753,6 @@ if __name__ == "__main__":
     make_fence()
     make_styles()
     make_probe_ball()
+    make_pools()
     make_rig()
     make_intro_cutscene()

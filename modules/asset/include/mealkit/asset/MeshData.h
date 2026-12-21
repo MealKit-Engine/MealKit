@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.14.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.15.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -121,6 +121,7 @@ struct MaterialNotes {
     std::string name;                 // glTF material name ("" = none)
     std::vector<std::string> meshes;  // glTF mesh names using it, in file order, each once
     std::vector<std::string> ignored; // what loading ignored, in English ("clearcoat is not supported (ignored)")
+    std::string surface;              // extras "mealkit_surface": assets/shaders/<name>.surface.hlsl ("" = none)
 };
 
 // Model textures (render/TextureCache.h compresses them): what a glTF slot is used for

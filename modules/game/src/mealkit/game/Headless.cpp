@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.63; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.64; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Headless.h"
 
 #include "mealkit/game/DevCommands.h"

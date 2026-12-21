@@ -1224,27 +1224,6 @@ void CommandList::endTimer(u32 timer) {
     d.list->EndQuery(d.queryHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, d.queryBase() + 3 + 2 * timer);
 }
 
-void CommandList::beginEvent(const char* name) {
-    Device::Impl& d = *m_device->impl();
-    d.list->BeginEvent(1, name, static_cast<UINT>(std::strlen(name)) + 1); // metadata 1 = PIX_EVENT_ANSI_VERSION (RenderDoc and PIX read it)
-#if defined(TRACY_ENABLE)
-    if (d.tracyGpu && d.tracyEventDepth < Device::Impl::kMaxTracyEvents)
-        d.tracyEvents[d.tracyEventDepth].emplace(d.tracyGpu, static_cast<uint32_t>(__LINE__), __FILE__, std::strlen(__FILE__), __FUNCTION__,
-                                                 std::strlen(__FUNCTION__), name, std::strlen(name), d.list.Get(), true);
-    ++d.tracyEventDepth;
-#endif
-}
-
-void CommandList::endEvent() {
-    Device::Impl& d = *m_device->impl();
-    d.list->EndEvent();
-#if defined(TRACY_ENABLE)
-    if (d.tracyEventDepth == 0) return;
-    --d.tracyEventDepth;
-    if (d.tracyEventDepth < Device::Impl::kMaxTracyEvents) d.tracyEvents[d.tracyEventDepth].reset();
-#endif
-}
-
 void CommandList::beginOverlay() {
     Device::Impl* m = m_device->impl();
     ID3D12GraphicsCommandList* list = m->list.Get();

@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Project surface shaders, first part (2026-12-21; MkRender, asset, render, game, Blender add-on; technical artist T6, partly)
+- `assets/shaders/<name>.surface.hlsl` with `Surface surf(SurfaceInput)` (MkRender `shaders/Surface.hlsli`; pixel only, `docs/DECISIONS.md` 2026-12-21). A material picks it with glTF extras `mealkit_surface` (Blender material panel).
+- A mesh is drawn once more per surface shader it uses; other materials' pixels are discarded. Cooked model version 3.
+- Dev builds compile on first use and reload on save. The cook puts `.mksurf` (DXIL and SPIR-V) in the pack and fails on a shader that doesn't compile. Not in web builds.
+- **Verified (Linux, Vulkan)**: MkRender tests and goldens, a temporary shader on sandbox in the editor and from a cooked pack, a broken shader failing the cook, the add-on test. **Not verified**: DX12, Android, live editing, the exported exe.
+- Sandbox sample: `water` and `lava` surface shaders on two pools in `assets/scenes/surfaces.scene` (models from `tools/make_sample_models.py`). In sandbox v0.3.13.
+
 ## Fix: nothing to play after a failed build on Linux; golden shots ignore the mouse (2026-12-21; editor 0.2.66)
 - `check.ps1` "Editor keeps the old DLL on failure" failed: without an import lib the editor compared the game library with `libmealkit.so`, which is relinked on any engine change, so a failed build left no code to load. Only the engine headers decide there now.
 - MkRender `--render-golden` ignores mouse input on the view (`da865fb`): the wheel or a drag over its window moved the shot camera. One `arena_overview` failure looked like that; the cause is inferred (the shot passed 5 of 5 reruns).

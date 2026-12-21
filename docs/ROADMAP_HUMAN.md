@@ -76,9 +76,8 @@ Once the blocker above is resolved, move the item back to `docs/ROADMAP.md`.
 - [ ] R3. **Free camera in replays** (M). Input replays and a spectator camera mode (`Free` in `scene/Scene.h`) exist, so this may be mostly connecting them, plus hiding the UI and stepping time. For trailers, screenshots and QA; E4's spectators can reuse the camera. Open: shipping exe, editor or both; photo mode for players or dev-only?
 - [ ] R4. **Where dialogue state lives** (S): the `dialogue` module 0.2.0 is already written and keeps the conversation state in the simulation (integers in `WorldState`, `.dialogue` files in the content hash; `module-dialogue/docs/index.md`), but no `docs/DECISIONS.md` row records that choice. Confirm it with the user and record it.
 
-### Project surface shaders (technical artist T6~T9, T11~T14; waits on the surface API shape)
+### Project surface shaders (technical artist T6~T9, T11~T14; API shape and DXC decided in `docs/DECISIONS.md` 2026-12-21)
 Also the first piece of ROADMAP "Opt-in rendering features" (1): project surface shaders, with API and pipeline variant handling designed first.
-- [ ] T6. ★ **Project shader files and hot reload** (M). `assets/shaders/*.surface.hlsl`, chosen per material from the Blender MealKit panel (a glTF `extras` key in the engine schema). `ShaderReloader` also watches the project folder, and the cook compiles them, so the shipping exe needs no compiler. Used by water and lava in a reference sample before it counts as done.
 - [ ] T7. ★ **Parameters declared in the shader** (M). A block at the top of the file (name, type, range, default, texture) read at compile time and shown as Blender panel fields and [Look Dev] sliders; saving goes to the glTF source through Blender.
 - [ ] T8. ★ **Compile errors where the TA looks** (S). Failed reloads go to [Debug] > [Problems] and a notification, opening `file:line` in the code editor, with lines mapped back to the surface file. A broken shader keeps the previous one.
 - [ ] T9. ★ **Shader budgets** (M). Project limits on texture samples and estimated instructions per surface shader from DXC's output, reported as warnings in [Debug] > [Problems] and the Blender add-on. A list shows every project shader with its pipeline count, numbers and users.
@@ -90,8 +89,6 @@ Also the first piece of ROADMAP "Opt-in rendering features" (1): project surface
 - T14. Project shaders for particles (`.fx`) and `.ui` nodes.
 
 #### Open design questions
-- Surface API shape: one `Surface surf(Input)`, or also a vertex function for waves and wind? The vertex function is hard to take back, as is every public `Input` field.
-- TAs without a build toolchain: hot reload and cooking compile with DXC, which arrives with the first engine build, so a PC on the D1 shared folder may have neither. Does the editor bundle or download DXC, and where do the engine includes come from?
 - Pipeline count: each surface shader multiplied by lighting model, skinned, shadow and outline pipelines, all built on load. How many are acceptable, and what does loading cost?
 - Parameter storage: the material record is a fixed 128 bytes. Do custom parameters get a separate table in the upload ring?
 - Later backends: surface files must go through the same stage 5 shader conversion as engine shaders.

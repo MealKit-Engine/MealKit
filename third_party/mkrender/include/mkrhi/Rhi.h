@@ -262,31 +262,11 @@ public:
     // GPU time sections (Device::gpuTimes). Once per section per frame, begin then end
     void beginTimer(u32 timer);
     void endTimer(u32 timer);
-    // Named GPU event: a debug marker group in RenderDoc/PIX (DX12) or marker (Vulkan) and a nested Tracy GPU zone in profile builds (DX12).
-    // Nests; every begin needs an end on the same command list. Vulkan has a single marker at begin (no group: render passes open and
-    // close implicitly there), WebGPU nothing. Prefer MKRHI_GPU_EVENT. The name is copied immediately
-    void beginEvent(const char* name);
-    void endEvent();
 
 private:
     friend class Device;
     Device* m_device = nullptr;
 };
-
-// Scoped beginEvent/endEvent: MKRHI_GPU_EVENT(cmd, "Shadow");
-class GpuEvent {
-public:
-    GpuEvent(CommandList& cmd, const char* name) : m_cmd(cmd) { m_cmd.beginEvent(name); }
-    ~GpuEvent() { m_cmd.endEvent(); }
-    GpuEvent(const GpuEvent&) = delete;
-    GpuEvent& operator=(const GpuEvent&) = delete;
-
-private:
-    CommandList& m_cmd;
-};
-#define MKRHI_GPU_EVENT_CAT2(a, b) a##b
-#define MKRHI_GPU_EVENT_CAT(a, b) MKRHI_GPU_EVENT_CAT2(a, b)
-#define MKRHI_GPU_EVENT(cmd, name) ::mkrhi::GpuEvent MKRHI_GPU_EVENT_CAT(mkrhiGpuEvent, __LINE__)((cmd), (name))
 
 class Device {
 public:

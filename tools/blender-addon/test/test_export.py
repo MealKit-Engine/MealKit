@@ -57,6 +57,16 @@ def main():
     # Style preset material features: the panel's Add button (operator) creates custom properties = glTF extras. Wind strength is vertex alpha
     for c in colors.data:
         c.color = (1.0, 0.2, 0.1, 0.5)
+    # Surface shader: picked from the project's assets/shaders, exported as the string extra mealkit_surface
+    os.makedirs(os.path.join(root, "assets", "shaders"), exist_ok=True)
+    with open(os.path.join(root, "assets", "shaders", "lava.surface.hlsl"), "w", encoding="utf-8") as f:
+        f.write("Surface surf(SurfaceInput input) { return input.base; }\n")
+    bpy.context.scene.mealkit.project = root
+    expect(mealkit.surface_shaders(bpy.context) == ["lava"], "surface shaders are listed from the project")
+    with bpy.context.temp_override(material=painted):
+        bpy.ops.mealkit.surface_set(shader="lava")
+    expect(painted.get("mealkit_surface") == "lava", "surface shader set on the material")
+    bpy.context.scene.mealkit.project = ""
     features = {f["key"]: f for f in mealkit.schema()["materialFeatures"]}
     sphere.active_material = painted
     bpy.context.view_layer.objects.active = sphere
@@ -101,6 +111,7 @@ def main():
         extras = mats.get("Painted", {}).get("extras", {})
         expect(extras.get("mealkit_outline") == 0.04 and len(extras.get("mealkit_outlineColor", [])) == 3
                and "mealkit_wind" in extras, "material features exported as extras")
+        expect(any(m.get("extras", {}).get("mealkit_surface") == "lava" for m in mats.values()), "surface shader exported as an extra")
         accessors = gltf.get("accessors", [])
         colored = [p for p in prims if "COLOR_0" in p["attributes"]]
         expect(bool(colored) and accessors[colored[0]["attributes"]["COLOR_0"]]["type"] == "VEC4",

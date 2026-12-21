@@ -52,6 +52,7 @@ const std::vector<Kind> kKinds = {
     {"strings", {".txt"}},
     {"lut", {".cube"}},
     {"probes", {".mkprobe"}},
+    {"shaders", {".hlsl"}}, // project surface shaders (<name>.surface.hlsl)
     {"terrain", {".png", ".scatter"}},
 };
 const std::vector<std::string> kSingleFiles = {"game.tuning", "view.tuning", "input.bindings", "game.feedback", "game.compose", "sounds.events"};

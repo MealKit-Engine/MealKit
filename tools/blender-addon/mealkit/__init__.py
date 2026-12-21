@@ -259,6 +259,49 @@ class MEALKIT_PT_export(bpy.types.Panel):
                 box.label(text=p.text, icon=icon)
 
 
+def surface_shaders(context):
+    """Names of the project's surface shaders (assets/shaders/<name>.surface.hlsl)."""
+    project = project_folder(context)
+    folder = os.path.join(project, "assets", "shaders") if project else ""
+    if not folder or not os.path.isdir(folder):
+        return []
+    suffix = ".surface.hlsl"
+    return sorted(f[:-len(suffix)] for f in os.listdir(folder) if f.endswith(suffix))
+
+
+# Blender keeps no reference to the strings of a dynamic enum: they are held here
+SURFACE_ITEMS = []
+
+
+def surface_items(self, context):
+    SURFACE_ITEMS.clear()
+    SURFACE_ITEMS.extend((name, name, "") for name in surface_shaders(context))
+    return SURFACE_ITEMS
+
+
+def draw_surface(layout, context, material):
+    names = surface_shaders(context)
+    name = material.get("mealkit_surface")
+    row = layout.row()
+    if name is not None:
+        row.prop(material, '["mealkit_surface"]', text="Surface shader")
+        row.operator("mealkit.feature_remove", text="", icon="X").key = "mealkit_surface"
+        if name not in names:
+            layout.label(text=f"No assets/shaders/{name}.surface.hlsl in the project", icon="ERROR")
+    elif names:
+        row.operator_menu_enum("mealkit.surface_set", "shader", text="Add Surface shader")
+
+
+class MEALKIT_OT_surface_set(bpy.types.Operator):
+    bl_idname = "mealkit.surface_set"
+    bl_label = "Set MealKit surface shader"
+    shader: bpy.props.EnumProperty(name="Shader", items=surface_items)
+
+    def execute(self, context):
+        context.material["mealkit_surface"] = self.shader
+        return {"FINISHED"}
+
+
 class MEALKIT_PT_material(bpy.types.Panel):
     bl_label = "MealKit"
     bl_space_type = "PROPERTIES"
@@ -273,6 +316,7 @@ class MEALKIT_PT_material(bpy.types.Panel):
         layout = self.layout
         material = context.material
         features = schema()["materialFeatures"]
+        draw_surface(layout, context, material)
         if not features:
             layout.label(text="No engine material features yet: base color and vertex color are used")
             return
@@ -330,7 +374,8 @@ class MEALKIT_OT_feature_remove(bpy.types.Operator):
 
 
 CLASSES = (MealKitProblem, MealKitSceneSettings, MEALKIT_OT_check, MEALKIT_OT_export, MEALKIT_OT_export_scene, MEALKIT_OT_feature_add,
-           MEALKIT_OT_feature_remove, MEALKIT_PT_export, MEALKIT_PT_material)
+           MEALKIT_OT_feature_remove, MEALKIT_OT_surface_set,
+           MEALKIT_PT_export, MEALKIT_PT_material)
 
 
 def register():

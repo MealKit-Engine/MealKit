@@ -212,8 +212,6 @@ bool hasInstanceLayer(const char* name) {
     return false;
 }
 
-bool g_debugLabels = false; // VK_EXT_debug_utils enabled on the instance (CommandList::beginEvent labels for RenderDoc)
-
 VkInstance createInstance(bool withSurface, bool validation, bool* debugUtils) {
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.pApplicationName = "MealKit";
@@ -237,23 +235,16 @@ VkInstance createInstance(bool withSurface, bool validation, bool* debugUtils) {
     if (portability) extensions.push_back(VK_KHR_PORTABILITY_ENUMERATION_EXTENSION_NAME);
     std::vector<const char*> layers;
     *debugUtils = false;
-    bool labels = false;
     if (validation) {
         if (hasInstanceLayer(kValidationLayer)) {
             layers.push_back(kValidationLayer);
             extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
             *debugUtils = true;
-            labels = true;
             MKRHI_INFO("Vulkan validation layer enabled");
         } else {
             MKRHI_WARN("Vulkan validation layer unavailable (install the Vulkan SDK)");
         }
     }
-    if (withSurface && !labels && hasInstanceExtension(VK_EXT_DEBUG_UTILS_EXTENSION_NAME)) { // labels only, no messenger
-        extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
-        labels = true;
-    }
-    if (withSurface) g_debugLabels = labels;
     VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ci.pApplicationInfo = &app;
     if (portability) ci.flags |= VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR;
@@ -1899,17 +1890,6 @@ void CommandList::endTimer(u32 timer) {
     if (!d.queryPool || timer >= kMaxGpuTimers) return;
     vkCmdWriteTimestamp(d.current(), VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, d.queryPool, d.queryBase() + 3 + 2 * timer);
 }
-
-void CommandList::beginEvent(const char* name) {
-    if (!g_debugLabels) return;
-    VkDebugUtilsLabelEXT label{VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT};
-    label.pLabelName = name;
-    // A single marker, not a begin/end group: render passes open and close implicitly here (beginTarget/dispatch/copies), and a label
-    // group may not end in a different render pass scope than it began in
-    vkCmdInsertDebugUtilsLabelEXT(m_device->impl()->current(), &label);
-}
-
-void CommandList::endEvent() {}
 
 void CommandList::setViewport(f32 x, f32 y, f32 width, f32 height) {
     VkCommandBuffer cmd = m_device->impl()->current();

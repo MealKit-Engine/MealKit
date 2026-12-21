@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.14.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.15.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/MeshData.h"
@@ -20,6 +20,8 @@ public:
     virtual void replaceMesh(MeshId id, const MeshData& mesh) = 0;
     virtual u32 createMaterial(const MaterialData& material) = 0;
     virtual void updateMaterial(u32 index, const MaterialData& material) { (void)index, (void)material; } // terrain looks change in place
+    // Draws the material with the project's surface shader of this name (mealkit_surface)
+    virtual void setMaterialSurface(u32 material, const std::string& name) { (void)material, (void)name; }
     virtual u32 createTexture(const CompressedTexture& texture) = 0; // kNoTexture on failure
     virtual TextureCompressor textureCompressor() const = 0;
     // Files resolved under assets/ → renderer indices. On failure, 0 and a reason

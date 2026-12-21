@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.14.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.15.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the asset module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only asset
 #include <limits>
