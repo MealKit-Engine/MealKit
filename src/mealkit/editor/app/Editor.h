@@ -632,6 +632,12 @@ private:
         bool notify = false; // shows a notice when it appears (something broke while working)
     };
     void updateProblems(f64 dt);
+    // Project surface shaders (assets/shaders): compiles them, adds budget warnings and keeps build/editor/surfaces.txt for Blender
+    void checkSurfaceShaders();
+    void drawSurfaceShaders(); // the table on the [Cost] page
+    std::string m_surfaceReport;                                 // last written, to write only changes
+    std::map<std::string, std::vector<std::string>> m_surfaceUsers; // shader name -> models, rescanned while the table shows
+    f64 m_surfaceUsersTime = -1.0;
     void logNewProblems(); // a problem that appears goes to the console once, as a warning or an error
     std::set<std::string> m_problemsLogged;
     void runTestInput();
