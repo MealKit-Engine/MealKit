@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.71; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.72; change it in that repo (tools\module.ps1 update), not here.
 // Editor command table and command palette (Ctrl+P). Menus, shortcuts, palette, and F1 help all use this one table.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -64,6 +64,7 @@ const CommandHint kCommandHints[] = {
     {"Cancel Build", mkkit::trn("Stop the build that is running")},
     {"Build Profiles...", mkkit::trn("Show or hide the Build Profiles window")},
     {"Open Release Folder", mkkit::trn("Open the folder the release build is written to")},
+    {"Open Another Project...", mkkit::trn("Open another project in a new editor window")},
     {"Open Project Folder", mkkit::trn("Open the project folder in the file manager")},
 };
 
@@ -152,6 +153,7 @@ void Editor::buildCommands() {
         {"Build Profiles...", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_B, 0, [this] { return !m_project.directory.empty(); }, [this] { m_buildSettingsOpen = !m_buildSettingsOpen; }},
         {"Open Release Folder", 0, 0, [this] { return directoryExists(m_project.exportDirectory()); },
          [this] { openInExplorer(m_project.exportDirectory()); }},
+        {"Open Another Project...", 0, 0, always, [this] { openAnotherProject({}); }},
         {"Open Project Folder", 0, 0, [this] { return !m_project.directory.empty(); },
          [this] { openInExplorer(m_project.directory); }},
         {"Console", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_5, 0, always, [this] { m_consoleOpen = !m_consoleOpen; if (m_consoleOpen) m_consoleFront = 3; }},
@@ -168,7 +170,7 @@ void Editor::buildCommands() {
         for (const char* name : names)
             if (mkkit::Command* c = m_commands.find(name)) c->section = heading;
     };
-    section("File", {"Open...", "Save", "Open Replay...", "Settings...", "Project Settings...", "Preferences...", "Open Project Folder",
+    section("File", {"Open...", "Save", "Open Replay...", "Settings...", "Project Settings...", "Preferences...", "Open Another Project...", "Open Project Folder",
                      "Open Release Folder"});
     section("Edit", {"Undo", "Redo", "Command Palette", "Keyboard Shortcuts"});
     section("Play", {"Play", "Play From Here", "Toggle Orthographic"});

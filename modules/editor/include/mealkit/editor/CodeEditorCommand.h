@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.71; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.72; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // Which command line opens a file at a line in a code editor. Standard library only, so unit tests use it without the editor.

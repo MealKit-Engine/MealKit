@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## One way to open and switch projects (2026-12-22)
+
+DECISIONS 2026-12-22, TOOL_DESIGN section 4 "Projects", "Status bar".
+
+- **mkcontract** 0.13.0: `Project.h` reads `mealkit.project`, the project's icon, the shared project list and the editor of a project's engine. **MkKit** 0.10.1: `ProjectPicker` (start screen, project menu), `listRow`, `statusBar`, `unsavedDialog`, `launch`.
+- **MkFx, MkQA, MkAudio, MkUI, MkRender**: without a project the window is the start screen; the project menu switches projects and opens this one in the editor or another tool; the status bar shows unsaved work, problems and the selection. MkAudio dropped unsaved events when another project was opened: it asks now. **Manager**: the same project icon and rows, Find Engine, Open with Tool.
+- **editor** 0.2.72: the project menu at the right end of the menu bar and Project > Open Another Project... start the other project's own editor (`mkcontract::engineEditor(projectEngine(project))`) in a new window; this one stays. An engine without a built editor gives a notice.
+- **Checked (Linux)**: every tool's tests, `mealkit_tests --only editor`, `check_strings.ps1`, captures in English and Korean with and without a project; the editor's menu against a stand-in engine (the command line it starts). **Not checked**: Windows, `tools/check.ps1`, the folder dialogs.
+
 ## Opening a project: surface shader cache, loading frame (2026-12-21)
 
 The window was black for several seconds: the first editor update compiled every `assets/shaders/*.surface.hlsl` with DXC on each launch.

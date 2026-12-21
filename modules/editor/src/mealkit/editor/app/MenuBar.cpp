@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.71; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.72; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -106,6 +106,7 @@ void Editor::drawMenuBar() {
     if (ImGui::BeginMenu(tr("Project"))) {
         commandMenuItem("Settings..."); // a floating dialog: project settings, preferences, tools and shortcuts are its pages
         ImGui::Separator();
+        commandMenuItem("Open Another Project...");
         commandMenuItem("Open Project Folder");
         commandMenuItem("Open Release Folder");
         ImGui::Separator();
@@ -235,6 +236,7 @@ void Editor::drawMenuBar() {
 
     // No game module: nothing to play, so no play button, scene switcher or player options
     if (!projectHas("game")) {
+        drawProjectMenu();
         ImGui::EndMainMenuBar();
         return;
     }
@@ -306,7 +308,52 @@ void Editor::drawMenuBar() {
         ImGui::PopStyleColor();
         drawPlayControls();
     }
+    drawProjectMenu();
     ImGui::EndMainMenuBar();
+}
+
+ImTextureID Editor::projectIcon(const mkcontract::ProjectInfo& project) {
+    const std::string own = mkcontract::projectIconFile(project);
+    const std::string key = own.empty() ? std::string() : project.directory;
+    auto found = m_projectIcons.find(key);
+    if (found == m_projectIcons.end()) {
+        Image image;
+        ImTextureData* texture = nullptr;
+        if (loadImage(own.empty() ? m_engineDirectory + "/engine/res/MealKitEditor.png" : own, 96, image) && image.width > 0)
+            texture = m_imgui.createTexture(image.rgba.data(), image.width, image.height);
+        found = m_projectIcons.emplace(key, texture).first;
+    }
+    // The backend uploads it at the end of the first frame that has it; until then the picker draws the name's first letter
+    return found->second && found->second->Status == ImTextureStatus_OK ? found->second->TexID : ImTextureID_Invalid;
+}
+
+// A project runs in the editor of its own engine, so another one opens as another editor window and this one stays
+void Editor::openAnotherProject(const std::string& directory) {
+    const std::string folder = directory.empty() ? pickFolderDialog(m_window->nativeHandle(), parentDirectory(m_project.directory)) : directory;
+    if (folder.empty()) return;
+    mkcontract::ProjectInfo project;
+    if (!mkcontract::readProject(folder, project)) {
+        setStatus(trf("%s has no mealkit.project", folder.c_str()), true);
+        return;
+    }
+    if (sameProjectDirectory(project.directory, m_project.directory)) return;
+    const std::string exe = mkcontract::engineEditor(mkcontract::projectEngine(project));
+    if (exe.empty()) setStatus(trf("%s: its engine has no built editor on this computer. Open it in MealKit Manager to choose or build one", project.name.c_str()), true);
+    else if (launchDetached(exe, "--project \"" + project.directory + "\"", parentDirectory(exe))) setStatus(trf("Opening %s in a new window", project.name.c_str()));
+    else setStatus(trf("Could not start the editor for %s", project.name.c_str()), true);
+}
+
+void Editor::drawProjectMenu() {
+    if (m_projectCard.directory != m_project.directory || m_projectCard.name != m_project.name()) {
+        mkcontract::readProject(m_project.directory, m_projectCard);
+        m_projectCard.directory = m_project.directory; // the same text as compared above, whatever the contract normalizes
+        m_projectCard.name = m_project.name();
+    }
+    if (!m_projectPicker.icon) m_projectPicker.icon = [this](const mkcontract::ProjectInfo& p) { return projectIcon(p); };
+    // No "Open in" here: the Tools menu has the tools
+    const mkkit::ProjectPick pick = m_projectPicker.menu(m_projectCard, 0.0f);
+    if (pick == mkkit::ProjectPick::Open) openAnotherProject(m_projectPicker.directory());
+    if (pick == mkkit::ProjectPick::Browse) openAnotherProject({});
 }
 
 void Editor::drawStatusBar() {
