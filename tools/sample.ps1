@@ -7,7 +7,7 @@
 #       on:  samples/<name> becomes a junction (symbolic link on Linux/macOS) to the checkout ..\sample-<name> or ..\samples\sample-<name>, for changes that span the
 #            engine and a sample. off: removes the link and syncs the locked copy again.
 # Repos are read from checkouts in the workspace (workspace_repo.ps1), cloned from the lock's URL into %LOCALAPPDATA%\MealKit\samples when
-# missing. A copy is the repo's files at the locked commit without .github/; build/, export/ and local notes (CLAUDE.md) are left alone.
+# missing. A copy is the repo's files at the locked commit without .github/; build/, export/, .vscode/ (the editor writes it) and local notes (CLAUDE.md) are left alone.
 param(
     [Parameter(Mandatory = $true, Position = 0)][ValidateSet("status", "sync", "bump", "local")][string]$Command,
     [Parameter(Position = 1, ValueFromRemainingArguments = $true)][string[]]$Names = @()
@@ -20,7 +20,7 @@ $workspace = Split-Path -Parent $engine
 
 $skip = { param($rel) $rel.StartsWith(".github/") }
 # Output, autosaves and notes that are not part of the sample repo
-function Is-Local-File([string]$rel) { return $rel -eq "CLAUDE.md" -or $rel.EndsWith(".autosave") -or $rel.StartsWith("build/") -or $rel.StartsWith("export/") }
+function Is-Local-File([string]$rel) { return $rel -eq "CLAUDE.md" -or $rel.EndsWith(".autosave") -or $rel.StartsWith("build/") -or $rel.StartsWith("export/") -or $rel.StartsWith(".vscode/") }
 
 function Read-Lock { return Read-LockFile $lockPath "sample" 5 }
 function Write-Lock($entries) {

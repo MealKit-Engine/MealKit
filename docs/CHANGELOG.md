@@ -3,6 +3,10 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Project template has `assets/shaders/` (2026-12-21, v0.9.55)
+
+The layout check has listed `shaders` as a kind folder since project surface shaders, but `templates/project` didn't have it, so new and upgraded projects got a "missing kind folder" warning and the empty template check failed. `tools/upgrade_project.ps1` now adds it. `tools/sample.ps1` now ignores `.vscode/`: the editor's VS Code settings made a sample count as modified. game 0.2.67: the content hash skips `.gitkeep` in simulation file folders (the sandbox's `assets/dialogue/.gitkeep` made `--verify-job` reject its committed replay).
+
 ## Surface shader library and VS Code setup (2026-12-21; technical artist T11, render 0.15.0, editor 0.2.70)
 
 `shaders/SurfaceLib.hlsli` (MkRender): noise, Voronoi, UV, color and Fresnel helpers, part of the public surface API. The editor writes `.vscode/settings.json` (unless the project has its own) and `build/editor/surface_preamble.hlsl` for `antaalt.shader-validator`. The manual has a surface shader cookbook; the sandbox water and lava use the helpers.

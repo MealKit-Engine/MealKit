@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.66; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.67; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/GameData.h"
 
 #include "mealkit/asset/ModelCache.h"
@@ -118,6 +118,7 @@ u64 hashSimFiles() {
     Hasher h;
     for (const char* kind : kSimFileFolders)
         for (const AssetFile& f : listAssetFiles(kind, nullptr)) {
+            if (f.asset.ends_with(".gitkeep")) continue; // keeps an empty kind folder in git: not content
             std::string text;
             readTextFile(f.path, text);
             text.erase(std::remove(text.begin(), text.end(), '\r'), text.end()); // same hash for CRLF and LF checkouts
