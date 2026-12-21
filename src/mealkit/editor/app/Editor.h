@@ -2,6 +2,7 @@
 
 #include <mkkit/Commands.h>
 #include <mkkit/Palette.h>
+#include <mkkit/Projects.h>
 #include <mkkit/Status.h>
 
 #include "mealkit/asset/Cutscene.h"
@@ -245,6 +246,9 @@ private:
     void applyRenderStyle(const game::ProjectSettings& settings);
 
     void drawMenuBar();
+    void drawProjectMenu(); // the right end of the menu bar: this project, and others to open in a new window
+    void openAnotherProject(const std::string& directory); // blank: asks for the folder
+    ImTextureID projectIcon(const mkcontract::ProjectInfo& project);
     void drawStatusBar();
     void saveAll();         // Ctrl+S: scene, tuning, project settings, tables
     void takePanelStatus(); // moves status messages left by panels to the status bar
@@ -754,6 +758,9 @@ private:
     int m_uiFrontFrames = 0;
     void drawUiWorkspace();
     live::Server m_live;   // live connection (contract between tools, starts when a project opens)
+    mkkit::ProjectPicker m_projectPicker;
+    mkcontract::ProjectInfo m_projectCard; // this project as the suite's menus show it
+    std::map<std::string, ImTextureData*> m_projectIcons; // by directory; "" is the MealKit logo (null = could not be read)
     std::vector<ToolInfo> m_tools; // [Tools] menu (searched when a project opens and on [Rescan])
     std::vector<mkcontract::AvailableTool> m_installableTools; // what MealKit Manager could install besides them (shown greyed, opens the Manager)
     std::vector<std::string> m_toolPaths;
