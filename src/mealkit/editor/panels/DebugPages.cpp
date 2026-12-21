@@ -326,15 +326,59 @@ std::map<std::string, std::vector<std::string>> surfaceUsers(const std::string& 
 }
 } // namespace
 
+// VS Code settings for the shader-validator extension (antaalt.shader-validator, checks with DXC): the public includes, and a
+// preamble with what the engine puts before a surface shader. Both hold paths on this PC, so git ignores them
+void Editor::writeShaderEditorSettings(const std::map<std::string, std::vector<render::SurfaceParam>>& byFile) {
+    const std::string includes = render::surfaceIncludeDirectory();
+    if (includes.empty()) return;
+    std::vector<render::SurfaceParam> params;
+    for (const auto& [name, own] : byFile) params.insert(params.end(), own.begin(), own.end());
+    const std::filesystem::path root(m_project.directory);
+    const std::string preamble = (root / "build" / "editor" / "surface_preamble.hlsl").generic_string();
+    const std::string text = render::surfaceEditorPreamble(params);
+    std::error_code ec;
+    std::string old;
+    if (!readTextFile(preamble, old) || old != text) {
+        std::filesystem::create_directories(root / "build" / "editor", ec);
+        writeTextFile(preamble, text);
+    }
+    const auto quoted = [](const std::string& path) {
+        std::string out = "\"";
+        for (const char c : std::filesystem::path(path).lexically_normal().generic_string()) {
+            if (c == '"' || c == '\\') out += '\\';
+            out += c;
+        }
+        return out + "\"";
+    };
+    const std::string marker = "// Written by the MealKit editor. Delete this line to keep your own settings\n";
+    const std::string settings = marker + "{\n    \"shader-validator.includes\": [" + quoted(includes) + "],\n" +
+                                 "    \"shader-validator.hlsl.preamble\": " + quoted(preamble) + ",\n" +
+                                 "    \"shader-validator.hlsl.spirv\": true\n}\n";
+    const std::filesystem::path folder = root / ".vscode", file = folder / "settings.json";
+    old.clear();
+    if (std::filesystem::exists(file, ec) && (!readTextFile(file.string(), old) || !old.starts_with(marker))) return; // the project's own
+    if (old == settings) return;
+    std::filesystem::create_directories(folder, ec);
+    if (!std::filesystem::exists(folder / ".gitignore", ec)) writeTextFile((folder / ".gitignore").string(), ".gitignore\nsettings.json\n");
+    writeTextFile(file.string(), settings);
+}
+
 void Editor::checkSurfaceShaders() {
     if (!m_renderer) return;
     const std::string root = asset::ModelCache::assetsRoot();
     std::error_code ec;
+    std::map<std::string, std::vector<render::SurfaceParam>> params; // by file name, so the preamble doesn't depend on the folder's order
     for (std::filesystem::directory_iterator it(root + "/shaders", ec), end; !ec && it != end; it.increment(ec)) {
         const std::string name = it->path().filename().string();
         // The same spelling as ModelUploader's, so a shader a model uses is compiled once
-        if (name.ends_with(kSurfaceSuffix)) m_renderer->surfaceShader(root + "/shaders/" + name);
+        if (!name.ends_with(kSurfaceSuffix)) continue;
+        m_renderer->surfaceShader(root + "/shaders/" + name);
+        std::string source, error;
+        std::vector<render::SurfaceParam> own;
+        if (readTextFile(root + "/shaders/" + name, source) && render::parseSurfaceParams(source, name, own, error))
+            params[name] = std::move(own);
     }
+    if (!params.empty() && !m_project.directory.empty()) writeShaderEditorSettings(params);
     const u32 instructionBudget = m_project.settings.surfaceInstructionBudget, sampleBudget = m_project.settings.surfaceSampleBudget;
     std::string report = "# MealKit surface shader report, written by the editor for tools/blender-addon\n@format surface-report 1\n";
     for (const render::SurfaceStats& s : m_renderer->surfaceStats()) {
