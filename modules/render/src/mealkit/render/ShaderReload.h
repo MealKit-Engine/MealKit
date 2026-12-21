@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.11.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.12.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/rhi/Rhi.h"
@@ -30,10 +30,11 @@ public:
     // Project surface shaders (<name>.surface.hlsl, MkRender shaders/Surface.hlsli): one pixel shader per lighting model
     static constexpr u32 kSurfaceVariants = 3; // = mkrender::kLightingModelCount
     using SurfaceApply = std::function<bool(const rhi::ShaderCode (&ps)[kSurfaceVariants])>;
-    // Compiles now (blocks). false = an error, already logged with DXC's file:line
-    bool compileSurface(const std::string& file, std::string (&out)[kSurfaceVariants]);
+    using SurfaceFailed = std::function<void(const std::string& compilerOutput)>;
+    // Compiles now (blocks). false = an error, already logged with DXC's file:line; log gets the compiler's output
+    bool compileSurface(const std::string& file, std::string (&out)[kSurfaceVariants], std::string* log = nullptr);
     // Recompiles in update() when the file changes; an error keeps the previous shader
-    void watchSurface(const std::string& file, SurfaceApply apply);
+    void watchSurface(const std::string& file, SurfaceApply apply, SurfaceFailed failed);
     // Every frame, outside a frame. Checks file times every 0.5 s, and compiles in a process without waiting
     void update();
     bool enabled() const;

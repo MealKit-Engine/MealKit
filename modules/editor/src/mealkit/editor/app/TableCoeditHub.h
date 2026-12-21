@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.67; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.68; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // A co-edit session of the table files (docs: notes/COEDIT_TABLES_SCOPE, MealKit-Contract "Co-edit session"): the host runs the ordering server and

@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Surface shader errors in Problems (2026-12-21; technical artist T8, render 0.12.0, editor 0.2.68)
+
+A surface shader that doesn't compile, at first load or on reload, is listed in the editor's problems as `file(line) message` with a notice; clicking it opens the line in the code editor. The material keeps the last shader that compiled (the plain material if none did), and the entry goes when the file compiles. An error outside the surface file (no `surf`, a wrong return type) points at its first line.
+
+- **Checked (Linux)**: the parser's unit test, and a broken `lava` shader in the editor. **Not checked**: clicking the entry, fixing the file while the editor runs, DX12.
+
 ## Project surface shader parameters (2026-12-21; technical artist T7, render 0.11.0, asset 0.16.0)
 
 A surface shader declares parameters in comment lines, `//@param <float|float2|float3|float4|color> <name> <default> [range(min, max)]`, and reads them as `input.params.<name>` (16 floats per material at most). A bad line fails the compile with `file(line)`.

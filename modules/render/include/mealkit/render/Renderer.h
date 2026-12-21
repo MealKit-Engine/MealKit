@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.11.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.12.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/render/Culling.h"
@@ -19,6 +19,8 @@ struct Image; // platform/Image.h
 // math/mesh/image types (render/MkRenderConfig.h). mealkit::render names it for engine and game code (render::InstanceData, FrameParams ...)
 // and adds what needs the engine: the job system for culling, GPU capture tools, shader hot reload and PNG screenshots.
 #include "mealkit/render/SurfaceParams.h"
+
+#include <map>
 
 namespace mealkit::render {
 
@@ -59,6 +61,8 @@ public:
     u32 surfaceShader(const std::string& file);
     // Draws the material with that file, its parameters set from the material's values (the file's defaults for the rest)
     void setMaterialSurfaceFile(u32 material, const std::string& file, const std::vector<asset::SurfaceValue>& values);
+    // Compile errors of the surface shaders that are broken right now (the material keeps the last shader that compiled)
+    std::vector<SurfaceProblem> surfaceProblems() const;
     // For [Look Dev]: the parameters of a material's surface shader (nullptr = it has none), its file, and a value to read or
     // preview. Previewed values last until the model is loaded again
     const std::vector<SurfaceParam>* materialSurfaceParams(u32 material) const;
@@ -80,6 +84,7 @@ private:
     std::unique_ptr<ShaderReloader> m_shaderReload;
     std::unordered_map<u32, std::vector<SurfaceParam>> m_surfaceParams; // by mkrender surface id
     std::unordered_map<u32, SurfaceMaterial> m_surfaceMaterials;        // by material
+    std::map<std::string, std::vector<SurfaceProblem>> m_surfaceErrors;  // by file
     std::unordered_map<std::string, u32> m_surfaces; // file -> mkrender surface id
     std::string m_capturePath;
     mkrender::Image m_targetCapture;

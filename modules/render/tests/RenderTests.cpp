@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.11.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.12.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the render module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only render
 #include <limits>
@@ -219,4 +219,15 @@ TEST_CASE(render, surface_params) {
                             "//@param float a 1\n//@param float a 2", "//@param float4 a 0 0 0 0\n//@param float4 b 0 0 0 0\n"
                             "//@param float4 c 0 0 0 0\n//@param float4 d 0 0 0 0\n//@param float e 0"})
         TEST_CHECK(!render::parseSurfaceParams(bad, "x.hlsl", params, error));
+}
+
+TEST_CASE(render, surface_problems) {
+    const auto found = render::surfaceProblemsFrom("/p/assets/shaders/a.surface.hlsl",
+                                                   "In file included from /tmp/surface.wrapper.hlsl:3:\n"
+                                                   "/p/assets/shaders/a.surface.hlsl:7:12: error: use of undeclared identifier 'x'\n    return x;\n");
+    TEST_CHECK(found.size() == 1 && found[0].line == 7 && found[0].message == "use of undeclared identifier 'x'");
+    const auto param = render::surfaceProblemsFrom("a.surface.hlsl", "a.surface.hlsl(2): error: unknown type 'int'");
+    TEST_CHECK(param.size() == 1 && param[0].line == 2);
+    const auto elsewhere = render::surfaceProblemsFrom("a.surface.hlsl", "/s/Forward.hlsl:1073:21: error: no matching function 'surf'");
+    TEST_CHECK(elsewhere.size() == 1 && elsewhere[0].line == 1 && elsewhere[0].file == "a.surface.hlsl");
 }

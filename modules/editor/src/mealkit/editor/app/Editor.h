@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.67; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.68; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <mkkit/Commands.h>
@@ -630,6 +630,7 @@ private:
         u32 entity = 0; // ... or selects this object
         std::string file; // build problem: opens this source file at line (relative to the project folder)
         int line = 0;
+        bool notify = false; // shows a notice when it appears (something broke while working)
     };
     void updateProblems(f64 dt);
     void logNewProblems(); // a problem that appears goes to the console once, as a warning or an error
