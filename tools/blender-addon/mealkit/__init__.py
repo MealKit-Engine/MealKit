@@ -324,6 +324,29 @@ def add_surface_params(context, material):
             ui.update(min=limits[0], max=limits[1])
 
 
+def surface_report(context, name):
+    """Warnings for a shader from the editor's last report (build/editor/surfaces.txt)."""
+    project = project_folder(context)
+    path = os.path.join(project, "build", "editor", "surfaces.txt") if project else ""
+    if not os.path.isfile(path):
+        return []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            words = line.split()
+            if len(words) == 6 and words[0] == "shader" and words[1] == name:
+                try:
+                    instructions, instruction_budget, samples, sample_budget = (int(w) for w in words[2:])
+                except ValueError:
+                    break
+                over = []
+                if instruction_budget and instructions > instruction_budget:
+                    over.append(f"{instructions} instructions (budget {instruction_budget})")
+                if sample_budget and samples > sample_budget:
+                    over.append(f"{samples} texture samples (budget {sample_budget})")
+                return over
+    return []
+
+
 def draw_surface(layout, context, material):
     names = surface_shaders(context)
     name = material.get("mealkit_surface")
@@ -333,6 +356,8 @@ def draw_surface(layout, context, material):
         row.operator("mealkit.feature_remove", text="", icon="X").key = "mealkit_surface"
         if name not in names:
             layout.label(text=f"No assets/shaders/{name}.surface.hlsl in the project", icon="ERROR")
+        for warning in surface_report(context, name):
+            layout.label(text=warning, icon="ERROR")
         params = surface_params(context, name)
         for param, _, _, _ in params:
             key = "mealkit_param_" + param

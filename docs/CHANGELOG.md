@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Surface shader budgets (2026-12-21; technical artist T9, render 0.13.0, editor 0.2.69, game 0.2.65)
+
+The editor compiles every `assets/shaders/*.surface.hlsl` and counts instructions and texture samples in DXC's listing (net change from the plain material, the most expensive lighting model). Above `surfaceInstructionBudget` (300) or `surfaceSampleBudget` (4) in `mealkit.project` (0: no limit) a warning goes to the problems list. [Debug] > [Cost] lists each shader with its counts, pipelines and models. The editor writes `build/editor/surfaces.txt`, and the Blender panel shows the warning from it.
+
+- **Checked (Linux, Vulkan)**: the listing parser's unit test, the add-on test, the table and the sandbox report (`lava` 38, `water` 0). **Not checked**: DXIL listings on DX12.
+
 ## Surface shader errors in Problems (2026-12-21; technical artist T8, render 0.12.0, editor 0.2.68)
 
 A surface shader that doesn't compile, at first load or on reload, is listed in the editor's problems as `file(line) message` with a notice; clicking it opens the line in the code editor. The material keeps the last shader that compiled (the plain material if none did), and the entry goes when the file compiles. An error outside the surface file (no `surf`, a wrong return type) points at its first line.

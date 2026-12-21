@@ -75,6 +75,10 @@ def main():
         expect(painted["mealkit_param_glow"] == 7.5 and "mealkit_other" not in painted, "Look Dev values pasted")
     else:
         painted["mealkit_param_glow"] = 7.5
+    os.makedirs(os.path.join(root, "build", "editor"), exist_ok=True)
+    with open(os.path.join(root, "build", "editor", "surfaces.txt"), "w", encoding="utf-8") as f:
+        f.write("@format surface-report 1\nshader lava 420 300 0 4\n")
+    expect(mealkit.surface_report(bpy.context, "lava") == ["420 instructions (budget 300)"], "budget warning read from the editor's report")
     bpy.context.scene.mealkit.project = ""
     features = {f["key"]: f for f in mealkit.schema()["materialFeatures"]}
     sphere.active_material = painted

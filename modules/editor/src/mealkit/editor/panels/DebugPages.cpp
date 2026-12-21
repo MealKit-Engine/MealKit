@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.68; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.69; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -232,7 +232,10 @@ void Editor::drawDebugPageBody(DebugPage page) {
     case DebugPage::State: drawState(); break;
     case DebugPage::Tests: m_testsPanel.drawContent(m_project); break;
     case DebugPage::Balance: m_balancePanel.drawContent(m_project); break;
-    case DebugPage::Cost: m_costPanel.drawContent(m_project); break;
+    case DebugPage::Cost:
+        drawSurfaceShaders(); // first: it is short, and the run below is long
+        m_costPanel.drawContent(m_project);
+        break;
     }
 }
 
@@ -294,6 +297,111 @@ void Editor::drawMemoryPage() {
 }
 
 // Gathers problems twice a second: missing models and row references in tables, tuning and scene objects
+namespace {
+constexpr std::string_view kSurfaceSuffix = ".surface.hlsl";
+
+std::string surfaceName(const std::string& file) {
+    const size_t slash = file.find_last_of("/\\");
+    const std::string name = slash == std::string::npos ? file : file.substr(slash + 1);
+    return name.size() > kSurfaceSuffix.size() ? name.substr(0, name.size() - kSurfaceSuffix.size()) : name;
+}
+
+// Which models name each surface shader: the string extra in the .glb's JSON chunk
+std::map<std::string, std::vector<std::string>> surfaceUsers(const std::string& assets) {
+    std::map<std::string, std::vector<std::string>> out;
+    std::error_code ec;
+    constexpr std::string_view key = "\"mealkit_surface\":";
+    for (std::filesystem::recursive_directory_iterator it(assets + "/models", ec), end; !ec && it != end; it.increment(ec)) {
+        std::string bytes;
+        if (it->path().extension() != ".glb" || !readTextFile(it->path().string(), bytes)) continue;
+        const std::string model = it->path().lexically_relative(assets).generic_string();
+        for (size_t at = bytes.find(key); at != std::string::npos; at = bytes.find(key, at + 1)) {
+            const size_t open = bytes.find('"', at + key.size());
+            const size_t close = open == std::string::npos ? open : bytes.find('"', open + 1);
+            if (close == std::string::npos) break;
+            std::vector<std::string>& models = out[bytes.substr(open + 1, close - open - 1)];
+            if (models.empty() || models.back() != model) models.push_back(model);
+        }
+    }
+    return out;
+}
+} // namespace
+
+void Editor::checkSurfaceShaders() {
+    if (!m_renderer) return;
+    const std::string root = asset::ModelCache::assetsRoot();
+    std::error_code ec;
+    for (std::filesystem::directory_iterator it(root + "/shaders", ec), end; !ec && it != end; it.increment(ec)) {
+        const std::string name = it->path().filename().string();
+        // The same spelling as ModelUploader's, so a shader a model uses is compiled once
+        if (name.ends_with(kSurfaceSuffix)) m_renderer->surfaceShader(root + "/shaders/" + name);
+    }
+    const u32 instructionBudget = m_project.settings.surfaceInstructionBudget, sampleBudget = m_project.settings.surfaceSampleBudget;
+    std::string report = "# MealKit surface shader report, written by the editor for tools/blender-addon\n@format surface-report 1\n";
+    for (const render::SurfaceStats& s : m_renderer->surfaceStats()) {
+        const std::string name = surfaceName(s.file);
+        const auto warn = [this, &s](std::string text) {
+            Problem problem;
+            problem.error = false;
+            problem.text = std::move(text);
+            problem.file = s.file;
+            problem.line = 1;
+            m_problems.push_back(std::move(problem));
+        };
+        if (instructionBudget && s.added.instructions > instructionBudget)
+            warn(trf("Surface shader %s adds %u instructions (budget %u)", name.c_str(), s.added.instructions, instructionBudget));
+        if (sampleBudget && s.added.samples > sampleBudget)
+            warn(trf("Surface shader %s adds %u texture samples (budget %u)", name.c_str(), s.added.samples, sampleBudget));
+        report += "shader " + name + " " + std::to_string(s.added.instructions) + " " + std::to_string(instructionBudget) + " " +
+                  std::to_string(s.added.samples) + " " + std::to_string(sampleBudget) + "\n";
+    }
+    if (report == m_surfaceReport || m_project.directory.empty()) return;
+    const std::filesystem::path folder = std::filesystem::path(m_project.directory) / "build" / "editor";
+    std::filesystem::create_directories(folder, ec);
+    if (writeTextFile((folder / "surfaces.txt").string(), report)) m_surfaceReport = std::move(report);
+}
+
+void Editor::drawSurfaceShaders() {
+    if (!m_renderer) return;
+    const std::vector<render::SurfaceStats> stats = m_renderer->surfaceStats();
+    if (stats.empty()) return; // a project without surface shaders sees only the cost runs
+    ImGui::SeparatorText(tr("Surface shaders"));
+    if (const f64 now = ImGui::GetTime(); m_surfaceUsersTime < 0.0 || now - m_surfaceUsersTime > 3.0) {
+        m_surfaceUsers = surfaceUsers(asset::ModelCache::assetsRoot());
+        m_surfaceUsersTime = now;
+    }
+    if (!ImGui::BeginTable("##surfaces", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) return;
+    for (const char* header : {tr("Shader"), tr("Instructions"), tr("Texture samples"), tr("Pipelines"), tr("Models")}) ImGui::TableSetupColumn(header);
+    ImGui::TableHeadersRow();
+    const auto count = [](u32 value, u32 budget) {
+        ImGui::TableNextColumn();
+        if (budget && value > budget) ImGui::TextColored(color::kWarning, "%u / %u", value, budget);
+        else ImGui::Text("%u", value);
+    };
+    for (const render::SurfaceStats& s : stats) {
+        const std::string name = surfaceName(s.file);
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        if (s.broken) ImGui::TextColored(color::kDanger, "%s  %s", icon::kError, name.c_str());
+        else ImGui::TextUnformatted(name.c_str());
+        count(s.added.instructions, m_project.settings.surfaceInstructionBudget);
+        count(s.added.samples, m_project.settings.surfaceSampleBudget);
+        ImGui::TableNextColumn();
+        ImGui::Text("%u", s.pipelines);
+        ImGui::TableNextColumn();
+        const auto users = m_surfaceUsers.find(name);
+        ImGui::Text("%zu", users == m_surfaceUsers.end() ? size_t{0} : users->second.size());
+        if (users != m_surfaceUsers.end() && ImGui::IsItemHovered()) {
+            ImGui::BeginTooltip();
+            for (const std::string& model : users->second) ImGui::TextUnformatted(model.c_str());
+            ImGui::EndTooltip();
+        }
+    }
+    ImGui::EndTable();
+    ImGui::TextWrapped("%s", tr("Net change from the plain material, from DXC's output: an estimate. A loop counts once."));
+    ImGui::Spacing();
+}
+
 void Editor::updateProblems(f64 dt) {
     m_problemTimer += dt;
     if (m_problemTimer < 0.5) return;
@@ -319,6 +427,7 @@ void Editor::updateProblems(f64 dt) {
             problem.notify = true;
             m_problems.push_back(std::move(problem));
         }
+    checkSurfaceShaders();
     m_badges.clear();
     m_differsFromDefault.clear();
     for (const Entity& e : m_scene.entities) { // field changes from the kind's defaults

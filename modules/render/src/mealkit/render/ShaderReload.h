@@ -1,6 +1,7 @@
-// Vendored copy of module-render v0.12.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.13.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
+#include "mealkit/render/SurfaceParams.h"
 #include "mealkit/rhi/Rhi.h"
 
 #include <functional>
@@ -35,6 +36,8 @@ public:
     bool compileSurface(const std::string& file, std::string (&out)[kSurfaceVariants], std::string* log = nullptr);
     // Recompiles in update() when the file changes; an error keeps the previous shader
     void watchSurface(const std::string& file, SurfaceApply apply, SurfaceFailed failed);
+    // Counts per lighting model of the file's last successful compile. false = none yet
+    bool surfaceCounts(const std::string& file, ShaderCounts (&out)[kSurfaceVariants]) const;
     // Every frame, outside a frame. Checks file times every 0.5 s, and compiles in a process without waiting
     void update();
     bool enabled() const;
