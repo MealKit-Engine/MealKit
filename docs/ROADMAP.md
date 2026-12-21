@@ -155,7 +155,7 @@ Aimed at a technical artist (TA) who owns a game's look: writing shaders, checki
 - [ ] T10. **Project look tests** (M). `--render-golden` for a game project's own shots (`tests/golden/`, `shots.txt`, an update button in [Debug] > [Tests]) on both backends. Works with style presets alone.
 
 ### Authoring without code
-- [ ] T15. **Material node graph** (L, after the project surface shaders T6~T9; requested 2026-12-16). A node graph for materials only: pure data flow (texture samples, math, mix, parameters) that compiles to the same `Surface surf(Input)` HLSL function a TA would write by hand, so lighting, shadows and fog stay the engine's and nothing is added to the simulation. **Not visual scripting**: no execution pins, events or state; gameplay flow stays in tables and the event → action table (`docs/DECISIONS.md` 2026-12-03). The graph file is text (one node per line or block) so it diffs and merges, and the generated HLSL is shown next to it. Lives in MkRender or a tool, not the shipping exe. Open (a `docs/DECISIONS.md` row first): whether the graph is the source and HLSL is generated, or only an export; node set and cost display per node (T5); whether it is built only after TAs who don't write code are blocked by hand-written surface functions (the Principle above).
+- [ ] T15. **Material node graph, what is left** (M). MkRender's [Material Graph] window writes surface shaders (CHANGELOG "Material graph"). Left: a preview inside MkRender (today the running MealKit editor shows the saved shader), a normal map node, per-node cost (T5).
 
 ## Platform and tool leftovers (found 2026-12-16 by searching the code for stubs, not scheduled)
 
