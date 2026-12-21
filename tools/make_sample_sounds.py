@@ -208,3 +208,11 @@ for k, note in enumerate((69, 73, 76, 81)):
         t = i / RATE
         out[s0 + i] += (square(2 * math.pi * midi(note) * t) * 0.3 + math.sin(2 * math.pi * midi(note) * t)) * math.exp(-t / (0.9 if k == 3 else 0.25))
 write("stinger.wav", lowpass(out, 5000), peak=0.8)
+
+# ---- Splash: a slap of noise that darkens as it dies, over a low plunge (last: its noise must not shift the sounds above)
+n = seconds(0.6)
+spray = highpass(lowpass(noise(n), 3500), 300)
+tail = lowpass(noise(n), 900)
+out = [spray[i] * env(i, n, 0.004, 0.09) + 0.8 * tail[i] * env(i, n, 0.03, 0.18) for i in range(n)]
+plunge = sweep(190, 70, 0.6)
+write("splash.wav", [v + 0.35 * plunge[i] * env(i, n, 0.002, 0.07) for i, v in enumerate(out)], peak=0.8)

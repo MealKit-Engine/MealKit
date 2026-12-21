@@ -3,6 +3,18 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Water refraction, ripples and the view from below (2026-12-21; ROADMAP G13 view side)
+
+View only (DECISIONS 2026-12-21): the simulation, replays and hashes don't change.
+
+- **MkRender, refraction**: before a water mesh is drawn, `CommandList::copySceneColor` copies the scene color into an HDR target the shader samples, bent by the wave normal. Samples of things in front of the water are rejected. DX12, Vulkan; WebGPU draws the water as before.
+- **MkRender, ripples**: `FrameParams::ripples` (position on the surface, age, strength; up to 32). The shader draws rings that tilt the normal and add foam, and fade out after 2.2 s.
+- **MkRender, from below**: inside the circle overhead (Snell's window) the surface shows what is above; outside it mirrors the pool (a short march over the depth on screen) over the deep water color.
+- **MkRender, draw order**: translucent meshes and decals are now drawn after skinned characters and the screen effects, so a swimmer's submerged parts no longer show on top of the water. The water depth no longer breaks with shadows off.
+- **Sandbox** `view/Water.cpp`: characters and boxes falling into water play the `Splash` row of `game.feedback` (`splash.fx`, `splash.wav`), entering, leaving, wading and floating along leave ripples, and a camera below a surface gets water fog, vignette and a slight wobble (`view.tuning` `water`).
+- Versions: sandbox v0.3.18.
+- **Checked (Linux, Vulkan)**: MkRender golden shots (new `water_ripples`, `water_under`) with the validation layer, its unit tests, the sandbox scenarios, captures of the pool above and below. **Not checked**: DX12 (not compiled), GPU cost.
+
 ## Water volumes, buoyancy and swimming (2026-12-21; ROADMAP G13 simulation side)
 
 Flat-surface water in the deterministic simulation (DECISIONS 2026-12-21). How a game uses it: CODING_MODEL "Water".
