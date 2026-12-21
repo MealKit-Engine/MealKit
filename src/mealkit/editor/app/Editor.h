@@ -205,6 +205,8 @@ public:
                    render::DrawList& drawList);
     // Call after drawing 3D, before endFrame. frameActive = false if no renderer frame was opened.
     void renderUi(bool frameActive);
+    // One whole frame saying the project is loading, before the first update (it blocks on shaders and models)
+    void drawLoading();
 
     Mode mode() const { return m_mode; }
     void setMode(Mode mode);

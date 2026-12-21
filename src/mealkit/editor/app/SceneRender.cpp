@@ -49,6 +49,21 @@ constexpr u32 kCollisionEdgeColor = 0xFF70D890u; // collision-only box edges: gr
 
 void Editor::renderUi(bool frameActive) { m_imgui.render(*m_renderer, frameActive); }
 
+void Editor::drawLoading() {
+    m_imgui.newFrame();
+    ImGui::GetStyle().FontScaleMain = m_prefs.uiScale;
+    const ImGuiViewport* view = ImGui::GetMainViewport();
+    ImDrawList* draw = ImGui::GetBackgroundDrawList();
+    draw->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y), ImGui::GetColorU32(ImGuiCol_WindowBg));
+    const char* text = tr("Loading project...");
+    const ImVec2 size = ImGui::CalcTextSize(text);
+    draw->AddText(ImVec2(view->Pos.x + (view->Size.x - size.x) * 0.5f, view->Pos.y + (view->Size.y - size.y) * 0.5f),
+                  ImGui::GetColorU32(ImGuiCol_Text), text);
+    const bool active = !m_window->minimized() && m_renderer->beginFrame(render::FrameParams{});
+    m_imgui.render(*m_renderer, active);
+    if (active) m_renderer->endFrame();
+}
+
 void Editor::fillEnvironment(render::FrameParams& frame) const {
     const scene::Environment& env = m_scene.environment;
     frame.sunDirection = env.sunDirection;
