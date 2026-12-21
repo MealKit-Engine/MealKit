@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.19; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.20; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/scene/Scene.h"
 
 #include "mealkit/core/Hash.h"
@@ -152,7 +152,15 @@ const std::vector<const reflect::TypeInfo*>& builtinTypes() {
         t.flags = b.flags;
         return t;
     }();
-    static const std::vector<const reflect::TypeInfo*> list{&solid,      &decoration,    &spawn,   &probe,   &pointLight,
+    static const reflect::TypeInfo water = [] {
+        reflect::TypeInfo t = reflect::typeOf<WaterFields>();
+        const reflect::TypeInfo b = makeBuiltin(kTypeWater, "Water volume", reflect::kObjectArea); // size = box; read by the simulation
+        t.name = b.name;
+        t.label = b.label;
+        t.flags = b.flags;
+        return t;
+    }();
+    static const std::vector<const reflect::TypeInfo*> list{&solid,      &decoration,    &spawn,   &probe,   &pointLight, &water,
                                                             &reverbZone, &virtualCamera, &terrain, &scatter, &sprite, &tilemap, &path, &joint};
     return list;
 }

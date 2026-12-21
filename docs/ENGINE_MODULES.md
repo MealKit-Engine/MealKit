@@ -159,7 +159,7 @@ Generated from each `modules/<name>/module.txt` (2026-12-07); `tools\check_modul
 |---|---|---|---|
 | `physics` | sim | — | `physics/` Jolt wrapper (Jolt linked privately) |
 | `session` | sim | — | `session/` the session interface `Session` and `LocalSession` (below) |
-| `sim` | sim | physics session | `sim/` Movement, Ragdoll, NavGrid, Commands, Table |
+| `sim` | sim | physics scene session | `sim/` Movement, Ragdoll, NavGrid, Water, Commands, Table |
 | `data` | sim | sim | `data/` table reading |
 | `scene` | sim | — | `scene/` |
 | `asset` | sim | data scene sim | `asset/` CPU data only: models, `MeshData`/`MaterialData`, terrain, scatter, cooking; GPU uploads through `asset::ModelGpu` |

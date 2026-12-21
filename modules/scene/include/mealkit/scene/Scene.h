@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.19; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.20; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -33,6 +33,7 @@ inline constexpr const char* kTypeSprite = "sprite"; // image in the world (view
 inline constexpr const char* kTypePath = "path"; // ordered points an `ai` patrol follows (invisible in the game, fields are PathFields, readPath); enters the content hash
 inline constexpr const char* kTypeJoint = "joint"; // physics joint between two named solids (fields are JointFields, readJoint); enters the content hash
 inline constexpr const char* kTypeTilemap = "tilemap"; // painted grid of sheet cells (fields are TilemapFields); solid tiles collide as merged boxes (tilemapBoxes)
+inline constexpr const char* kTypeWater = "water"; // water volume (size = box, fields are WaterFields; not drawn: mealkit/sim/Water.h reads it); enters the content hash
 
 // Fields of point light objects (a built-in kind, but edited with inspector/field lines like game kinds). Read with readObject<PointLightFields>(e)
 MEALKIT_STRUCT(PointLightFields) {
@@ -52,6 +53,14 @@ MEALKIT_STRUCT(ReverbZoneFields) {
     MEALKIT_FIELD(f32, wet, 0.35f, "Reverb amount (0..1)");
     MEALKIT_FIELD(f32, width, 1.0f, "Stereo width (0..1)");
     MEALKIT_FIELD(f32, fade, 0.8f, "Change time on entering/leaving (s)");
+};
+
+// Fields of water volumes (docs/DECISIONS.md 2026-12-21 "Water"): an axis-aligned box whose top face is the flat water surface (rotation
+// ignored). It doesn't collide or draw: put a mesh with a water material at the surface for the look. Read with sim::readWaterVolumes
+MEALKIT_STRUCT(WaterFields) {
+    MEALKIT_FIELD(f32, buoyancy, 1.5f, "Lift compared with weight (above 1 floats, below 1 sinks)");
+    MEALKIT_FIELD(f32, linearDrag, 0.5f, "Water drag on moving");
+    MEALKIT_FIELD(f32, angularDrag, 0.05f, "Water drag on turning");
 };
 
 // Fields of terrain objects. The heightmap is a 16-bit grayscale PNG relative to assets (square, any size from 2 samples per side):

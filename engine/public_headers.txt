@@ -29,6 +29,7 @@ sim/Ragdoll.h
 sim/NavGrid.h
 sim/NavMesh.h
 sim/Table.h
+sim/Water.h
 physics/PhysicsWorld.h
 jobs/Jobs.h
 net/Lockstep.h

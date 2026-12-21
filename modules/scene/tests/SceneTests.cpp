@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.19; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.20; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the scene module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only scene
 #include <limits>
@@ -167,6 +167,27 @@ TEST_CASE(scene, scene_reverb_zone) {
     const scene::ReverbZoneFields f = scene::readObject<scene::ReverbZoneFields>(s.entities[1]);
     TEST_CHECK(f.roomSize == 0.9f && f.wet == 0.5f && f.damping == 0.5f && f.fade == 0.8f);
     TEST_CHECK(!scene::visibleInGame(s.entities[1], nullptr));
+}
+
+// Water volumes are areas the simulation reads: not drawn, fields read back, and in the content hash (peers must agree)
+TEST_CASE(scene, scene_water) {
+    scene::Scene s;
+    s.add(scene::kTypeSolid, "floor");
+    const u64 before = s.contentHash();
+    scene::Entity& pool = s.add(scene::kTypeWater, "pool");
+    pool.position = {1.0f, -1.0f, 2.0f};
+    pool.scale = {8.0f, 2.0f, 4.0f};
+    const u64 added = s.contentHash();
+    TEST_CHECK(added != before);
+    pool.fields = {{"buoyancy", "2"}, {"linearDrag", "1"}};
+    TEST_CHECK(s.contentHash() != added);
+    const reflect::TypeInfo* type = scene::findType(scene::kTypeWater, nullptr);
+    TEST_CHECK(type && (type->flags & reflect::kObjectArea) && !(type->flags & reflect::kObjectCosmetic));
+    const scene::WaterFields f = scene::readObject<scene::WaterFields>(s.entities[1]);
+    TEST_CHECK(f.buoyancy == 2.0f && f.linearDrag == 1.0f && f.angularDrag == 0.05f);
+    TEST_CHECK(!scene::visibleInGame(s.entities[1], nullptr));
+    const scene::Bounds b = scene::areaBounds(s.entities[1]);
+    TEST_CHECK(b.min.x == -3.0f && b.max.y == 0.0f && b.max.z == 4.0f);
 }
 
 TEST_CASE(scene, scene_prefab) {

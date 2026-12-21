@@ -3,6 +3,18 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Water volumes, buoyancy and swimming (2026-12-21; ROADMAP G13 simulation side)
+
+Flat-surface water in the deterministic simulation (DECISIONS 2026-12-21). How a game uses it: CODING_MODEL "Water".
+
+- **physics** 0.3.0: `PhysicsWorld::applyBuoyancy` (Jolt buoyancy and drag against a horizontal surface, with a flow velocity). It skips static, kinematic and sleeping bodies and doesn't keep a floating body awake.
+- **scene** 0.3.20: built-in `water` object (`buoyancy`, `linearDrag`, `angularDrag`), an area box whose top face is the surface; it is part of the content hash.
+- **sim** 0.5.0: `mealkit/sim/Water.h` (volumes, depth at a point, `applyWater`). `move()` takes the water depth at the feet: wading slows every mode, Kinematic characters swim on the surface and jump out from it. The numbers are a separate `SwimTuning`, so a game without water keeps its content hash and replays.
+- Sandbox: `assets/scenes/water.scene` (a pool with a ramp and floating crates, `water_sheet.glb`) and `tests/water.scenario`. MkRender adds and draws the `water` area.
+- Not done: ragdoll parts don't float (only the pelvis capsule feels the water), diving, moving water. FuseTag keeps its own `Water` area.
+- Versions: sandbox v0.3.17. **Fixed with it** (MkRender): since the vertex offset (385a1b5) a material with `mealkit_noCollide` and no surface shader wasn't drawn: the flag is bit 128, which the renderer used for "its shader moves vertices".
+- **Checked (Linux)**: the physics, scene and sim unit tests, the sandbox scenarios (the five old ones unchanged), a capture of the pool. **Not checked**: Windows/DX12, hashes across platforms, a multiplayer match in the pool.
+
 ## Vertex offset in surface shaders (2026-12-21)
 
 A surface shader with a `//@vertex <max meters>` line has `float3 surfOffset(VertexInput)`, a world-space movement of each vertex (decided with the user, DECISIONS 2026-12-21). The Material Graph's Surface node has a matching `offset` input with its maximum, and a **World normal** node. Files without the line compile and draw as before.

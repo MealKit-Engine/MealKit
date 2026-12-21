@@ -530,6 +530,17 @@ def make_pools():
         ])
 
 
+def make_water_sheet():
+    # The water surface of assets/scenes/water.scene: a 1 x 1 sheet (scale it to the pool), dense enough for the vertex waves.
+    # View only; the scene's `water` object is what the simulation reads. Base color = shallow color and opacity
+    out = os.path.join(OUT_DIR, "props")
+    os.makedirs(out, exist_ok=True)
+    material = pbr("water_sheet", (0.08, 0.32, 0.4), roughness=0.12, water=0.05, waterWaveLength=3.0,
+                   waterFoamWidth=0.3, waterDepth=1.4)
+    material["pbrMetallicRoughness"]["baseColorFactor"][3] = 0.45
+    write_style_glb(os.path.join(out, "water_sheet.glb"), "water_sheet", [pool_grid(half=0.5, cells=64) + (None, material)])
+
+
 def make_probe_ball():
     # Mirror bead for checking reflection probes (assets/scenes/probes.scene): metal 1, roughness 0.08, so the surroundings reflect as is
     out = os.path.join(OUT_DIR, "props")
@@ -777,6 +788,7 @@ if __name__ == "__main__":
     make_styles()
     make_probe_ball()
     make_pools()
+    make_water_sheet()
     make_lava_crust()
     make_rig()
     make_intro_cutscene()
