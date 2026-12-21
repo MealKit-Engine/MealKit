@@ -216,11 +216,11 @@ A tool is on the suite look only when every line holds; until then it is on the 
 |---|---|---|---|---|---|---|---|---|
 | MealKit Editor (engine 0.9.55) | 0.10.1 | kit | yes | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
 | MealKit Manager 0.7.0 | 0.10.1 (`Screen::Occasional`) | yes | yes, icon + label | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
-| MkAudio 0.5.3 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
-| MkUI Designer 0.21.3 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkAudio 0.5.4 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkUI Designer 0.22.0 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
 | MkRender 0.18.1 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
 | MkQA 0.3.0 | 0.10.1 | yes (docked panels) | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
-| MkFx 0.2.0 | 0.10.1 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |
+| MkFx 0.3.0 | 0.10.1 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |
 
 What the design refresh built is in CHANGELOG (2026-12-21). The MkKit column is the tag in each `third_party/mkkit/VERSION.txt` (MkKit itself is at 0.10.1). Update this table when a tool moves.
 

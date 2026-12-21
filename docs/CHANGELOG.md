@@ -3,6 +3,16 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Seeing sounds, button states and effects in the tools (2026-12-22)
+
+DECISIONS 2026-12-22 "Effect curves".
+
+- **feedback** 0.6.0: `.fx` files take `sizeKeys` (share of life and size) and `colorKeys` (share of life and color), the points an effect goes through between its start and end values. Without them an effect looks as before. The editor's Effects panel shows them as text fields.
+- **MkFx** 0.3.0: a color ramp and a size curve edit those keys, each effect in the list shows a small picture of itself, and New effect starts from one of eight presets. It also reads and writes `softDepth`: earlier versions dropped that line when they saved a file.
+- **MkUI** 0.22.0: the row above the preview shows the selected button, toggle, slider or input in its Hover, Pressed, Focus, Disabled or On state. The vendored `third_party/mkui` wasn't updated: the change only serves previews.
+- **MkAudio** 0.5.4: clips and music stems show their waveform and length, and a click plays the file alone; events show their first clip's waveform in the list.
+- **Checked (Linux)**: the tools' own tests, `mealkit_tests --only feedback`, `check_strings.ps1`, captures in English and Korean. MkFx and the module test the same numbers for the keys. **Not checked**: Windows, `tools/check.ps1`, an effect with keys in a running game.
+
 ## One way to open and switch projects (2026-12-22)
 
 DECISIONS 2026-12-22, TOOL_DESIGN section 4 "Projects", "Status bar".
