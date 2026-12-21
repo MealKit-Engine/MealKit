@@ -3,6 +3,14 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Opening a project: surface shader cache, loading frame (2026-12-21)
+
+The window was black for several seconds: the first editor update compiled every `assets/shaders/*.surface.hlsl` with DXC on each launch.
+
+- **render** 0.16.1: compiled surface shaders are kept in `build/<os>/<config>/engine/shaders/hot/surface-cache/`, named by a hash of the compiler, options and every included file's contents (the newest 200 stay). The export cook doesn't use it.
+- **editor** 0.2.71: one "Loading project..." frame is drawn before the first update.
+- **Checked (Linux, Vulkan, a copy of FuseTag)**: editor open and three frames 6.3 s without the cache, about 0.9 s with it; editing a shader or an include compiles again; a truncated entry is replaced; the shader cost report is unchanged. **Not checked**: Windows / DX12.
+
 ## Currents, planar reflection, caustics, wet surfaces, underwater sound (2026-12-21; ROADMAP G13)
 
 DECISIONS 2026-12-21 "Water, the rest of G13".

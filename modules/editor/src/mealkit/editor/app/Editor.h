@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.70; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.71; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <mkkit/Commands.h>
@@ -206,6 +206,8 @@ public:
                    render::DrawList& drawList);
     // Call after drawing 3D, before endFrame. frameActive = false if no renderer frame was opened.
     void renderUi(bool frameActive);
+    // One whole frame saying the project is loading, before the first update (it blocks on shaders and models)
+    void drawLoading();
 
     Mode mode() const { return m_mode; }
     void setMode(Mode mode);

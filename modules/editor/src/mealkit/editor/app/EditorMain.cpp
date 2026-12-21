@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.70; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.71; change it in that repo (tools\module.ps1 update), not here.
 // MealKitEditor: the general-purpose editor. Opens a project folder, loads that project's game DLL, and plays it.
 //
 //   MealKitEditor.exe                         project manager (recent projects, open, new project)
@@ -408,6 +408,12 @@ int main(int argc, char** argv) {
     f64 reloadTimer = 0.0;
     f64 fetchTimer = 0.0;
     u32 frame = 0;
+
+    // The window is up but the first update blocks for seconds (surface shaders, models): say so instead of showing black
+    if (window.pumpMessages()) {
+        if (window.consumeResize()) renderer.resize(window.width(), window.height());
+        editor.drawLoading();
+    }
 
     while (window.pumpMessages() && !editor.quitRequested()) {
         const f64 now = nowSeconds();

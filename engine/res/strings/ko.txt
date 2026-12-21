@@ -1018,6 +1018,7 @@ Last build: succeeded, %.0fs = 마지막 빌드: 성공, %.0f초
 Last build: failed, %.0fs, %d errors = 마지막 빌드: 실패, %.0f초, 오류 %d개
 Game code build failed: show the build log = 게임 코드 빌드 실패: 빌드 로그 보기
 Building game code... = 게임 코드 빌드 중...
+Loading project... = 프로젝트 불러오는 중...
 Game code build failed = 게임 코드 빌드 실패
 Sources are newer than the game code: build needed = 소스가 게임 코드보다 새것: 빌드 필요
 Console = 콘솔
