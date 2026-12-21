@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Material graph preview (2026-12-21; technical artist T15)
+
+The [Material Graph] window draws the graph on a sphere or a plane. The code is generated with the parameter defaults written in and textures as bindless indices, compiled with DXC on a thread for the three lighting models (with the flags and `shaders/` of that MkRender build, so no engine or material is needed) and set as a surface shader on the preview's own material; a failed compile keeps the last picture and shows the first error.
+
+- **Checked (Linux, Vulkan)**: captures of a noise graph and a texture graph on the sphere, the graph test. **Not checked**: the plane and a compile error on screen, Windows (DXIL).
+
 ## Material graph (2026-12-21; technical artist T15, first part)
 
 MkRender's [View] > [Material Graph] edits `assets/shaders/<name>.matgraph` (text, one line per fact) with 30 node kinds, and saving writes `<name>.surface.hlsl` from it; a surface file without the generator's first line is never overwritten. Drawn with `imnodes` (MIT, `third_party/imnodes` in MkRender). The layout check allows `.matgraph` in `assets/shaders/`.
