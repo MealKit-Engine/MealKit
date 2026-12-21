@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Vertex offset in surface shaders (2026-12-21)
+
+A surface shader with a `//@vertex <max meters>` line has `float3 surfOffset(VertexInput)`, a world-space movement of each vertex (decided with the user, DECISIONS 2026-12-21). The Material Graph's Surface node has a matching `offset` input with its maximum, and a **World normal** node. Files without the line compile and draw as before.
+
+- MkRender: the main, shadow, outline, velocity and SSR normal passes call it (static and skinned). The maximum widens the culling sphere, and longer movements are clamped to it. A shader that moves vertices costs seven more pipelines, and its material's cached shadows redraw while wind time runs.
+- render 0.16.0: the six vertex shaders are compiled with the pixel shaders, and the cooked surface format is `MSF3`, so earlier cooked packs must be cooked again.
+- Lighting keeps the mesh normal; collision and the simulation don't see the movement. A node feeding only the offset shows its pixel cost, and the graph's total counts the pixel shader alone.
+- **Checked (Linux, Vulkan)**: MkRender image tests including a new one, the graph and render unit tests, the sandbox's lava waved in the editor build, the game and a cooked pack, and a graph preview. **Not checked**: DX12, another GPU, a skinned mesh in a game.
+
 ## Material graph cost (2026-12-21; technical artist T15, closes it)
 
 The window shows the graph's instructions and texture samples against the project's surface shader budgets (red past them), counted as the editor's warning counts them: what `surf()` adds to the plain material, the most expensive lighting model, parameters read from the material. Each node shows the same for itself and everything feeding it (first lighting model), from a shader that adds the node's value to emissive; that add is a few instructions of its own. Compiles run one at a time in the background and are kept by source (`tool/MatCost.h`).

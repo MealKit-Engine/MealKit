@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.15.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.16.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the render module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only render
 #include <limits>
@@ -220,6 +220,15 @@ TEST_CASE(render, surface_params) {
                             "//@param float a 1\n//@param float a 2", "//@param float4 a 0 0 0 0\n//@param float4 b 0 0 0 0\n"
                             "//@param float4 c 0 0 0 0\n//@param float4 d 0 0 0 0\n//@param float e 0"})
         TEST_CHECK(!render::parseSurfaceParams(bad, "x.hlsl", params, error));
+}
+
+TEST_CASE(render, surface_vertex) {
+    f32 most = -1.0f;
+    std::string error;
+    TEST_CHECK(render::parseSurfaceVertex("//@param float a 1\nSurface surf();\n", "x.hlsl", most, error) && most == 0.0f);
+    TEST_CHECK(render::parseSurfaceVertex("  //@vertex 0.5\r\n", "x.hlsl", most, error) && most == 0.5f);
+    for (const char* bad : {"//@vertex", "//@vertex 0", "//@vertex -1", "//@vertex 1 2", "//@vertex far", "//@vertex 1\n//@vertex 1"})
+        TEST_CHECK(!render::parseSurfaceVertex(bad, "x.hlsl", most, error));
 }
 
 TEST_CASE(render, surface_problems) {
