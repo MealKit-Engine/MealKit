@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.20; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.21; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -61,6 +61,7 @@ MEALKIT_STRUCT(WaterFields) {
     MEALKIT_FIELD(f32, buoyancy, 1.5f, "Lift compared with weight (above 1 floats, below 1 sinks)");
     MEALKIT_FIELD(f32, linearDrag, 0.5f, "Water drag on moving");
     MEALKIT_FIELD(f32, angularDrag, 0.05f, "Water drag on turning");
+    MEALKIT_FIELD(Vec3, flow, {}, "Current: velocity of the water (m/s, x and z)"); // rivers and sea currents: several boxes make a bend
 };
 
 // Fields of terrain objects. The heightmap is a 16-bit grayscale PNG relative to assets (square, any size from 2 samples per side):

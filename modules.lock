@@ -18,10 +18,10 @@ module online-steam https://github.com/MealKit-Engine/module-online v0.3.0 27324
 module physics https://github.com/MealKit-Engine/module-physics v0.3.0 324afbc334d6c9a6885178abf40fc157ec97b1aa .
 module render https://github.com/MealKit-Engine/module-render v0.16.0 7213b26685a578984a6191dba8e09432d25dde52 .
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.2 bb891474769bc9ef91222e159291cb6a0741c89b .
-module scene https://github.com/MealKit-Engine/module-scene v0.3.20 a3ebf395d2f18516c8bfcf8be98e4598c337a5c7 .
+module scene https://github.com/MealKit-Engine/module-scene v0.3.21 89abff83c932d1652ca9a422eac546105a014541 .
 module script https://github.com/MealKit-Engine/module-script v0.1.1 1dc6579daf8abeb51ea168978cdd111b9695b0f6 .
 module session https://github.com/MealKit-Engine/module-session v0.1.5 75516ac6cb6df8e6e0e5211aaf43c0270eadf0de .
 module settings https://github.com/MealKit-Engine/module-settings v0.2.1 a8bc070d7041401040968cf57c92680d324ae1e3 .
-module sim https://github.com/MealKit-Engine/module-sim v0.5.0 4c85f1fc072aaa77a3fa58a87d9a60b1a5cf3faa .
+module sim https://github.com/MealKit-Engine/module-sim v0.6.0 c6cb37cc7c63d37e33aaade31bbf434812dc5c1d .
 module ui https://github.com/MealKit-Engine/module-ui v0.1.22 6ae388354db302000d389d46fdbe0510da07fe2c .
 module voice https://github.com/MealKit-Engine/module-voice v0.8.5 ec823df07ae1eb033a5e080f4e6b8e389ea771d5 .

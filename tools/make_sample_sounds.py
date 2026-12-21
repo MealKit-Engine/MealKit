@@ -216,3 +216,18 @@ tail = lowpass(noise(n), 900)
 out = [spray[i] * env(i, n, 0.004, 0.09) + 0.8 * tail[i] * env(i, n, 0.03, 0.18) for i in range(n)]
 plunge = sweep(190, 70, 0.6)
 write("splash.wav", [v + 0.35 * plunge[i] * env(i, n, 0.002, 0.07) for i, v in enumerate(out)], peak=0.8)
+
+# ---- Under water: a low wash with a few bubbles, looping (the end crossfades into the start)
+n, fade = seconds(5.0), seconds(0.5)
+wash = lowpass(lowpass(noise(n + fade), 260), 260)
+out = [4.0 * wash[i] * (0.8 + 0.2 * math.sin(2 * math.pi * 2 * i / n)) for i in range(n + fade)]
+for _ in range(14):
+    at, length, f0 = rng.randrange(0, n - seconds(0.2)), seconds(rng.uniform(0.04, 0.12)), rng.uniform(220, 520)
+    phase = 0.0
+    for i in range(length):
+        phase += 2 * math.pi * f0 * (1.0 + 1.2 * i / length) / RATE
+        out[at + i] += 0.16 * math.sin(phase) * math.sin(math.pi * i / length)
+for i in range(fade):
+    k = i / fade
+    out[i] = out[i] * k + out[n + i] * (1.0 - k)
+write("underwater.wav", out[:n], peak=0.6)

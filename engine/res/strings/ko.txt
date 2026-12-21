@@ -885,6 +885,7 @@ Water volume = 물 영역
 Lift compared with weight (above 1 floats, below 1 sinks) = 무게 대비 부력 (1보다 크면 뜨고 작으면 가라앉음)
 Water drag on moving = 물의 이동 저항
 Water drag on turning = 물의 회전 저항
+Current: velocity of the water (m/s, x and z) = 물살: 물의 속도 (m/s, x와 z)
 Wading = 걷기 (얕은 물)
 Swimming = 수영
 Wading from (part of the height under water) = 얕은 물 판정 (물에 잠긴 키의 비율)

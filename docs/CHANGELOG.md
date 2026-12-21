@@ -3,6 +3,16 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Currents, planar reflection, caustics, wet surfaces, underwater sound (2026-12-21; ROADMAP G13)
+
+DECISIONS 2026-12-21 "Water, the rest of G13".
+
+- **scene** 0.3.21: `water` objects have `flow` (m/s, x and z).
+- **sim** 0.6.0: `readWaterVolumes` carries the flow into the buoyancy drag, `waterFlow(volumes, point)`, and `move()` takes it: swimmers drift with it, waders by the part of their height under water. Still water computes what it did before.
+- **MkRender**: `FrameParams::waterAreas` (box, flow, caustics, wet band; up to 8). The sheet's detail waves and foam streaks travel with the current (two cross-faded copies, so varying flow doesn't tear), opaque surfaces under water get moving caustics, and those up to the wet band above it look wet. `FrameParams::planarReflection` draws the solid scene mirrored at `reflectionHeight` into a half resolution target that the water samples.
+- **Sandbox** 0.3.19: `view.tuning` `water` turns reflection, caustics and the wet band on; a camera below a surface switches the `underwater` mixer snapshot and loops `underwater.wav`; `assets/scenes/current.scene` is the pool with a circling current (`tests/current.scenario`). Ripples drift with the current.
+- **Checked (Linux, Vulkan)**: MkRender golden shots (new `water_reflect`, `water_flow`) with the validation layer, engine unit tests, the sandbox scenarios (the six old ones unchanged), captures in the game, the forward shaders compiled to WGSL. **Not checked**: DX12 (not compiled), GPU cost, hearing the sound, a multiplayer match.
+
 ## Water refraction, ripples and the view from below (2026-12-21; ROADMAP G13 view side)
 
 View only (DECISIONS 2026-12-21): the simulation, replays and hashes don't change.
