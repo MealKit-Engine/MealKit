@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Preview of hand-written surface shaders (2026-12-21; technical artist T15)
+
+The [Material Graph] list also has the surface shaders written by hand (`.surface.hlsl` without the generator's first line). Such a file is shown read-only beside the sphere or plane, and is recompiled when it is saved: its `//@param` lines become constants with their defaults (textures loaded from `assets/`), and an error names the file and line. It is not turned into a graph.
+
+- **Checked (Linux, Vulkan)**: captures of the sandbox's water and lava files. **Not checked**: recompiling after a save while open, Windows.
+
 ## Material graph custom HLSL node (2026-12-21; technical artist T15)
 
 A [Custom HLSL] node, like Unity's Custom Function: inputs `a` to `d` (each keeps the width fed to it; unconnected = the typed number), the code as a function body with `input` in reach (or one expression), a result of float to float3. The code is stored in the `.matgraph` (one `code` line, new lines escaped) and generated as `mkCustom<node>` before `surf()`. It is edited in the side pane; compile errors show there. This is how loops and branches get into a graph; an existing HLSL file still isn't turned into one.
