@@ -309,6 +309,15 @@ void Editor::updateProblems(f64 dt) {
             m_problems.push_back(std::move(problem));
         }
     }
+    if (m_renderer)
+        for (const render::SurfaceProblem& s : m_renderer->surfaceProblems()) {
+            Problem problem;
+            problem.text = trf("Shader: %s(%d) %s", fileName(s.file).c_str(), s.line, s.message.c_str());
+            problem.file = s.file;
+            problem.line = s.line;
+            problem.notify = true;
+            m_problems.push_back(std::move(problem));
+        }
     m_badges.clear();
     m_differsFromDefault.clear();
     for (const Entity& e : m_scene.entities) { // field changes from the kind's defaults
@@ -395,6 +404,7 @@ void Editor::logNewProblems() {
     for (const Problem& p : m_problems) {
         now.insert(p.text);
         if (m_problemsLogged.count(p.text)) continue;
+        if (p.notify) setStatus(p.text, true);
         if (p.error) MEALKIT_ERROR("%s", p.text.c_str());
         else MEALKIT_WARN("%s", p.text.c_str());
     }
