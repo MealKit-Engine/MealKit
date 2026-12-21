@@ -155,7 +155,6 @@ Aimed at a technical artist (TA) who owns a game's look: writing shaders, checki
 - [ ] T10. **Project look tests** (M). `--render-golden` for a game project's own shots (`tests/golden/`, `shots.txt`, an update button in [Debug] > [Tests]) on both backends. Works with style presets alone.
 
 ### Authoring without code
-- [ ] T15. **Material node graph, what is left** (M). MkRender's [Material Graph] window writes surface shaders (CHANGELOG "Material graph"). Left: per-node cost (T5).
 
 ## Platform and tool leftovers (found 2026-12-16 by searching the code for stubs, not scheduled)
 

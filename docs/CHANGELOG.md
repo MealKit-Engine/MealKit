@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Material graph cost (2026-12-21; technical artist T15, closes it)
+
+The window shows the graph's instructions and texture samples against the project's surface shader budgets (red past them), counted as the editor's warning counts them: what `surf()` adds to the plain material, the most expensive lighting model, parameters read from the material. Each node shows the same for itself and everything feeding it (first lighting model), from a shader that adds the node's value to emissive; that add is a few instructions of its own. Compiles run one at a time in the background and are kept by source (`tool/MatCost.h`).
+
+- The total is a net change clamped at 0: replacing albedo drops the material's color sample, so a node can show more than the total.
+- **Checked (Linux, Vulkan)**: the generator test (listing count, per-node shader, packed parameters) and captures of two graphs. **Not checked**: the total against the editor's figure for the same file, DXIL on Windows.
+
 ## Material graph normal map node (2026-12-21; technical artist T15)
 
 **Normal map** takes a name, a texture under `assets/`, uv and strength, declares a `//@param normal` parameter and gives a world-space normal on top of the material's own. The tangent basis comes from screen derivatives, the same math as `Forward.hlsl` `perturbNormal`; the function is written into the generated file, so the public surface API doesn't grow.
