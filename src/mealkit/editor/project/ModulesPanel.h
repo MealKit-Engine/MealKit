@@ -1,11 +1,13 @@
 #pragma once
 
 #include "mealkit/editor/project/Project.h"
+#include "mealkit/game/ModuleWindow.h"
 #include "mealkit/platform/Process.h"
 
 #include <mkcontract/Modules.h>
 
 #include <string>
+#include <utility>
 #include <vector>
 
 // Editor [Modules] window (docs/MODULES.md): engine and source modules in the project's modules/ and the registry (MealKit-Modules) list.
@@ -24,8 +26,14 @@ using mkcontract::RegistryModule;
 // Icon glyph for a module (mkcontract::moduleIconKeyword, a puzzle piece when there is none)
 const char* moduleGlyph(const std::string& icon, const std::string& tags, const std::string& name);
 
+// "hfsm/Graph": how a module's window (mealkit/game/ModuleWindow.h) is named in saved panel state and --module-window
+std::string moduleWindowKey(const game::ModuleWindow& window);
+
 class ModulesPanel {
 public:
+    // Windows and demos of the modules in the loaded game code, on each module's page (nullptr: no game code)
+    void setWindows(const std::vector<game::ModuleWindow>* windows) { m_windows = windows; }
+    std::string takeOpenWindow() { return std::exchange(m_openWindow, {}); } // key of the window the user asked for
     // editing: whether in edit mode (modules aren't changed during play)
     void update() { poll(); } // every frame, so a running command finishes with the window closed
     void draw(const ProjectInfo& project, const std::string& engineDirectory, bool editing, bool* open);
@@ -54,6 +62,7 @@ private:
     struct Details {
         std::string name;
         std::vector<std::string> needs, neededBy, missing; // module.txt requires, installed modules requiring it, requires not in the build
+        bool hasWindows = false; // the module has an editor/ folder
         std::vector<std::string> newFiles; // paths in the module of <file>.new left by an update
     };
     // What `module.ps1 remove <name> -DryRun -Tsv` says before the remove dialog offers the button
@@ -82,6 +91,7 @@ private:
     void drawList();
     void drawRow(const Item& item);
     void drawDetails(bool canChange);
+    void drawWindowButtons();
     void drawPopups();
     void add(const Item& item, const std::string& spec, bool withRequires);
     bool tagChips(const std::string& tags);
@@ -114,6 +124,8 @@ private:
     RemoveCheck m_removeCheck;
     bool m_confirmUpdateAll = false;
     bool m_changed = false;
+    const std::vector<game::ModuleWindow>* m_windows = nullptr;
+    std::string m_openWindow;
     std::string m_status;
     float m_listWidth = 0.0f; // the list beside the details, dragged by the gap between them (0 = 20 em at first)
 };

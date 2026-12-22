@@ -246,6 +246,11 @@ void Editor::drawCommandPalette() {
         for (const ToolInfo& t : m_tools)
             if (t.problem == ToolInfo::Problem::None) add(t.name, tr("Tools"), [this, &t] { launchTool(t, m_project.directory); }, fuzzyScore(t.name, q));
         if (!q[0]) return; // long lists only once something is typed
+        for (size_t i = 0; m_moduleWindows && i < m_moduleWindows->size(); ++i) {
+            const game::ModuleWindow& w = (*m_moduleWindows)[i];
+            const std::string name = std::string(w.module) + ": " + (w.demo ? tr("Demo") : w.title);
+            add(name, tr("Module window"), [this, key = moduleWindowKey(w)] { openModuleWindow(key); }, fuzzyScore(name, q));
+        }
         for (const std::string& file : m_paletteAssets)
             add(file, tr("Asset"), [this, file] { revealAsset(file); }, fuzzyScore(file, q));
         for (int d = 0; m_tables && d < m_tables->docCount(); ++d) {

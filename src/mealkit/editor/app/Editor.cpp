@@ -121,6 +121,7 @@ void Editor::loadPanelState() {
         if (key == "debug") oldDebug = value != 0;
         if (key == "buildProfile") m_buildPanel.setActiveProfileId(line.substr(space + 1));
         if (key == "watch") m_watches.push_back(line.substr(space + 1));
+        if (key == "moduleWindow") openModuleWindow(line.substr(space + 1), 0);
         if (key == "previewPage" && value >= 0 && value <= static_cast<int>(PreviewPage::Cutscene)) m_previewPage = static_cast<PreviewPage>(value);
     }
     if (oldDebug) m_consoleOpen = true;
@@ -146,6 +147,7 @@ void Editor::savePanelState() const {
     add("previewPage", static_cast<int>(m_previewPage));
     if (!m_buildPanel.activeProfileId().empty()) text += "buildProfile " + m_buildPanel.activeProfileId() + "\n";
     for (const std::string& w : m_watches) text += "watch " + w + "\n";
+    for (const OpenModuleWindow& w : m_openModuleWindows) text += "moduleWindow " + w.key + "\n";
     writeTextFile(m_panelStatePath, text);
 }
 
@@ -293,6 +295,8 @@ void Editor::update(f64 dt) {
     m_modulesPanel.update();
     drawSettingsHub();
     m_modulesPanel.draw(m_project, m_engineDirectory, m_mode == Mode::Edit, &m_modulesOpen);
+    if (const std::string key = m_modulesPanel.takeOpenWindow(); !key.empty()) openModuleWindow(key);
+    drawModuleWindows(dt);
     // Module sim/ and view/ are game code: adding or changing them rebuilds the game DLL
     if (m_modulesPanel.takeChanged()) {
         readProjectModules(); // menus and pages follow the new selection

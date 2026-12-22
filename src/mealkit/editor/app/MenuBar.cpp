@@ -174,6 +174,7 @@ void Editor::drawMenuBar() {
         commandMenuItem("Assets", &m_assetsOpen);
         commandMenuItem("Inspector", &m_dataOpen); // data documents open from [Assets] > Data (their commands stay in the palette)
         commandMenuItem("Modules", &m_modulesOpen);
+        drawModuleWindowMenu();
         ImGui::Separator();
         commandMenuItem("Console", &m_consoleOpen);
         commandMenuItem("Build Output", &m_buildOutputOpen);
