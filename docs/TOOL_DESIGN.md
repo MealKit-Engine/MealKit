@@ -53,6 +53,7 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Import / export a file of another format (CSV) | Fluent `arrow_import` / `arrow_export_ltr` | U+F159 / U+E0C7 |
 | Change the selected table cells by a number (Scale Selected) | Fluent `table_calculator` | U+EEB6 |
 | Grid on / off in a 3D view | Fluent `border_all` | U+E19C |
+| Snapping on / off (the font has no magnet) | Fluent `grid_dots` | U+E6C4 |
 | Collision boxes on / off in a 3D view | Fluent `cube` | U+F335 |
 | Clear a log | Clear | U+E894 |
 | Accept, approve | Accept | U+E73E |
