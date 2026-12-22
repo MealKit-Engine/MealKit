@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.76; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.77; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -610,6 +610,7 @@ void Editor::setMode(Mode mode) {
         m_sceneOpen = true; // the game must be seen
         if (projectHas("sim")) openDebugPage(DebugPage::State); // the simulation state takes the inspector's place during play
         m_sceneFrontFrames = m_simStateFront + 2; // outlasts that request so the game view ends up with the keyboard
+        if (m_dock.maximized()) m_simStateFront = 0; // focusing a hidden panel brings the whole layout back: the maximized view stays
     } else if (m_dataOpen) {
         m_inspectorFront = 3; // the inspector comes back in front of the simulation state
     }

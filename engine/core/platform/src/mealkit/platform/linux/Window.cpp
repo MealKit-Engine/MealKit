@@ -33,6 +33,7 @@ struct X11State {
     Cursor blankCursor = 0;
     Atom wmDelete = 0, wmProtocols = 0, netWmState = 0, netWmStateFullscreen = 0, netWmStateMaxVert = 0,
          netWmStateMaxHorz = 0, netWmName = 0, utf8String = 0;
+    WindowPlacement normal; // the last placement that was neither maximized nor fullscreen (width 0 = none yet)
 };
 
 X11State* state(void* p) { return static_cast<X11State*>(p); }
@@ -64,6 +65,53 @@ bool hasWmState(X11State& x, Atom wanted) {
     for (unsigned long i = 0; i < count; ++i) found = found || atoms[i] == wanted;
     if (data) XFree(data);
     return found;
+}
+
+// Up to `count` CARDINALs of a window property. false when it isn't there or is shorter
+bool cardinals(Display* display, ::Window window, const char* name, long* out, unsigned long count) {
+    Atom type = 0;
+    int format = 0;
+    unsigned long got = 0, after = 0;
+    unsigned char* data = nullptr;
+    const bool ok = XGetWindowProperty(display, window, XInternAtom(display, name, False), 0, static_cast<long>(count), False, XA_CARDINAL,
+                                       &type, &format, &got, &after, &data) == Success && format == 32 && got >= count;
+    if (ok) std::copy_n(reinterpret_cast<const long*>(data), count, out); // format 32 comes as longs
+    if (data) XFree(data);
+    return ok;
+}
+
+struct WorkArea {
+    int x = 0, y = 0, width = 0, height = 0;
+};
+
+// The screen without the panels (GNOME's top bar)
+WorkArea workArea(Display* display) {
+    const Screen* screen = DefaultScreenOfDisplay(display);
+    long v[4];
+    if (cardinals(display, RootWindowOfScreen(screen), "_NET_WORKAREA", v, 4) && v[2] > 0 && v[3] > 0)
+        return {static_cast<int>(v[0]), static_cast<int>(v[1]), static_cast<int>(v[2]), static_cast<int>(v[3])};
+    return {0, 0, WidthOfScreen(screen), HeightOfScreen(screen)};
+}
+
+// Room for a title bar: a client area that leaves less than this of the work area can't show one
+constexpr int kTitleBarRoom = 24;
+
+bool fillsWorkArea(const WorkArea& area, int width, int height) {
+    return width >= area.width && height > area.height - kTitleBarRoom;
+}
+
+// Notes where the window is while it's a normal one, so that closing it maximized or fullscreen keeps the size to go back to
+void rememberNormal(X11State& x) {
+    XWindowAttributes a;
+    if (!XGetWindowAttributes(x.display, x.window, &a) || a.map_state != IsViewable) return;
+    if (hasWmState(x, x.netWmStateFullscreen) || hasWmState(x, x.netWmStateMaxVert) || hasWmState(x, x.netWmStateMaxHorz)) return;
+    if (fillsWorkArea(workArea(x.display), a.width, a.height)) return; // on its way to or from one of those states
+    ::Window child = 0;
+    int left = 0, top = 0;
+    XTranslateCoordinates(x.display, x.window, DefaultRootWindow(x.display), 0, 0, &left, &top, &child);
+    long frame[4] = {}; // left, right, top, bottom. A move places the frame, not the client area
+    cardinals(x.display, x.window, "_NET_FRAME_EXTENTS", frame, 4);
+    x.normal = {left - static_cast<int>(frame[0]), top - static_cast<int>(frame[2]), a.width, a.height, false};
 }
 
 // Decodes one UTF-8 string into code points for Input::addText
@@ -242,28 +290,33 @@ std::vector<DisplaySize> Window::displaySizes() const {
 }
 
 WindowPlacement Window::placement() const {
-    WindowPlacement out;
     X11State* x = state(m_platform);
-    if (!x) return out;
-    ::Window child = 0;
-    int left = 0, top = 0;
-    XTranslateCoordinates(x->display, x->window, DefaultRootWindow(x->display), 0, 0, &left, &top, &child);
-    out = {left, top, static_cast<i32>(m_width), static_cast<i32>(m_height),
-           hasWmState(*x, x->netWmStateMaxVert) && hasWmState(*x, x->netWmStateMaxHorz)};
+    if (!x) return {};
+    rememberNormal(*x);
+    WindowPlacement out = x->normal;
+    out.maximized = hasWmState(*x, x->netWmStateMaxVert) && hasWmState(*x, x->netWmStateMaxHorz);
+    if (out.width <= 0 && out.maximized) { // maximized since it opened: a size to go back to
+        const WorkArea area = workArea(x->display);
+        out.width = area.width * 4 / 5, out.height = area.height * 4 / 5;
+        out.x = area.x + (area.width - out.width) / 2, out.y = area.y + (area.height - out.height) / 2;
+    }
     return out;
 }
 
 void Window::setPlacement(const WindowPlacement& placement) {
     X11State* x = state(m_platform);
     if (!x || placement.width <= 0 || placement.height <= 0) return;
-    // Keep the window on the screen if the saved monitor is gone
-    const Screen* screen = DefaultScreenOfDisplay(x->display);
-    const int w = std::min(placement.width, WidthOfScreen(screen));
-    const int h = std::min(placement.height, HeightOfScreen(screen));
-    const int left = std::clamp(placement.x, 0, std::max(0, WidthOfScreen(screen) - w));
-    const int top = std::clamp(placement.y, 0, std::max(0, HeightOfScreen(screen) - h));
+    // Keep the window on the screen if the saved monitor is gone. A size that leaves no room for the title bar opens maximized
+    // instead: mutter makes a window that asks for the whole monitor fullscreen, without its minimize, maximize and close buttons
+    const WorkArea area = workArea(x->display);
+    const bool fills = fillsWorkArea(area, placement.width, placement.height);
+    const int w = fills ? area.width * 4 / 5 : std::min(placement.width, area.width);
+    const int h = fills ? area.height * 4 / 5 : std::min(placement.height, area.height - kTitleBarRoom);
+    const int left = fills ? area.x + (area.width - w) / 2 : std::clamp(placement.x, area.x, area.x + area.width - w);
+    const int top = fills ? area.y + (area.height - h) / 2 : std::clamp(placement.y, area.y, area.y + area.height - h);
     XMoveResizeWindow(x->display, x->window, left, top, static_cast<unsigned>(w), static_cast<unsigned>(h));
-    if (placement.maximized) sendWmState(*x, true, x->netWmStateMaxVert, x->netWmStateMaxHorz);
+    x->normal = {left, top, w, h, false};
+    if (placement.maximized || fills) sendWmState(*x, true, x->netWmStateMaxVert, x->netWmStateMaxHorz);
     XFlush(x->display);
 }
 
@@ -363,6 +416,7 @@ std::intptr_t Window::handleMessage(void* eventPtr, u32 type, std::uintptr_t wpa
             m_height = h;
             m_resized = true;
         }
+        rememberNormal(*x);
         break;
     }
     case MapNotify: m_minimized = false; break;

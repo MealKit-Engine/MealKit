@@ -3,6 +3,26 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Clean bars around a game that doesn't fill its view; a maximized viewport stays (2026-12-22)
+
+- **MkRender** 0.21.0: the last pass drew only the frame's viewport and nothing cleared the rest of the window, so around a letterboxed game (RngUnlimited's 16:9 box in the editor's Free Aspect view, a maximized viewport, or a window of another shape) old frames, or the editor's panels, showed through. `mkrhi::CommandList::beginOverlay` takes a clear color, and `Renderer::runPost` clears to black when the viewport doesn't cover the window.
+- **editor** 0.2.77: pressing Play with the viewport maximized brought the whole layout back, because the Simulation State panel opens then and took the focus. It now opens behind the maximized panel.
+- **Checked (Linux, Vulkan)**: RngUnlimited in Free Aspect, maximized during play and before it, and as a game at 1000x900. **Not checked**: the DirectX 12 and WebGPU versions are not compiled; `check.ps1`.
+
+## Sprite images load ahead, a held slider is quiet (2026-12-22; ROADMAP Tier 5 #22 step 2, sprites)
+
+- **render** 0.17.0: `SpriteTextures::request` queues an image, the job workers read and decode it (at most four per worker at a time), `pump(budgetMs)` once a frame uploads finished ones, `pending` counts the rest, `unload` frees one with its GPU texture. `get` stays synchronous and takes a requested image over, so a picture is never missing. The sRGB table and a shortcut for empty pixels give the same mips with less work.
+- **MkRender** 0.21.0: `mkrhi::Device::destroyTexture` and `Renderer::destroyTexture`. Textures were never freed, and there are 4096 slots.
+- **MkUI** 0.27.2: a slider compared its float field with the exact step, so held still at most steps it fired its action every frame (a tick sound without end). It now fires only when the stored value changes. New test `testSliderHeld`.
+- **Measured** in RngUnlimited (Linux Release, Vulkan): a battle's 110 pictures load in 0.10-0.13 s behind the screen-change blind and none load during the battle; before, 74 pictures took 731 ms on the main thread inside the battle, the worst 54 ms. Seven battles in a row, freeing everything between them: no growth of video memory.
+- **Checked**: Editor build, `mealkit_tests --only ui,render,asset,settings`, `mkui_tests`, `mkrender_compute` (5000 textures made and freed). **Not checked**: the DirectX 12 code is not compiled (no Windows SDK here); the WebGPU build stops earlier at `ProbeGi.hlsl` (Tint refuses `isnan`), which this work doesn't touch; no unit test of the request queue; `check.ps1`.
+
+## Linux window placement keeps the title bar; image preview in its own shape (2026-12-22)
+
+- **platform** (Linux `Window.cpp`): the editor could open without its title bar and its minimize, maximize and close buttons, every time from then on. `placement()` saved the size of a maximized or fullscreen window as its normal size; once that was the whole monitor (`0 0 1920 1200`), mutter made the window that asked for it fullscreen, and closing it saved the same again. Now the last normal placement is remembered (`rememberNormal`), a saved size that leaves no room for a title bar opens maximized, sizes and positions stay inside `_NET_WORKAREA`, and the title bar's height no longer goes into the saved position.
+- **editor** 0.2.77: the Inspector stretched every image file into a square from a 128 px copy. It now shows the image in its own proportions over a checkerboard, from up to 512 px, with its size in pixels.
+- **Checked (Linux, GNOME Wayland through XWayland)**: Editor build; the broken saved settings, unmaximize, close and reopen twice (no drift), closing maximized and reopening, a normal size; a capture of the Inspector with a character image. **Not checked**: other window managers, several monitors, `tools/check.ps1`.
+
 ## Icons instead of words, one tooltip form (2026-12-22)
 
 TOOL_DESIGN section 1. Text stays on dialog buttons, on each screen's main action and where no icon is clear.

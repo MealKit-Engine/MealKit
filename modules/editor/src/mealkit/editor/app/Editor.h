@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.76; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.77; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <mkkit/Commands.h>
@@ -300,12 +300,15 @@ private:
     void drawAssetBrowser();
     void drawAssetTree(const std::string& root, const std::string& relative);
     void drawAssetFileRow(const std::string& root, const std::string& relative, bool showPath);
-    unsigned long long assetImageThumb(const std::string& relative, const std::string& fullPath);
+    struct AssetImage {
+        ImTextureData* texture = nullptr; // null = could not be read
+        u32 width = 0, height = 0;        // of the file (the texture is scaled down)
+    };
+    const AssetImage& assetImage(const std::string& relative, const std::string& fullPath);
     std::vector<std::pair<std::string, std::string>> assetOpeners(const std::string& relative); // (id, label): editor, mkrender, mkui, ide, system
     bool openAssetWith(const std::string& relative, const std::string& fullPath, const std::string& opener);
     void assetOpenWithMenu(const std::string& relative, const std::string& fullPath);
-    std::map<std::string, ImTextureData*> m_assetImageThumbs; // image files' pictures in the tree (null = could not be read)
-    int m_assetThumbLoads = 0;      // pictures decoded this frame
+    std::map<std::string, AssetImage> m_assetImages; // pictures of the image files looked at in the preview
     std::string m_assetOpenTo;      // revealAsset: the tree opens down to this file and scrolls to it
     void drawAssetPreview(const std::string& root); // pane right of the file list: what the selected asset costs
     void renameAsset(const std::string& from, const std::string& to);
