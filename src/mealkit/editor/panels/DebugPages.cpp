@@ -249,7 +249,9 @@ void Editor::drawDebugWindow(DebugPage page, const std::string& title, bool* ope
         --*front;
         ImGui::SetNextWindowFocus();
     }
-    if (ImGui::Begin(title.c_str(), open)) drawDebugPageBody(page);
+    // Opened behind a maximized panel (the simulation state when play starts) it mustn't take the focus: that would bring the layout back
+    const ImGuiWindowFlags flags = m_dock.maximized() ? ImGuiWindowFlags_NoFocusOnAppearing : ImGuiWindowFlags_None;
+    if (ImGui::Begin(title.c_str(), open, flags)) drawDebugPageBody(page);
     ImGui::End();
 }
 

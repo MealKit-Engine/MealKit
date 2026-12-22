@@ -239,17 +239,18 @@ void Editor::toggleAssetFavorite(const std::string& relative) {
     saveAssetLists();
 }
 
-// Pictures for image files in the tree: decoded once (long side 128) and kept for the session; two new ones per frame at most
-unsigned long long Editor::assetImageThumb(const std::string& relative, const std::string& fullPath) {
-    auto found = m_assetImageThumbs.find(relative);
-    if (found != m_assetImageThumbs.end()) return found->second ? reinterpret_cast<unsigned long long>(found->second) : 0;
-    if (m_assetThumbLoads >= 2) return 0;
-    ++m_assetThumbLoads;
+// The picture of an image file for the preview: decoded once (long side 512) and kept for the session, with the file's own size
+const Editor::AssetImage& Editor::assetImage(const std::string& relative, const std::string& fullPath) {
+    constexpr u32 kPreviewSize = 512;
+    const auto [found, added] = m_assetImages.try_emplace(relative);
+    if (!added) return found->second;
+    AssetImage& out = found->second;
     Image image;
-    ImTextureData* texture = nullptr;
-    if (loadImage(fullPath, 128, image) && image.width > 0) texture = m_imgui.createTexture(image.rgba.data(), image.width, image.height);
-    m_assetImageThumbs[relative] = texture;
-    return texture ? reinterpret_cast<unsigned long long>(texture) : 0;
+    if (!loadImage(fullPath, ~0u, image) || image.width == 0) return out; // whole first: the scaled one doesn't say the file's size
+    out.width = image.width, out.height = image.height;
+    if (std::max(out.width, out.height) > kPreviewSize && !loadImage(fullPath, kPreviewSize, image)) return out;
+    out.texture = m_imgui.createTexture(image.rgba.data(), image.width, image.height);
+    return out;
 }
 
 // What a file can be opened with, in menu order: the editor's own page, a suite tool, the code editor, the system's program
@@ -453,7 +454,6 @@ void Editor::drawAssetBrowser() {
         ImGui::End();
         return;
     }
-    m_assetThumbLoads = 0;
     const std::string root = asset::ModelCache::assetsRoot();
     const double now = ImGui::GetTime();
     const bool rescan = now - m_assetScanTime >= 1.0;
@@ -580,24 +580,46 @@ void Editor::drawAssetPreview(const std::string& root) {
     }
     ImGui::TextUnformatted(relative.c_str());
     if (isModel(name) || assetKindOf(name) == 5) { // the picture the browser rows no longer draw: a model's render or the image itself
-        const unsigned long long picture = isModel(name) ? m_thumbnails.texture(relative, m_renderer) : assetImageThumb(relative, full);
         const f32 side = std::min(ImGui::GetContentRegionAvail().x, ImGui::GetFontSize() * 14.0f);
+        ImVec2 size(side, side);
+        ImTextureRef ref; // an image is an ImTextureData the backend uploads (assetImage); a model's render is a ready texture id
+        bool picture = false;
+        const AssetImage* image = nullptr;
+        if (isModel(name)) {
+            ref._TexID = static_cast<ImTextureID>(m_thumbnails.texture(relative, m_renderer));
+            picture = ref._TexID != ImTextureID_Invalid;
+        } else {
+            image = &assetImage(relative, full);
+            ref._TexData = image->texture;
+            picture = image->texture != nullptr;
+            if (picture) { // in its own shape, as large as fits and never larger than it is
+                const f32 w = static_cast<f32>(image->width), h = static_cast<f32>(image->height);
+                const f32 scale = std::min({ImGui::GetContentRegionAvail().x / w, ImGui::GetFontSize() * 20.0f / h, 1.0f});
+                size = ImVec2(std::max(w * scale, 1.0f), std::max(h * scale, 1.0f));
+            }
+        }
         const ImVec2 min = ImGui::GetCursorScreenPos();
-        const ImVec2 max(min.x + side, min.y + side);
+        const ImVec2 max(min.x + size.x, min.y + size.y);
         ImDrawList* pictureDraw = ImGui::GetWindowDrawList();
         pictureDraw->AddRectFilled(min, max, ImGui::GetColorU32(ImGuiCol_FrameBg));
-        if (picture) { // an image is an ImTextureData the backend uploads (assetImageThumb); a model's render is a ready texture id
-            ImTextureRef ref;
-            if (isModel(name)) ref._TexID = static_cast<ImTextureID>(picture);
-            else ref._TexData = reinterpret_cast<ImTextureData*>(picture);
-            pictureDraw->AddImage(ref, min, max);
+        if (picture && image) { // a checkerboard shows where the image is see-through
+            const f32 cell = ImGui::GetFontSize() * 0.5f;
+            const ImU32 light = ImGui::GetColorU32(ImGuiCol_FrameBgHovered);
+            for (int row = 0; static_cast<f32>(row) * cell < size.y; ++row)
+                for (int column = row % 2; static_cast<f32>(column) * cell < size.x; column += 2) {
+                    const ImVec2 a(min.x + static_cast<f32>(column) * cell, min.y + static_cast<f32>(row) * cell);
+                    pictureDraw->AddRectFilled(a, ImVec2(std::min(a.x + cell, max.x), std::min(a.y + cell, max.y)), light);
+                }
         }
+        if (picture) pictureDraw->AddImage(ref, min, max);
         else {
             const char* glyph = assetIcon(name);
             const ImVec2 g = ImGui::CalcTextSize(glyph);
             pictureDraw->AddText(ImVec2(min.x + (side - g.x) * 0.5f, min.y + (side - g.y) * 0.5f), ImGui::GetColorU32(ImGuiCol_TextDisabled), glyph);
         }
-        ImGui::Dummy(ImVec2(side, side));
+        ImGui::Dummy(size);
+        if (image && image->width) ImGui::TextDisabled("%u x %u px", image->width, image->height);
+        else ImGui::TextUnformatted(""); // the file size below goes on this line
     }
     if (FILE* f = openFile(full, "rb")) {
         fseek(f, 0, SEEK_END);
