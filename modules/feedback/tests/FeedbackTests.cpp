@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.6.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.6.2; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the feedback module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only feedback
 #include <limits>
@@ -94,7 +94,6 @@ TEST_CASE(feedback, object_squash) { // game.feedback `squash` fields: a damped 
     player.update(1.0 / 60.0);
     TEST_CHECK(player.objectSquash(7) == 0.0f);
 }
-#endif
 
 TEST_CASE(feedback, effect_keys) { // sizeKeys and colorKeys of a .fx: MkFx tests the same numbers (tests/EffectTests.cpp overLife)
     feedback::Effect fx;
@@ -116,5 +115,6 @@ TEST_CASE(feedback, effect_keys) { // sizeKeys and colorKeys of a .fx: MkFx test
     for (const char* bad : {"0.5", "0 1", "1 1", "0.5 1 0.4 1", "0.5 x", "0.5 1 0.5 2"}) TEST_CHECK(!feedback::parseSizeKeys(bad, sizes) && sizes.empty());
     TEST_CHECK(!feedback::parseColorKeys("0.5 red", colors) && colors.empty());
 }
+#endif
 
 } // namespace
