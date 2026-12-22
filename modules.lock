@@ -3,7 +3,7 @@
 @format module-lock 1
 module asset https://github.com/MealKit-Engine/module-asset v0.17.0 a8b987d61b6ff0dc93f23918de97e8ccdd5b72ee .
 module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
-module data https://github.com/MealKit-Engine/module-data v0.1.23 c0408c10f001c3fad2cfdeb9ecc5f24eecf284a5 .
+module data https://github.com/MealKit-Engine/module-data v0.1.24 15a4f4662e24a39e78a52379de1a2db42e295df4 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
 module editor https://github.com/MealKit-Engine/module-editor v0.2.74 5c4abc188a061e39ee6e9c7d2f2fee4b7ded5d17 .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.6.3 bc58680bff5c9285da2eb7e6cd3fe3cc02ec2f31 .
@@ -23,5 +23,5 @@ module script https://github.com/MealKit-Engine/module-script v0.1.1 1dc6579daf8
 module session https://github.com/MealKit-Engine/module-session v0.1.5 75516ac6cb6df8e6e0e5211aaf43c0270eadf0de .
 module settings https://github.com/MealKit-Engine/module-settings v0.2.1 a8bc070d7041401040968cf57c92680d324ae1e3 .
 module sim https://github.com/MealKit-Engine/module-sim v0.6.0 c6cb37cc7c63d37e33aaade31bbf434812dc5c1d .
-module ui https://github.com/MealKit-Engine/module-ui v0.2.0 eb2e8740082eb39f990c26036e1361ee39baaf32 .
+module ui https://github.com/MealKit-Engine/module-ui v0.2.1 e84c96197264521dc3797fd0a0b54bb42d9270cd .
 module voice https://github.com/MealKit-Engine/module-voice v0.8.5 ec823df07ae1eb033a5e080f4e6b8e389ea771d5 .

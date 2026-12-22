@@ -32,6 +32,7 @@ Writes profiles/*.profile: Windows DX12, Windows Vulkan, Linux Vulkan, Linux Web
 Pick a build profile first = 먼저 빌드 프로필을 고르세요
 Percent to change the selected number cells by: +10 is ten percent more, -20 is twenty percent less = 선택한 숫자 셀을 바꿀 퍼센트: +10은 10퍼센트 증가, -20은 20퍼센트 감소
 Scale Selected = 선택 셀 비율 조정
+Click a number cell first; shift+click another for a range = 먼저 숫자 셀을 클릭하세요. 다른 셀을 Shift+클릭하면 범위가 돼요
 Multiplies the number cells of the selected range (click a cell, shift+click another) by the percent. Other cells are left alone = 선택 범위(셀 클릭, 다른 셀 Shift+클릭)의 숫자 셀에 퍼센트를 곱합니다. 다른 셀은 그대로 둡니다
 Select cells first: click a cell, shift+click another = 먼저 셀을 선택하세요: 셀을 클릭하고 다른 셀을 Shift+클릭
 Scaled %d cells by %+.4g%% = 셀 %d개를 %+.4g%% 조정했습니다

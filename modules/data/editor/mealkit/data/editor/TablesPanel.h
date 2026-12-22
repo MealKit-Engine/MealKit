@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.23; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.24; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/editor/Panel.h"

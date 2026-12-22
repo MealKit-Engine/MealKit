@@ -1,4 +1,4 @@
-// Vendored copy of module-ui v0.2.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-ui v0.2.1; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the ui module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only ui
 #include <limits>
