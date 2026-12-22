@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.75; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the editor module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only editor
 #include <limits>

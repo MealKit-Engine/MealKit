@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.75; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -249,9 +249,9 @@ void Editor::drawViewportToolbar() {
         const auto endGroup = [](int) { ImGui::EndGroup(); };
 
         beginGroup(0); // the first has no line before it
-        if (iconButton(icon::kArea, tr("Grid"), m_showGrid)) m_showGrid = !m_showGrid;
+        if (iconButton(icon::kGrid, tr("Grid"), m_showGrid)) m_showGrid = !m_showGrid;
         ImGui::SameLine(0, 2);
-        if (iconButton(icon::kBox, tr("Collision boxes (solids with no model and alpha 0; the game doesn't draw them)"), m_showCollision))
+        if (iconButton(icon::kModel, tr("Collision boxes (solids with no model and alpha 0; the game doesn't draw them)"), m_showCollision))
             m_showCollision = !m_showCollision;
         endGroup(0);
 

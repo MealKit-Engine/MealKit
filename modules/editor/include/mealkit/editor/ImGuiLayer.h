@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.75; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -92,7 +92,9 @@ inline constexpr const char* kReset = "\xEF\x86\x9F"; // arrow_reset (every valu
 inline constexpr const char* kUp = "\xEF\x86\x9B"; // arrow_up (move up)
 inline constexpr const char* kDown = "\xEF\x85\x88"; // arrow_down (move down)
 inline constexpr const char* kImport = "\xEF\x85\x99"; // arrow_import (read a file of another format)
-inline constexpr const char* kExport = "\xEE\x83\x8B"; // arrow_export_up (write one)
+inline constexpr const char* kExport = "\xEE\x83\x87"; // arrow_export_ltr (write one)
+inline constexpr const char* kCalculate = "\xEE\xBA\xB6"; // table_calculator (change the selected cells by a number)
+inline constexpr const char* kGrid = "\xEE\x86\x9C"; // border_all (viewport grid)
 } // namespace icon
 
 using ImGuiLayer = debug::ImGuiLayer;

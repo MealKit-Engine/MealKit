@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.24; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.25; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/data/editor/TablesPanel.h"
 #include "mealkit/data/TableCoedit.h"
 
@@ -583,11 +583,10 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
         ImGui::SetTooltip("%s", tr("Percent to change the selected number cells by: +10 is ten percent more, -20 is twenty percent less"));
     ImGui::SameLine();
     ImGui::BeginDisabled(doc.anchorRow < 0);
-    if (ImGui::Button(tr("Scale Selected"))) m_scaleRequested = true;
+    const char* scaleAbout = doc.anchorRow < 0 ? tr("Click a number cell first; shift+click another for a range")
+                                               : tr("Multiplies the number cells of the selected range (click a cell, shift+click another) by the percent. Other cells are left alone");
+    if (iconButton(icon::kCalculate, iconTip(tr("Scale Selected"), scaleAbout).c_str())) m_scaleRequested = true;
     ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("%s", doc.anchorRow < 0 ? tr("Click a number cell first; shift+click another for a range")
-                                                  : tr("Multiplies the number cells of the selected range (click a cell, shift+click another) by the percent. Other cells are left alone"));
     const bool rowSelected = doc.selected >= 0 && doc.selected < static_cast<int>(t.rows.size());
     const f32 detailHeight = rowSelected && m_rowPane ? ImGui::GetContentRegionAvail().y * 0.35f : 0.0f;
     const int columns = 2 + static_cast<int>(doc.columns.size());

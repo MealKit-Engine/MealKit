@@ -18,7 +18,7 @@ Two kinds of screens:
   - the confirm and cancel buttons of dialogs (`Create`, `Remove`, `Cancel`),
   - menu items: right-click and menu bar items are where people look things up, so they show an icon and the name,
   - a count or a state that is the information itself (`7`, `0.9.2 -> 0.9.4`, `folder missing`),
-  - an action with no glyph that clearly fits. Leave it as text instead of inventing an icon.
+  - an action with no glyph that clearly fits. Leave it as text instead of inventing an icon, but search the whole font first (about 3,100 names, in the font file itself and in the upstream JSON): the table in section 2 has only the glyphs in use.
 - **The same action uses the same glyph in every tool** (table below). When a tool needs a new one, add it to the table first.
 - **Every icon action has a second way in**: a right-click menu item with its name, and a shortcut for the common ones. Then icon-only buttons are never the only place an action can be found.
 - **Without the icon font** (another OS, the font is missing), the same buttons fall back to their names. Code builds the button from (glyph, name) and never from the glyph alone.
@@ -50,7 +50,10 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Save | Save | U+E74E |
 | Undo, revert / redo | Undo / Redo | U+E7A7 / U+E7A6 |
 | Every value back to its default | Fluent `arrow_reset` | U+F19F |
-| Import / export a file of another format (CSV) | Fluent `arrow_import` / `arrow_export_up` | U+F159 / U+E0CB |
+| Import / export a file of another format (CSV) | Fluent `arrow_import` / `arrow_export_ltr` | U+F159 / U+E0C7 |
+| Change the selected table cells by a number (Scale Selected) | Fluent `table_calculator` | U+EEB6 |
+| Grid on / off in a 3D view | Fluent `border_all` | U+E19C |
+| Collision boxes on / off in a 3D view | Fluent `cube` | U+F335 |
 | Clear a log | Clear | U+E894 |
 | Accept, approve | Accept | U+E73E |
 | Compare two pictures | Fluent `split_vertical` | U+EB60 |

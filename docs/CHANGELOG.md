@@ -8,9 +8,10 @@ When a roadmap item is done, its details move here and it is removed from ROADMA
 TOOL_DESIGN section 1. Text stays on dialog buttons, on each screen's main action and where no icon is clear.
 
 - **mkkit** 0.12.0: `nameTooltip` (name, shortcut, what it does or why it is off); `iconButton` uses it and finds the shortcut in the command table by the button's name. The editor's `iconButton` draws the same tooltip.
-- **data** 0.1.23, 0.1.24 (Tables): save and reload, row actions and CSV are three groups of icons. **Reimport** is in the menu of the import button once the table knows its CSV. Duplicate, Delete, Move Up and Move Down are also in the right-click menu of a row number. **Scale Selected** stays text (no icon is clear); while it is off its tooltip says to click a number cell first.
+- **data** 0.1.23-0.1.25 (Tables): save and reload, row actions and CSV are three groups of icons. **Reimport** is in the menu of the import button once the table knows its CSV. Duplicate, Delete, Move Up and Move Down are also in the right-click menu of a row number. 0.1.25: **Scale Selected** is the `table_calculator` icon (it was text at first because only the TOOL_DESIGN table was searched, not the whole font); while it is off its tooltip says to click a number cell first.
 - **ui** 0.2.1: **Open in MkUI** on the [UI] tab is the "open in its program" icon.
 - **feedback** 0.6.3: icons for preview, new and delete.
+- **editor** 0.2.75: Grid is `border_all` and Collision boxes `cube` in the viewport (they looked like "copy" and an empty checkbox); Export is `arrow_export_ltr`, the mirror of Import.
 - **editor** 0.2.74: Build Output shows errors, warnings and the full log as icons with counts like the console; Retry and Cancel are icons. Icons for Defaults in Tuning and for Project Settings in Build Profiles.
 - **MkRender** 0.20.0: brushes, the material graph's toolbar, Unparent, probe baking, Pictures. While the material graph is focused, Ctrl+S, Ctrl+Z and Ctrl+Y are the graph's (they did nothing there before). `--click` and `--press` work like in the other tools.
 - **MkUI** 0.27.1, **MkQA** 0.4.1, **MkAudio** 0.7.0, **MkFx** 0.4.1: Interact, Add fill, Approve and Compare per picture; Copy Info, Show File, Delete and Update Expected; Loop and the profiler's Pause.
