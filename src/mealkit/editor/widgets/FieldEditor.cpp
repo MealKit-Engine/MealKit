@@ -946,28 +946,6 @@ bool iconValueButton(const char* glyph, const std::string& value, const char* to
     return pressed;
 }
 
-// The icon fonts have no magnet: a horseshoe outline open at the top, with its tips marked off
-bool magnetButton(const char* tooltip, bool active) {
-    const bool pressed = iconButtonFrame(tooltip, active);
-    const ImVec2 min = ImGui::GetItemRectMin(), max = ImGui::GetItemRectMax();
-    const f32 size = std::floor((max.y - min.y) * 0.52f);
-    const f32 outer = size * 0.5f, inner = size * 0.2f, tip = size * 0.22f;
-    const ImVec2 center((min.x + max.x) * 0.5f, std::floor((min.y + max.y) * 0.5f + size * 0.02f));
-    const f32 top = center.y - size * 0.5f, thickness = std::max(1.0f, size * 0.085f);
-    const ImU32 color = ImGui::GetColorU32(ImGuiCol_Text);
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    draw->PathLineTo(ImVec2(center.x - outer, top));
-    draw->PathArcTo(center, outer, IM_PI, 0.0f, 16); // through the bottom: y points down
-    draw->PathLineTo(ImVec2(center.x + outer, top));
-    draw->PathLineTo(ImVec2(center.x + inner, top));
-    draw->PathArcTo(center, inner, 0.0f, IM_PI, 10);
-    draw->PathLineTo(ImVec2(center.x - inner, top));
-    draw->PathStroke(color, ImDrawFlags_Closed, thickness);
-    draw->AddLine(ImVec2(center.x - outer, top + tip), ImVec2(center.x - inner, top + tip), color, thickness);
-    draw->AddLine(ImVec2(center.x + inner, top + tip), ImVec2(center.x + outer, top + tip), color, thickness);
-    return pressed;
-}
-
 f32& colorPickerSize() {
     static f32 size = 10.0f;
     return size;
