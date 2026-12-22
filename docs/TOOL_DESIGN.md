@@ -236,7 +236,7 @@ A tool is on the suite look only when every line holds; until then it is on the 
 
 | App | MkKit | Theme, tokens (3.1) | Icon font, icon buttons | Command table, Ctrl+P, F1 | Notices, search, empty states, undo | Korean text | Title bar | App icon |
 |---|---|---|---|---|---|---|---|---|
-| MealKit Editor (engine 0.9.55) | 0.10.1 | kit | yes | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
+| MealKit Editor (engine 0.9.56) | 0.10.1 | kit | yes | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
 | MealKit Manager 0.7.0 | 0.10.1 (`Screen::Occasional`) | yes | yes, icon + label | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
 | MkAudio 0.5.4 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
 | MkUI Designer 0.24.0 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |

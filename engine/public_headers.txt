@@ -51,12 +51,15 @@ game/GameContext.h
 game/Simulation.h
 game/SimulationGame.h
 game/GameData.h
+game/ModuleWindow.h
 game/GameMain.h
 game/Headless.h
 game/Loadout.h
 game/MatchService.h
 game/Save.h
 game/BenchmarkExtras.h
+# Source modules' own editor windows and demos (editor/ folders only)
+editor/ModuleDemo.h
 
 # View side (view/, app/)
 platform/Window.h

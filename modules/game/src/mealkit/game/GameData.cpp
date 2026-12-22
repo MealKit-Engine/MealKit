@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.67; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.68; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/GameData.h"
 
 #include "mealkit/asset/ModelCache.h"
@@ -114,9 +114,21 @@ bool loadMatchData(const GameTypes& types, const MatchDataOptions& options, asse
     return true;
 }
 
+std::vector<std::string> moduleKindFolders() {
+    std::vector<std::string> out;
+    const std::string modules = findAsset("modules");
+    if (modules.empty()) return out;
+    for (const std::string& m : listDirectories(modules))
+        if (fileExists(modules + "/" + m + "/module.txt") && std::find(std::begin(kKindFolders), std::end(kKindFolders), m) == std::end(kKindFolders)) out.push_back(m);
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 u64 hashSimFiles() {
     Hasher h;
-    for (const char* kind : kSimFileFolders)
+    std::vector<std::string> kinds(std::begin(kSimFileFolders), std::end(kSimFileFolders));
+    for (std::string& m : moduleKindFolders()) kinds.push_back(std::move(m));
+    for (const std::string& kind : kinds)
         for (const AssetFile& f : listAssetFiles(kind, nullptr)) {
             if (f.asset.ends_with(".gitkeep")) continue; // keeps an empty kind folder in git: not content
             std::string text;

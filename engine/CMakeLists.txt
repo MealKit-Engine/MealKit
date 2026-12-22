@@ -126,6 +126,7 @@ set(MEALKIT_CORE_SOURCES
     core/core/src/mealkit/core/Modules.cpp
     ../modules/game/include/mealkit/game/GameContext.h
     ../modules/game/include/mealkit/game/GameInstance.h
+    ../modules/game/include/mealkit/game/ModuleWindow.h
     ../modules/game/include/mealkit/game/BuildInfo.h
     ../modules/game/include/mealkit/game/DesyncDump.h
     ../modules/game/include/mealkit/game/GameData.h
@@ -1126,6 +1127,8 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor")
         ../modules/editor/src/mealkit/editor/builds/EditorBuild.cpp
         ../modules/editor/src/mealkit/editor/panels/Hubs.cpp
         ../modules/editor/src/mealkit/editor/panels/CompositionPage.cpp
+        ../modules/editor/src/mealkit/editor/panels/ModuleWindows.cpp
+        ../modules/editor/include/mealkit/editor/ModuleDemo.h
         ../modules/editor/src/mealkit/editor/panels/DebugPages.cpp
         ../modules/editor/src/mealkit/editor/app/TestInput.cpp
         ../modules/editor/src/mealkit/editor/app/EditorShared.h

@@ -6,7 +6,7 @@ How source modules work: what a module is, how it enters a game's build, where m
 
 Since 2026-11-09 engine modules live in the same `modules/<name>/` with the same `module.txt` (plus `type engine`) and the same `tools\module.ps1` (`docs/ENGINE_MODULES.md` "Module selection and versions"). This document is about source modules; where engine modules differ, that document says so.
 
-A module is **a source folder copied into the project's `modules/<name>/`**. The build gathers that folder's `sim/` and `view/` like game code and includes them in SimCheck and the simulation version hash. Assets are read via `modules/<name>/...` paths.
+A module is **a source folder copied into the project's `modules/<name>/`**. The build gathers that folder's `sim/`, `view/`, `app/` and `editor/` like game code and includes `sim/` in SimCheck and the simulation version hash. Assets are read via `modules/<name>/...` paths.
 Game code puts module state in as a `WorldState` field and calls module functions from `World::step()`. The engine doesn't call them automatically.
 **One module = one git repo**, official or not. When a one-line info file per module is placed in the repo **`MealKit-Modules` (registry)**, CI verifies it and builds `index.json` and a search site. The editor, Manager, and `tools\module.ps1` find modules by name in that list and add them.
 There are no source modules in the engine repo (its `modules/` holds the vendored engine modules, `docs/ENGINE_MODULES.md`). The reference samples (own repos, `docs/SAMPLES.md`) carry copies of source modules in their `modules/`, like any other game: sandbox has `ai`, `camrig`, `cooldown`, `effects`, `health`, `matchflow`, `screens`, `stats`, `tags`; coop has `camrig`, `matchflow`, `screens`.
@@ -35,6 +35,8 @@ module-cooldown/             (repo = modules/cooldown/ once copied into a projec
   LICENSE
   sim/                state MEALKIT_STRUCT + system functions. Checked by SimCheck
   view/               drawing, filling view models, feedback
+  app/                code that drives screens and sessions (below)
+  editor/             the module's own editor windows and its demo, compiled only for the editor ("Module windows" below)
   assets/<kind>/      .ui, .table, prefabs, sounds, etc. Kind folder rules are the same as the project's assets/
   art/                Penpot sources etc. (excluded from shipping and hash)
   docs/               index.md (English source, single-page template per DECISIONS 2026-10-21)
@@ -42,7 +44,7 @@ module-cooldown/             (repo = modules/cooldown/ once copied into a projec
   .github/workflows/  one line calling the registry's shared workflow (below, "Module CI")
 ```
 
-- Only the module structure is copied: `module.txt`, `sim/`, `view/`, `assets/`, `art/`, `docs/`, and root `LICENSE*`/`README*` (excluding `*.new`). Build folders, `tests/`, `.git`, `.github/` don't go. `module.files` (the install record) is added at that time. `module.files` has a first line `source folder <path>` or `source git <url> <tag|-> <commit> [modules/<name>]`, followed by `<sha256>  <module-relative path>` lines. Hashes are line-ending-independent for text files and bytewise otherwise.
+- Only the module structure is copied: `module.txt`, `sim/`, `view/`, `app/`, `editor/`, `assets/`, `art/`, `docs/`, and root `LICENSE*`/`README*` (excluding `*.new`). Build folders, `tests/`, `.git`, `.github/` don't go. `module.files` (the install record) is added at that time. `module.files` has a first line `source folder <path>` or `source git <url> <tag|-> <commit> [modules/<name>]`, followed by `<sha256>  <module-relative path>` lines. Hashes are line-ending-independent for text files and bytewise otherwise.
 - `app/` (since 2026-11-15, `docs/DECISIONS.md` "Templates carry no game shape"): view-side code that drives screens and sessions through `ctx.match`, built into the game exe and editor DLL like `view/` (never into headless, never included from `sim/`). The game still owns its own `app/` and calls the module from there; a module's `app/` doesn't define `main` or `MEALKIT_GAME_MODULE`. One module is one feature, and big features are split into several small modules with dependencies.
 - `assets/strings/<lang>.txt`: the module's text lines, read under the project's table (a project line with the same key wins), so a module's `.ui` files work without copying lines into the project.
 - **There are no official modules** (user decision 2026-10-28). The first modules also live in author KingProtea99's repos (`github.com/KingProtea99/module-<name>`, MIT) and are registered exactly like others' modules. `index.json`, the site, and tools have no official mark. The repo name `module-<name>` is only recommended.
@@ -87,6 +89,7 @@ They include the engine module names, so engine modules get their picture withou
 | SimCheck | `sim/` files | Module `sim/` is checked too. A module's `sim/` includes only the engine core, the same module's `sim/`, and dependency modules' `sim/`. Including the game's `source/` fails (modules don't know the game) |
 | Simulation version hash | game `sim/` + engine core | Module `sim/` is included too. Peers with different module sim code are refused connection (the current rule as is) |
 | Headless target | `sim/` + `Headless.cpp` | Module `sim/` is included too |
+| Editor-only code | `source/editor/**` | `modules/*/editor/**`. Only in the game library the editor loads (with ImGui, MkKit and `mealkit/editor/` headers), never in the shipping game or headless |
 | Hot reload | game DLL | Goes into the same DLL, so as is |
 
 - **namespace**: module code is in `namespace <name>` (e.g. `cooldown::`). The registry gives out each name only once, so modules don't collide.
@@ -242,6 +245,43 @@ Export also copies `modules/*/assets/` to the shipping folder `modules/<name>/as
 Paths starting with `modules/<name>/<kind>/...` resolve under that module's `assets/`. e.g. `modules/health/ui/healthbar.ui` → `<project>/modules/health/assets/ui/healthbar.ui`.
 Only kind folders can be directly under `assets/`, so this doesn't collide with project assets. Paths are resolved in only one place, `assetFilePath` in `platform/Paths.h` (file lookup is `findAssetFile`) (it's the bottom layer, so tables, UI, sound, models, and the editor can all use it). The content hash, asset browser, and asset cooking use the same function.
 If a game wants to change a module's `.ui` a lot, it copies it into the project's `assets/ui/` and uses its own path. That leaves the module file unmodified, keeping updates easy.
+
+## Module windows
+
+A window, a settings page or a visual editor that only makes sense with one module belongs to that module, not to the editor. The module brings it in `editor/`; a project without the module never sees it. The editor's part is only a dock window, the menus and the running game.
+
+```cpp
+// editor/GraphWindow.cpp
+#include "mealkit/game/ModuleWindow.h"
+#include <imgui.h>
+
+MEALKIT_MODULE_WINDOW(hfsm_graph, "hfsm", "Graph", "States and transitions as a graph") {
+    ImGui::TextUnformatted(window.projectFolder);     // window.game: the running game during play, window.dt, window.status
+}
+```
+
+- They open from the module's page in [Modules], Window > Module Windows, the command palette, and `MealKitEditor --module-window <module>/<title>`. They exist once the game code is built, hot reload with it, and an open one is opened again with the project.
+- A game has the same in `source/editor/`, under the module name `game`. There it can also hand a module what only the game knows: `hfsm` takes chart sources, so its graph shows charts a game keeps in its own format and the machines running on them.
+- State that must survive a closed window or a reload goes in a file: the project's data in `assets/`, what is only about the view (box positions) in `build/editor/<module>/`.
+- Shared things a binary registers use `MEALKIT_MODULE_LOCAL`, as `moduleWindows()` does: the editor and the game library each have their own copy.
+- Widgets follow the editor's look (`docs/TOOL_DESIGN.md`): MkKit's checkboxes, icon buttons and colors.
+
+### Demos
+
+A module shows what it does with `MEALKIT_MODULE_DEMO(id, "name", "one line")`, the first button on its [Modules] page. A demo runs the module's real functions without a game, in the same form for every module (`mealkit/editor/ModuleDemo.h`):
+
+1. One or two sentences: what it does and why it does it that way.
+2. The clock (pause, one tick, start over, speed) for anything that counts ticks.
+3. Something to touch, with the module's settings beside it, and its state drawn as it is.
+4. **Look for**: what to try and what that shows. Each pair is one rule of the module that is easy to get wrong.
+5. **What happened**: the module's events and return values with their tick.
+6. **In the game's code**: the lines a game needs.
+
+It is the first page of the docs one can press; `docs/index.md` shows a picture of it (the module's own `images/demo.png` beside the page). The registry's template starts with one.
+
+## Files of a module's own kind
+
+A module that reads a format of its own keeps those files in `assets/<module name>/` (`assets/hfsm/boss.hfsm`); `tools\check_layout.ps1` accepts the folder when the module is installed. The engine doesn't know what the files are for, so it takes no chances: they are always packed (with the module's `module.txt`) and always part of the content hash, so players with different files are told when they join (`game::moduleKindFolders`). A module named like an engine kind folder (`effects`, `dialogue`) can't have such a folder: that folder's kind rules apply.
 
 ## The registry `MealKit-Modules`
 

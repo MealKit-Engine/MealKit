@@ -70,7 +70,7 @@ if (($Command -ne "search" -and $Command -ne "versions") -or $Project) { # searc
 }
 $filesName = "module.files"
 # Only the module structure is copied (docs/MODULES.md): .git, .github, tests/, build folders etc. don't go into the project
-$copyTop = @("module.txt", "sim", "view", "app", "assets", "art", "docs")
+$copyTop = @("module.txt", "sim", "view", "app", "editor", "assets", "art", "docs")
 $textExtensions = @(".h", ".hpp", ".cpp", ".c", ".inl", ".txt", ".md", ".ui", ".table", ".tuning", ".scene", ".events", ".bindings",
     ".json", ".yml", ".yaml", ".gltf", ".cube", ".fx", ".gitignore", ".gitattributes")
 $engineMinor = ((Get-MealKitVersion) -replace '^(\d+\.\d+).*$', '$1')

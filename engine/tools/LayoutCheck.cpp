@@ -6,7 +6,8 @@
 //
 // Output: "error: <path>: <message>" / "warning: <path>: <message>" lines, then "OK layout ..." or "FAIL layout ...".
 // Exit code 1 on errors, 2 on bad arguments.
-// - Directly under assets/: only kind folders and designated single files
+// - Directly under assets/: only kind folders, designated single files, and assets/<name>/ of an installed source module (files of a kind only
+//   that module knows, docs/MODULES.md "Files of a module's own kind")
 // - Inside kind folders: only that kind's extensions (subfolders are free)
 // - External tool sources (.blend, .psd ...) don't go in assets/ → art/
 // - modules/<name>/: module.txt (name = folder name), module assets in modules/<name>/assets/<kind>/ (same rules as above, docs/MODULES.md)
@@ -64,7 +65,7 @@ const std::vector<std::string> kLicenses = {"MIT", "MIT-0", "BSD-2-Clause", "BSD
                                             "PublicDomain", "CC0-1.0", "OFL-1.1", "BSL-1.0", "ISC"};
 const std::vector<std::string> kSdkFolders = {"steamworks", "eos"};
 const std::vector<std::string> kTopFolders = {"source", "assets", "art", "modules", "third_party"};
-const std::vector<std::string> kModuleTop = {"module.txt", "module.files", "sim", "view", "app", "assets", "art", "docs",
+const std::vector<std::string> kModuleTop = {"module.txt", "module.files", "sim", "view", "app", "editor", "assets", "art", "docs",
                                              "tests", ".github", ".gitignore", ".gitattributes", "license", "license.md",
                                              "license.txt", "readme.md"};
 const std::vector<std::string> kTextExts = {".scene", ".prefab", ".ui", ".table", ".tuning", ".bindings", ".events",
@@ -308,6 +309,8 @@ private:
             if (l == k.name) return &k;
         return nullptr;
     }
+    // assets/<module>/: the module's own files, which the engine knows nothing about
+    bool moduleFolder(const std::string& name) const { return pathExists(at("modules/" + name + "/module.txt")); }
     std::string kindNames() const {
         std::vector<std::string> names;
         for (const Kind& k : kKinds) names.push_back(k.name);
@@ -344,7 +347,7 @@ void Check::assets(const fs::path& dir, bool wantKinds) {
     }
     for (const Entry& item : list(dir, true)) {
         if (item.directory) {
-            if (!kind(item.name)) err(item.path, "unknown folder in " + label + " (kind folders: " + kindNames() + ")");
+            if (!kind(item.name) && !moduleFolder(item.name)) err(item.path, "unknown folder in " + label + " (kind folders: " + kindNames() + ")");
         } else if (!contains(kAlwaysOk, lower(extension(item.name))) && !contains(kSingleFiles, lower(item.name))) {
             err(item.path, "files directly in " + label + " are only " + join(kSingleFiles, ", ") + ". Move it into a kind folder");
         }

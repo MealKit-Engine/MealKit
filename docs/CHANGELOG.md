@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Source modules bring their own editor windows and demos (2026-12-23)
+
+- **Build** (`cmake/MealKit.cmake`, `tools/module.ps1`): `modules/<name>/editor/` and `source/editor/` go into the game library the editor loads, with ImGui and MkKit; the shipping game and headless don't have them.
+- **game** 0.2.68: `ModuleWindow.h` (`MEALKIT_MODULE_WINDOW`, `MEALKIT_MODULE_DEMO`), `GameModule::moduleWindows` (API version 30: game code is rebuilt once). `moduleKindFolders`: files in `assets/<module>/` are always packed and in the content hash. Test `module_kind_files_hashed`.
+- **editor** 0.2.78: dock windows for them, buttons on the module's [Modules] page, Window > Module Windows, the command palette, `--module-window <module>/<title>`; `ModuleDemo.h`, the parts demos share.
+- **Layout check** knows `editor/` and `assets/<module>/`.
+- **Modules** (their own repos): `hfsm` 0.2.0 has a graph editor that also shows running machines, and `.hfsm` files; `dialogue` 0.3.0 plays the project's scripts; `screens` 0.3.0 shows which screen files are the project's own and copies the module's; all 15 have a demo. The registry's template starts with one.
+- **Checked (Linux, Vulkan)**: Editor build, `mealkit_tests --only game`, `hfsm_tests`; every window captured and driven with scripted input (`--input`), RngUnlimited's enemy charts live during play. **Not checked**: Windows and macOS builds, `check.ps1`.
+
 ## Clean bars around a game that doesn't fill its view; a maximized viewport stays (2026-12-22)
 
 - **MkRender** 0.21.0: the last pass drew only the frame's viewport and nothing cleared the rest of the window, so around a letterboxed game (RngUnlimited's 16:9 box in the editor's Free Aspect view, a maximized viewport, or a window of another shape) old frames, or the editor's panels, showed through. `mkrhi::CommandList::beginOverlay` takes a clear color, and `Renderer::runPost` clears to black when the viewport doesn't cover the window.

@@ -786,10 +786,12 @@ function(mealkit_add_game name)
         endif()
     endforeach()
 
-    # Source modules (docs/MODULES.md): for each folder with modules/<name>/module.txt (not "type engine": those are engine modules, above), gather sim/, view/ and app/ like game code.
+    # Source modules (docs/MODULES.md): for each folder with modules/<name>/module.txt (not "type engine": those are engine modules, above), gather sim/, view/ and app/ like game code, and editor/ for the editor only.
     # The installed list is the folder itself. Include path is modules/ → #include "cooldown/sim/Cooldown.h".
     # Module sim/ goes through SimCheck (--modules: SIM013 if it includes game source/, SIM014 for modules not in requires) and into the simulation version.
     set(modules_dir "${project_dir}/modules")
+    # The game's own editor windows: source/editor/
+    file(GLOB_RECURSE editor_sources CONFIGURE_DEPENDS "${source_dir}/editor/*.h" "${source_dir}/editor/*.cpp")
     set(module_includes "")
     set(simcheck_modules "")
     file(GLOB module_metas CONFIGURE_DEPENDS "${modules_dir}/*/module.txt")
@@ -861,6 +863,9 @@ function(mealkit_add_game name)
         file(GLOB_RECURSE m_app CONFIGURE_DEPENDS "${modules_dir}/${m}/app/*.h" "${modules_dir}/${m}/app/*.cpp")
         list(APPEND game_sources ${m_sim} ${m_view} ${m_app})
         list(APPEND sim_sources ${m_sim})
+        # editor/: the module's own editor windows and demo (docs/MODULES.md "Module windows"), only in the library the editor loads
+        file(GLOB_RECURSE m_editor CONFIGURE_DEPENDS "${modules_dir}/${m}/editor/*.h" "${modules_dir}/${m}/editor/*.cpp")
+        list(APPEND editor_sources ${m_editor})
     endforeach()
     if(module_names)
         set(module_includes "${modules_dir}")
@@ -985,7 +990,7 @@ function(mealkit_add_game name)
 
     if(MEALKIT_BUILD_KIND STREQUAL "Editor")
         # Game code loaded by the editor. The engine comes from mealkit.dll.
-        add_library(${name}_game SHARED ${ARG_MODULE} ${game_sources} "${build_info_source}")
+        add_library(${name}_game SHARED ${ARG_MODULE} ${game_sources} ${editor_sources} "${build_info_source}")
         # <name>_game.dll/.so/.dylib next to the editor (no "lib" prefix; shared libraries go to bin/ on every OS)
         set_target_properties(${name}_game PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
         target_link_libraries(${name}_game PRIVATE mealkit ${game_libs})

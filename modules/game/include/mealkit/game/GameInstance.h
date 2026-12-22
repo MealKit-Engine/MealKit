@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.67; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.68; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -8,6 +8,7 @@
 #include "mealkit/game/BuildInfo.h"
 #include "mealkit/game/GameContext.h"
 #include "mealkit/game/GameData.h"
+#include "mealkit/game/ModuleWindow.h"
 #include "mealkit/game/SimDebug.h"
 #include "mealkit/render/Renderer.h"
 
@@ -41,7 +42,8 @@ namespace mealkit::game {
 // 26: MatchService::quit (the game's [Quit]: the exe closes its window, editor play stops),
 // 27: reflect::TypeInfo::validate (types the game DLL hands the editor grew a field; source compatible, rebuild only)
 // 29: systems::Info grew `kinds` and `after` (composition checks)
-inline constexpr u32 kApiVersion = 29;
+// 30: GameModule::moduleWindows (windows and demos of source modules, mealkit/game/ModuleWindow.h)
+inline constexpr u32 kApiVersion = 30;
 
 struct PlayOptions {
     bool bot = false;    // scripted input (automated tests)
@@ -128,6 +130,8 @@ struct GameModule {
     BuildInfo build;
     // Systems registered with MEALKIT_SYSTEM (editor [Composition] page and its checks). Invalid after the DLL is unloaded.
     const std::vector<systems::Info>* (*moduleSystems)() = nullptr;
+    // Windows and demos the modules bring for the editor (MEALKIT_MODULE_WINDOW). Empty in the shipping exe
+    const std::vector<ModuleWindow>* (*moduleWindows)() = nullptr;
 };
 
 // Game types used when reading match data (game::loadMatchData)
@@ -182,7 +186,8 @@ const GameModule& gameModuleOf(const char* name) {
         &gameEventType<GameClass>,
         []() -> const std::vector<const reflect::TypeInfo*>* { return &reflect::moduleViewModels(); },
         MEALKIT_THIS_BUILD,
-        []() -> const std::vector<systems::Info>* { return &systems::moduleSystems(); }};
+        []() -> const std::vector<systems::Info>* { return &systems::moduleSystems(); },
+        []() -> const std::vector<ModuleWindow>* { return &game::moduleWindows(); }};
     return module;
 }
 

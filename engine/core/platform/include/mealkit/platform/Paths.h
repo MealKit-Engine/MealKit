@@ -41,7 +41,7 @@ std::string findAsset(const std::string& relative);
 
 // Asset path (relative to assets, "ui/hud.ui") → project-relative path ("assets/ui/hud.ui"). Everything that turns asset paths into files uses this.
 // Source module assets "modules/<name>/ui/x.ui" are under that module's assets/: "modules/<name>/assets/ui/x.ui" (docs/MODULES.md).
-// Only kind folders sit directly under assets/, so paths starting with modules/ don't collide with project assets.
+// Only kind folders and folders named like an installed module sit directly under assets/, so paths starting with modules/ don't collide with project assets.
 std::string assetFilePath(const std::string& assetPath);
 // findAsset(assetFilePath(assetPath))
 std::string findAssetFile(const std::string& assetPath);

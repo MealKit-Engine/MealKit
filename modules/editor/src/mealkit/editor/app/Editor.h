@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.77; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.78; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <mkkit/Commands.h>
@@ -32,6 +32,7 @@
 #include "mealkit/editor/app/TableCoeditHub.h"
 #include "mealkit/editor/assets/TextEditorPanel.h"
 #include "mealkit/game/FrameStats.h"
+#include "mealkit/game/ModuleWindow.h"
 #include "mealkit/game/RenderStyle.h"
 #include "mealkit/game/SimDebug.h"
 #include "mealkit/platform/Image.h"
@@ -120,6 +121,14 @@ public:
         m_systems = list;
         m_composition.dirty = true;
     }
+    // Windows and demos of the source modules in the game DLL (GameModule::moduleWindows, nullptr before unloading the DLL)
+    void setModuleWindows(const std::vector<game::ModuleWindow>* list) {
+        m_moduleWindows = list;
+        m_modulesPanel.setWindows(list);
+    }
+    // "hfsm/Graph", "hfsm/Demo"; opened as soon as the game code that has it is loaded (--module-window, and what was open last time)
+    void openModuleWindow(const std::string& key, int frontFrames = 3);
+    void setRunningGame(game::GameInstance* game) { m_runningGame = game; } // what module windows can look into; nullptr before it's destroyed
     // Names for pick=list:<name> fields: "flow.when", "flow.run" (of the systems game.compose uses), "flow.from"
     std::vector<std::string> pickList(const std::string& name) const;
     void openComposition() { openDataPage(DataPage::Composition, 0); m_dataFrontFrames = 30; } // --composition (automated capture)
@@ -621,6 +630,16 @@ private:
     void readComposition();
     void drawCompositionPage(bool editing);
     const std::vector<systems::Info>* m_systems = nullptr;
+    // panels/ModuleWindows.cpp
+    void drawModuleWindows(f64 dt);
+    void drawModuleWindowMenu();
+    struct OpenModuleWindow {
+        std::string key;
+        int front = 0; // frames left to bring it forward
+    };
+    const std::vector<game::ModuleWindow>* m_moduleWindows = nullptr;
+    std::vector<OpenModuleWindow> m_openModuleWindows;
+    game::GameInstance* m_runningGame = nullptr;
     const reflect::TableList* m_tableList = nullptr;
     CompositionState m_composition;
     // [Problems] window

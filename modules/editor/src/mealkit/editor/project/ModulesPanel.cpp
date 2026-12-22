@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.77; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.78; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/project/ModulesPanel.h"
 
 #include "mealkit/core/Log.h"
@@ -363,6 +363,8 @@ void ModulesPanel::readDetails(const std::string& name) {
     if (found->installed) {
         std::error_code ec;
         const std::filesystem::path root = toPath(projectModules + name);
+        m_details.hasWindows = !found->engine && std::filesystem::is_directory(root / "editor", ec);
+        ec.clear();
         for (std::filesystem::recursive_directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))
             if (it->is_regular_file(ec) && it->path().extension() == ".new")
                 m_details.newFiles.push_back(fromPath(std::filesystem::relative(it->path(), root, ec).replace_extension()));
@@ -585,6 +587,23 @@ void ModulesPanel::add(const Item& item, const std::string& spec, bool withRequi
     run(trf("Add %s", spec.c_str()), "add " + spec + (withRequires ? " -WithRequires" : ""), Job::Change);
 }
 
+// What the module itself brings to the editor: its demo first, then its windows, each with a line saying what it is for
+void ModulesPanel::drawWindowButtons() {
+    if (!m_details.hasWindows) return;
+    ImGui::Spacing();
+    bool any = false;
+    for (size_t i = 0; m_windows && i < m_windows->size(); ++i) {
+        const game::ModuleWindow& w = (*m_windows)[i];
+        if (m_details.name != w.module) continue;
+        any = true;
+        if (mkkit::actionButton(w.demo ? icon::kPlay : icon::kScreen, w.demo ? tr("Demo") : w.title, {.primary = w.demo})) m_openWindow = moduleWindowKey(w);
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("%s", w.summary);
+    }
+    if (!any) ImGui::TextDisabled("%s", tr("Its windows can be opened when the game code is built."));
+}
+
 void ModulesPanel::drawDetails(bool canChange) {
     const auto found = std::find_if(m_items.begin(), m_items.end(), [this](const Item& i) { return i.name == m_selected; });
     if (found == m_items.end()) {
@@ -627,6 +646,8 @@ void ModulesPanel::drawDetails(bool canChange) {
         ImGui::Spacing();
         ImGui::TextWrapped("%s", item.summary.c_str());
     }
+
+    drawWindowButtons();
 
     // Chips that pick that module; requires missing from the build are yellow
     if (!m_details.needs.empty() || !m_details.neededBy.empty()) ImGui::Spacing();

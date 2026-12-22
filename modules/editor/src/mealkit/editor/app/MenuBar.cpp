@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.77; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.78; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -175,6 +175,7 @@ void Editor::drawMenuBar() {
         commandMenuItem("Assets", &m_assetsOpen);
         commandMenuItem("Inspector", &m_dataOpen); // data documents open from [Assets] > Data (their commands stay in the palette)
         commandMenuItem("Modules", &m_modulesOpen);
+        drawModuleWindowMenu();
         ImGui::Separator();
         commandMenuItem("Console", &m_consoleOpen);
         commandMenuItem("Build Output", &m_buildOutputOpen);

@@ -1316,3 +1316,7 @@ Show or hide the Build Profiles window = 빌드 프로필 창을 보이거나 �
 Open the folder the release build is written to = 릴리스 빌드가 만들어지는 폴더를 엽니다
 Open another project in a new editor window = 다른 프로젝트를 새 에디터 창에서 엽니다
 Open the project folder in the file manager = 프로젝트 폴더를 파일 관리자에서 엽니다
+Demo = 데모
+Module Windows = 모듈 창 모음
+Module window = 모듈 창
+Its windows can be opened when the game code is built. = 게임 코드를 빌드하면 이 모듈의 창을 열 수 있습니다.

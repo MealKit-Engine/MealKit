@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.77; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.78; change it in that repo (tools\module.ps1 update), not here.
 // MealKitEditor: the general-purpose editor. Opens a project folder, loads that project's game DLL, and plays it.
 //
 //   MealKitEditor.exe                         project manager (recent projects, open, new project)
@@ -89,6 +89,7 @@ struct Options {
     i32 lookdevPixel[2] = {-1, -1}; // --lookdev-pixel x,y: the same on the [Lookdev] image, in image pixels
     bool lookdev = false;         // --lookdev: start with the [Lookdev] window open (the model picked in [Assets], or --lookdev-model)
     bool composition = false;
+    std::vector<std::string> moduleWindows; // --module-window <module>/<title>: open that window of a source module (captures, tests)
     bool feedback = false;        // start with the [Feedback] window open
     std::string palette;          // --palette <text>: start with the command palette open with this text
     std::vector<std::string> commands; // --command "<English name>": run a command from the command table right after start (can be given multiple times)
@@ -152,6 +153,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else if (a == "--command" && next(v)) o.commands.push_back(v);
         else if (a == "--feedback") o.feedback = true;
         else if (a == "--composition") o.composition = true;
+        else if (a == "--module-window" && next(v)) o.moduleWindows.push_back(v);
         else if (a == "--ui") o.uiTab = true;
         else if (a == "--scene" && next(v)) o.scenePath = v;
         else if (a == "--lang" && next(v)) o.language = v;
@@ -171,7 +173,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
             std::printf(
                 "Usage: MealKitEditor [--project <folder>] [scene file] [--bodies n] [--debug]\n"
                 "  automation: --frames n --capture png --play [--players n] --replay rec --bot --export --build-game --upgrade\n"
-                "              --project-settings --asset-select <path> --open-asset <path> --tables --sounds --lookdev [--lookdev-model <model>] [--lookdev-material <n>] [--lookdev-pixel x,y] [--pixel x,y] --look-through <id> --cutscene <name> --palette <text> --command <name> --feedback --composition --ui --ui-check --ui-render <ui/x.ui> <png>\n"
+                "              --project-settings --asset-select <path> --open-asset <path> --tables --sounds --lookdev [--lookdev-model <model>] [--lookdev-material <n>] [--lookdev-pixel x,y] [--pixel x,y] --look-through <id> --cutscene <name> --palette <text> --command <name> --feedback --composition --module-window <module>/<title> --ui --ui-check --ui-render <ui/x.ui> <png>\n"
                 "  tools: --tool-path <folder> (repeatable) --list-tools\n"
                 "  without --project: starts MealKit Manager (%%LOCALAPPDATA%%\\MealKit\\manager), which lists, makes and opens projects\n"
                 "  player window: --player-window --project <folder> [--player-index n] [--view-tuning <file>]\n"
@@ -340,6 +342,7 @@ int main(int argc, char** argv) {
     if (!opt.cutscene.empty()) editor.previewCutscene(opt.cutscene);
     if (opt.feedback) editor.openFeedback();
     if (opt.composition) editor.openComposition();
+    for (const std::string& key : opt.moduleWindows) editor.openModuleWindow(key, 30);
     if (opt.uiTab) editor.openUiPanel();
     if (opt.play) editor.requestPlay();
     if (!opt.replayPath.empty()) editor.requestReplay(opt.replayPath);
@@ -356,6 +359,7 @@ int main(int argc, char** argv) {
         editor.setProjectSettingsType(nullptr);
         editor.setTables(nullptr);
         editor.setSystems(nullptr);
+        editor.setModuleWindows(nullptr);
         editor.setEventType(nullptr);
         const bool loaded = host.load(dllPath, loadError);
         if (host.loaded()) {
@@ -367,6 +371,7 @@ int main(int argc, char** argv) {
             editor.setTables(host.module()->tables ? host.module()->tables() : &kNoTables);
             editor.setEventType(host.module()->eventType ? host.module()->eventType() : nullptr);
             editor.setSystems(host.module()->moduleSystems ? host.module()->moduleSystems() : nullptr);
+            editor.setModuleWindows(host.module()->moduleWindows ? host.module()->moduleWindows() : nullptr);
             scene::writeSystems(project.directory + MEALKIT_SEP "build" MEALKIT_SEP "editor" MEALKIT_SEP "systems.txt",
                                 host.module()->moduleSystems ? host.module()->moduleSystems() : nullptr);
             editor.setProjectSettingsType(host.module()->projectSettingsType ? host.module()->projectSettingsType()
@@ -400,6 +405,7 @@ int main(int argc, char** argv) {
     auto stopGame = [&]() {
         editor.setStateView({});
         editor.setSimDebug(nullptr, false);
+        editor.setRunningGame(nullptr);
         play.stop();
     };
 
@@ -421,6 +427,7 @@ int main(int argc, char** argv) {
         lastTime = now;
         if (window.consumeResize()) renderer.resize(window.width(), window.height());
 
+        editor.setRunningGame(play.game());
         editor.update(dt);
 
         // ---- Hot reload: edit mode only (the running game instance is using the previous DLL's code)
@@ -535,6 +542,7 @@ int main(int argc, char** argv) {
     editor.setProjectSettingsType(nullptr);
     editor.setTables(nullptr);
     editor.setSystems(nullptr);
+    editor.setModuleWindows(nullptr);
     editor.setEventType(nullptr);
     host.unload();
     editor.shutdown();
