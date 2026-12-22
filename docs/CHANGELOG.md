@@ -3,6 +3,11 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## MkUI 0.27 in the engine (2026-12-22)
+
+- `third_party/mkui` v0.27.0 (was 0.21.1), `third_party/mkrender` at 0c54d5f (0.19.0 with the UI masks), **ui 0.2.0**. Games can now use everything in the next section. A game with an older `ui` module builds and runs as before; the prompts, `ui.pick` and the safe area need `tools/module.ps1 update ui`.
+- **Checked (Linux, Vulkan)**: Editor and Release builds, `mealkit_tests`; the sandbox with a test HUD (ring, round and picture masks, keyframes, prompts from its own `input.bindings`, a `virtual` list, an `at landscape` line on a wide and a tall window); FuseTag with its `ui` 0.1.22. The benchmark's GPU time was the same with and without the test HUD (2.99 and 3.02 ms, Intel MTL, 1280x720). **Not checked**: a real gamepad or touch screen, dragging and tooltips inside a game, `setSafeArea` in a game, Direct3D 12, WebGPU, Android, `tools/check.ps1`.
+
 ## Prompts, screen shapes, dragging and keyframes in MkUI (2026-12-22)
 
 DECISIONS 2026-12-22 "MkUI's runtime additions stay lines in the `.ui`" and "A mask is an entry in the quad list".
