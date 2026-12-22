@@ -1,6 +1,7 @@
 #pragma once
 
 #include <mkkit/Commands.h>
+#include <mkkit/Dock.h>
 #include <mkkit/Palette.h>
 #include <mkkit/Projects.h>
 #include <mkkit/Status.h>
@@ -360,14 +361,7 @@ private:
     // Status bar + notification at the viewport's bottom right. Failures stay until closed, clicking opens that window (build log/log)
     enum class NoticeOpen : u8 { None, Log, BuildLog };
     // Command table (EditorCommands.cpp): shared by menus, shortcuts, palette, and F1. name is the English source (tr key)
-    // Maximized window (double-click any tab, Unity's maximized tab): moved into a dock space of its own over the whole work
-    // area while the main one keeps its panels hidden; restoring reads back the layout saved when it was maximized
-    std::string m_maximized;      // ImGui name of the maximized window, empty = none
-    std::string m_restoreLayout;  // the ini text from before maximizing
-    std::string m_layoutLoadText; // ini text to read before the next frame (restoring)
-    u32 m_maxDockId = 0;          // the maximized dock space (an id from the same stack as the main one)
-    void toggleMaximized(const char* windowName);
-    void maximizeOnTabDoubleClick();
+    mkkit::DockArea m_dock; // a panel maximized over the others, the same in every suite tool (MkKit)
     void buildCommands();
     // Engine modules of the open project (docs/ENGINE_MODULES.md "Module selection"): its modules/ folders with "type engine"; the engine's
     // samples and no project have every module. mealkit.dll always has all of them; the editor hides menus, commands and pages of the others

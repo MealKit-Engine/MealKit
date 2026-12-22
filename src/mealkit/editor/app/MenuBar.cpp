@@ -162,12 +162,14 @@ void Editor::drawMenuBar() {
             ImGui::BeginDisabled(!data::validRowId(m_layoutName));
             if (ImGui::SmallButton(tr("Save"))) {
                 createDirectories(saved);
-                ImGui::SaveIniSettingsToDisk((saved + MEALKIT_SEP + m_layoutName + ".ini").c_str());
+                writeTextFile(saved + MEALKIT_SEP + m_layoutName + ".ini", m_dock.layoutText()); // never the maximized state
                 m_layoutName[0] = 0;
             }
             ImGui::EndDisabled();
             ImGui::EndMenu();
         }
+        const bool maximized = m_dock.maximized();
+        commandMenuItem("Maximize Panel", &maximized);
         ImGui::Separator();
         commandMenuItem("Viewport", &m_sceneOpen);
         commandMenuItem("Assets", &m_assetsOpen);

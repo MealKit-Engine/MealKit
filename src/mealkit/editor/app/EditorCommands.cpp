@@ -56,6 +56,7 @@ const CommandHint kCommandHints[] = {
     {"Tests", mkkit::trn("Show or hide the Tests page")},
     {"Balance", mkkit::trn("Show or hide the Balance page")},
     {"Cost", mkkit::trn("Show or hide the Cost page")},
+    {"Maximize Panel", mkkit::trn("Fill the window with the panel under the mouse, or bring the layout back")},
     {"Reset Layout", mkkit::trn("Put the windows back in the default layout")},
     {"Build Game Code (Hot Reload)", mkkit::trn("Build the game code and load it into the running editor")},
     {"Build Active Profile", mkkit::trn("Build the game with the active build profile")},
@@ -126,6 +127,7 @@ void Editor::buildCommands() {
         {"Sounds", 0, 0, [this] { return m_audio != nullptr; }, [this] { toggleDataPage(DataPage::Sounds, 0); }},
         {"Feedback", 0, 0, always, [this] { toggleDataPage(DataPage::Feedback, 0); }},
         {"Effects", 0, 0, always, [this] { toggleDataPage(DataPage::Effects, 0); }},
+        {"Maximize Panel", mkkit::keys::kMaximize, 0, always, [this] { m_dock.toggle(); }},
         {"Reset Layout", 0, 0, always, [this] { m_layoutReset = true; }},
         {"Open MkUI", 0, 0, [this] { return !m_project.directory.empty(); }, [this] {
              if (!openInDesigner({})) setStatus(tr("MkUI is not installed (see [Settings] > Tools)"), true);
@@ -177,6 +179,7 @@ void Editor::buildCommands() {
                       "Cancel Build", "Build Profiles...", "Run All Tests", "Run Bot Matches"});
     for (const char* name : {"Undo", "Redo"}) m_commands.find(name)->flags = mkkit::kRepeat;
     m_commands.find("Command Palette")->flags = mkkit::kNotInPalette;
+    m_commands.find("Maximize Panel")->keysApply = editing; // while playing the keys belong to the game
     tagCommandModules();
     m_commands.loadShortcuts(shortcutsPath(),
                              "# MealKit editor shortcuts: <command> = <keys>, empty = no shortcut. Edited in [Settings] > Keyboard Shortcuts");

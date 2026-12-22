@@ -208,13 +208,9 @@ void Editor::update(f64 dt) {
     updateHotReload(dt);
 
     if (!m_layoutLoad.empty()) { // only between frames
+        m_dock.reset();
         ImGui::LoadIniSettingsFromDisk(m_layoutLoad.c_str());
         m_layoutLoad.clear();
-        m_maximized.clear();
-    }
-    if (!m_layoutLoadText.empty()) {
-        ImGui::LoadIniSettingsFromMemory(m_layoutLoadText.c_str(), m_layoutLoadText.size());
-        m_layoutLoadText.clear();
     }
     m_imgui.newFrame([this] { runTestInput(); });
     ImGuizmo::BeginFrame();
@@ -243,23 +239,12 @@ void Editor::update(f64 dt) {
     drawStatusBar();
 
     const ImGuiID dockId = ImGui::GetID("MealKitDockSpace");
-    m_maxDockId = ImGui::GetID("MealKitMaximized");
     if (m_layoutReset || !ImGui::DockBuilderGetNode(dockId)) {
-        m_maximized.clear();
+        m_dock.reset();
         setupDefaultLayout(dockId, m_layoutPreset);
         m_layoutReset = false;
     }
-    // The maximized window left its dock space or closed: the empty maximized space would cover the hidden layout and clear nothing,
-    // so the back buffer keeps smearing the dragged window over itself
-    if (!m_maximized.empty()) {
-        const ImGuiWindow* window = ImGui::FindWindowByName(m_maximized.c_str());
-        if (window && window->DockId != m_maxDockId) { // dragged off: it stays floating, the other panels come back
-            m_maximized.clear();
-            m_restoreLayout.clear();
-        } else if (window && !window->WasActive) { // closed by its tab: the layout as it was
-            toggleMaximized(window->Name);
-        }
-    }
+    const ImGuiDockNodeFlags dockFlags = m_dock.begin(dockId); // a maximized panel (MkKit Dock.h): this dock space keeps its panels but shows none
     {
         // Own host window, not DockSpaceOverViewport: with the passthrough flag ImGui fills an occupied center node, which would cover the 3D picture
         const ImGuiViewport* main = ImGui::GetMainViewport();
@@ -273,28 +258,11 @@ void Editor::update(f64 dt) {
         ImGui::PopStyleVar(2);
         // The gaps between docked panels are painted in WindowBg: make them the dark gutter so panels read as separate without lines
         ImGui::PushStyleColor(ImGuiCol_WindowBg, ImGui::GetStyleColorVec4(ImGuiCol_MenuBarBg));
-        // A maximized window: this dock space keeps its panels but shows none; the window is in the maximized dock space below
-        ImGui::DockSpace(dockId, ImVec2(0.0f, 0.0f), m_maximized.empty() ? ImGuiDockNodeFlags_None : ImGuiDockNodeFlags_KeepAliveOnly);
+        ImGui::DockSpace(dockId, ImVec2(0.0f, 0.0f), dockFlags);
         ImGui::PopStyleColor();
         ImGui::End();
     }
-    if (!m_maximized.empty()) {
-        const ImGuiViewport* main = ImGui::GetMainViewport();
-        ImGui::SetNextWindowPos(main->WorkPos);
-        ImGui::SetNextWindowSize(main->WorkSize);
-        ImGui::SetNextWindowViewport(main->ID);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-        // In front of the main host (whose hidden panels would otherwise still take the mouse) and clear like it: a maximized
-        // viewport shows the 3D picture on the back buffer
-        const ImGuiWindow* shown = ImGui::FindWindowByName("##MaximizedHost");
-        if (!shown || !shown->WasActive) ImGui::SetNextWindowFocus();
-        ImGui::Begin("##MaximizedHost", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoDocking |
-                                                     ImGuiWindowFlags_NoNavFocus | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings);
-        ImGui::PopStyleVar(2);
-        ImGui::DockSpace(m_maxDockId, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_NoDockingSplit);
-        ImGui::End();
-    }
+    m_dock.end();
     drawSceneWindow(dockId);
     drawUiWorkspace();
     if (m_textEditor.openCount() > 0) // a tab beside the viewport, like [UI], the first time
@@ -375,44 +343,9 @@ void Editor::update(f64 dt) {
     }
     reportSimProblems();
 
-
-    maximizeOnTabDoubleClick();
     drawPopups();
     drawEngineRestartPrompt();
     updateTitle();
-}
-
-// A double click on any docked window's tab maximizes it; on the maximized one's tab it restores the layout
-void Editor::maximizeOnTabDoubleClick() {
-    if (!ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) return;
-    const ImGuiContext& g = *ImGui::GetCurrentContext();
-    const ImGuiID hovered = g.HoveredId ? g.HoveredId : g.HoveredIdPreviousFrame;
-    if (!hovered) return;
-    for (ImGuiWindow* window : g.Windows)
-        if (window->DockIsActive && window->TabId == hovered) {
-            toggleMaximized(window->Name);
-            return;
-        }
-}
-
-void Editor::toggleMaximized(const char* windowName) {
-    if (!m_maximized.empty()) { // restore: the whole layout as it was
-        m_layoutLoadText = m_restoreLayout;
-        m_restoreLayout.clear();
-        m_maximized.clear();
-        return;
-    }
-    size_t size = 0;
-    const char* ini = ImGui::SaveIniSettingsToMemory(&size);
-    m_restoreLayout.assign(ini, size);
-    m_maximized = windowName;
-    const ImGuiID maxId = m_maxDockId;
-    if (!ImGui::DockBuilderGetNode(maxId)) {
-        ImGui::DockBuilderAddNode(maxId, ImGuiDockNodeFlags_DockSpace);
-        ImGui::DockBuilderSetNodeSize(maxId, ImGui::GetMainViewport()->WorkSize);
-    }
-    ImGui::DockBuilderDockWindow(windowName, maxId);
-    ImGui::DockBuilderFinish(maxId);
 }
 
 void Editor::setSimDebug(game::SimDebug* debug, bool canPause) {
