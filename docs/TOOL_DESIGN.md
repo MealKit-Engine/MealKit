@@ -77,8 +77,11 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Environment (sky, light, post) | Brightness | U+E706 | MkRender |
 | Stats, performance | (editor `icon::kPerformance`) | U+E9D9 | editor, MkRender (Stats), MkAudio (Loudness) |
 | Library, prefabs | Library | U+E8F1 | MkUI |
+| Theme (colors, sizes, styles) | Fluent `paint_brush` | U+F592 | MkUI |
+| Timeline (keys of an animation) | Fluent `timeline` | U+ED83 | MkUI |
 | Source text | Code | U+E943 | MkUI |
 | Problems | Warning | U+E7BA | MkUI |
+| Checks (what a file fails, before and after) | Fluent `clipboard_task_list_ltr` | U+E361 | MkUI |
 | Log, output | (editor `icon::kLog`) | U+EA37 | editor |
 | Settings | Setting | U+E713 | editor |
 | Sound events (list) | Audio | U+E8D6 | MkAudio |

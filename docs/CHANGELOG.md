@@ -3,6 +3,38 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Prompts, screen shapes, dragging and keyframes in MkUI (2026-12-22)
+
+DECISIONS 2026-12-22 "MkUI's runtime additions stay lines in the `.ui`" and "A mask is an entry in the quad list".
+
+- **MkUI** 0.27.0, runtime: `<action:name>` prompts in texts (theme `prompt` lines), `safeArea`/`bleed`, `at <shape>` lines, `virtual` lists, `tooltip`, `drag`/`drop`, `sweep`, `clip round`, `mask`, and `key` lines in `animate` with `x`, `y`, `scale`, `rotation` and `sweep`.
+- **MkUI** Designer: a **Timeline** panel, gamepad prompts, ultrawide and phone screens with their covered edges, dragging that edits the active `at` line, five new Library widgets. Library: `mkui/AnimationSource.h`.
+- **MkRender**: `shaders/Ui.hlsl` draws the masks (`UiQuad` stays 112 bytes). **module-ui**: bindings for the prompts, the optional action `ui.pick`, `System::setSafeArea` and `setSafeMargin`.
+- **The engine doesn't have the runtime part yet**: `third_party/mkui` is 0.21.1, and `third_party/mkrender` and `modules/ui` are the versions before this (ROADMAP "UI features").
+- The platform layer doesn't read the notch from the device; a game has to pass it in.
+- **Checked (Linux)**: `mkui_tests`, `mkui_strings_test`, MkRender's tests; masked quads drawn by MkRender's shader on Vulkan (Intel) against MkUI's CPU renderer (largest difference 2 of 255); `module-ui` compiled against MkUI 0.27; the Designer driven with a simulated mouse (moving and adding keys, dragging an item slot, a tooltip); FuseTag's screens give the same check results as before. **Not checked**: a game running with it, a real gamepad or touch screen, the cost against the default preset's budget, Direct3D, Metal and WebGPU, Windows, `tools/check.ps1`.
+
+## Checks for screens in MkUI (2026-12-22)
+
+DECISIONS 2026-12-22 "MkUI checks screens as they are drawn".
+
+- **MkUI** 0.26.0: a **Checks** panel with the open screen in every resolution, language and value set (cut texts, texts over the edge), text size and contrast, and what differs from approved pictures; `--layout-check`, `--text-check` and `--image-check` (`--approve`, `--out`) do the same without a window and can run together. Limits and allowed exceptions are in `art/ui/checks.txt`, approved pictures in `art/ui/approved/`.
+- Library: `mkui/Raster.h` (the quad shader's math on the CPU), `mkui/Check.h` (text size, contrast, comparing pictures), `System::quadBoxes`, `NodeBox::fontSize` and `disabled`. The engine's vendored `third_party/mkui` wasn't updated: these serve the Designer.
+- Fixed: the Designer and `--focus-check` didn't find a module's files by their `modules/<name>/...` path or its texts, so the sandbox's HUD showed errors and module screens showed text keys.
+- A panel the saved layout doesn't have yet (Theme, Checks) opens as a tab instead of floating.
+- Found in the projects, not changed: FuseTag's HUD has texts of 14 and 16 px and a name with contrast 3.4, its lobby 17 px texts and a purple label with contrast 4.0; the sandbox HUD cuts `name`.
+- **Checked (Linux)**: `mkui_tests`, `mkui_strings_test`, the three checks on copies of FuseTag and the sandbox (also with a changed, a cut and a missing screen), and the panel driven with simulated mouse on the FuseTag copy (views, problems, compare, approve, allow), English and Korean. **Not checked**: Windows (and whether its pictures stay within the tolerance of ones approved on Linux), a real mouse, `tools/check.ps1`.
+
+## Editing several nodes and the theme in MkUI Designer (2026-12-22)
+
+DECISIONS 2026-12-22 "MkUI Designer edits the theme and renames its names in every screen".
+
+- **MkUI** 0.25.0: cut, copy, paste, duplicate and wrap in frame; dragging nodes in the tree; selecting several nodes with shared property edits, align and equal gaps; smart guides; a **Theme** panel (colors, numbers, shadows, styles, gradients, fonts, pictures) with where each entry is used and renaming; `--theme-check`.
+- Library: `mkui/Arrange.h` (aligning, snapping), `mkui/ThemeSource.h` (editing `theme.ui` text, finding and renaming references), the functions for several nodes in `mkui/Source.h`, `System::reloadTheme`. The engine's vendored `third_party/mkui` wasn't updated: these serve the Designer.
+- Fixed: a second Scroll area from the Library kept a `thumb` line that named the first one's area.
+- A style passed to a component as a parameter (`with look card`, `style @look`) isn't counted or renamed: only the component knows it is a style. No project uses that yet.
+- **Checked (Linux)**: `mkui_tests`, `mkui_strings_test`, `--theme-check` on FuseTag and the sandbox, and the window driven with simulated mouse and keys on a copy of FuseTag's screens (drags, clipboard, tree, shared edits, theme edits, renaming, undo, the unsaved question), comparing the saved files. **Not checked**: Windows, by hand with a real mouse, the system clipboard between two windows, `tools/check.ps1`.
+
 ## Value sets in MkUI Designer (2026-12-22)
 
 DECISIONS 2026-12-22 "MkUI Designer previews a screen in named value sets". Found on FuseTag's `hud.ui`: "not found" errors for pictures the game picks at run time, and every HUD state drawn on top of the others.
