@@ -3,6 +3,46 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Value sets in MkUI Designer (2026-12-22)
+
+DECISIONS 2026-12-22 "MkUI Designer previews a screen in named value sets". Found on FuseTag's `hud.ui`: "not found" errors for pictures the game picks at run time, and every HUD state drawn on top of the others.
+
+- **MkUI** 0.24.0: value sets (`<screen>.<set>.values`; list above the preview and in Values, `--values <set>`), a placeholder picture and a file picker for image fields, and `--focus-check` over every set. Before, an image field without a value got its own name as a path (`assets/crowIcon`).
+- The preview language was the first file in `assets/strings`, which could be `editor.ko.txt` (keys instead of texts). It is now the project's `language`, else `ko`, and `editor.*.txt` isn't offered.
+- **Problems** and its count in the status bar no longer repeat a problem from the log (30 for 10 on that HUD).
+- Take values keeps only the fields the screen uses and the rows its lists have. Value files with the older `@format uivalues` lines are read too.
+- Fixed a crash: changing a value or following a game on a screen with lists read freed list rows (the preview model was replaced at the same address, so `System::bind` kept the old rows).
+- **FuseTag**: six sets for the HUD (Default, `stirring`, `tagger`, `chase`, `big-map`, `escaped`). The first four come from bot matches (the prompt in Default is set by hand); `big-map` and `escaped` are partly made by hand.
+- **Checked (Linux)**: `mkui_tests`, `mkui_strings_test`, `--focus-check` on FuseTag and the sandbox, captures of every HUD set, all FuseTag screens opened, switching sets, editing a value, and `--follow` on a running FuseTag. **Not checked**: Windows, the Take values button and naming a new set by hand, `tools/check.ps1`.
+
+## Checks in the middleware tools (2026-12-22)
+
+DECISIONS 2026-12-22 "The middleware tools get checks before more authoring features".
+
+- **MkAudio** 0.6.0: a **Loudness** panel (LUFS and true peak of the preview, and a table of every event and track), `--loudness`, and a look-ahead limiter per bus (`limiter true`, `ceiling -1` in `sounds.events`; the format stays 2). The engine's vendored mkaudio is still 0.5.1, which skips those two lines: games get the limiter with the next vendoring.
+- **MkUI** 0.23.0: `System::focusMap`, **View > Show gamepad focus**, focus problems in Problems, `--focus-check`, arrow keys and gamepad in Interact, and nodes, quads and CPU time in the status bar.
+- **MkQA** 0.4.0: the same crash is one row with its count (the place from the minidump, else the log's last error), also in `--list`; `--run-tests --junit <file>`.
+- **MkRender** 0.19.0: hierarchy search words (`t:`, `is:hidden`, `is:locked`, `has:problem`, Enter selects), **Select all of this kind**, Alt+Left / Alt+Right through earlier selections.
+- **MkFx** 0.4.0: burst cost in the status bar and `--cost`. The preview's particle limit was 8192, half the game's 16384, and now matches it.
+- **Checked (Linux)**: each tool's own tests, captures, and the three project checks on the sandbox and FuseTag. **Not checked**: Windows (MkQA's minidump reading ran on dumps made by its test, not a real one), a real gamepad, the limiter by ear, JUnit in a CI service, `tools/check.ps1`.
+
+## Panels close in every tool (2026-12-22)
+
+DECISIONS 2026-12-22 "Every docked panel has a close button", TOOL_DESIGN section 4 "Panels".
+
+- **MkKit** 0.11.0: `DockArea::panel/show/close/openAll/isOpen` and `Shell::panelItems` (the check-marked menu list). Closed panels are `Closed=<name>` lines under `[MkKit][Panels]` in the tool's `imgui.ini`; a panel closed while maximized stays closed when the layout comes back. `--click` holds the mouse where it clicked, since the real mouse moved it away before the button went down.
+- **MkUI, MkAudio, MkFx, MkQA, MkRender** and the tool template: every panel closes, and the View menu lists them (MkRender: View > Panels). Asking for a closed panel (palette, search, status bar) opens it. MkQA has a `Detail` command. MkRender's Composition is listed only when the project has a `game.compose`. New MkAudio Music and Mix windows open beside Event again (the lookup used the panel's old name).
+- **Checked (Linux)**: `mkkit_dock_tests` (X clicked, reopening in place, the layout file, together with maximize), the tools' own tests, captures. **Not checked**: Windows, `tools/check.ps1`, by hand with a real mouse.
+
+## One way to maximize a panel (2026-12-22)
+
+DECISIONS 2026-12-22 "Any panel can be maximized", TOOL_DESIGN section 4 "Panels".
+
+- **MkKit** 0.11.0: `Dock.h` `DockArea` (the editor's maximize code, moved and extended), owned by `Shell`, which adds `Maximize Panel` (Shift+Space). New against the editor's version: the restore button, the shortcut and menu item, floating panels, asking for a hidden panel restores the layout, and the layout file keeps the normal layout when the app closes while a panel is maximized. `--press` also takes `Shift+` and `Alt+`.
+- **MkUI, MkAudio, MkFx, MkQA, MkRender** and the tool template use it. In MkRender it also works on the 3D view (panels hidden), and nothing of the view is drawn over a maximized panel.
+- **editor** 0.2.73: uses the kit's; a layout saved under a name while maximized is the normal one.
+- **Checked (Linux)**: `mkkit_dock_tests` (simulated mouse and keys: double click, shortcut, restore, closing, reset, floating, the layout file), the tools' own tests, `mealkit_tests --only editor`, `check_strings.ps1`, captures of all six apps. **Not checked**: Windows, `tools/check.ps1`, by hand with a real mouse.
+
 ## Seeing sounds, button states and effects in the tools (2026-12-22)
 
 DECISIONS 2026-12-22 "Effect curves".

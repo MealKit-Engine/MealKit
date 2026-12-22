@@ -113,7 +113,7 @@ MealKit is a suite with the engine + general-purpose editor at the center, where
 | Code work | Programmers | VS Code, Visual Studio | No own IDE. External IDE integration is done (CHANGELOG "External IDE integration") |
 
 Items, in suggested order:
-- [ ] **Opt-in rendering features** (`docs/DECISIONS.md` 2026-11-04, one at a time, each with its cost measured with `--benchmark` on the reference PC and shown to the developer; view-side; additions only). Shared first piece: project settings for each feature and the player quality presets with a per-game lock are built (`docs/CHANGELOG.md` "Quality presets"; left there: the editor warning when the enabled features exceed the project GPU budgets already exists for the budget sum, a preset preview in the editor, per-feature preset tables a game can override); still to do: an editor warning when the enabled features exceed the project GPU budgets. Order: (1) glTF occlusion texture applied to ambient light only, UI blur, screen-space outlines, mesh particles → (2) post passes that don't run when off: SMAA, EASU upscaling, depth of field, motion blur → (3) Forward+, SSAO and GPU particles (RHI compute is in, G1) → (4) real-time GI, technique chosen when started. Deferred rendering only when a game shows a need Forward+ can't meet. Project surface shaders wait on the surface API decision (`docs/ROADMAP_HUMAN.md` "Blocked on a decision").
+- [ ] **Opt-in rendering features** (`docs/DECISIONS.md` 2026-11-04, one at a time, each with its cost measured with `--benchmark` on the reference PC and shown to the developer; view-side; additions only). Shared first piece: project settings for each feature and the player quality presets with a per-game lock are built (`docs/CHANGELOG.md` "Quality presets"; left there: the editor warning when the enabled features exceed the project GPU budgets already exists for the budget sum, a preset preview in the editor, per-feature preset tables a game can override); still to do: an editor warning when the enabled features exceed the project GPU budgets. Order: (1) glTF occlusion texture applied to ambient light only, UI blur, screen-space outlines, mesh particles → (2) post passes that don't run when off: SMAA, EASU upscaling, depth of field, motion blur → (3) Forward+, SSAO and GPU particles (RHI compute is in, G1) → (4) real-time GI, technique chosen when started. Deferred rendering only when a game shows a need Forward+ can't meet. Project surface shaders are built (`docs/CHANGELOG.md` "Project surface shaders, first part" and the entries above it).
 - [ ] **MkQA next candidates**: none listed (running `tests/*.scenario` with results, Save as Scenario from a report and `mp_test` runs are in MkQA, `../tools/MkQA/README.md`).
 - [ ] **Real-time co-edit** (built 2026-12-15 to 2026-12-16, recorded 2026-12-19 from the code; `docs/CHANGELOG.md` "Real-time co-edit", `docs/DECISIONS.md` 2026-12-19; design `notes/archive/REALTIME_COEDIT_DESIGN_2026-12-15.md` and `notes/archive/COEDIT_TABLES_SCOPE_2026-12-16.md`; no MkRender window or editor is needed for the unit tests). Several MkRender windows edit one scene through an ordering server, and several MealKit editors edit table and tuning files the same way. Parts:
   - [x] Stage 0: edit API (`SceneEdit`), every scene change is a co-edit op, op based undo, `--check-edits` (MkRender `tool/SceneEdit.cpp`, test `mkrender_sceneedit_test`).
@@ -124,9 +124,9 @@ Items, in suggested order:
   - [ ] Stage 4: host migration (nothing in the code), play beyond a LAN address (no relay).
   - [ ] Table co-edit leftovers: a hub test inside `mealkit_tests` (the hub was only tested by a throw-away program), showing other editors' rows (tables have no presence), CSV import as one `r` op (now it goes as cell and row ops).
   - [ ] The end-to-end scripts `tools/MkRender/tests/coedit_e2e*.py` are run by hand; they are not in CTest or CI. Checks that need a person (two editor windows side by side, Windows and macOS builds, engine CI) are not recorded in `docs/ROADMAP_HUMAN.md` yet.
-- [ ] **UI 3 leftovers**: the old preview-tool proposal is covered by MkUI Designer; check whether it still lacks a gamepad focus walk and `--ui-check` box differences, and add them to MkUI if so.
+- [ ] **UI 3 leftovers**: `--ui-check` (box differences against Penpot) exists in the engine editor's command line only; move it to MkUI when Penpot screens are checked without the engine.
 - [ ] **UI features** (one at a time as games need them, each with its cost measured against the default preset's budget): virtualized long lists, UI cost numbers (quads, layout ms) in the benchmark budget, keyframe timeline animation (planned #17), per-player focus for local multiplayer, right-to-left and complex-script shaping.
-- [ ] **Audio features** (in MkAudio, runtime + tool together, one at a time): master limiter + loudness meter (LUFS), bus effect chains (EQ, compressor/limiter, delay) and sidechain compression in place of volume-only ducking, clip sets loaded/unloaded per scene with a memory budget warning, a voice/profiler timeline over the live `audio/` state, dialogue lines (queue, priority, tied to subtitles), Steam Audio HRTF (planned #19).
+- [ ] **Audio features** (in MkAudio, runtime + tool together, one at a time): vendor mkaudio 0.6.0 so games get the bus limiter (then describe it in the manual), bus effect chains (EQ, compressor, delay) and sidechain compression in place of volume-only ducking, clip sets loaded/unloaded per scene with a memory budget warning, a voice/profiler timeline over the live `audio/` state, dialogue lines (queue, priority, tied to subtitles), Steam Audio HRTF (planned #19).
 
 ---
 
@@ -142,19 +142,23 @@ Pick items before work starts, and put open design questions in `docs/DECISIONS.
 
 Aimed at a technical artist (TA) who owns a game's look: writing shaders, checking their cost and keeping the look from breaking. **Nothing here is decided yet**: pick items before work starts, and put open design questions in `docs/DECISIONS.md` first. Sizes are estimates. ★ marks the highest-value items.
 
-**What a TA has today**: style presets, Blender material features, [Look Dev], view modes, GPU capture, `--benchmark` and post values with LUT grading. A TA can't write a shader for a game: `render::ShaderReloader` watches only MkRender's `shaders/`.
+**What a TA has today**: style presets, Blender material features, [Look Dev], view modes, GPU capture, `--benchmark`, post values with LUT grading, project surface shaders (`assets/shaders/<name>.surface.hlsl`, with parameters, textures, a vertex offset, errors in Problems and budgets) and the material graph in MkRender (`docs/CHANGELOG.md`, 2026-12-21).
 
-**Principle**: shaders are text edited in an external editor, and looks are checked and tuned in the MealKit editor. A node graph is reviewed only if surface functions have been used and TAs who don't write code are blocked by them.
+**Principle**: shaders are text edited in an external editor or generated from a MkRender material graph, and looks are checked and tuned in the MealKit editor.
 
-**Suggested order**: T3 when a TA is comparing looks (T10 if an engine upgrade breaks a game's look). All are editor or tool work or debug-only shader paths, view-side. T6~T9 and T11~T14 build on project surface shaders, whose API shape is the user's decision: they are in `docs/ROADMAP_HUMAN.md` "Blocked on a decision".
-
+**Suggested order**: T3 when a TA is comparing looks (T10 if an engine upgrade breaks a game's look). All are editor or tool work or debug-only shader paths, view-side.
 ### Checking a look (no project shaders needed)
 - [ ] T3. **[Look Dev] references and comparison** (M). A grey ball, a chrome ball and a color chart beside the model; a split view of two states (lighting model, HDRI, LUT or a saved image).
 
 ### Keeping a look under control
 - [ ] T10. **Project look tests** (M). `--render-golden` for a game project's own shots (`tests/golden/`, `shots.txt`, an update button in [Debug] > [Tests]) on both backends. Works with style presets alone.
 
-### Authoring without code
+### Later, when a game asks
+- T12. Project post effects: one full-screen function in the same form as surface functions, an opt-in pass with no cost when off.
+- T13. Shaders in source modules, so a look can be shared between projects.
+- T14. Project shaders for particles (`.fx`) and `.ui` nodes.
+
+Open: how many surface shader pipelines are acceptable (each shader multiplies the lighting model, skinned, shadow and outline pipelines), and surface files must go through the same stage 5 shader conversion as engine shaders.
 
 ## Platform and tool leftovers (found 2026-12-16 by searching the code for stubs, not scheduled)
 
@@ -229,7 +233,7 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 
 ## Gaps against common engine features (proposed 2026-11-25, not scheduled)
 
-From a review of terms in other teams' engine talks (Unreal, Unity, own engines) against MealKit. **Nothing here is decided yet**; pick items before work starts. Everything stays opt-in and keeps the two fixed rules, ECS and determinism (`docs/DECISIONS.md` 2026-11-25). Already present or deliberately left out (OpenGL/DX11, deferred rendering, general ECS, shader graph, particle editor, own DB/backend) aren't repeated here.
+From a review of terms in other teams' engine talks (Unreal, Unity, own engines) against MealKit. **Nothing here is decided yet**; pick items before work starts. Everything stays opt-in and keeps the two fixed rules, ECS and determinism (`docs/DECISIONS.md` 2026-11-25). Already present or deliberately left out (OpenGL/DX11, deferred rendering, general ECS, particle editor, own DB/backend) aren't repeated here.
 
 **Suggested order**: G12 for designers; G18 before the first mobile or shipped game; G9 when a game asks; G6 only after the genre question is answered.
 
@@ -311,7 +315,7 @@ A pass over every game development role, applying criterion ④ role by role. **
 | Narrative | `dialogue` source module 0.2.0 (`.dialogue` scripts, choices, flags, typewriter reveal, a dialogue box; its state is in the simulation) | R4 (a DECISIONS row for where dialogue state lives), the composition system |
 | Texture art | Texture cache, [Look Dev] [Materials] page | — |
 | Animation | State table, animation events, 2D blend spaces, two-bone IK, visual root motion, motion warping | Sim-side root motion (planned #15) |
-| Technical art | [Look Dev] [Materials] page, pixel inspector, proposals | T3, T6~T8 |
+| Technical art | [Look Dev] [Materials] page, pixel inspector, project surface shaders, material graph | T3, T10 |
 | VFX | Own particle runtime | Mesh and GPU particles as opt-ins |
 | UI/UX | MkUI Designer; Penpot optional | Nothing (Figma when designers can only use Figma) |
 | Sound and music | DAW → MkAudio | "Audio features" |

@@ -75,7 +75,7 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Preview | (editor `icon::kPreview`) | U+E7F4 | editor, MkUI, MkAudio, MkFx, MkRender (Look Dev) |
 | Data, values, tables | (editor `icon::kData`) | U+E8EF | editor, MkUI (Values) |
 | Environment (sky, light, post) | Brightness | U+E706 | MkRender |
-| Stats, performance | (editor `icon::kPerformance`) | U+E9D9 | editor, MkRender (Stats) |
+| Stats, performance | (editor `icon::kPerformance`) | U+E9D9 | editor, MkRender (Stats), MkAudio (Loudness) |
 | Library, prefabs | Library | U+E8F1 | MkUI |
 | Source text | Code | U+E943 | MkUI |
 | Problems | Warning | U+E7BA | MkUI |
@@ -167,6 +167,7 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
     | Ctrl+F / Ctrl+, | search / settings |
     | Ctrl+D / Delete / F2 | duplicate / delete or take off a list / rename |
     | Ctrl+1..9 | pages |
+    | Shift+Space | maximize the panel under the mouse / restore the layout |
     | F5 | work screens: play (editor, MkRender); occasional screens and MkQA: refresh |
 
 - **Language** (DECISIONS 2026-11-13 "One suite language"): one setting for the suite, the `language` line of `editor_settings.txt` in the user folder. The Manager's Settings and a LocaleLanguage icon at the right end of each tool's menu bar (MkQA: its top row) both write it; the icon's list shows each language in its own name (`한국어`, `English`) with a check on the current one, and its tooltip adds `(Language)` while another language is on. Open apps re-read the file once a second when it changed. `--lang ko|en` sets one run only (captures).
@@ -175,6 +176,7 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
 - **Notices** (MkKit `Notices`): what just happened. A success goes after a few seconds; a failure stays until closed and can be copied. Work screens show them as a toast at the bottom right of the view; occasional screens use a strip.
 - **Status strip** (occasional screens): no permanent status bar. A strip shows only while a job the user started runs, for a few seconds after it succeeds, and until closed after it fails; background checks stay silent unless their result needs attention. The app version goes in the app name's tooltip and Settings.
 - **Status bar** (work screens; MkKit `statusBar`): one line at the bottom. Left, the state of the documents (unsaved, problems; a click goes to them); right, what is selected. Notices stay toasts.
+- **Panels** (docked work screens; MkKit `DockArea`, `Shell::dock`, DECISIONS 2026-12-22): every panel can fill the window, the same way in the editor and every tool: a double click on its tab (or on a floating panel's title bar), Shift+Space for the one under the mouse, and `Maximize Panel` in the menu with `Reset layout`. A view drawn behind the panels (MkRender) has no tab: Shift+Space over it hides the panels. The menu and status bar stay. While one is maximized a restore button shows after its tab, asking for another panel restores the layout, and the saved layout is never the maximized one. Every panel can also be closed: an X on its tab, shown only while the mouse is over the tab. The View menu (Window in the editor) lists all of them with a check mark on the open ones and opens or closes them; the panel's command (palette, shortcuts, a click in the status bar) opens it and brings it to the front, and `Reset layout` opens every panel (in the editor, those of the picked layout). Closed panels are kept in the layout file. So no panel without a menu item, and no X where nothing brings the panel back. No app calls `ImGui::DockSpaceOverViewport`; a tool draws a panel with `dock.panel(name)` and brings it forward with `dock.show(name)`, not `ImGui::SetWindowFocus`.
 - **Projects** (tools that open one; MkKit `ProjectPicker`, DECISIONS 2026-12-22): without a project the window is the start screen, the suite's recent projects and [Open folder...]. With one, its icon and name sit in the menu bar; that menu switches projects and opens this one in the editor or another tool. A project opened in a tool joins the shared recent list. The editor's menu opens the other project in a new window, in its own engine's editor, and has no "Open in" (the Tools menu does that). Switching or closing with unsaved work asks once (`unsavedDialog`: Save, Don't Save, Cancel). `mealkit.project` is read through `mkcontract/Project.h` only.
 - **Undo**: documents are kept as snapshots in MkKit `History` (`UndoStack` for panels that mark changes); one drag or typed value is one step.
 - **Lists** (MkKit `listRow`: picture, name, second line, state): click selects, double-click or Enter opens, Delete removes, the arrow keys move the selection. A right-click menu has the row's actions. Column headers sort where order matters. A truncated path shows in full in its tooltip.
@@ -217,7 +219,7 @@ A tool is on the suite look only when every line holds; until then it is on the 
 | MealKit Editor (engine 0.9.55) | 0.10.1 | kit | yes | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
 | MealKit Manager 0.7.0 | 0.10.1 (`Screen::Occasional`) | yes | yes, icon + label | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
 | MkAudio 0.5.4 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
-| MkUI Designer 0.22.0 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
+| MkUI Designer 0.24.0 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
 | MkRender 0.18.1 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
 | MkQA 0.3.0 | 0.10.1 | yes (docked panels) | yes | yes | yes (no undo: it only deletes files, after asking) | yes (language icon) | DWM | yes |
 | MkFx 0.3.0 | 0.10.1 (made from the MkKit template, 2026-12-13) | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes (yellow box, sparkles; 2026-12-17) |

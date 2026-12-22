@@ -49,7 +49,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 
 ## Decisions only the user can make
 
-- [ ] **Open design questions** the roadmap leaves for the user: R3 free camera shipping or dev-only; R4 where dialogue state lives; surface API shape (T6~T9 "Open design questions"); R1 Git LFS default; A1/A2 open questions.
+- [ ] **Open design questions** the roadmap leaves for the user: R3 free camera shipping or dev-only; R4 where dialogue state lives; R1 Git LFS default; A1/A2 open questions.
 - [ ] **Outside feedback** on the contracts (`docs/CONTRACTS.md`) and the first-run experience: needs people other than the user.
 - [ ] **When to start** each tool-suite split.
 - [ ] **Whether to publish MkRender as a product of its own.**
@@ -75,16 +75,3 @@ Once the blocker above is resolved, move the item back to `docs/ROADMAP.md`.
 - [ ] **Gamepad rumble (E2)**: not written yet (no rumble code in the engine); needs a real pad to check.
 - [ ] R3. **Free camera in replays** (M). Input replays and a spectator camera mode (`Free` in `scene/Scene.h`) exist, so this may be mostly connecting them, plus hiding the UI and stepping time. For trailers, screenshots and QA; E4's spectators can reuse the camera. Open: shipping exe, editor or both; photo mode for players or dev-only?
 - [ ] R4. **Where dialogue state lives** (S): the `dialogue` module 0.2.0 is already written and keeps the conversation state in the simulation (integers in `WorldState`, `.dialogue` files in the content hash; `module-dialogue/docs/index.md`), but no `docs/DECISIONS.md` row records that choice. Confirm it with the user and record it.
-
-### Project surface shaders (technical artist T12~T14; API shape and DXC decided in `docs/DECISIONS.md` 2026-12-21)
-Also the first piece of ROADMAP "Opt-in rendering features" (1): project surface shaders, with API and pipeline variant handling designed first.
-
-#### Later, when a game asks
-- T12. Project post effects: one full-screen function in the same form as surface functions, an opt-in pass with no cost when off.
-- T13. Shaders in source modules, so a look can be shared between projects. Needs the surface API settled first.
-- T14. Project shaders for particles (`.fx`) and `.ui` nodes.
-
-#### Open design questions
-- Pipeline count: each surface shader multiplied by lighting model, skinned, shadow and outline pipelines, all built on load. How many are acceptable, and what does loading cost?
-- Parameter storage: the material record is a fixed 128 bytes. Do custom parameters get a separate table in the upload ring?
-- Later backends: surface files must go through the same stage 5 shader conversion as engine shaders.
