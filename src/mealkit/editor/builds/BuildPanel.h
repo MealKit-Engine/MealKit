@@ -78,7 +78,6 @@ public:
     std::string activeTitle() const; // the active profile's name, or "Release" without profiles
     // The folder [Open Release Folder] opens: the active profile's output, else export/<os>/<name>
     std::string releaseFolder(const ProjectInfo& project) const;
-    bool takeSettingsRequest() { const bool open = m_wantSettings; m_wantSettings = false; return open; } // [Build Profiles...] in the output
 
     bool takeOpenRequest() { const bool open = m_open; m_open = false; return open; } // a build wants its log seen
     // Status bar "Building... N s" (draws nothing and returns false when not building)
@@ -128,7 +127,6 @@ private:
     bool m_runAfter = false;
     std::string m_webOutput; // the export folder of a browser profile being built (no exe to run)
     std::string m_runPath;        // exe to start when the build succeeds
-    bool m_wantSettings = false;
     // Per profile ("" = plain Export): how its last build in this session ended
     struct LastBuild {
         std::string id;

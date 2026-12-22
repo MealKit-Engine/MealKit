@@ -197,17 +197,8 @@ void Editor::drawDataDocs(bool editing) {
                     m_inspectTable = index;
                 }
             }
-            const bool active = m_dataPage == page && m_dataIndex == index;
-            ImGui::BeginDisabled(!active || !dataCanStep(true));
-            if (iconButton(icon::kUndo, tr("Undo"))) dataStep(true);
-            ImGui::EndDisabled();
-            ImGui::SameLine();
-            ImGui::BeginDisabled(!active || !dataCanStep(false));
-            if (iconButton(icon::kRedo, tr("Redo"))) dataStep(false);
-            ImGui::EndDisabled();
             const bool filterable = page != DataPage::Sounds && page != DataPage::Tuning && page != DataPage::Composition;
             if (filterable) { // find (Tuning has its own search) a field by name: the rows that don't match are hidden
-                ImGui::SameLine();
                 ImGui::SetNextItemWidth(-FLT_MIN);
                 ImGui::InputTextWithHint("##dataFilter", tr("Find a field"), m_dataFilter, sizeof(m_dataFilter));
             }
@@ -327,11 +318,16 @@ void Editor::drawSettingsHub() {
         switch (m_settingsPage) {
         case SettingsPage::Project:
             ImGui::BeginDisabled(m_mode != Mode::Edit);
-            m_projectPanel.drawContent(m_project, relativeTo(m_project.directory + MEALKIT_SEP "assets", m_scenePath));
+            m_projectPanel.drawContent(m_project);
             ImGui::EndDisabled();
             break;
         case SettingsPage::Preferences: m_prefsPanel.drawContent(m_prefs); break;
-        case SettingsPage::Tools:
+        case SettingsPage::Tools: {
+            static int shownFrame = -2; // looked for again each time the page comes up
+            if (const int frame = ImGui::GetFrameCount(); std::exchange(shownFrame, frame) < frame - 1) {
+                m_tools = findTools(m_toolPaths);
+                m_installableTools = notInstalledTools(m_tools);
+            }
             if (m_tools.empty()) ImGui::TextDisabled("%s", tr("No tools installed"));
             for (const ToolInfo& t : m_tools) {
                 ImGui::PushID(t.folder.c_str());
@@ -351,12 +347,8 @@ void Editor::drawSettingsHub() {
                 createDirectories(defaultToolsFolder());
                 openInExplorer(defaultToolsFolder());
             }
-            ImGui::SameLine();
-            if (iconButton(icon::kRefresh, tr("Rescan Tools"))) {
-                m_tools = findTools(m_toolPaths);
-                m_installableTools = notInstalledTools(m_tools);
-            }
             break;
+        }
         case SettingsPage::Shortcuts: drawShortcutHelp(); break;
         }
     }

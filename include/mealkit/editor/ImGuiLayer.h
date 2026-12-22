@@ -61,8 +61,6 @@ inline constexpr const char* kLog = "\xEE\xB3\x99"; // text_bullet_list_ltr
 inline constexpr const char* kBuild = "\xEE\xBA\x86"; // wrench
 inline constexpr const char* kPerformance = "\xEF\x93\x87"; // gauge
 inline constexpr const char* kSound = "\xEE\xAD\x82"; // speaker_2
-inline constexpr const char* kListHide = "\xEE\xA2\xB5"; // panel_left_contract (fold a list pane)
-inline constexpr const char* kListShow = "\xEE\xA2\xB9"; // panel_left_expand (unfold it)
 inline constexpr const char* kModule = "\xEE\xA7\xA9";     // puzzle_piece
 inline constexpr const char* kImage = "\xEF\x92\x88"; // image (texture files)
 inline constexpr const char* kFont = "\xEF\x9F\xA4"; // text_font (font files)
@@ -89,8 +87,11 @@ inline constexpr const char* kClose = "\xEF\x8D\xA9"; // dismiss (close, dismiss
 inline constexpr const char* kRemove = "\xEE\xAF\x90"; // subtract (remove from a list)
 inline constexpr const char* kClear = "\xEE\x97\xA4"; // eraser
 inline constexpr const char* kAccept = "\xEF\x8A\x94"; // checkmark
-inline constexpr const char* kMaximize = "\xEE\x9A\x84"; // full_screen_maximize (the viewport fills the window)
-inline constexpr const char* kRestore = "\xEE\x9A\x87"; // full_screen_minimize (back to the layout)
+inline constexpr const char* kReset = "\xEF\x86\x9F"; // arrow_reset (every value back to its default)
+inline constexpr const char* kUp = "\xEF\x86\x9B"; // arrow_up (move up)
+inline constexpr const char* kDown = "\xEF\x85\x88"; // arrow_down (move down)
+inline constexpr const char* kImport = "\xEF\x85\x99"; // arrow_import (read a file of another format)
+inline constexpr const char* kExport = "\xEE\x83\x8B"; // arrow_export_up (write one)
 } // namespace icon
 
 using ImGuiLayer = debug::ImGuiLayer;

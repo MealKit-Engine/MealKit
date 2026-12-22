@@ -130,12 +130,13 @@ void BalancePanel::drawContent(const ProjectInfo& project) {
             if (f != "view.tuning" && ImGui::Selectable(f.c_str(), f == m_compare)) m_compare = f;
         ImGui::EndCombo();
     }
-    if (iconButton(icon::kPlay, tr("Run Bot Matches"))) run(project);
+    if (iconButton(icon::kPlay, (std::string(tr("Run Bot Matches")) + "\n" + tr("Uses saved files: save tuning and scenes first.")).c_str())) run(project);
     ImGui::EndDisabled();
-    ImGui::SameLine();
-    const int total = m_matches * (m_compare.empty() ? 1 : 2);
-    if (m_stage == Stage::Running) ImGui::Text("%d / %d", m_done + 1, total);
-    else ImGui::TextDisabled("%s", tr("Uses saved files: save tuning and scenes first."));
+    if (m_stage == Stage::Running) {
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::Text("%d / %d", m_done + 1, m_matches * (m_compare.empty() ? 1 : 2));
+    }
     if (!m_status.empty()) ImGui::TextUnformatted(m_status.c_str());
     if (m_failed > 0) ImGui::TextColored(ImVec4(1.0f, 0.38f, 0.38f, 1.0f), "%s", trf("%d match(es) failed", m_failed).c_str());
     if (m_failed > 0 && !m_lastError.empty()) ImGui::TextWrapped("%s", m_lastError.c_str());

@@ -335,8 +335,6 @@ void BuildPanel::drawGameSection(bool canEdit, const ProjectInfo& project, Build
     game::ProjectSettings edit = project.settings;
     bool changed = false;
     ImGui::SeparatorText(tr("Game"));
-    ImGui::SameLine();
-    if (ImGui::SmallButton(tr("Project Settings..."))) out->openProjectSettings = true;
     if (ImGui::BeginTable("##game", 2, ImGuiTableFlags_SizingStretchProp)) {
         ImGui::TableSetupColumn("##name", ImGuiTableColumnFlags_WidthFixed, ImGui::GetFontSize() * 7.0f);
         ImGui::TableSetupColumn("##value", ImGuiTableColumnFlags_WidthStretch);
@@ -361,8 +359,11 @@ void BuildPanel::drawGameSection(bool canEdit, const ProjectInfo& project, Build
         label(tr("Name"), tr("The exe and folder name. Set when the project was made"));
         ImGui::BeginDisabled();
         std::snprintf(buffer, sizeof(buffer), "%s", edit.name.c_str());
+        ImGui::SetNextItemWidth(-(ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x));
         ImGui::InputText("##name", buffer, sizeof(buffer), ImGuiInputTextFlags_ReadOnly);
         ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (iconButton(icon::kSettings, iconTip(tr("Project Settings"), tr("Every setting of the game, in the Settings window")).c_str())) out->openProjectSettings = true;
         ImGui::BeginDisabled(!canEdit);
         label(tr("Version"), tr("Game version (shown to players, compared when joining)"));
         text("##version", edit.version, "0.1.0");
@@ -693,17 +694,16 @@ bool BuildPanel::drawContent(bool editing, const ProjectInfo& project, f64 now, 
             requested = true;
         }
         ImGui::EndDisabled();
-        ImGui::SameLine();
-        if (ImGui::Button(tr("Build Profiles..."))) m_wantSettings = true;
         return requested;
     }
 
-    // Result row: what was built, how it ended, error/warning counts, [Retry] / [Cancel]
+    // Result row: what was built, how it ended, [Retry] / [Cancel]. The error and warning counts are on the view buttons below
     {
         const bool running = m_process.running();
         const ImVec4 stateColor = running ? kBusyColor : m_cancelled ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled)
                                   : m_succeeded ? kGoodColor : kBadColor;
         const char* state = running ? tr("Building") : m_cancelled ? tr("Cancelled") : m_succeeded ? tr("Succeeded") : tr("Failed");
+        ImGui::AlignTextToFramePadding();
         ImGui::TextUnformatted(m_title.c_str());
         ImGui::SameLine();
         ImGui::TextColored(stateColor, "%s", state);
@@ -714,23 +714,17 @@ bool BuildPanel::drawContent(bool editing, const ProjectInfo& project, f64 now, 
             ImGui::TextDisabled("%d/%d", m_step, m_steps);
         }
         ImGui::SameLine();
-        ImGui::TextColored(m_errors > 0 ? kBadColor : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), "%s %d", icon::kError, m_errors);
-        ImGui::SameLine();
-        ImGui::TextColored(m_warnings > 0 ? kBusyColor : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), "%s %d", icon::kWarning, m_warnings);
-        ImGui::SameLine();
         if (running) {
-            if (ImGui::Button(tr("Cancel"))) cancel();
+            if (iconButton(icon::kStop, tr("Cancel Build"))) cancel();
         } else {
             ImGui::BeginDisabled(!editing || project.directory.empty() || m_kind == BuildKind::Upgrade);
-            if (ImGui::Button(tr("Retry"))) {
+            if (iconButton(icon::kRefresh, iconTip(tr("Retry"), tr("Builds the same thing again")).c_str())) {
                 if (m_kind == BuildKind::Profile) m_requestId = m_buildingId; // the same profile, even if another became active
                 *request = m_kind;
                 requested = true;
             }
             ImGui::EndDisabled();
         }
-        ImGui::SameLine();
-        if (iconButton(icon::kSettings, tr("Build Profiles..."))) m_wantSettings = true;
         if (m_kind == BuildKind::Profile || m_kind == BuildKind::Export) {
             const std::string folder = outputFolder(project, findProfile(m_buildingId));
             ImGui::SameLine();
@@ -738,16 +732,26 @@ bool BuildPanel::drawContent(bool editing, const ProjectInfo& project, f64 now, 
             if (iconButton(icon::kFolderOpen, tr("Open Release Folder"))) openInExplorer(folder);
             ImGui::EndDisabled();
         }
-        // View: error list (default after a failure), warnings, full log
+        // View: error list (default after a failure), warnings, full log. Icon and count like the console's level filters; one is on
         if (m_pickView) m_pickView = false;
-        char label[48];
-        std::snprintf(label, sizeof(label), tr("Errors (%d)"), m_errors);
-        if (radioButton(label, m_view == 0)) m_view = 0;
-        ImGui::SameLine();
-        std::snprintf(label, sizeof(label), tr("Warnings (%d)"), m_warnings);
-        if (radioButton(label, m_view == 1)) m_view = 1;
-        ImGui::SameLine();
-        if (radioButton(tr("Full Log"), m_view == 2)) m_view = 2;
+        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemSpacing.x * 3.0f);
+        if (ImGui::GetContentRegionAvail().x < ImGui::GetFontSize() * 11.0f) ImGui::NewLine();
+        const auto view = [this](int index, const char* glyph, const std::string& count, const ImVec4& color, const char* name) {
+            const bool on = m_view == index;
+            ImVec4 text = color;
+            if (!on) text.w *= 0.55f;
+            ImGui::PushStyleColor(ImGuiCol_Text, text);
+            ImGui::PushStyleColor(ImGuiCol_Button, on ? ImGui::GetStyleColorVec4(ImGuiCol_FrameBg) : ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
+            if (ImGui::Button((std::string(glyph) + (count.empty() ? "" : "  " + count) + "###view" + std::to_string(index)).c_str())) m_view = index;
+            ImGui::PopStyleColor(2);
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) mkkit::nameTooltip(name);
+        };
+        const ImVec4 plain = ImGui::GetStyleColorVec4(ImGuiCol_Text);
+        view(0, icon::kError, std::to_string(m_errors), m_errors > 0 ? kBadColor : plain, tr("Errors"));
+        ImGui::SameLine(0.0f, 2.0f);
+        view(1, icon::kWarning, std::to_string(m_warnings), m_warnings > 0 ? kBusyColor : plain, tr("Warnings"));
+        ImGui::SameLine(0.0f, 2.0f);
+        view(2, icon::kLog, {}, plain, tr("Full Log"));
     }
 
     if (ImGui::BeginChild("##log", ImVec2(0, 0), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar)) {

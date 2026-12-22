@@ -49,6 +49,7 @@ void PerfPanel::drawContent() {
         ImGui::TextColored(now > budget ? red : ok, "%.2f %s", now, unit);
         ImGui::TableNextColumn();
         ImGui::TextDisabled("%.0f %s", budget, unit);
+        ImGui::SetItemTooltip("%s", tr("Targets come from mealkit.project (gpuBudget* items; defaults: reference PC, 1280x720, 60 fps). They are reference values, not limits. Values shown are from this PC."));
         ImGui::TableNextColumn();
         const ImVec2 size(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight() * 1.6f);
         ImGui::PushID(name);
@@ -76,8 +77,6 @@ void PerfPanel::drawContent() {
             [](const game::FrameSample& s) { return s.sentBytesPerSec / 1024.0; });
         ImGui::EndTable();
     }
-    ImGui::Separator();
-    ImGui::TextDisabled("%s", tr("Targets come from mealkit.project (gpuBudget* items; defaults: reference PC, 1280x720, 60 fps). They are reference values, not limits. Values shown are from this PC."));
     if (last.hasRenderer)
         ImGui::TextDisabled(tr("%u instances, %u culled, worst frame %.1f ms, 1%% low %.1f ms"), last.instances, last.culled,
                             last.worstFrameMs, last.p99FrameMs);

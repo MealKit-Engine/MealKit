@@ -77,48 +77,6 @@ void Editor::rememberRecentScene(const std::string& path) {
     writeTextFile(m_project.directory + MEALKIT_SEP "build" MEALKIT_SEP "editor" MEALKIT_SEP "recent_scenes.txt", text);
 }
 
-// [File] > [Scenes]: scenes in assets/scenes. Set the start scene (★, mealkit.project scene); double-click to open
-void Editor::drawSceneList() {
-    if (!m_sceneListOpen) return;
-    ImGui::SetNextWindowSize(ImVec2(360, 360), ImGuiCond_FirstUseEver);
-    if (!ImGui::Begin(trl("Scenes###Scenes"), &m_sceneListOpen)) {
-        ImGui::End();
-        return;
-    }
-    const std::string folder = m_project.directory + MEALKIT_SEP "assets" MEALKIT_SEP "scenes";
-    static std::string picked;
-    ImGui::BeginDisabled(m_mode != Mode::Edit);
-    std::string open;
-    for (const std::string& name : listFiles(folder, ".scene")) {
-        const std::string path = folder + MEALKIT_SEP + name;
-        const std::string relative = "scenes/" + name;
-        const bool start = relative == m_project.settings.scene;
-        const std::string label = std::string(start ? "★ " : "   ") + name + (path == m_scenePath ? std::string("  ") + tr("(open)") : "");
-        if (selectableRow(label.c_str(), picked == path, ImGuiSelectableFlags_AllowDoubleClick)) {
-            picked = path;
-            if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) open = path;
-        }
-    }
-    ImGui::Separator();
-    ImGui::BeginDisabled(picked.empty() || picked == m_scenePath);
-    if (iconButton(icon::kLaunch, tr("Open"))) open = picked;
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::BeginDisabled(picked.empty() || m_project.directory.empty());
-    if (iconButton(icon::kStarFilled, tr("Set as Start Scene"))) m_projectPanel.setStartScene(m_project, "scenes/" + fileName(picked));
-    ImGui::EndDisabled();
-    if (hasSceneTool()) {
-        ImGui::SameLine();
-        ImGui::BeginDisabled(picked.empty());
-        if (iconButton(icon::kLaunch, tr("Open in MkRender"))) openInSceneTool("scenes/" + fileName(picked));
-        ImGui::EndDisabled();
-    }
-    ImGui::TextDisabled("%s", tr("★ marks the scene the game starts with (mealkit.project)"));
-    ImGui::EndDisabled();
-    ImGui::End();
-    if (!open.empty()) openSceneFile(open);
-}
-
 // ---------------------------------------------------------------- Edit actions
 
 Entity* Editor::selected() { return m_selected ? m_scene.find(m_selected) : nullptr; }

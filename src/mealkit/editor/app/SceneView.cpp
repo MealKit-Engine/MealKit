@@ -125,23 +125,14 @@ void Editor::drawSceneWindow(unsigned int dockId) {
             m_toolbarHeight = std::floor(ImGui::GetFrameHeight() + 8.0f);
             ImDrawList* draw = ImGui::GetWindowDrawList();
             draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + m_toolbarHeight), ImGui::GetColorU32(ImGuiCol_WindowBg));
-            // Maximize / restore at the row's right end (a double click on any tab does the same)
-            const f32 toggleWidth = ImGui::GetFrameHeight();
-            {
-                const ImVec2 back = ImGui::GetCursorScreenPos();
-                ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - toggleWidth - 6.0f, pos.y + (m_toolbarHeight - ImGui::GetFrameHeight()) * 0.5f));
-                const bool maximized = m_dock.maximized();
-                if (iconButton(maximized ? icon::kRestore : icon::kMaximize, maximized ? tr("Restore the layout (double-click the tab)") : tr("Maximize (double-click the tab)")))
-                    m_dock.toggle(ImGui::GetCurrentContext()->CurrentWindow->Name);
-                ImGui::SetCursorScreenPos(back);
-            }
+            // No maximize button: a double click on the tab does it, as in every panel (TOOL_DESIGN 1)
             if (m_mode == Mode::Play) {
                 // The play view size at the row's right end
                 if (m_prefs.gameAspect >= kGameAspectCount) m_prefs.gameAspect = 0;
                 const GameAspect& now = kGameAspects[m_prefs.gameAspect];
                 const f32 comboWidth = ImGui::GetFontSize() * 8.0f;
                 const ImVec2 back = ImGui::GetCursorScreenPos();
-                ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - toggleWidth - comboWidth - 14.0f, pos.y + (m_toolbarHeight - ImGui::GetFrameHeight()) * 0.5f));
+                ImGui::SetCursorScreenPos(ImVec2(pos.x + size.x - comboWidth - 6.0f, pos.y + (m_toolbarHeight - ImGui::GetFrameHeight()) * 0.5f));
                 ImGui::SetNextItemWidth(comboWidth);
                 if (ImGui::BeginCombo("##gameAspect", m_prefs.gameAspect == 0 ? tr("Free Aspect") : now.label)) {
                     for (u32 i = 0; i < kGameAspectCount; ++i) {
@@ -156,7 +147,7 @@ void Editor::drawSceneWindow(unsigned int dockId) {
                 if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Play view size: the game gets this shape, centred in the tab"));
                 ImGui::SetCursorScreenPos(back);
                 // Cut at the aspect list: a long status (ticks, network) ran under it in a narrow tab. The whole line is in the tooltip
-                const f32 textEnd = pos.x + size.x - toggleWidth - comboWidth - 24.0f;
+                const f32 textEnd = pos.x + size.x - comboWidth - 16.0f;
                 const char* status = m_playStatus.empty() ? tr("Playing") : m_playStatus.c_str();
                 const ImVec2 textAt(pos.x + 10.0f, pos.y + (m_toolbarHeight - ImGui::GetFontSize()) * 0.5f);
                 draw->PushClipRect(ImVec2(pos.x, pos.y), ImVec2(std::max(textEnd, pos.x), pos.y + m_toolbarHeight), true);
@@ -234,7 +225,7 @@ void Editor::drawViewportToolbar() {
                                    ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
     const f32 cubeSize = std::floor(ImGui::GetFrameHeight() * 3.0f); // axis gizmo in the picture's top right corner
     ImGui::SetNextWindowPos(ImVec2(m_viewport.x, m_viewport.y - m_toolbarHeight));
-    ImGui::SetNextWindowSize(ImVec2(m_viewport.width - ImGui::GetFrameHeight() - 12.0f, m_toolbarHeight)); // the maximize button at the end
+    ImGui::SetNextWindowSize(ImVec2(m_viewport.width, m_toolbarHeight));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f, 4.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     if (ImGui::Begin("##ViewportToolbar", nullptr, flags | overlayDragFlags())) {
@@ -256,12 +247,12 @@ void Editor::drawViewportToolbar() {
         };
         const auto endGroup = [](int) { ImGui::EndGroup(); };
 
-        beginGroup(1);
+        beginGroup(0); // the first has no line before it
         if (iconButton(icon::kArea, tr("Grid"), m_showGrid)) m_showGrid = !m_showGrid;
         ImGui::SameLine(0, 2);
         if (iconButton(icon::kBox, tr("Collision boxes (solids with no model and alpha 0; the game doesn't draw them)"), m_showCollision))
             m_showCollision = !m_showCollision;
-        endGroup(1);
+        endGroup(0);
 
         beginGroup(2);
         if (iconButton(m_ortho ? icon::kOrtho : icon::kPerspective, tr("Switch between perspective and orthographic (wheel zooms in orthographic)"))) m_ortho = !m_ortho;
@@ -603,6 +594,8 @@ void Editor::drawPlayFrame() {
 void Editor::drawEmptyViewport() {
     // A small card at the top of the picture, under every other window, that the user can close (the status bar keeps the game code status)
     if (m_mode != Mode::Edit || m_gameLoaded || m_project.directory.empty() || m_noGameHintClosed || !m_sceneVisible) return;
+    // While it builds the progress notice says so, after a failure its notice and [Build Output] do
+    if (projectHas("game") && (m_buildPanel.running() || m_codeBuildFailed)) return;
     const ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
                                    ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBringToFrontOnFocus |
                                    ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav;
@@ -631,11 +624,7 @@ void Editor::drawEmptyViewport() {
         }
         ImGui::TextUnformatted(tr("The game code is not built yet. Build it to play."));
         closeButton();
-        ImGui::BeginDisabled(m_buildPanel.running());
-        if (iconButton(icon::kBuild, tr("Build Game Code"))) startBuild(BuildKind::GameCode);
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        if (iconButton(icon::kLog, tr("Build Output"))) showBuildOutput();
+        if (mkkit::actionButton(icon::kBuild, tr("Build Game Code"), {.primary = true})) startBuild(BuildKind::GameCode);
     }
     ImGui::End();
 }

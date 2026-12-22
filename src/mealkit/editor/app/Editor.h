@@ -342,12 +342,10 @@ private:
     void saveScenario(u32 tick);
     bool loadScene(const std::string& path);
 
-    // [Scenes] window (scene list in assets/scenes, set start scene, open) and [File] > [Recent Scenes] (per project build\editor\recent_scenes.txt)
-    void drawSceneList();
+    // [Scene] > [Recent Scenes] (per project build\editor\recent_scenes.txt)
     void openSceneFile(const std::string& path);
     void rememberRecentScene(const std::string& path);
     void loadRecentScenes();
-    bool m_sceneListOpen = false;
     // Play from here (Shift+F5, solo only): during play, spawn points move under the camera (or to the selected spawn) and are restored on stop
     bool m_playFromHere = false;
     std::string m_replayPath; // replay to watch on the next play

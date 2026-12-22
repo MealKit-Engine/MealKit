@@ -388,6 +388,10 @@ void Editor::drawAssetFileRow(const std::string& root, const std::string& relati
         m_assetSelected = relative;
         m_inspect = Inspect::Asset;
         assetOpenWithMenu(relative, full);
+        if (lowerExtension(relative) == ".scene") {
+            const bool start = relative == m_project.settings.scene;
+            if (ImGui::MenuItem(tr("Set as Start Scene"), nullptr, start, m_mode == Mode::Edit && !start)) m_projectPanel.setStartScene(m_project, relative);
+        }
         if (ImGui::MenuItem(tr("Show in Explorer"))) openInExplorer(itemFolder);
         ImGui::Separator();
         if (ImGui::MenuItem(tr("Rename or Move..."), nullptr, false, m_mode == Mode::Edit)) {

@@ -119,16 +119,6 @@ void Editor::loadPanelState() {
         for (const auto& [name, flag] : panels)
             if (key == name) *flag = value != 0;
         if (key == "debug") oldDebug = value != 0;
-        if (key == "listFolded") {
-            std::vector<std::string> ids;
-            for (size_t at = space + 1; at < line.size();) {
-                size_t comma = line.find(',', at);
-                if (comma == std::string::npos) comma = line.size();
-                if (comma > at) ids.push_back(line.substr(at, comma - at));
-                at = comma + 1;
-            }
-            setFoldedListPanes(ids);
-        }
         if (key == "buildProfile") m_buildPanel.setActiveProfileId(line.substr(space + 1));
         if (key == "watch") m_watches.push_back(line.substr(space + 1));
         if (key == "previewPage" && value >= 0 && value <= static_cast<int>(PreviewPage::Cutscene)) m_previewPage = static_cast<PreviewPage>(value);
@@ -154,11 +144,6 @@ void Editor::savePanelState() const {
     add("balance", m_balanceOpen);
     add("cost", m_costOpen);
     add("previewPage", static_cast<int>(m_previewPage));
-    if (!foldedListPanes().empty()) {
-        text += "listFolded ";
-        for (const std::string& id : foldedListPanes()) text += id + ",";
-        text += "\n";
-    }
     if (!m_buildPanel.activeProfileId().empty()) text += "buildProfile " + m_buildPanel.activeProfileId() + "\n";
     for (const std::string& w : m_watches) text += "watch " + w + "\n";
     writeTextFile(m_panelStatePath, text);
@@ -318,11 +303,9 @@ void Editor::update(f64 dt) {
     pollLayoutCheck();
     drawBuildLog();
     updateCodeStale(dt);
-    if (m_buildPanel.takeSettingsRequest()) m_buildSettingsOpen = true;
     if (m_buildSettingsOpen) drawBuildProfiles();
     takePanelStatus();
     drawNotices();
-    drawSceneList();
     drawAssetBrowser();
     drawPlayFrame();
     drawEmptyViewport();
@@ -383,12 +366,10 @@ void Editor::drawPlayControls() {
     const bool canSaveScenario = !t.viewingPast && m_stateView.type && m_stateView.data && t.live > 0 &&
                                  fileExists(game::replayRecordingPath(game::userFolder(m_project.settings)));
     ImGui::BeginDisabled(!canSaveScenario);
-    if (iconButton(icon::kSave, tr("Save Scenario"))) saveScenario(t.live - 1);
+    if (iconButton(icon::kSave, iconTip(tr("Save Scenario"), tr("Saves the inputs so far and the current state values as a scenario test in tests/ "
+                                                                "(solo play with replays kept, not while viewing the past).\n"
+                                                                "Keep the checks that state the rule and delete the rest.")).c_str())) saveScenario(t.live - 1);
     ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("%s", tr("Saves the inputs so far and the current state values as a scenario test in tests/ "
-                                   "(solo play with replays kept, not while viewing the past).\n"
-                                   "Keep the checks that state the rule and delete the rest."));
     const game::ShadowStatus& shadow = m_simDebug->shadow();
     if (shadow.enabled) {
         if (shadow.desynced)
