@@ -170,10 +170,8 @@ const reflect::ContainerOps& ComponentStore::reflectOps() {
                 h.bytes(c.kind.data(), c.kind.size());
                 h.bytes(c.info->name, std::strlen(c.info->name));
                 h.add(c.capacity());
-                for (u32 i = 0; i < c.capacity(); ++i) {
-                    h.add(c.live[i]);
-                    h.add(c.generation[i]);
-                }
+                h.bytes(c.live.data(), c.live.size());
+                h.bytes(c.generation.data(), c.generation.size() * sizeof(u32));
             }
         },
         [](const void* p, reflect::ByteWriter& w) {

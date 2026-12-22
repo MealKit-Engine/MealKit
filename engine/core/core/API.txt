@@ -64,12 +64,13 @@
 +core/DetMath.h:80 inline f32 detAtan2(f32 y, f32 x)  // Same convention as CRT atan2: result in [-pi, pi], 0 for (0, 0).
 +core/DetMath.h:92 inline Quat detQuatFromAxisAngle(Vec3 axis, f32 angle)  // quatFromAxisAngle for the simulation
 +core/DetMath.h:99 inline Quat detYawQuat(f32 yaw)  // y-axis rotation (the direction a character faces).
-+core/Hash.h:9 constexpr u64 kFnvOffset
-+core/Hash.h:10 constexpr u64 kFnvPrime
-+core/Hash.h:12 constexpr u64 fnv1a(const char* text)
-+core/Hash.h:22 struct Hasher  // Simulation state hash (for desync detection).
-+core/Hash.h:25 void Hasher::bytes(const void* data, size_t size)
-+core/Hash.h:33 template <class T> void Hasher::add(const T& v)
++core/Hash.h:11 constexpr u64 kFnvOffset
++core/Hash.h:12 constexpr u64 kFnvPrime
++core/Hash.h:14 constexpr u64 fnv1a(const char* text)
++core/Hash.h:27 struct Hasher  // Simulation state hash (for desync detection), also content hashes and cache keys.
++core/Hash.h:31 void Hasher::bytes(const void* data, size_t size)
++core/Hash.h:59 void Hasher::word(u64 w)
++core/Hash.h:64 template <class T> void Hasher::add(const T& v)
 +core/Log.h:7 enum class Level
 +core/Log.h:9 void write(Level level, const char* fmt, ...)
 +core/Log.h:12 using Sink = void (*)(Level level, double seconds, const char* message)  // Called for each log line (editor [Log] window).

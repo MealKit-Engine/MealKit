@@ -1,4 +1,4 @@
-// Vendored copy of module-sim v0.6.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-sim v0.6.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Hash.h"
@@ -129,12 +129,10 @@ public:
     void hashState(Hasher& h) const {
         h.add(capacity());
         h.add(m_count);
-        for (u32 i = 0; i < capacity(); ++i) {
-            h.add(m_generations[i]);
-            h.add(static_cast<u8>(m_slots[i]));
-        }
+        h.bytes(m_generations.data(), m_generations.size() * sizeof(u32));
+        h.bytes(m_slots.data(), m_slots.size() * sizeof(Slot));
         h.add(static_cast<u32>(m_free.size()));
-        for (u32 slot : m_free) h.add(slot);
+        h.bytes(m_free.data(), m_free.size() * sizeof(u32));
     }
 
     // ---- Iteration: for (auto [id, item] : pool) — slot order, only items alive and not created this tick

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.68; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.69; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -389,7 +389,7 @@ int runGame(int argc, char** argv, const GameMainSpec& spec) {
         }
         win.bot = true;
         win.mute = true;
-        if (!win.windowGiven) win.vsync = false;
+        if (!win.vsyncGiven) win.vsync = false;
         if (opt.seed == 0) opt.seed = 1;
     }
     return runGame(std::move(opt), win, spec);

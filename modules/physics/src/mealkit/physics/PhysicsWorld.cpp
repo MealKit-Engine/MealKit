@@ -1,4 +1,4 @@
-// Vendored copy of module-physics v0.3.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-physics v0.3.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/physics/PhysicsWorld.h"
 
 #include "mealkit/core/Log.h"
@@ -1021,18 +1021,24 @@ bool PhysicsWorld::castRay(Vec3 origin, Vec3 direction, RayHit& hit, BodyId igno
 }
 
 void PhysicsWorld::hashState(Hasher& hasher) const {
-    const JPH::BodyInterface& bi = m->bi();
+    struct BodyState { // hashed in one go: no padding
+        u32 id;
+        Vec3 position;
+        Quat rotation;
+        Vec3 velocity, angularVelocity;
+    };
+    static_assert(sizeof(BodyState) == 14 * sizeof(u32));
     for (const BodyRecord& r : m->bodies) {
-        const JPH::BodyID id = r.id;
-        hasher.add(id.GetIndexAndSequenceNumber());
-        const Vec3 p = fromJ(bi.GetPosition(id));
-        const Quat q = fromJ(bi.GetRotation(id));
-        const Vec3 v = fromJ(bi.GetLinearVelocity(id));
-        const Vec3 w = fromJ(bi.GetAngularVelocity(id));
-        hasher.add(p);
-        hasher.add(q);
-        hasher.add(v);
-        hasher.add(w);
+        BodyState s{r.id.GetIndexAndSequenceNumber(), {}, {}, {}, {}};
+        const JPH::BodyLockRead lock(m->system.GetBodyLockInterfaceNoLock(), r.id); // one lookup per body
+        if (lock.Succeeded()) {
+            const JPH::Body& b = lock.GetBody();
+            s.position = fromJ(b.GetPosition());
+            s.rotation = fromJ(b.GetRotation());
+            s.velocity = fromJ(b.GetLinearVelocity()); // zero for static bodies
+            s.angularVelocity = fromJ(b.GetAngularVelocity());
+        }
+        hasher.add(s);
     }
     for (const CharacterRecord& c : m->characters) {
         hasher.add(c.id);

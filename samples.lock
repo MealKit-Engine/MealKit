@@ -1,5 +1,5 @@
 # Reference samples fetched into samples/<name> (tools\sample.ps1). One engine version = VERSION + this file.
 # sample <name> <repo url> <tag> <commit>
 @format sample-lock 1
-sample sandbox https://github.com/MealKit-Engine/sample-sandbox v0.3.19 f1f69ad49309e3d7dbcd69af628897f6a5c2c801
-sample coop https://github.com/MealKit-Engine/sample-coop v0.1.12 062baad87200faeae2a32632193f77cb223d0d68
+sample sandbox https://github.com/MealKit-Engine/sample-sandbox v0.3.20 aac897e047037018dbc25e82dedcd349e412c1c0
+sample coop https://github.com/MealKit-Engine/sample-coop v0.1.13 6c5180dee02c1ed34773a37b0e084ff965289f99

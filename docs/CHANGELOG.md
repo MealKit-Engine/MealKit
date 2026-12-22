@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Faster state hash; `--benchmark` without vsync (2026-12-23; engine 0.9.58)
+
+- **`core/Hash.h`**: `Hasher` takes eight bytes per step instead of one (XOR, multiply, fold the high half down). A tail of 1 to 7 bytes goes in with its size. `fnv1a` for names (command and loadout ids) is unchanged. Test `core/hasher`: fixed values, every bit counts, a zero byte more is another value.
+- **physics** 0.3.1: `PhysicsWorld::hashState` looks a body up once, not four times. **sim** 0.6.1 and `Composition`: slot arrays are hashed in one go instead of slot by slot.
+- **Measured** (sandbox, Linux Release, 1,800 ticks, three runs each): 2,000 boxes 299-312 → 98-102 µs per tick, 200 boxes 39-41 → 16-17 µs. The step itself (about 420 and 77 µs) is the same.
+- **Every state and content hash has a new value; simulation results don't.** Per-tick state traces of both sample recordings and the final states of six bot matches are identical before and after. The simulation version changes with the sources, so older builds are refused on connecting. Recordings made before report a desync at tick 0: the samples' (sandbox 0.3.20, coop 0.1.13) keep their inputs and got new hashes. Existing packs and cooked models still load.
+- **game** 0.2.69: `--benchmark` left vsync on when `--size` or `--fps` was given, so it reported the display's rate. Now only `--vsync` changes it. Test `game/vsync_given_option`.
+- **Checked (Linux)**: Headless, Release and Editor builds, `mealkit_tests` (Headless and Release), sample recordings and scenarios, `mp_test -Headless` (4 peers; lag and loss; late join), `--shadow --rewind-test`. **Not checked**: Windows, macOS and ARM (the new hash hasn't been compared between platforms), `check.ps1`.
+
 ## Sprite glow and motion blur (2026-12-23; engine 0.9.57, MkRender v0.22.0)
 
 - **`render::Sprite`**: `glow` (sRGB colour, alpha = strength) and `glowSize` (meters) put light around the picture's shape; `blurX`, `blurY` (meters along the quad) smear it, half to each side. Both reach past the image's edge: the vertex shader grows the quad, culling counts it. 0 is off and draws as before. The struct grew from 96 to 112 bytes.

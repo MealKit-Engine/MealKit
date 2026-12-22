@@ -135,6 +135,37 @@ TEST_CASE(core, memory) {
     TEST_CHECK(mem::frameArena().used() == 0);
 }
 
+// The state hash is compared between platforms and stored in recordings: fixed values, and every bit and the size count
+TEST_CASE(core, hasher) {
+    u8 data[48];
+    for (u32 i = 0; i < 48; ++i) data[i] = static_cast<u8>(i + 1);
+    const auto hash = [&](size_t size) {
+        Hasher h;
+        h.bytes(data, size);
+        return h.value;
+    };
+    const std::pair<u32, u64> expected[] = {{0, 0xcbf29ce484222325ull}, {1, 0x4584191021be48e4ull}, {2, 0xc190a6110ed281e5ull},
+                                            {3, 0x32d726c761fa0133ull}, {5, 0x4cfa8897b3d7af63ull}, {7, 0x02415e97fd6c7963ull},
+                                            {8, 0x45415e97ba6c7963ull}, {20, 0x5ee11096f82f3767ull}, {31, 0xc2ee2cba404b30c1ull}};
+    for (const auto& [size, value] : expected) TEST_CHECK(hash(size) == value);
+    for (u32 size = 1; size <= 40; ++size) {
+        const u64 base = hash(size);
+        for (u32 bit = 0; bit < size * 8; ++bit) {
+            data[bit / 8] ^= static_cast<u8>(1u << (bit % 8));
+            TEST_CHECK(hash(size) != base);
+            data[bit / 8] ^= static_cast<u8>(1u << (bit % 8));
+        }
+        const u8 next = data[size]; // a zero byte more is another value
+        data[size] = 0;
+        TEST_CHECK(hash(size + 1) != base);
+        data[size] = next;
+    }
+    Hasher a, b; // add() is bytes() of the value
+    a.add(u64{0x0807060504030201ull});
+    b.bytes(data, 8);
+    TEST_CHECK(a.value == b.value);
+}
+
 TEST_CASE(core, det_math) {
     f32 worstSin = 0.0f, worstCos = 0.0f, worstAtan = 0.0f;
     Hasher bits;
