@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.73; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/project/ProjectSettingsPanel.h"
 
 #include "mealkit/core/Log.h"
@@ -68,24 +68,20 @@ bool ProjectSettingsPanel::save(ProjectInfo& project) {
     return true;
 }
 
-void ProjectSettingsPanel::drawContent(ProjectInfo& project, const std::string& currentScene) {
+void ProjectSettingsPanel::drawContent(ProjectInfo& project) {
     if (project.directory.empty()) return;
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
     ImGui::InputTextWithHint("##search", tr("Search"), m_search, sizeof(m_search));
-    ImGui::TextDisabled("%s%s", project.filePath().c_str(), m_dirty ? " *" : "");
+    ImGui::SameLine();
     ImGui::BeginDisabled(!m_dirty);
     if (iconButton(icon::kSave, tr("Save"))) save(project);
     ImGui::SameLine();
     if (iconButton(icon::kUndo, tr("Revert"))) revert(project);
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::BeginDisabled(currentScene.empty() || currentScene == m_edit.scene);
-    if (ImGui::Button(tr("Use Current Scene as Start Scene"))) {
-        m_edit.scene = currentScene;
-        m_dirty = true;
-    }
-    ImGui::EndDisabled();
-    ImGui::TextDisabled("%s", tr("The game and the editor use these values from the next run. Gray items are managed by the tools."));
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("mealkit.project%s", m_dirty ? " *" : "");
+    ImGui::SetItemTooltip("%s\n%s", project.filePath().c_str(), tr("The game and the editor use these values from the next run. Gray items are managed by the tools."));
 
     ImGui::SeparatorText(tr("Engine"));
     FieldContext context;

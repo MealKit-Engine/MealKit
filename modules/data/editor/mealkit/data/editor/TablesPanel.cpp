@@ -1,9 +1,10 @@
-// Vendored copy of module-data v0.1.22; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.23; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/data/editor/TablesPanel.h"
 #include "mealkit/data/TableCoedit.h"
 
 #include "mealkit/core/Log.h"
 #include "mealkit/editor/FieldEditor.h"
+#include "mealkit/editor/ImGuiLayer.h"
 #include "mealkit/editor/Strings.h"
 #include "mealkit/platform/FileDialog.h"
 #include "mealkit/platform/Paths.h"
@@ -449,21 +450,20 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
         doc.undo.mark();
     };
 
-    // ---- Toolbar
+    // ---- Toolbar: file | rows | CSV. Every button is an icon; a disabled one says why in its tooltip
+    const f32 groupGap = ImGui::GetStyle().ItemSpacing.x * 3.0f;
     ImGui::BeginDisabled(!doc.dirty);
-    if (ImGui::Button(tr("Save"))) save(doc);
+    if (iconButton(icon::kSave, doc.dirty ? tr("Save") : iconTip(tr("Save"), tr("Nothing to save")).c_str())) save(doc);
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button(tr("Reload from File"))) { // undoable: unsaved edits come back with Undo
+    if (iconButton(icon::kRefresh, iconTip(tr("Reload from File"), tr("Drops unsaved edits; Undo brings them back")).c_str())) { // undoable: unsaved edits come back with Undo
         TableUndo history = doc.undo;
         load(doc);
         doc.undo = std::move(history);
         doc.undo.mark();
     }
-    ImGui::SameLine();
-    ImGui::TextDisabled("|");
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Add Row"))) {
+    ImGui::SameLine(0.0f, groupGap);
+    if (iconButton(icon::kAdd, iconTip(tr("Add Row"), tr("Below the selected row, or at the end")).c_str())) {
         const int at = doc.selected >= 0 ? doc.selected + 1 : static_cast<int>(t.rows.size());
         t.ids.insert(t.ids.begin() + at, uniqueId(doc, "row"));
         t.rows.insert(t.rows.begin() + at, reflect::Instance(*t.rowType));
@@ -472,9 +472,8 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
     }
     const bool hasRow = doc.selected >= 0 && doc.selected < static_cast<int>(t.rows.size());
     const bool viewChanged = m_rowFilter[0] != 0 || m_sorted; // moving rows only makes sense in file order
-    ImGui::BeginDisabled(!hasRow);
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Duplicate"))) {
+    // Also in the menu of a row number (right-click)
+    const auto duplicateRow = [&] {
         const size_t i = static_cast<size_t>(doc.selected);
         reflect::Instance copy(*t.rowType);
         t.rowType->copy(copy.data(), t.rows[i].data());
@@ -482,35 +481,45 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
         t.rows.insert(t.rows.begin() + static_cast<std::ptrdiff_t>(i + 1), std::move(copy));
         doc.selected = static_cast<int>(i + 1);
         changed();
-    }
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Delete"))) {
+    };
+    const auto deleteRow = [&] {
         const auto i = static_cast<std::ptrdiff_t>(doc.selected);
         t.ids.erase(t.ids.begin() + i);
         t.rows.erase(t.rows.begin() + i);
         doc.selected = std::min(doc.selected, static_cast<int>(t.rows.size()) - 1);
         changed();
-    }
-    ImGui::SameLine();
-    if (ImGui::ArrowButton("##up", ImGuiDir_Up) && doc.selected > 0 && !viewChanged) {
-        const size_t i = static_cast<size_t>(doc.selected);
-        std::swap(t.ids[i], t.ids[i - 1]);
-        std::swap(t.rows[i], t.rows[i - 1]);
-        --doc.selected;
+    };
+    const auto moveRow = [&](int by) {
+        const size_t i = static_cast<size_t>(doc.selected), to = static_cast<size_t>(doc.selected + by);
+        std::swap(t.ids[i], t.ids[to]);
+        std::swap(t.rows[i], t.rows[to]);
+        doc.selected += by;
         changed();
-    }
+    };
+    const auto canMove = [&](int by) {
+        return doc.selected >= 0 && !viewChanged && doc.selected + by >= 0 && doc.selected + by < static_cast<int>(t.rows.size());
+    };
+    const char* const pickRow = tr("Select a row first");
     ImGui::SameLine();
-    if (ImGui::ArrowButton("##down", ImGuiDir_Down) && doc.selected + 1 < static_cast<int>(t.rows.size()) && !viewChanged) {
-        const size_t i = static_cast<size_t>(doc.selected);
-        std::swap(t.ids[i], t.ids[i + 1]);
-        std::swap(t.rows[i], t.rows[i + 1]);
-        ++doc.selected;
-        changed();
-    }
+    ImGui::BeginDisabled(!hasRow);
+    const bool duplicateNow = iconButton(icon::kCopy, hasRow ? tr("Duplicate") : iconTip(tr("Duplicate"), pickRow).c_str());
+    ImGui::SameLine();
+    const bool deleteNow = iconButton(icon::kTrash, hasRow ? tr("Delete") : iconTip(tr("Delete"), pickRow).c_str());
+    ImGui::EndDisabled();
+    const char* const fileOrder = tr("Clear the filter and the sorting first: rows move in file order");
+    const auto moveTip = [&](const char* name) { return !hasRow ? iconTip(name, pickRow) : viewChanged ? iconTip(name, fileOrder) : std::string(name); };
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!canMove(-1));
+    const bool upNow = iconButton(icon::kUp, moveTip(tr("Move Up")).c_str());
     ImGui::EndDisabled();
     ImGui::SameLine();
-    ImGui::TextDisabled("|");
-    ImGui::SameLine();
+    ImGui::BeginDisabled(!canMove(1));
+    const bool downNow = iconButton(icon::kDown, moveTip(tr("Move Down")).c_str());
+    ImGui::EndDisabled();
+    if (duplicateNow) duplicateRow();
+    if (deleteNow) deleteRow();
+    if (upNow || downNow) moveRow(upNow ? -1 : 1);
+    ImGui::SameLine(0.0f, groupGap);
     // Import replaces the whole table, so the changes are shown first and nothing happens until they are accepted
     const auto startImport = [&](const std::string& csv) {
         std::string error;
@@ -522,18 +531,27 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
         }
     };
     const std::string lastCsv = csvPathOf(doc);
-    if (ImGui::Button(tr("Import CSV..."))) {
+    const auto pickCsv = [&] {
         const std::string csv = openFileDialog(owner, lastCsv.empty() ? "" : fileName(lastCsv), lastCsv.empty() ? m_projectDir : parentDirectory(lastCsv), kCsvFilters, 2);
         if (!csv.empty()) startImport(csv);
+    };
+    // A table that knows its CSV asks which one; the first import goes straight to the file dialog
+    const bool canReimport = !lastCsv.empty() && fileExists(lastCsv);
+    if (iconButton(icon::kImport, iconTip(tr("Import CSV..."), tr("Replaces the table's rows; shows the changes first")).c_str())) {
+        if (canReimport) ImGui::OpenPopup("##import");
+        else pickCsv();
     }
+    bool pick = false, again = false;
+    if (ImGui::BeginPopup("##import")) {
+        again = ImGui::MenuItem((std::string(tr("Reimport")) + "  " + fileName(lastCsv)).c_str());
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("%s", lastCsv.c_str());
+        pick = ImGui::MenuItem(tr("Import CSV..."));
+        ImGui::EndPopup();
+    }
+    if (again) startImport(lastCsv);
+    if (pick) pickCsv();
     ImGui::SameLine();
-    ImGui::BeginDisabled(lastCsv.empty() || !fileExists(lastCsv));
-    if (ImGui::Button(tr("Reimport"))) startImport(lastCsv);
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayShort))
-        ImGui::SetTooltip("%s", lastCsv.empty() ? tr("Import or export a CSV first: the table remembers its file") : lastCsv.c_str());
-    ImGui::SameLine();
-    if (ImGui::Button(tr("Export CSV..."))) {
+    if (iconButton(icon::kExport, iconTip(tr("Export CSV..."), tr("For a spreadsheet; the table remembers the file for the next import")).c_str())) {
         const std::string base = fileName(doc.name);
         const std::string name = base.substr(0, base.rfind('.')) + ".csv";
         const std::string csv = saveFileDialog(owner, lastCsv.empty() ? name : fileName(lastCsv), lastCsv.empty() ? m_projectDir : parentDirectory(lastCsv), kCsvFilters, 2, "csv");
@@ -544,8 +562,9 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
         }
     }
     // The note moved to a tooltip: on a short bottom strip the rows need the room
-    ImGui::SameLine();
-    ImGui::TextDisabled("(?)");
+    ImGui::SameLine(0.0f, groupGap);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("%s", icon::kInfo);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
         ImGui::SetTooltip("%s", view ? tr("Display table: saved changes apply while playing")
                                      : tr("Simulation table: used from the next play (content hash). Play saves it"));
@@ -741,6 +760,7 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
             const reflect::FieldInfo* field = t.rowType->field(c.c_str());
             attributes.push_back(field ? splitFieldLabel(field->label) : FieldLabel{});
         }
+        enum class RowAction { None, Duplicate, Delete, Up, Down } rowAction = RowAction::None; // from the row menu, done after the loop
         ImGuiListClipper clipper;
         clipper.Begin(static_cast<int>(order.size()));
         if (m_scrollToRow >= 0) {
@@ -762,6 +782,14 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
                 if (t.rowType->validate) t.rowType->validate(t.rows[r].data(), problems);
                 ImGui::TableNextColumn();
                 if (ImGui::Selectable(std::to_string(row).c_str(), doc.selected == row)) doc.selected = row;
+                if (ImGui::BeginPopupContextItem("##rowmenu")) {
+                    doc.selected = row;
+                    if (ImGui::MenuItem(tr("Duplicate"))) rowAction = RowAction::Duplicate;
+                    if (ImGui::MenuItem(tr("Delete"))) rowAction = RowAction::Delete;
+                    if (ImGui::MenuItem(tr("Move Up"), nullptr, false, canMove(-1))) rowAction = RowAction::Up;
+                    if (ImGui::MenuItem(tr("Move Down"), nullptr, false, canMove(1))) rowAction = RowAction::Down;
+                    ImGui::EndPopup();
+                }
                 if (!problems.empty()) { // the row number shows every problem of the row, also those of hidden columns
                     ImGui::GetWindowDrawList()->AddRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), IM_COL32(230, 70, 60, 255), 0.0f, 0, 2.0f);
                     if (ImGui::IsItemHovered()) {
@@ -834,10 +862,17 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
             }
         }
         ImGui::EndTable();
+        switch (rowAction) {
+        case RowAction::Duplicate: duplicateRow(); break;
+        case RowAction::Delete: deleteRow(); break;
+        case RowAction::Up: moveRow(-1); break;
+        case RowAction::Down: moveRow(1); break;
+        case RowAction::None: break;
+        }
     }
     drawImportPreview(doc);
     // Long values are easier to edit in the chosen row's own list
-    if (m_rowPane && rowSelected && doc.selected < static_cast<int>(t.rows.size())) {
+    if (m_rowPane && rowSelected && doc.selected >= 0 && doc.selected < static_cast<int>(t.rows.size())) {
         if (ImGui::BeginChild("##rowDetail", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders)) {
             ImGui::TextDisabled("%s", t.ids[static_cast<size_t>(doc.selected)].c_str());
             if (drawFields(*t.rowType, t.rows[static_cast<size_t>(doc.selected)].data(), &context)) changed();

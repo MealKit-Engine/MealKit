@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.73; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/panels/TuningPanel.h"
 #include "mealkit/editor/app/EditorColors.h"
 
@@ -296,25 +296,24 @@ void TuningPanel::drawPresets(Doc& doc) {
 void TuningPanel::drawDoc(Doc& doc, bool liveInMultiplayer, bool playing, bool multiplayer,
                           const data::TableIndexList& index) {
     const reflect::TypeInfo* type = doc.value.type();
-    ImGui::TextDisabled("assets\\%s (%s)%s", doc.file, type->name, doc.dirty ? " *" : "");
-    if (m_coedit && m_coedit->active()) {
-        ImGui::SameLine();
-        ImGui::Checkbox(tr("Apply other editors' changes to the running game"), &m_applyRemote);
-    }
     ImGui::BeginDisabled(!doc.dirty);
-    if (iconButton(icon::kSave, tr("Save"))) save(doc);
+    if (iconButton(icon::kSave, doc.dirty ? tr("Save") : iconTip(tr("Save"), tr("Nothing to save")).c_str())) save(doc);
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (iconButton(icon::kRefresh, tr("Reload from File"))) {
+    if (iconButton(icon::kRefresh, iconTip(tr("Reload from File"), tr("Drops unsaved edits; Undo brings them back")).c_str())) {
         load(doc);
         doc.undo.mark();
     }
     ImGui::SameLine();
-    if (ImGui::Button(tr("Defaults"))) {
+    if (iconButton(icon::kReset, iconTip(tr("Defaults"), tr("Sets every value to its default; Undo takes it back")).c_str())) {
         doc.value = reflect::Instance(*type);
         doc.dirty = doc.changed = true;
         doc.undo.mark();
     }
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextDisabled("assets" MEALKIT_SEP "%s (%s)%s", doc.file, type->name, doc.dirty ? " *" : "");
+    if (m_coedit && m_coedit->active()) checkbox(tr("Apply other editors' changes to the running game"), &m_applyRemote);
     if (playing && (!multiplayer || liveInMultiplayer))
         ImGui::TextColored(color::kGood, "%s", tr("Playing: changes apply immediately"));
     else if (playing)
@@ -334,7 +333,10 @@ void TuningPanel::drawDoc(Doc& doc, bool liveInMultiplayer, bool playing, bool m
         ImGui::TextColored(color::kWarning, "%s", trf("Marked: changed since play started (%d)", playDiff(doc)).c_str());
     } else {
         ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8.0f);
-        if (beginCombo(tr("Compare with"), doc.compareFile ? tr("File") : tr("Defaults"))) {
+        // The name is in the tooltip: beside the list it was cut off in a narrow window
+        const bool open = beginCombo("##compareWith", doc.compareFile ? tr("File") : tr("Defaults"));
+        if (!open) ImGui::SetItemTooltip("%s", tr("Compare with"));
+        if (open) {
             if (ImGui::Selectable(tr("Defaults"), !doc.compareFile)) doc.compareFile = false;
             if (ImGui::Selectable(tr("File"), doc.compareFile)) doc.compareFile = true;
             ImGui::EndCombo();

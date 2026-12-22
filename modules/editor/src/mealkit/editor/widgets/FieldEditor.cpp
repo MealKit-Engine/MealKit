@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.73; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/FieldEditor.h"
 
 #include <mkkit/Controls.h>
@@ -833,7 +833,7 @@ std::string propertyRow(const char* label, const char* tooltip) {
         else ImGui::SetTooltip("%s", tooltip);
     }
     ImGui::SameLine(valueX);
-    ImGui::SetNextItemWidth(-FLT_MIN);
+    limitNextWidth(26.0f); // a slider across a wide window is hard to set
     return std::string("##") + label;
 }
 
@@ -848,6 +848,7 @@ bool sectionHeader(const char* label, int treeNodeFlags) {
     bool open = ImGui::TreeNodeUpdateNextOpen(id, treeNodeFlags);
     const f32 font = ImGui::GetFontSize();
     const f32 height = font + style.FramePadding.y * 2.0f;
+    ImGui::SetNextItemAllowOverlap(); // a button drawn over the row's right end takes its own clicks
     if (ImGui::InvisibleButton(label, ImVec2(std::max(ImGui::GetContentRegionAvail().x, 1.0f), height))) {
         open = !open;
         ImGui::TreeNodeSetOpen(id, open);
@@ -897,13 +898,15 @@ bool iconButtonFrame(const char* tooltip, bool active) {
     const f32 side = ImGui::GetFrameHeight();
     const bool pressed = ImGui::Button("##icon", ImVec2(side, side));
     ImGui::PopStyleColor(2);
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tooltip);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled)) mkkit::nameTooltip(tooltip);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) hoverHint(tooltip);
     ImGui::PopID();
     return pressed;
 }
 
 } // namespace
+
+std::string iconTip(const char* name, const char* about) { return std::string(name) + "\n" + about; }
 
 void hoverHint(const char* text) {
     if (!text) return;
@@ -939,7 +942,7 @@ bool iconValueButton(const char* glyph, const std::string& value, const char* to
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered));
     const bool pressed = ImGui::Button((std::string(glyph) + "  " + value + "###" + tooltip).c_str());
     ImGui::PopStyleColor(2);
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tooltip);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort | ImGuiHoveredFlags_AllowWhenDisabled)) mkkit::nameTooltip(tooltip);
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) hoverHint(tooltip);
     return pressed;
 }
@@ -1147,7 +1150,6 @@ bool selectableRow(const char* label, bool selected, ImGuiSelectableFlags flags,
 
 namespace {
 enum class ListMode : char { Child, ComboOpen, ComboClosed };
-std::vector<std::string> g_foldedLists; // list panes folded by hand
 std::vector<ListMode> g_listModes; // one per open list pane (a pane inside another pane's page is rare but legal)
 } // namespace
 
@@ -1165,22 +1167,14 @@ bool tightPane(const char* id, f32 width, bool update) {
 } // namespace
 
 bool listPaneFolded(const char* id, f32 width) {
-    return std::find(g_foldedLists.begin(), g_foldedLists.end(), id) != g_foldedLists.end() || tightPane(id, width, true);
+    return tightPane(id, width, true);
 }
 
 bool beginListPane(const char* id, f32 width, const char* current, f32 reserve) {
     // A list+details window: wide, the list stays on the left (drag to resize). Narrow, it folds into one row (the chosen item and a chevron)
     // that opens the same list as a popup, and the details get the whole width. The details need about 28 font heights beside the list
     const f32 font = ImGui::GetFontSize();
-    const auto folded = std::find(g_foldedLists.begin(), g_foldedLists.end(), id);
-    const bool tight = current && tightPane(id, width, true);
-    if (current && (tight || folded != g_foldedLists.end())) {
-        if (!tight) { // folded by hand in a window with room: the button that brings the list back
-            ImGui::PushID(id);
-            if (iconButton(icon::kListShow, tr("Show the list"))) g_foldedLists.erase(std::find(g_foldedLists.begin(), g_foldedLists.end(), id));
-            ImGui::PopID();
-            ImGui::SameLine();
-        }
+    if (current && tightPane(id, width, true)) {
         ImGui::SetNextItemWidth(reserve > 0.0f ? -reserve : -FLT_MIN);
         const bool open = beginCombo(id, current);
         g_listModes.push_back(open ? ListMode::ComboOpen : ListMode::ComboClosed);
@@ -1193,16 +1187,8 @@ bool beginListPane(const char* id, f32 width, const char* current, f32 reserve) 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(font * 0.4f, 0.0f));
     const bool open = ImGui::BeginChild(id, ImVec2(std::min(width, maxWidth), 0.0f), ImGuiChildFlags_ResizeX | ImGuiChildFlags_AlwaysUseWindowPadding);
     ImGui::PopStyleVar();
-    if (open && current) {
-        ImGui::PushID(id);
-        if (iconButton(icon::kListHide, tr("Hide the list (a menu above the details lists it)"))) g_foldedLists.push_back(id);
-        ImGui::PopID();
-    }
     return open;
 }
-
-const std::vector<std::string>& foldedListPanes() { return g_foldedLists; }
-void setFoldedListPanes(const std::vector<std::string>& ids) { g_foldedLists = ids; }
 
 bool listPaneIsPopup() { return !g_listModes.empty() && g_listModes.back() == ListMode::ComboOpen; }
 

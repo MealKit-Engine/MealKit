@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.73; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <imgui.h>
@@ -96,8 +96,11 @@ bool sectionHeader(const char* label, int treeNodeFlags = 0);
 // ImGui::BeginCombo with a small dim chevron instead of the large arrow button. Every editor combo goes through this
 bool beginCombo(const char* label, const char* preview, int comboFlags = 0);
 
-// Square button showing only an icon glyph, centered by the glyph's own bounds; the tooltip names it. Clear until hovered, or filled with the accent when active
+// Square button showing only an icon glyph, centered by the glyph's own bounds; the tooltip names it ("name" or "name\nwhat it does", see
+// iconTip; a command's shortcut is added beside the name). Clear until hovered, or filled with the accent when active
 bool iconButton(const char* glyph, const char* tooltip, bool active = false);
+// "name\nabout" for iconButton: what it does, or why it is disabled now
+std::string iconTip(const char* name, const char* about);
 // A flat button with an icon and a short value after it (a count, a version); the tooltip names it (engine docs/TOOL_DESIGN.md)
 bool iconValueButton(const char* glyph, const std::string& value, const char* tooltip);
 // The same button with a drawn magnet (no such glyph in the icon fonts)
@@ -123,9 +126,6 @@ f32& colorPickerSize();
 bool beginListPane(const char* id, f32 width, const char* current = nullptr, f32 reserve = 0.0f);
 bool listPaneFolded(const char* id, f32 width); // would beginListPane fold it now (call before it, in the same place)
 void endListPane();
-// Lists the user folded by hand (ids), kept in panels.txt between sessions
-const std::vector<std::string>& foldedListPanes();
-void setFoldedListPanes(const std::vector<std::string>& ids);
 bool listPaneIsPopup(); // between begin and end: the list is drawn inside the folded popup
 
 // A list row: ImGui::Selectable, with strong text and the accent bar at its left edge while selected

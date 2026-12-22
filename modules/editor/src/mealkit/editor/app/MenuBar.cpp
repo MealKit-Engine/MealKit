@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.73; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -59,7 +59,6 @@ void Editor::setupDefaultLayout(u32 dockId, LayoutPreset preset) {
     ImGui::DockBuilderAddNode(dockId, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodeSize(dockId, viewport->WorkSize);
     ImGuiID center = dockId;
-    m_sceneListOpen = false;
     const ImGuiID left = ImGui::DockBuilderSplitNode(center, ImGuiDir_Left, 0.18f, nullptr, &center);
     const f32 rightShare = preset == LayoutPreset::Data ? 0.45f : 0.30f;
     const ImGuiID right = ImGui::DockBuilderSplitNode(center, ImGuiDir_Right, rightShare, nullptr, &center);

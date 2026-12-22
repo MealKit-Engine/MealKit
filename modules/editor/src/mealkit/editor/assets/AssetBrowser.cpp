@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.73; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
 // [Assets] window: assets/ folder tree and files, drag models into the scene view, rename/move (references fixed too), broken reference list.
 // Assets are referenced by paths relative to assets ("models/tree.glb") (docs/CODING_MODEL.md "Asset references and loading").
 #include "../play/CodeLink.h"
@@ -389,6 +389,10 @@ void Editor::drawAssetFileRow(const std::string& root, const std::string& relati
         m_assetSelected = relative;
         m_inspect = Inspect::Asset;
         assetOpenWithMenu(relative, full);
+        if (lowerExtension(relative) == ".scene") {
+            const bool start = relative == m_project.settings.scene;
+            if (ImGui::MenuItem(tr("Set as Start Scene"), nullptr, start, m_mode == Mode::Edit && !start)) m_projectPanel.setStartScene(m_project, relative);
+        }
         if (ImGui::MenuItem(tr("Show in Explorer"))) openInExplorer(itemFolder);
         ImGui::Separator();
         if (ImGui::MenuItem(tr("Rename or Move..."), nullptr, false, m_mode == Mode::Edit)) {

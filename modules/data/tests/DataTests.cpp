@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.22; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.23; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the data module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only data
 #include <limits>

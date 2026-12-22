@@ -126,7 +126,7 @@ Items, in suggested order:
   - [ ] The end-to-end scripts `tools/MkRender/tests/coedit_e2e*.py` are run by hand; they are not in CTest or CI. Checks that need a person (two editor windows side by side, Windows and macOS builds, engine CI) are not recorded in `docs/ROADMAP_HUMAN.md` yet.
 - [ ] **UI 3 leftovers**: `--ui-check` (box differences against Penpot) exists in the engine editor's command line only; move it to MkUI when Penpot screens are checked without the engine.
 - [ ] **UI features** (one at a time as games need them, each with its cost measured against the default preset's budget): reading the notch and system bars from the device for `System::setSafeArea`, UI cost numbers (quads, layout ms) in the benchmark budget, per-player focus for local multiplayer, right-to-left and complex-script shaping.
-- [ ] **Audio features** (in MkAudio, runtime + tool together, one at a time): vendor mkaudio 0.6.0 so games get the bus limiter (then describe it in the manual), bus effect chains (EQ, compressor, delay) and sidechain compression in place of volume-only ducking, clip sets loaded/unloaded per scene with a memory budget warning, a voice/profiler timeline over the live `audio/` state, dialogue lines (queue, priority, tied to subtitles), Steam Audio HRTF (planned #19).
+- [ ] **Audio features** (in MkAudio, runtime + tool together, one at a time): vendor mkaudio 0.7.0 (limiter, bus effects, lines, banks: CHANGELOG "Bus effects, dialogue lines, banks and a profiler in MkAudio") and describe it in the manual; in the glue, `say` for games, banks loaded and unloaded per scene, and dropped sounds in the live `audio/` state so the Profiler shows them for a running game; Steam Audio HRTF (planned #19).
 
 ---
 

@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.73; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Reflect.h"
@@ -17,7 +17,7 @@ public:
     // Reverts edited values to the disk values (also when a project opens)
     void revert(const ProjectInfo& project);
     bool save(ProjectInfo& project); // false on failure (status text via takeStatus)
-    // Changes only the start scene and saves immediately ([Scenes] window). Other values being edited in the window aren't saved
+    // Changes only the start scene and saves immediately (a scene's right-click menu in [Assets]). Other values being edited in the window aren't saved
     bool setStartScene(ProjectInfo& project, const std::string& scene);
     // Re-receives only the tool-managed values (engine, engineVersion) (after an upgrade)
     void setToolValues(const game::ProjectSettings& from) {
@@ -26,8 +26,7 @@ public:
     }
 
     bool dirty() const { return m_dirty; }
-    // currentScene: current scene path relative to assets ([Use current scene as start scene], empty string if none)
-    void drawContent(ProjectInfo& project, const std::string& currentScene);
+    void drawContent(ProjectInfo& project);
     char m_search[64] = {};
     std::string takeStatus() { return std::move(m_status); }
 

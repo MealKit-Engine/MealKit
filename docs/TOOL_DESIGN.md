@@ -13,7 +13,7 @@ Two kinds of screens:
 
 - **Icon buttons are square and flat**: clear until hovered, filled with the selection color while a toggle is on (editor `iconButton`, `iconValueButton` for an icon with a count; Manager `App::iconButton`).
 - **Panel tabs show the name only** (a glyph on every tab made the strip busy; `docs/DECISIONS.md` 2026-12-21). The title keeps a fixed id after `###` so the saved dock layout survives a language change. MkKit `panelTitle` and the editor's `iconTitle` still take the panel's glyph from the "Panels" table in section 2.
-- **Icon-only buttons** for toolbars, row actions, panel headers and the status bar. Each has a tooltip with its name, plus its shortcut when it has one (`Open in Editor  Enter`), and the tooltip still shows while the button is disabled. A tooltip may add one more line that says why it is disabled or what it keeps (`Files you changed are kept as .new`).
+- **Icon-only buttons** for toolbars, row actions, panel headers and the status bar. Each has a tooltip in one form everywhere: **the name, its shortcut dimmed beside it, then what it does in dimmed text** (`Save  Ctrl+S`, below it `The graph and the shader it makes`), and the tooltip still shows while the button is disabled. While it is disabled the text below says why instead (`Select a row first`, `Nothing to save`). MkKit `nameTooltip` draws it: `iconButton` calls it, and it finds the shortcut in the command table by the name. Never add a second `SetTooltip` to an icon button. In the editor write `iconTip(name, about)`.
 - **Words stay** where an icon would make people guess:
   - the confirm and cancel buttons of dialogs (`Create`, `Remove`, `Cancel`),
   - menu items: right-click and menu bar items are where people look things up, so they show an icon and the name,
@@ -22,6 +22,7 @@ Two kinds of screens:
 - **The same action uses the same glyph in every tool** (table below). When a tool needs a new one, add it to the table first.
 - **Every icon action has a second way in**: a right-click menu item with its name, and a shortcut for the common ones. Then icon-only buttons are never the only place an action can be found.
 - **Without the icon font** (another OS, the font is missing), the same buttons fall back to their names. Code builds the button from (glyph, name) and never from the glyph alone.
+- **No button for what the thing itself already does.** A gesture every panel, list or tab has (double-click a tab to maximize, double-click a row to open, drag an edge) gets a menu item and a shortcut as its second way, not a button on the screen as well. A list that follows its folder by itself has no refresh button. The same count, state or action isn't shown twice on one screen; undo and redo are in the Edit menu, not on each page.
 - **Explanations go in tooltips and empty states, not in permanent lines.** Leave out "Right-click for more"-style hints and paragraphs above tables.
 
 ## 2. Glyphs
@@ -40,14 +41,21 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Favorite off / on | FavoriteStar / FavoriteStarFill | U+E734 / U+E735 |
 | Remove from a list (nothing deleted) | Remove | U+E738 |
 | Delete files | Delete | U+E74D |
-| Upgrade, move up | Up | U+E74A |
+| Upgrade, move up, raise | Up | U+E74A |
+| Move down, lower | Fluent `arrow_down` | U+F148 |
 | Edit, rename | Edit | U+E70F |
 | Play, run, resume / pause / stop | Play / Pause / Stop | U+E768 / U+E769 / U+E71A |
+| Loop (a sound, a track, the preview) | RepeatAll (Fluent `arrow_repeat_all`) | U+E8EE |
 | Step one tick | Next | U+E893 |
 | Save | Save | U+E74E |
 | Undo, revert / redo | Undo / Redo | U+E7A7 / U+E7A6 |
+| Every value back to its default | Fluent `arrow_reset` | U+F19F |
+| Import / export a file of another format (CSV) | Fluent `arrow_import` / `arrow_export_up` | U+F159 / U+E0CB |
 | Clear a log | Clear | U+E894 |
-| Accept | Accept | U+E73E |
+| Accept, approve | Accept | U+E73E |
+| Compare two pictures | Fluent `split_vertical` | U+EB60 |
+| The mouse plays the screen (Interact) | Fluent `cursor_click` | U+E445 |
+| Brushes: flatten / smooth / noise / paint / erase | Fluent `line_horizontal_1` / `blur` / `data_scatter` / `paint_brush` / `eraser` | U+F4E0 / U+F8FA / U+E459 / U+F592 / U+E5E4 |
 | Open a web page (repository) | Globe | U+E774 |
 | Language (section 4) | LocaleLanguage | U+F2B7 |
 | Capture (GPU frame, screenshot) | Camera | U+E722 |
@@ -78,9 +86,9 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Stats, performance | (editor `icon::kPerformance`) | U+E9D9 | editor, MkRender (Stats), MkAudio (Loudness) |
 | Library, prefabs | Library | U+E8F1 | MkUI |
 | Theme (colors, sizes, styles) | Fluent `paint_brush` | U+F592 | MkUI |
-| Timeline (keys of an animation) | Fluent `timeline` | U+ED83 | MkUI |
+| Timeline (keys of an animation), Profiler | Fluent `timeline` | U+ED83 | MkUI, MkAudio (Profiler) |
 | Source text | Code | U+E943 | MkUI |
-| Problems | Warning | U+E7BA | MkUI |
+| Problems | Warning | U+E7BA | MkUI, MkAudio |
 | Checks (what a file fails, before and after) | Fluent `clipboard_task_list_ltr` | U+E361 | MkUI |
 | Log, output | (editor `icon::kLog`) | U+EA37 | editor |
 | Settings | Setting | U+E713 | editor |
@@ -151,6 +159,10 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
 - **Show what identifies a row, nothing more** (GNOME HIG): icon, name, one summary line. Paths, folders and sizes go to tooltips, the details of the selection, or `More`. Status shows only when something needs attention (an update, a missing folder, a failed build); a healthy state shows nothing, and no column repeats the same value on every row.
 - **Actions sit on the row they act on**: a launcher list opens its row by double-click or Enter, with no Open button on the row; a row's favorite star is always shown, first on the row; an action that fixes a state (`Install Engine 0.9`, `Upgrade`) replaces the state text. No action bar below a list that acts on "the selection".
 - **Font**: section 3.1 ramp, before DPI scale. Pretendard Regular and SemiBold on every OS, shipped by each app (`third_party/pretendard`). Without the files, and behind them for characters they lack, MkKit `Fonts.cpp` uses the system fonts: Windows Segoe UI + Malgun Gothic, macOS Arial + Apple SD Gothic Neo, Linux Noto Sans (else DejaVu Sans) + Nanum Gothic (else Noto Sans CJK KR).
+- **Form rows** (MkKit `Form.h`): the name in a left column and the control beside it, never wider than 340 px at 100% (`kValueWidth`; a slider across a wide panel is hard to set). In a panel under 190 px the control goes below its name. Two columns of rows when the panel has room for them.
+- **Nothing is cut off in a narrow panel**: text ends in "..." with the whole of it in a tooltip (`label`, `fitText`), a row of buttons goes on in the next line (`sameLineIfFits`), tabs get shorter. The menu bar holds menus, the project and the language only; a control of one panel sits in that panel. Check a tool with `--size 1000x640`.
+- **Settings most things leave alone** are in a `foldSection`: closed, its title line says what they are.
+- **Filter chips** are gray when on, like every other control that isn't the primary button.
 - Thin 10 px scrollbars, the shape of section 3.1, the padding and spacing of `applyStyle`.
 
 ## 4. Behaviour
@@ -171,7 +183,8 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
     | Ctrl+D / Delete / F2 | duplicate / delete or take off a list / rename |
     | Ctrl+1..9 | pages |
     | Shift+Space | maximize the panel under the mouse / restore the layout |
-    | F5 | work screens: play (editor, MkRender); occasional screens and MkQA: refresh |
+    | F5 | work screens: play (editor, MkRender; MkAudio, MkFx: the preview from the start); occasional screens and MkQA: refresh |
+    | Space / Esc / L | MkAudio's preview: play or pause / stop / loop (MkFx: Space plays, L repeats). Space stays with the button or field the keyboard is on |
 
 - **Language** (DECISIONS 2026-11-13 "One suite language"): one setting for the suite, the `language` line of `editor_settings.txt` in the user folder. The Manager's Settings and a LocaleLanguage icon at the right end of each tool's menu bar (MkQA: its top row) both write it; the icon's list shows each language in its own name (`한국어`, `English`) with a check on the current one, and its tooltip adds `(Language)` while another language is on. Open apps re-read the file once a second when it changed. `--lang ko|en` sets one run only (captures).
 

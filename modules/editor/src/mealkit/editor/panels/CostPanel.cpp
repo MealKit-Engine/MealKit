@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.73; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.74; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/panels/CostPanel.h"
 
 #include "mealkit/editor/FieldEditor.h"
@@ -133,12 +133,14 @@ void CostPanel::drawContent(const ProjectInfo& project) {
     ImGui::DragFloat(propertyRow(tr("Run length (s)")).c_str(), &m_seconds, 1.0f, 3.0f, 300.0f, "%.0f");
     inputString(propertyRow(tr("A: options")).c_str(), m_options[0]);
     inputString(propertyRow(tr("B: options")).c_str(), m_options[1]);
-    if (iconButton(icon::kPlay, tr("Compare A and B"))) run(project);
+    const std::string compareTip = std::string(tr("Compare A and B")) + "\n" + tr("Same seed and bot input in both runs. Options: --project-set <key> <value>, --scene <file>, --render-scale <s>.");
+    if (iconButton(icon::kPlay, compareTip.c_str())) run(project);
     ImGui::EndDisabled();
-    ImGui::SameLine();
-    if (m_stage == Stage::RunA) ImGui::TextUnformatted("A...");
-    else if (m_stage == Stage::RunB) ImGui::TextUnformatted("B...");
-    else ImGui::TextDisabled("%s", tr("Same seed and bot input in both runs. Options: --project-set <key> <value>, --scene <file>, --render-scale <s>."));
+    if (m_stage == Stage::RunA || m_stage == Stage::RunB) {
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(m_stage == Stage::RunA ? "A..." : "B...");
+    }
     if (!m_status.empty()) ImGui::TextWrapped("%s", m_status.c_str());
     if (m_stage == Stage::Building) ImGui::TextWrapped("%s", m_output.c_str());
     if (!m_have[0] || !m_have[1]) return;

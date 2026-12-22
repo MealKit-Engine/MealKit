@@ -3,6 +3,35 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Icons instead of words, one tooltip form (2026-12-22)
+
+TOOL_DESIGN section 1. Text stays on dialog buttons, on each screen's main action and where no icon is clear.
+
+- **mkkit** 0.12.0: `nameTooltip` (name, shortcut, what it does or why it is off); `iconButton` uses it and finds the shortcut in the command table by the button's name. The editor's `iconButton` draws the same tooltip.
+- **data** 0.1.23 (Tables): save and reload, row actions and CSV are three groups of icons. **Reimport** is in the menu of the import button once the table knows its CSV. Duplicate, Delete, Move Up and Move Down are also in the right-click menu of a row number.
+- **feedback** 0.6.3: icons for preview, new and delete.
+- **editor** 0.2.74: Build Output shows errors, warnings and the full log as icons with counts like the console; Retry and Cancel are icons. Icons for Defaults in Tuning and for Project Settings in Build Profiles.
+- **MkRender** 0.20.0: brushes, the material graph's toolbar, Unparent, probe baking, Pictures. While the material graph is focused, Ctrl+S, Ctrl+Z and Ctrl+Y are the graph's (they did nothing there before). `--click` and `--press` work like in the other tools.
+- **MkUI** 0.27.1, **MkQA** 0.4.1, **MkAudio** 0.7.0, **MkFx** 0.4.1: Interact, Add fill, Approve and Compare per picture; Copy Info, Show File, Delete and Update Expected; Loop and the profiler's Pause.
+- **Checked (Linux)**: every build, the tools' own tests, `mkkit_dock_tests` (tooltip text), `mealkit_tests --only editor`, `check_strings.ps1`; with simulated mouse and keys: moving and deleting a table row, deleting a reaction, undo and save in the material graph. **Not checked**: Windows and macOS, `tools/check.ps1`.
+
+## Repeated controls taken out of the editor and the tools (2026-12-22)
+
+TOOL_DESIGN section 1 "No button for what the thing itself already does".
+
+- **editor**: gone are the viewport's maximize button, the undo/redo row on data pages, the fold button of list panes (they fold by width), Rescan Tools (the page looks when it opens), the second error/warning count and the Build Profiles button in Build Output, the tick and "F5 to stop" in the solo play status, and the "not built yet" card while a build runs or has failed. Hints of Balance, Cost, Profiler and Project Settings are tooltips. Value fields stop at 26 font heights.
+- **editor**: **Set as Start Scene** is in a scene's right-click menu in Assets. The Scenes window that had it could no longer be opened from anywhere and is removed.
+- **MkUI**: screens added or removed by other apps show within 2 seconds, so Files has no refresh button; the Penpot plugin address is in the File menu. **MkQA**, **MkRender**, **MkAudio**: no Refresh, Rescan and Check for problems buttons, since those lists update by themselves.
+- **Checked (Linux)**: Editor build, `mealkit_tests --only editor`, `check_strings.ps1`, the tools' own tests, captures wide and at 1000x640. **Not checked**: Windows and macOS, `tools/check.ps1`.
+
+## Bus effects, dialogue lines, banks and a profiler in MkAudio (2026-12-22)
+
+- **MkAudio** 0.7.0, runtime: per bus a high-pass and 3-band EQ, a compressor with an optional sidechain and an echo; per event a `sequence` container, clip `weights`, `delay`, `fadeIn`/`fadeOut`, `repeatMin`/`repeatMax`, `falloff`, `doppler` and `bank`; music loop regions (`loopStart`, `loopEnd`); dialogue lines (`Mixer::say`, `say2D`, `stopLines`, `lines`); `loadBank`/`unloadBank` with `Desc::clipBudgetBytes`. All are new keys of `sounds.events` with defaults that change nothing; the format stays `audio-events 2`, and an older reader skips them with a warning.
+- **MkAudio** tool: these settings, a **Problems** and a **Profiler** panel, bringing events to one loudness, Export to WAV; `--check` and `--render` without a window. Library: `mkaudio/Check.h`, `renderEvent` and `writeWav` in `mkaudio/Golden.h`.
+- Changed: `play2D` and `stinger` of a 3D event have no position (they were heard from the world origin); a bus taken out of the file loses its effects at once; clips no event uses any more leave memory.
+- **The engine doesn't have it yet**: `third_party/mkaudio` is 0.5.1, and the glue in `modules/audio` has no `say` or `loadBank` (ROADMAP "Audio features").
+- **Checked (Linux)**: `mkaudio_tests` (every feature rendered without a device), `mkaudio_strings_test`; the golden recordings made with 0.6.0 on copies of FuseTag, the sandbox and co-op samples still match; the panels as pictures on the FuseTag copy. **Not checked**: by ear, the profiler on a running game, the save dialog of Export to WAV, Windows and macOS, the engine with this version, `tools/check.ps1`.
+
 ## MkUI 0.27 in the engine (2026-12-22)
 
 - `third_party/mkui` v0.27.0 (was 0.21.1), `third_party/mkrender` at 0c54d5f (0.19.0 with the UI masks), **ui 0.2.0**. Games can now use everything in the next section. A game with an older `ui` module builds and runs as before; the prompts, `ui.pick` and the safe area need `tools/module.ps1 update ui`.
