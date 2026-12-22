@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Sprite glow and motion blur (2026-12-23; engine 0.9.57, MkRender v0.22.0)
+
+- **`render::Sprite`**: `glow` (sRGB colour, alpha = strength) and `glowSize` (meters) put light around the picture's shape; `blurX`, `blurY` (meters along the quad) smear it, half to each side. Both reach past the image's edge: the vertex shader grows the quad, culling counts it. 0 is off and draws as before. The struct grew from 96 to 112 bytes.
+- **`shaders/Sprite.hlsl`**: the formulas are the ones of the Scratch sprite VFX extension RngUnlimited's original uses (20 reads for the glow, 15 for the blur). A wide glow on a whole image reads smaller mips so the reads don't show as dots; a sheet cell keeps its own mip and nothing outside its rect is read.
+- **WebGPU builds again**: `ProbeGi.hlsl` used `isnan`, which Tint refuses; the comparison that replaces it rejects NaN and infinity the same way.
+- **Checked (Linux)**: all 60 MkRender goldens on Vulkan, with the new `sprite_spread`; the three sprite goldens on WebGPU, the same images; DXIL compiles; RngUnlimited's warning light and afterimages in battle. **Found, not from this work**: 10 other goldens fail on WebGPU (spot, point and soft sun shadows, water), first seen now that it builds. **Not checked**: DX12 on Windows, macOS, `check.ps1`.
+
 ## Source modules bring their own editor windows and demos (2026-12-23)
 
 - **Build** (`cmake/MealKit.cmake`, `tools/module.ps1`): `modules/<name>/editor/` and `source/editor/` go into the game library the editor loads, with ImGui and MkKit; the shipping game and headless don't have them.
