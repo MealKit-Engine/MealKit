@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.69; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.70; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <string>
@@ -19,6 +19,9 @@
 //
 // Sound (desktop cook): plain PCM/float WAVs are packed as Ogg Vorbis at the project's `shippedSoundQuality` (same path; the decoder
 // goes by content). A WAV that wouldn't get smaller, or isn't plain PCM/float, goes in as it is.
+//
+// Sprites (desktop cook): PNGs under the project's `compressedSprites` are packed as BC7 with their mips (same path; render/Sprites.h
+// SpriteTextures goes by content), except small ones and those a .ui file names. They come from build/cache/textures when made before.
 //
 // web (--cook-web, the browser export): the pack is downloaded before the game starts, so it's cooked smaller. Plain PCM/float WAVs
 // become IMA ADPCM at 24 kHz or less (about 1/8, same path; miniaudio decodes it), and PNGs under the project's `webHalfTextures`

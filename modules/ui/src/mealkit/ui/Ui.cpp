@@ -1,4 +1,4 @@
-// Vendored copy of module-ui v0.2.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-ui v0.2.2; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/ui/Ui.h"
 
 #include "mealkit/core/Log.h"
@@ -8,6 +8,7 @@
 #include "mealkit/platform/Input.h"
 #include "mealkit/platform/Paths.h"
 #include "mealkit/render/Renderer.h"
+#include "mealkit/render/Sprites.h"
 #include "mealkit/ui/Document.h"
 
 #include "stb_image.h"
@@ -163,6 +164,8 @@ struct EngineHost final : mkui::Host {
         return -1;
     }
     bool decodeImage(const std::string& bytes, u32& width, u32& height, std::vector<u8>& rgba) override {
+        // A picture the cook packed for sprites (compressedSprites) that the UI shows as well
+        if (render::isCompressedSpriteFile(bytes)) return render::compressedSpritePixels(bytes, width, height, rgba);
         int w = 0, h = 0, channels = 0;
         u8* pixels = stbi_load_from_memory(reinterpret_cast<const stbi_uc*>(bytes.data()), static_cast<int>(bytes.size()), &w, &h, &channels, 4);
         if (!pixels) return false;
