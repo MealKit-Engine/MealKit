@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.71; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.72; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -377,6 +377,16 @@ TEST_CASE(game, publish_mod_options) {
     TEST_CHECK(game::ModStatus().source.empty() && game::ModStatus().workshopId == 0);
     // A pack that doesn't exist is refused before any platform is asked
     TEST_CHECK(game::runPublishMod({"no-such-file.pak", 0, "", "", false}) == 1);
+}
+
+// The number a host knows a removed player by after a restart: made once, kept in the user folder
+TEST_CASE(game, install_id) {
+    const std::string dir = executableDirectory() + "/test_install";
+    std::remove((dir + "/install.id").c_str());
+    const u64 id = game::installId(dir);
+    TEST_CHECK(id != 0 && game::installId(dir) == id && game::installId("") == 0);
+    std::remove((dir + "/install.id").c_str());
+    TEST_CHECK(game::installId(dir) != id);
 }
 
 // Only --vsync decides whether --benchmark may turn vsync off: --size and --fps leave that to the benchmark

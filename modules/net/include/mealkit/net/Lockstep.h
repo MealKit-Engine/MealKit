@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.13; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.14; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -158,7 +158,10 @@ public:
     InputKind localInputKind() const override;
     // People in the lobby (player index order, including the host). During a match, the list at start
     const std::vector<LobbyMember>& lobbyMembers() const override;
-    // Room management (Session.h). Kicked games are known by their session token and address. passHost: the others are told who and where the new host
+    // A number this copy of the game keeps between runs (game::installId), before host/join: a player the host removed is known by it after
+    // a restart, from any address. Only the host sees it. 0 = none
+    void setInstallId(u64 id);
+    // Room management (Session.h). Kicked games are known by their install id, session token and address. passHost: the others are told who and where the new host
     // is, so between direct UDP peers it works where host migration does (they can reach each other)
     bool kickPlayer(u32 player) override;
     bool passHost(u32 player) override;

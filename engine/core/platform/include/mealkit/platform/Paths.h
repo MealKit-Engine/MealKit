@@ -50,6 +50,9 @@ std::string findAssetFile(const std::string& assetPath);
 // pictures and text: what the simulation reads (scenes, tables, tuning) and paths that go up ("..") are never looked up there. Main thread
 void setAssetOverlays(std::vector<std::string> folders);
 const std::vector<std::string>& assetOverlays();
+// The picture an overlay's one stands in for: the project's, or the first overlay's that has the path. Empty when findAssetFile finds no
+// replacement. A replacement is drawn at the size of the picture it stands in for, whatever its own (render::SpriteTextures, ui)
+std::string replacedAssetFile(const std::string& assetPath);
 // Every file of a kind folder with this extension, the project's (assets/<kind>/, subfolders too) then each source module's
 // (modules/<name>/assets/<kind>/), each part sorted by path: the same order on every machine. asset = "animation/pawn.anim" or
 // "modules/dialogue/dialogue/guard.dialogue", path = the file to open.

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.71; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.72; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Budget.h"
@@ -271,5 +271,8 @@ inline void modelKindSettings(const ProjectSettings& s, asset::ModelKindSettings
 inline std::string startSceneAsset(const ProjectSettings& settings) { return assetFilePath(settings.scene); }
 // Per-player file folder (rebound keys, settings, saves): user app data folder/<game name>. Unrelated to the content hash.
 std::string userFolder(const ProjectSettings& settings);
+// A random number this copy of the game keeps in <userFolder>/install.id, made the first time: a host that removed this player knows them by
+// it after a restart (net::LockstepSession::setInstallId). It says nothing about the person or the computer. 0 without a user folder
+u64 installId(const std::string& userFolder);
 
 } // namespace mealkit::game

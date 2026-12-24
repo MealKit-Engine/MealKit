@@ -1033,6 +1033,26 @@ TEST_CASE(platform, pack_files) {
     }
 }
 
+// An overlay's picture and the one it stands in for: the project's, else the first overlay's that has it; nothing for one no overlay replaces
+TEST_CASE(platform, replaced_asset_file) {
+    const std::string oldRoot = projectRoot(), dir = executableDirectory() + "/test_replaced";
+    const std::vector<std::string> oldOverlays = assetOverlays();
+    for (const char* folder : {"/assets/textures", "/a/textures", "/b/textures"}) createDirectories(dir + folder);
+    for (const char* name : {"/assets/textures/p.png", "/assets/textures/q.png", "/a/textures/p.png", "/a/textures/new.png", "/b/textures/new.png", "/a/ui.txt", "/assets/ui.txt"})
+        TEST_CHECK(writeTextFile(dir + name, name));
+    setProjectRoot(dir);
+    setAssetOverlays({dir + "/a"});
+    TEST_CHECK(findAssetFile("textures/p.png") == dir + "/a/textures/p.png");
+    TEST_CHECK(replacedAssetFile("textures/p.png").find("/assets/textures/p.png") != std::string::npos);
+    TEST_CHECK(replacedAssetFile("textures/q.png").empty() && replacedAssetFile("textures/new.png").empty() && replacedAssetFile("ui.txt").empty());
+    setAssetOverlays({dir + "/a", dir + "/b"});
+    TEST_CHECK(findAssetFile("textures/new.png") == dir + "/b/textures/new.png" && replacedAssetFile("textures/new.png") == dir + "/a/textures/new.png");
+    setAssetOverlays({});
+    TEST_CHECK(replacedAssetFile("textures/p.png").empty());
+    setAssetOverlays(oldOverlays);
+    setProjectRoot(oldRoot);
+}
+
 TEST_CASE(platform, pack_manifest) {
     // <pack>.pak.info: id, version, order, requires. No file → id is the file name. A pack from another folder mounts relative to the first
     // pack's root, later packs win, and mountedPackManifests lists them in mount order

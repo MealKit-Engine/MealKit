@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.18.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.18.1; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the render module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only render
 #include <limits>
@@ -114,6 +114,9 @@ TEST_CASE(render, compressed_sprites) {
     int off = 0;
     for (size_t i = 0; i < pixels.size(); ++i) off = std::max(off, std::abs(static_cast<int>(pixels[i]) - static_cast<int>(image.rgba[i])));
     TEST_CHECK(off <= 8);
+    u32 pw = 0, ph = 0; // without decoding, from either file
+    TEST_CHECK(render::pictureSize(png, pw, ph) && pw == 301 && ph == 258);
+    TEST_CHECK(render::pictureSize(made, pw = 0, ph = 0) && pw == 301 && ph == 258 && !render::pictureSize("not a picture", pw, ph));
     std::string again; // from the cache, the same bytes
     TEST_CHECK(render::compressedSpriteBytes(png, again, error) && again == made);
     std::remove(file.c_str());

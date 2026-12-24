@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.13; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.14; change it in that repo (tools\module.ps1 update), not here.
 // Private to module-net: the session internals shared by Lockstep*.cpp (wire format, peers, tick slots, and
 // LockstepSession::Impl). Lockstep.cpp has the tick/delay core and the public API; LockstepHost.cpp, LockstepClient.cpp,
 // LockstepMigration.cpp and LockstepVoice.cpp have the host side, the client side, host migration and the voice channel.
@@ -222,6 +222,7 @@ struct Peer {
     u32 relayNext = 0;          // host: next number of relayed chat this client acknowledged
     bool chatAckDirty = false;  // host: needs to acknowledge received chat
     u64 token = 0;              // host: this client's session token (finds the same slot on reconnect)
+    u64 install = 0;            // host: this client's install id (kickPlayer)
     // Host, late join: receiving the snapshot (late && !started) or catching up on confirmed ticks (catchUp)
     bool late = false;
     bool catchUp = false;
@@ -254,8 +255,9 @@ struct Departed {
     std::string name;
 };
 
-// Host: someone the host removed (kickPlayer). The token keeps that game out, the address answers what it still sends
+// Host: someone the host removed (kickPlayer). The install id and the token keep that game out, the address answers what it still sends
 struct Kicked {
+    u64 install = 0;
     u64 token = 0;
     Address address;
 };
@@ -379,6 +381,7 @@ struct LockstepSession::Impl {
 
     // Late join/reconnect
     u64 localToken = 0;                 // this session object's token (survives reset)
+    u64 installId = 0;                  // setInstallId (survives reset)
     u32 connected = 0;                  // connection bits as of executed ticks
     u32 requiredFrom[kMaxPlayers] = {}; // host: waits for this player's input from this tick (kNoTick: doesn't wait, empty input)
     u32 width = 1;                      // host: number of players carried in bundles (highest index ever used + 1)
@@ -491,7 +494,7 @@ struct LockstepSession::Impl {
     // Lobby: the index for someone who comes in. Their old one if they left mid-match and it's free, else the smallest that nobody has
     u8 lobbyPlayerId(u64 token);
 
-    bool isKicked(const Address& from, u64 token) const;
+    bool isKicked(const Address& from, u64 token, u64 install) const;
 
     void sortPeers();
 

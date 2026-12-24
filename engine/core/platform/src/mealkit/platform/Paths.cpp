@@ -110,6 +110,16 @@ std::string findAssetFile(const std::string& assetPath) {
     return findAsset(assetFilePath(assetPath));
 }
 
+std::string replacedAssetFile(const std::string& assetPath) {
+    const std::vector<std::string>& overlays = assetOverlays();
+    if (overlays.empty() || !assetPath.starts_with("textures/")) return {};
+    const std::string shown = findAssetFile(assetPath);
+    std::string first = findAsset(assetFilePath(assetPath));
+    for (size_t i = 0; first.empty() && i < overlays.size(); ++i)
+        if (const std::string file = overlays[i] + "/" + assetPath; fileExists(file)) first = file;
+    return first == shown ? std::string() : first;
+}
+
 bool fileExists(const std::string& path) {
     if (pack::isFile(path)) return true;
     std::error_code ec;

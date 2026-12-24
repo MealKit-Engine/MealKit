@@ -1010,7 +1010,12 @@ if(mealkit_online STREQUAL "Steam")
     target_include_directories(mealkit SYSTEM PRIVATE ${MEALKIT_STEAMWORKS_SDK}/public)
     target_link_libraries(mealkit PUBLIC ${MEALKIT_STEAM_LIB})
     target_compile_definitions(mealkit PUBLIC MEALKIT_STEAM=1)
-    if(NOT WIN32)
+    if(WIN32)
+        # Loaded at the first call, not at process start: without the DLL the game runs without Steam (OnlineSteam.cpp steamLibraryPresent)
+        target_link_libraries(mealkit PUBLIC delayimp)
+        target_link_options(mealkit PUBLIC /DELAYLOAD:steam_api64.dll)
+        target_compile_definitions(mealkit PRIVATE MEALKIT_STEAM_DELAY_DLL="steam_api64.dll")
+    else()
         target_link_options(mealkit PUBLIC "LINKER:-rpath,$ORIGIN") # libsteam_api.so sits beside the executable
     endif()
     # Copied next to the game executable (mealkit_add_game). steam_appid.txt is also made there.

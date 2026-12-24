@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.13; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.14; change it in that repo (tools\module.ps1 update), not here.
 #include "LockstepImpl.h"
 
 // Tick window, input delay and confirmation (LockstepSession::Impl), and the public LockstepSession API.
@@ -298,6 +298,7 @@ const RejectInfo& LockstepSession::rejectInfo() const { return m->rejectInfo; }
 u64 LockstepSession::contentHash() const { return m->contentHash; }
 void LockstepSession::setAcceptOtherBuilds(bool accept) { m->acceptOtherBuilds = accept; }
 void LockstepSession::setConditions(const NetConditions& conditions) { m->conditions = conditions; }
+void LockstepSession::setInstallId(u64 id) { m->installId = id; }
 void LockstepSession::setEncryption(bool enabled) { m->encrypt = enabled; }
 bool LockstepSession::encryption() const { return m->encrypt; }
 void LockstepSession::setRoomSecret(const std::string& secret) { m->roomSecret = secret; }
@@ -464,7 +465,7 @@ bool LockstepSession::kickPlayer(u32 player) {
     if (!m->host || m->offline || (m->state != SessionState::Lobby && m->state != SessionState::Running)) return false;
     const auto at = std::find_if(m->peers.begin(), m->peers.end(), [&](const Peer& p) { return p.playerId == player; });
     if (at == m->peers.end()) return false;
-    m->kicked.push_back({at->token, at->address});
+    m->kicked.push_back({at->install, at->token, at->address});
     m->sendReject(at->address, Reject::Kicked); // if it's lost, whatever they send next gets it again
     MEALKIT_INFO("Player %u was removed from the room", player);
     if (m->state == SessionState::Running) {
@@ -658,6 +659,7 @@ void LockstepSession::reset() {
     fresh->localName = m->localName;
     fresh->localLoadout = m->localLoadout;
     fresh->localToken = m->localToken; // same person: rejoining gets the old slot
+    fresh->installId = m->installId;
     delete m;
     m = fresh;
 }

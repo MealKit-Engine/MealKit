@@ -1,9 +1,10 @@
-// Vendored copy of module-online-steam v0.3.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online-steam v0.3.1; change it in that repo (tools\module.ps1 update), not here.
 // Steam backend (compiled only in game builds with the Steamworks SDK, MEALKIT_STEAM=1).
 #include "mealkit/online/Online.h"
 #include "mealkit/online/Workshop.h"
 
 #include "mealkit/core/Log.h"
+#include "mealkit/platform/DynamicLibrary.h"
 
 #include <cstring>
 #include <filesystem>
@@ -159,7 +160,24 @@ private:
 int g_steamUsers = 0;
 bool g_workshopHeld = false; // workshop calls keep the login until Service::shutdown / workshopShutdown
 
+// Windows links the Steam DLL delay-loaded (engine/CMakeLists.txt), so a copy of the game without it still starts, without Steam.
+// Nothing may call into Steam before this says yes: a delay-loaded call without the DLL ends the process
+bool steamLibraryPresent() {
+#ifdef MEALKIT_STEAM_DELAY_DLL
+    static const bool present = [] {
+        std::string error;
+        if (loadLibrary(MEALKIT_STEAM_DELAY_DLL, error)) return true; // stays loaded: the delayed calls find it by name
+        MEALKIT_WARN("Steam: %s is missing next to the exe, playing without Steam (%s)", MEALKIT_STEAM_DELAY_DLL, error.c_str());
+        return false;
+    }();
+    return present;
+#else
+    return true;
+#endif
+}
+
 bool acquireSteam() {
+    if (!steamLibraryPresent()) return false;
     if (g_steamUsers == 0 && !SteamAPI_Init()) {
         MEALKIT_ERROR("Steam: SteamAPI_Init failed - is the Steam client running and steam_appid.txt next to the exe?");
         return false;
@@ -250,13 +268,11 @@ struct Service::Impl {
 
     CCallResult<Impl, LobbyCreated_t> created;
     CCallResult<Impl, LobbyEnter_t> entered;
-    CCallback<Impl, GameLobbyJoinRequested_t> joinRequested;
+    CCallbackManual<Impl, GameLobbyJoinRequested_t> joinRequested; // registered by init: the Steam DLL may be missing
 
     // The user's stats are loaded by SteamAPI_Init (this SDK has no RequestCurrentStats), so they can be set at once
     bool storeDirty = false; // StoreStats is called once per update, not per call
     std::vector<std::unique_ptr<BoardRequest>> requests;
-
-    Impl() : joinRequested(this, &Impl::onJoinRequested) {}
 
     void add(std::unique_ptr<BoardRequest> request) {
         requests.push_back(std::move(request));
@@ -306,6 +322,7 @@ const char* Service::backendName() { return "Steam"; }
 bool Service::init() {
     if (m->available) return true;
     if (!acquireSteam()) return false;
+    m->joinRequested.Register(m, &Impl::onJoinRequested);
     SteamNetworkingUtils()->InitRelayNetworkAccess(); // prepares relay routes ahead of time to speed up the first connection
     m->available = true;
     MEALKIT_INFO("Steam: logged in as %s (app %u)", SteamFriends()->GetPersonaName(), SteamUtils()->GetAppID());
@@ -315,6 +332,7 @@ bool Service::init() {
 void Service::shutdown() {
     if (!m->available) return;
     leaveLobby();
+    m->joinRequested.Unregister();
     m->requests.clear(); // cancels what is still waiting for Steam
     if (m->storeDirty) SteamUserStats()->StoreStats();
     releaseSteam();

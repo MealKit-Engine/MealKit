@@ -1,4 +1,4 @@
-// Vendored copy of module-session v0.1.6; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-session v0.1.7; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -181,7 +181,7 @@ public:
     virtual const std::vector<ChatMessage>& chatLog() const = 0; // received order, the last kChatLogSize lines
     // Room management, host only (false: not the host, no such player, or not possible in this state)
     // Removes a player, in the lobby or mid-match. Their session ends with RejectReason::Kicked, and that game can't come back while this
-    // host keeps the room (a restarted game is a new person to the session)
+    // host keeps the room, not after a restart either (net::LockstepSession::setInstallId, which the game's start sets)
     virtual bool kickPlayer(u32 player) = 0;
     // Lobby: the player becomes the host and I stay in the room as a player, in my place. Everyone else follows by themselves
     virtual bool passHost(u32 player) = 0;

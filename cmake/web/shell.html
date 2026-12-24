@@ -19,7 +19,11 @@
 <div id="status">Loading...</div>
 <script>
   const statusBox = document.getElementById("status");
-  if (!navigator.gpu) statusBox.textContent = "This browser has no WebGPU.\nUse a current Chrome, Edge or Firefox.";
+  // Opened by double-click: browsers block a file:// page from fetching the .wasm and .pak, whatever the page does
+  const needsServer = location.protocol === "file:"
+    ? "This game can't run from a file:// address.\nServe this folder over http and open that address, for example:\npython3 -m http.server 8000   then   http://localhost:8000" : "";
+  if (needsServer) statusBox.textContent = needsServer;
+  else if (!navigator.gpu) statusBox.textContent = "This browser has no WebGPU.\nUse a current Chrome, Edge or Firefox.";
   // The only command-line options a link may give the game (mealkit/game/GameOptions.h)
   const query = new URLSearchParams(location.search);
   const args = [];
@@ -31,9 +35,10 @@
     canvas: document.getElementById("canvas"),
     print: (text) => console.log(text),
     printErr: (text) => console.warn(text),
-    setStatus: (text) => { if (navigator.gpu) statusBox.textContent = text || ""; },
+    setStatus: (text) => { if (navigator.gpu && !needsServer) statusBox.textContent = text || ""; },
     onRuntimeInitialized: () => { statusBox.textContent = ""; },
     onAbort: (what) => {
+      if (needsServer) return;
       statusBox.textContent = "The game stopped: " + what + "\n(see the browser console)" +
         (window.crossOriginIsolated ? "" : "\nA game with voice chat needs the page served with the headers\nCross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: require-corp");
     },

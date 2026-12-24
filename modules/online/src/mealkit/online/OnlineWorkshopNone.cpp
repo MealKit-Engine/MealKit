@@ -1,4 +1,4 @@
-// Vendored copy of module-online v0.3.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online v0.3.1; change it in that repo (tools\module.ps1 update), not here.
 // Workshop in builds without the Steam backend (none, EOS): nothing is subscribed and nothing can be published.
 #include "mealkit/online/Workshop.h"
 
