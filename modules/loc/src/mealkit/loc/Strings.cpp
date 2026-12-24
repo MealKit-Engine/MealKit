@@ -1,4 +1,4 @@
-// Vendored copy of module-loc v0.2.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-loc v0.2.3; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/loc/Strings.h"
 
 #include "mealkit/core/Log.h"
@@ -39,7 +39,8 @@ struct Table {
     std::string language;
     std::string path;
     unsigned long long time = 0;
-    std::vector<std::pair<std::string, unsigned long long>> modules; // source modules' tables read under this one (path, time)
+    std::vector<std::pair<std::string, unsigned long long>> overlays; // tables of the asset overlays, read over this one (path, time)
+    std::vector<std::pair<std::string, unsigned long long>> modules;  // source modules' tables read under this one
     std::vector<StringEntry> entries; // sorted by key
 
     const std::string* find(std::string_view key) const {
@@ -65,12 +66,26 @@ std::vector<std::string> moduleTablePaths(const std::string& language) {
     return out;
 }
 
-bool moduleTablesChanged(const Table& t) {
-    const std::vector<std::string> paths = moduleTablePaths(t.language);
-    if (paths.size() != t.modules.size()) return true;
+// Asset overlays' tables (platform/Paths.h setAssetOverlays): <folder>/strings/<language>.txt, the one that wins first
+std::vector<std::string> overlayTablePaths(const std::string& language) {
+    std::vector<std::string> out;
+    const std::vector<std::string>& folders = assetOverlays();
+    for (auto folder = folders.rbegin(); folder != folders.rend(); ++folder) {
+        const std::string path = *folder + "/" + kStringsFolder + "/" + language + ".txt";
+        if (fileExists(path)) out.push_back(path);
+    }
+    return out;
+}
+
+bool filesChanged(const std::vector<std::string>& paths, const std::vector<std::pair<std::string, unsigned long long>>& read) {
+    if (paths.size() != read.size()) return true;
     for (size_t i = 0; i < paths.size(); ++i)
-        if (paths[i] != t.modules[i].first || fileWriteTime(paths[i]) != t.modules[i].second) return true;
+        if (paths[i] != read[i].first || fileWriteTime(paths[i]) != read[i].second) return true;
     return false;
+}
+
+bool partsChanged(const Table& t) {
+    return filesChanged(overlayTablePaths(t.language), t.overlays) || filesChanged(moduleTablePaths(t.language), t.modules);
 }
 
 void readInto(const std::string& path, std::vector<StringEntry>& entries) {
@@ -81,19 +96,24 @@ void readInto(const std::string& path, std::vector<StringEntry>& entries) {
     entries.insert(entries.end(), read.begin(), read.end());
 }
 
-// The project's table first, then each module's: on a key in both, the project's line wins
+// The overlays' tables, the project's, then each module's: on a key in several, the first one's line wins
 void loadTable(Table& t, const std::string& language) {
     t.language = language;
     t.path = tablePath(language);
     t.time = t.path.empty() ? 0 : fileWriteTime(t.path);
     t.entries.clear();
     t.modules.clear();
+    t.overlays.clear();
+    for (const std::string& path : overlayTablePaths(language)) {
+        t.overlays.emplace_back(path, fileWriteTime(path));
+        readInto(path, t.entries);
+    }
     if (!t.path.empty()) readInto(t.path, t.entries);
     for (const std::string& path : moduleTablePaths(language)) {
         t.modules.emplace_back(path, fileWriteTime(path));
         readInto(path, t.entries);
     }
-    if (t.path.empty() && t.modules.empty()) return;
+    if (t.entries.empty()) return;
     std::stable_sort(t.entries.begin(), t.entries.end(),
                      [](const StringEntry& a, const StringEntry& b) { return a.key < b.key; });
     // If the same key appears twice, the earlier line is used
@@ -158,7 +178,7 @@ struct Strings::Impl {
             if (t->language.empty()) continue;
             const std::string path = tablePath(t->language);
             const unsigned long long stamp = path.empty() ? 0 : fileWriteTime(path);
-            if (path != t->path || stamp != t->time || moduleTablesChanged(*t)) {
+            if (path != t->path || stamp != t->time || partsChanged(*t)) {
                 loadTable(*t, t->language);
                 missing.clear();
                 MEALKIT_INFO("Strings: %zu %s string(s)", t->entries.size(), t->language.c_str());

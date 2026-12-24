@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.12; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.13; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/net/Rooms.h"
 
 #include "mealkit/core/Log.h"
@@ -91,6 +91,7 @@ void RoomAnnouncer::update(f64 now, const RoomAnnouncement& room) {
     putText(packet, room.group);
     putText(packet, room.platform);
     putValue(packet, static_cast<u8>(room.crossplay ? 1 : 0));
+    putText(packet, room.tag); // after everything version 2 had: older finders don't read this far
     const u32 size = static_cast<u32>(packet.size());
     if (m_broadcast) m_socket.sendTo({kBroadcastIp, kRoomPort}, packet.data(), size);
     m_socket.sendTo({kLoopbackIp, kRoomPort}, packet.data(), size); // same PC (environments where broadcasts don't loop back)
@@ -137,6 +138,7 @@ void RoomFinder::update(f64 now) {
         room.group = r.text();
         room.platform = r.text();
         room.crossplay = r.get<u8>() != 0;
+        if (r.ok && r.pos < r.size) room.tag = r.text();
         if (!r.ok || room.game != m_game) continue;
         room.address = {from.ip, room.port};
         room.lastSeen = now;

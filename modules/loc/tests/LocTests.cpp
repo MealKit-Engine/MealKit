@@ -1,4 +1,4 @@
-// Vendored copy of module-loc v0.2.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-loc v0.2.3; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the loc module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only loc
 #include <limits>
@@ -62,6 +62,30 @@ TEST_CASE(loc, strings_table) {
     TEST_CHECK(langs.size() == 2 && langs[0] == "en" && langs[1] == "ko");
     TEST_CHECK(loc::validStringKey("menu.start") && loc::validStringKey("Layer_1-b") && !loc::validStringKey("1abc") &&
                !loc::validStringKey("a b"));
+    // Asset overlays: their text over the project's, the later folder first; pictures too, but nothing else
+    const std::vector<std::string> oldOverlays = assetOverlays();
+    for (const char* mod : {"/mod_a", "/mod_b"}) createDirectories(dir + mod + "/strings"), createDirectories(dir + mod + "/textures/x");
+    createDirectories(dir + "/assets/textures/x");
+    TEST_CHECK(writeTextFile(dir + "/mod_a/strings/en.txt", "menu.start = A\nmod.only = From A\n"));
+    TEST_CHECK(writeTextFile(dir + "/mod_b/strings/en.txt", "menu.start = B\n"));
+    for (const char* file : {"/assets/textures/x/p.png", "/assets/textures/x/q.png", "/mod_a/textures/x/p.png", "/mod_a/textures/x/new.png", "/mod_a/ui.txt", "/assets/ui.txt"})
+        TEST_CHECK(writeTextFile(dir + file, file));
+    setAssetOverlays({dir + "/mod_a", dir + "/mod_b"});
+    s.update(1.0); // the running table takes them up by itself
+    TEST_CHECK(s.get("menu.start") == "B" && s.get("mod.only") == "From A" && s.get("multi") == "한 줄\n두 줄");
+    TEST_CHECK(findAssetFile("textures/x/p.png") == dir + "/mod_a/textures/x/p.png" && findAssetFile("textures/x/new.png") == dir + "/mod_a/textures/x/new.png");
+    TEST_CHECK(findAssetFile("textures/x/q.png").find("/assets/textures/x/q.png") != std::string::npos);
+    TEST_CHECK(findAssetFile("ui.txt").find("/assets/ui.txt") != std::string::npos && findAssetFile("textures/../ui.txt").find("mod_") == std::string::npos);
+    setAssetOverlays({dir + "/mod_a"});
+    s.update(1.0);
+    TEST_CHECK(s.get("menu.start") == "A");
+    TEST_CHECK(writeTextFile(dir + "/mod_a/strings/en.txt", "menu.start = A, saved again\n"));
+    s.update(1.0);
+    TEST_CHECK(s.get("menu.start") == "A, saved again" && !s.has("mod.only"));
+    setAssetOverlays({});
+    s.update(1.0);
+    TEST_CHECK(s.get("menu.start") == "Start");
+    setAssetOverlays(oldOverlays);
     setProjectRoot(oldRoot);
 }
 

@@ -27,6 +27,16 @@ std::string& projectRootStorage() {
 void setProjectRoot(const std::string& directory) { projectRootStorage() = directory; }
 const std::string& projectRoot() { return projectRootStorage(); }
 
+namespace {
+std::vector<std::string>& overlayStorage() {
+    static std::vector<std::string> folders;
+    return folders;
+}
+} // namespace
+
+void setAssetOverlays(std::vector<std::string> folders) { overlayStorage() = std::move(folders); }
+const std::vector<std::string>& assetOverlays() { return overlayStorage(); }
+
 std::string findAsset(const std::string& relative) {
     std::error_code ec;
     const fs::path rel = fromUtf8(relative);
@@ -89,7 +99,16 @@ std::string assetFilePath(const std::string& assetPath) {
     return "assets/" + assetPath;
 }
 
-std::string findAssetFile(const std::string& assetPath) { return findAsset(assetFilePath(assetPath)); }
+std::string findAssetFile(const std::string& assetPath) {
+    if (assetPath.starts_with("textures/") && assetPath.find("..") == std::string::npos) {
+        const std::vector<std::string>& overlays = assetOverlays();
+        for (auto folder = overlays.rbegin(); folder != overlays.rend(); ++folder) {
+            const std::string file = *folder + "/" + assetPath;
+            if (fileExists(file)) return file;
+        }
+    }
+    return findAsset(assetFilePath(assetPath));
+}
 
 bool fileExists(const std::string& path) {
     if (pack::isFile(path)) return true;

@@ -160,10 +160,10 @@ Generated from each `modules/<name>/module.txt` (2026-12-07); `tools\check_modul
 | `physics` | sim | — | `physics/` Jolt wrapper (Jolt linked privately) |
 | `session` | sim | — | `session/` the session interface `Session` and `LocalSession` (below) |
 | `sim` | sim | physics scene session | `sim/` Movement, Ragdoll, NavGrid, NavMesh, Water, Commands, Table |
-| `data` | sim | sim | `data/` table reading |
+| `data` | sim | sim | `data/` definition tables, and tab separated text tables with hand corrections (`TextTable.h`) |
 | `scene` | sim | — | `scene/` |
 | `asset` | sim | data scene sim | `asset/` CPU data only: models, `MeshData`/`MaterialData`, terrain, scatter, cooking; GPU uploads through `asset::ModelGpu` |
-| `net` | sim | session | `net/` lockstep, sockets, LAN rooms, host migration, mid-match joining, packet encryption |
+| `net` | sim | session | `net/` lockstep, sockets, LAN rooms, room management, host migration, mid-match joining, packet encryption |
 | `live` | tool | — | `live/` dev connection server |
 | `rhi` | view | — | glue to MkRender's `mkrhi` (`third_party/mkrender`); the DX12, Vulkan and WebGPU backends live in MkRender |
 | `render` | view | asset data rhi scene sim | `render/` glue to `mkrender`, plus `ModelDraw`, `TextureCache`, `Environment` (the baking is MkRender's `mkbake`) |

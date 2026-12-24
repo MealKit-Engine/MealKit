@@ -132,7 +132,9 @@ set(MEALKIT_CORE_SOURCES
     ../modules/game/include/mealkit/game/GameData.h
     ../modules/game/src/mealkit/game/GameData.cpp
     ../modules/data/include/mealkit/data/Tables.h
+    ../modules/data/include/mealkit/data/TextTable.h
     ../modules/data/src/mealkit/data/Tables.cpp
+    ../modules/data/src/mealkit/data/TextTable.cpp
     ../modules/game/include/mealkit/game/GameOptions.h
     ../modules/game/src/mealkit/game/GameOptions.cpp
     ../modules/game/include/mealkit/game/Gym.h # header only (--gym, included by Headless.h)

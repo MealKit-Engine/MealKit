@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.70; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.71; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -70,6 +70,7 @@ struct RoomEntry {
     bool compatible = true; // same build and game data (otherwise the connection is rejected)
     bool sameBuild = true;  // same simulation version and determinism group
     std::string version;    // the host's game version
+    std::string tag;        // the host's setRoomTag
 };
 
 class MatchService {
@@ -137,6 +138,9 @@ public:
     void setBrowsing(bool on);
     bool browsing() const;
     const std::vector<RoomEntry>& rooms() const { return m_rooms; }
+    // The game's own word for the room it opens or is in (its mode, up to 64 bytes): RoomEntry::tag in others' lists. Guests set it too, since the
+    // room is announced by whoever is its host (session().passHost, host migration)
+    void setRoomTag(const std::string& tag) { m_roomTag = tag; }
 
     // Every frame (before game update): session, online lobby, LAN room announce/search
     void update(f64 now);
@@ -167,6 +171,10 @@ private:
     std::string m_error;
     u16 m_port = 0;
     u32 m_maxPlayers = 0;
+    std::string m_roomTag;
+    bool m_direct = false;   // this session is a room opened or joined by IP
+    bool m_loopback = false; // and its socket takes only this PC
+    f64 m_announceRetry = 0.0;
     bool m_online = false;      // this session uses an online lobby
     bool m_onlineHost = false;
     bool m_relayed = false;     // this session uses a relay room

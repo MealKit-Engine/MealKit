@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.25; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.26; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the data module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only data
 #include <limits>
@@ -13,6 +13,7 @@
 #include "mealkit/core/Random.h"
 #include "mealkit/data/Tables.h"
 #include "mealkit/data/TableCoedit.h"
+#include "mealkit/data/TextTable.h"
 #if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
 #include "mealkit/platform/ProcessPool.h"
 #include <chrono>
@@ -116,6 +117,55 @@ TEST_CASE(data, asset_file_path) {
     TEST_CHECK(assetFilePath("modules/inventory/tables/items.table") == "modules/inventory/assets/tables/items.table");
     TEST_CHECK(assetFilePath("modules/") == "assets/modules/");
     TEST_CHECK(assetFilePath("modules//x.ui") == "assets/modules//x.ui");
+}
+
+TEST_CASE(data, text_table) {
+    using namespace mealkit::data;
+    const std::string folder = nativePath(executableDirectory() + "/text_tables");
+    removeFile(folder + "/hand/made.txt");
+    createDirectories(folder);
+    const std::string made = "# made by a tool\ncard/a\tname\t1\t2\ncard/a\tcost\t3\t4\ncard/b\tkeep\t5\t6\tone\ncard/b\tkeep\t7\t8\ttwo\ncard/c\tname\t9\t9\n";
+    TEST_CHECK(writeTextFile(folder + "/made.txt", made));
+    TEST_CHECK(writeTextFile(folder + "/own.txt", "# by hand\r\n1\tx\r\n\r\n2\ty\r\n"));
+    std::string errors;
+    const std::vector<TextTableInfo> infos = readTextTableInfos("@format text-tables 1\n# note\ntable\tmade.txt\ttools/make.py\tPlaces\nrows\t*\t2\ncolumn\tcard\t-\tits id\ncolumn\trole\n"
+                                                                "column\tx\tpx\tleft\ntable\town.txt\t-\tOwn\nwhat\n", &errors);
+    TEST_CHECK(infos.size() == 2 && errors == "9: expected table, rows or column (after a table and its rows): what");
+    TEST_CHECK(infos[0].madeBy == "tools/make.py" && infos[0].kinds.size() == 1 && infos[0].kinds[0].keys == 2 && infos[0].kinds[0].columns[2].unit == "px");
+    TEST_CHECK(infos[1].madeBy.empty() && infos[0].kinds[0].columns[0].unit.empty());
+    TEST_CHECK(readTextTableInfos("table\tx\n", &errors).empty());
+
+    TextTable t;
+    TEST_CHECK(t.open(folder, infos[0]) && t.corrects() && !t.dirty() && t.rows().size() == 5 && !t.rows()[0].hand);
+    TEST_CHECK(!t.canSet(0, 0) && !t.set(0, 1, "cost") && t.canSet(0, 2)); // the key stays
+    TEST_CHECK(!t.set(0, 2, "1") && !t.dirty());                            // the same
+    TEST_CHECK(t.set(1, 2, "3.5") && t.dirty() && t.text() == "key\t2\ncard/a\tcost\t3.5\t4\n");
+    TEST_CHECK(t.rows().size() == 5 && t.rows()[1].hand && t.rows()[1].covers && t.rows()[1].cells[2] == "3.5" && !t.rows()[0].hand); // in its place
+    TEST_CHECK(t.set(3, 3, "8\t8") && t.rows()[3].cells[3] == "8 8" && t.rows()[2].hand && t.rows()[2].cells[4] == "one"); // both rows of the key
+    const std::string before = t.text();
+    TEST_CHECK(t.remove(4) && t.rows().size() == 4 && t.removedCount() == 1 && t.restoreRemoved() && t.text() == before);
+    TEST_CHECK(t.remove(2) && t.rows().size() == 4 && t.rows()[2].cells[4] == "two"); // one of two: the other stays
+    TEST_CHECK(t.remove(2) && t.rows().size() == 3 && t.removedCount() == 1);         // the last one: a line leaves the made rows out
+    TEST_CHECK(t.restoreRemoved() && t.rows().size() == 5 && !t.rows()[2].hand);
+    TEST_CHECK(t.insert(t.rows().size(), {"card/d", "name", "1", "1"}) && t.rows().size() == 6 && t.rows()[5].hand && !t.rows()[5].covers);
+    TEST_CHECK(t.set(5, 0, "card/e") && t.rows()[5].cells[0] == "card/e"); // a row of one's own has no key to keep
+    TEST_CHECK(!t.set(5, 0, "#card"));
+    TEST_CHECK(t.restore(1) && !t.rows()[1].hand && t.rows()[1].cells[2] == "3" && !t.restore(0));
+    TEST_CHECK(t.save() && !t.dirty() && !t.changedOnDisk());
+    std::string now;
+    TEST_CHECK(readTextFile(folder + "/made.txt", now) && now == made); // the tool's file is never written
+    TEST_CHECK(t.reload() && t.rows().size() == 6);
+    t.setText(before); // undo
+    TEST_CHECK(t.dirty() && t.rows()[1].cells[2] == "3.5" && t.text() == before);
+
+    // Without a tool the table itself changes; comments, empty lines and line ends stay
+    TEST_CHECK(t.open(folder, infos[1]) && !t.corrects() && t.set(0, 0, "3") && t.insert(0, {"5", "z"}) && t.remove(2));
+    TEST_CHECK(t.text() == "# by hand\r\n3\tx\r\n5\tz\r\n\r\n");
+
+    // The first cell can choose the key's length
+    const std::vector<TextCells> rows{{"look", "a", "1", "x"}, {"look", "a", "2", "x"}, {"name", "n", "k"}}, hand{{"key", "look", "3"}, {"look", "a", "2", "y"}, {"name", "-"}};
+    const std::vector<MergedRow> merged = mergeHandRows(rows, hand);
+    TEST_CHECK(merged.size() == 2 && !merged[0].hand && merged[0].index == 0 && merged[1].hand && merged[1].index == 1);
 }
 
 TEST_CASE(data, table_coedit) {

@@ -1,4 +1,4 @@
-// Vendored copy of module-loc v0.2.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-loc v0.2.3; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -13,6 +13,8 @@
 //   assets/strings/ko.txt, en.txt ...   one "key = string" per line (# comments, \n for newlines, \\ for backslash)
 //     lobby.waiting = Waiting for host ({count} waiting)
 //   ctx.strings.get("lobby.waiting"), ctx.strings.format("lobby.waiting", {{"count", "3"}})
+// Source modules' tables (modules/<name>/assets/strings/) are read under the project's, and the asset overlays' (platform/Paths.h
+// setAssetOverlays: <folder>/strings/<language>.txt, a mod's own text) over it. A change of the overlays shows within 0.25 s, like a saved file.
 // Keys missing from the chosen language come from the default language (project setting language) table; if missing there too, the key name is shown as is with one warning per key.
 // Multi-style text uses numbered tags: "Score <1>{score}</1> pts" (tags are interpreted by the UI; the string table returns them as is).
 // Whether all characters in the tables exist in the fonts in assets/fonts is checked at build time (mealkit_stringcheck). Unrelated to the content hash.

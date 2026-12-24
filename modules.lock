@@ -3,15 +3,15 @@
 @format module-lock 1
 module asset https://github.com/MealKit-Engine/module-asset v0.17.0 a8b987d61b6ff0dc93f23918de97e8ccdd5b72ee .
 module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
-module data https://github.com/MealKit-Engine/module-data v0.1.25 dcfc074e86cf693119dd989a404515906f09097f .
+module data https://github.com/MealKit-Engine/module-data v0.1.26 2f4457c8ab0fd79e571e3dc51a67f28705e70c94 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
 module editor https://github.com/MealKit-Engine/module-editor v0.2.78 5759a98649f8024f0b30ec2f48da6949339997a0 .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.6.3 bc58680bff5c9285da2eb7e6cd3fe3cc02ec2f31 .
-module game https://github.com/MealKit-Engine/module-game v0.2.70 b95e03651be9259a798e0f7629501faa2faf1d1d .
+module game https://github.com/MealKit-Engine/module-game v0.2.71 d3daeefbbf9e7d587e20e841cdd5f34f88da3b01 .
 module input https://github.com/MealKit-Engine/module-input v0.3.0 2a9aca8f91bb58bea75178a098842a5be2737fcc .
 module live https://github.com/MealKit-Engine/module-live v0.1.4 234d2e6269561cebda10a57678e25e1cd6ef5e03 .
-module loc https://github.com/MealKit-Engine/module-loc v0.2.2 6607cb63314988ee99d813fbbb9aa1db630e67fc .
-module net https://github.com/MealKit-Engine/module-net v0.1.12 7eefbb0c35321cb1a610ddcf0eb89dc45390929f .
+module loc https://github.com/MealKit-Engine/module-loc v0.2.3 843408b7925a99c334a546a5bac24e054a5e80c3 .
+module net https://github.com/MealKit-Engine/module-net v0.1.13 9a162263c6a223fc9e3ba656b59a5c1dfd327a5e .
 module online https://github.com/MealKit-Engine/module-online v0.3.0 273244494d3ee6f866b091f00035e5ec4b5753e2 .
 module online-eos https://github.com/MealKit-Engine/module-online v0.3.0 273244494d3ee6f866b091f00035e5ec4b5753e2 backends/online-eos
 module online-steam https://github.com/MealKit-Engine/module-online v0.3.0 273244494d3ee6f866b091f00035e5ec4b5753e2 backends/online-steam
@@ -20,7 +20,7 @@ module render https://github.com/MealKit-Engine/module-render v0.18.0 cd876c7503
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.2 bb891474769bc9ef91222e159291cb6a0741c89b .
 module scene https://github.com/MealKit-Engine/module-scene v0.3.21 89abff83c932d1652ca9a422eac546105a014541 .
 module script https://github.com/MealKit-Engine/module-script v0.1.1 1dc6579daf8abeb51ea168978cdd111b9695b0f6 .
-module session https://github.com/MealKit-Engine/module-session v0.1.5 75516ac6cb6df8e6e0e5211aaf43c0270eadf0de .
+module session https://github.com/MealKit-Engine/module-session v0.1.6 7b4907fa4db9bdca251a14730c43bc2c4b64615e .
 module settings https://github.com/MealKit-Engine/module-settings v0.2.1 a8bc070d7041401040968cf57c92680d324ae1e3 .
 module sim https://github.com/MealKit-Engine/module-sim v0.6.1 e9656375bdbee0785e2ed728fce774b357b59c10 .
 module ui https://github.com/MealKit-Engine/module-ui v0.2.2 ced7ff25b7b4a0e45273f54d84be596f1cad3335 .

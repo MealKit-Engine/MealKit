@@ -1,10 +1,11 @@
-// Vendored copy of module-data v0.1.25; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.26; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/editor/Panel.h"
 #include "mealkit/core/Reflect.h"
 #include "mealkit/data/Tables.h"
 #include "TableUndo.h"
+#include "TextTables.h"
 #include "mealkit/data/TableCoeditPort.h"
 
 #include <string>
@@ -30,16 +31,27 @@ public:
     void drawContent(int which, void* owner, bool editing) override;
     bool drawSelectedRow(int which, bool editing) override;
     void setRowPaneShown(bool shown) override { m_rowPane = shown; }
-    int docCount() const override { return static_cast<int>(m_docs.size()); }
-    std::string docName(int which) const override { return m_docs[static_cast<size_t>(which)].name; }
-    bool docDirty(int which) const override { return m_docs[static_cast<size_t>(which)].dirty; }
-    const std::vector<std::string>& docIds(int which) const override { return m_docs[static_cast<size_t>(which)].data.ids; }
-    void selectRow(int which, int row) override { m_docs[static_cast<size_t>(which)].selected = row; m_scrollToRow = row; }
+    // The game's text tables (TextTables.h) come behind the reflected ones
+    int docCount() const override { return static_cast<int>(m_docs.size()) + m_texts.count(); }
+    std::string docName(int which) const override { return isText(which) ? m_texts.name(textOf(which)) : m_docs[static_cast<size_t>(which)].name; }
+    bool docDirty(int which) const override { return isText(which) ? m_texts.dirty(textOf(which)) : m_docs[static_cast<size_t>(which)].dirty; }
+    const std::vector<std::string>& docIds(int which) const override { return isText(which) ? m_texts.ids(textOf(which)) : m_docs[static_cast<size_t>(which)].data.ids; }
+    void selectRow(int which, int row) override {
+        if (isText(which)) return m_texts.selectRow(textOf(which), row);
+        m_docs[static_cast<size_t>(which)].selected = row;
+        m_scrollToRow = row;
+    }
     int current() const override { return m_current; }
     void setCurrent(int which) override { m_current = which; }
-    bool canStep(int which, bool back) const override { return which >= 0 && which < docCount() && m_docs[static_cast<size_t>(which)].undo.canStep(back); }
+    bool canStep(int which, bool back) const override {
+        if (which < 0 || which >= docCount()) return false;
+        return isText(which) ? m_texts.canStep(textOf(which), back) : m_docs[static_cast<size_t>(which)].undo.canStep(back);
+    }
     void step(int which, bool back) override;
-    void saveDoc(int which) override { save(m_docs[static_cast<size_t>(which)]); }
+    void saveDoc(int which) override {
+        if (isText(which)) m_texts.save(textOf(which));
+        else save(m_docs[static_cast<size_t>(which)]);
+    }
     void revertDoc(int which) override; // undoable
     // Saves all edited tables (before play starts: the game reads the files). false on failure.
     bool saveAll(std::string* status) override;
@@ -79,6 +91,8 @@ private:
         bool sessionOpen = false; // the co-edit session knows this table
     };
 
+    bool isText(int which) const { return which >= static_cast<int>(m_docs.size()); }
+    int textOf(int which) const { return which - static_cast<int>(m_docs.size()); }
     void syncDocs(const std::vector<reflect::TableInfo>& infos);
     void load(Doc& doc);
     bool save(Doc& doc);
@@ -99,6 +113,7 @@ private:
     std::string m_projectDir;
     reflect::TableList m_engineTables;
     std::vector<Doc> m_docs;
+    TextTables m_texts;
     std::vector<std::pair<std::string, std::string>> m_csvPaths; // table asset path -> file
     int m_current = 0;
     data::TableIndexList m_index;

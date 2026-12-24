@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.12; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.13; change it in that repo (tools\module.ps1 update), not here.
 // LockstepSession::Impl, part of module-net Lockstep (LockstepImpl.h). Host side: lobby, accepting and rejecting peers, bundles, chat relay, late join snapshots.
 #include "LockstepImpl.h"
 
@@ -12,6 +12,31 @@ u8 LockstepSession::Impl::freePlayerId() const {
         if (!used) return id;
     }
     return 0;
+}
+
+u8 LockstepSession::Impl::lobbyPlayerId(u64 token) {
+    auto used = [&](u8 id) {
+        return id == localPlayer || std::any_of(peers.begin(), peers.end(), [&](const Peer& p) { return p.playerId == id; });
+    };
+    for (size_t i = 0; i < departed.size(); ++i) {
+        const u8 id = departed[i].playerId;
+        if (token == 0 || departed[i].token != token || used(id)) continue;
+        departed.erase(departed.begin() + static_cast<std::ptrdiff_t>(i));
+        return id;
+    }
+    if (const u8 id = freePlayerId(); id < maxPlayers && !used(id)) return id;
+    u8 id = 0; // only places kept for people who left: the first of them
+    while (id + 1u < kMaxPlayers && used(id)) ++id;
+    departed.erase(std::remove_if(departed.begin(), departed.end(), [&](const Departed& d) { return d.playerId == id; }), departed.end());
+    return id;
+}
+
+bool LockstepSession::Impl::isKicked(const Address& from, u64 token) const {
+    return std::any_of(kicked.begin(), kicked.end(), [&](const Kicked& k) { return (token != 0 && k.token == token) || k.address == from; });
+}
+
+void LockstepSession::Impl::sortPeers() {
+    std::sort(peers.begin(), peers.end(), [](const Peer& a, const Peer& b) { return a.playerId < b.playerId; });
 }
 
 void LockstepSession::Impl::rebuildMembers() {
@@ -81,7 +106,7 @@ void LockstepSession::Impl::sendLobby(const Peer& p, Packet type) {
         if (w.size + need > kMaxPacket) break;
         w.put(entry.player);
         w.put(static_cast<u16>(std::min<u32>(entry.pingMs, 0xFFFF)));
-        w.put(static_cast<u8>((entry.ready ? kMemberReady : 0) | (entry.host ? kMemberHost : 0) | inputBits(entry.input)));
+        w.put(static_cast<u8>((entry.ready ? kMemberReady : 0) | (entry.host ? kMemberHost : 0) | (seated ? kMemberSeated : 0) | inputBits(entry.input)));
         w.text(entry.name);
         w.put(static_cast<u8>(entry.loadout.size()));
         w.bytes(entry.loadout.data(), static_cast<u32>(entry.loadout.size()));
@@ -263,6 +288,10 @@ void LockstepSession::Impl::sendSnapshot(Peer& p) {
 void LockstepSession::Impl::hostReceive(const Address& from, Reader& r, Packet type) {
     Peer* peer = findPeer(from);
     if (peer) peer->lastRecv = now;
+    if (!peer && type != Packet::ConnectRequest && type != Packet::Disconnect && isKicked(from, 0)) { // it missed the notice
+        sendReject(from, Reject::Kicked);
+        return;
+    }
 
     switch (type) {
     case Packet::ConnectRequest: {
@@ -282,6 +311,10 @@ void LockstepSession::Impl::hostReceive(const Address& from, Reader& r, Packet t
         const std::string platform = r.text(16);
         const bool peerCrossplay = r.get<u8>() != 0;
         if (!r.ok) return;
+        if (!peer && isKicked(from, token)) {
+            sendReject(from, Reject::Kicked);
+            return;
+        }
         // Must be the same simulation: determinism group (compiler/CPU) → simulation version (game version + simulation source) → game data
         const bool sameGroup = sameSimulationGroup(group, platform);
         if (!sameGroup || build != mySimVersion()) {
@@ -322,7 +355,7 @@ void LockstepSession::Impl::hostReceive(const Address& from, Reader& r, Packet t
             }
             Peer p;
             p.address = from;
-            p.playerId = freePlayerId();
+            p.playerId = lobbyPlayerId(token);
             p.lastRecv = now;
             p.relayNext = relayEnd; // chat from before joining isn't sent
             p.token = token;

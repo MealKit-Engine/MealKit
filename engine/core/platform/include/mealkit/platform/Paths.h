@@ -43,8 +43,13 @@ std::string findAsset(const std::string& relative);
 // Source module assets "modules/<name>/ui/x.ui" are under that module's assets/: "modules/<name>/assets/ui/x.ui" (docs/MODULES.md).
 // Only kind folders and folders named like an installed module sit directly under assets/, so paths starting with modules/ don't collide with project assets.
 std::string assetFilePath(const std::string& assetPath);
-// findAsset(assetFilePath(assetPath))
+// findAsset(assetFilePath(assetPath)), an overlay's picture first (setAssetOverlays)
 std::string findAssetFile(const std::string& assetPath);
+// Folders laid over the project's assets (a mod's folder, on disk or in a pack), full paths, later ones win over earlier ones and all of them over the
+// project: findAssetFile finds "<folder>/textures/..." for "textures/...", and loc::Strings reads "<folder>/strings/<language>.txt" too. Only
+// pictures and text: what the simulation reads (scenes, tables, tuning) and paths that go up ("..") are never looked up there. Main thread
+void setAssetOverlays(std::vector<std::string> folders);
+const std::vector<std::string>& assetOverlays();
 // Every file of a kind folder with this extension, the project's (assets/<kind>/, subfolders too) then each source module's
 // (modules/<name>/assets/<kind>/), each part sorted by path: the same order on every machine. asset = "animation/pawn.anim" or
 // "modules/dialogue/dialogue/guard.dialogue", path = the file to open.
