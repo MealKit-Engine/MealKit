@@ -3,6 +3,16 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Audio event format 3 and presets (2026-12-24; not released)
+
+DECISIONS 2026-12-24 "Audio event format 3".
+
+- **MkAudio** 0.8.0, `sounds.events`: an event can declare parameters (range, default, speed, states), modulators, curves with any number of points, groups, tracks, clips and markers, each with a header line and dotted keys (`wood.volume 0.8`), and be made from a `preset`. This part reads, writes and checks them; the mixer plays them from the next items on. A file that uses none of it is written as format 2, the same bytes as before.
+- **Presets**: `base <preset>` on an event or a preset. Only what differs is written, so a change in the preset reaches everything made from it. When an event and its preset use the same part name, the event's own part wins and a message says so.
+- **MkAudio tool**: a Presets section in the Events panel, a Preset row in the editor, values that differ from the preset in bold with "Back to the preset", "Make a preset from this event". Events made of parts are shown and kept as they are.
+- **Library**: `mkaudio/EventParts.h`; `changePreset`, `setBase`, `eventsFormatOf`, `forEachClip`, `expandClips`, `compactClips` in `mkaudio/Events.h`; `--check` knows unknown presets, presets in a circle, unknown parents and empty groups. `Mixer.cpp` was split by subject (voices, buses, music).
+- **Checked (Linux)**: a script of format 2 features renders the same samples as 0.7.0; round trips of 40,000 random files; damaged files under the address and undefined behaviour sanitizers; the tool with the example file. **Not checked**: Windows and macOS by hand.
+
 ## MkAudio 0.7 in the engine: dialogue lines, banks, dropped sounds seen from outside (2026-12-24; not released)
 
 ROADMAP "Audio features" A0. DECISIONS 2026-12-24 "Game code names the sound banks".
