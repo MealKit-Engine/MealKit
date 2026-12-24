@@ -49,6 +49,8 @@ using Stats = mkaudio::Stats;
 using Quantize = mkaudio::Quantize;   // where a music switch or stinger lands: Immediate, Beat, Bar
 using MusicInfo = mkaudio::MusicInfo;
 using SnapshotInfo = mkaudio::SnapshotInfo;
+using LineInfo = mkaudio::LineInfo; // a dialogue line (say): the playing one or a waiting one
+using BankInfo = mkaudio::BankInfo; // clips that are in memory together (event key "bank")
 using ReverbParams = mkaudio::ReverbParams;
 
 inline constexpr u32 kOcclusionRaysPerFrame = 4; // mixed 3D voices checked per frame (in turn)
@@ -71,6 +73,7 @@ struct SpatialStats {
 struct EngineDesc {
     u32 maxVoices = 32; // number of actually mixed voices (project setting audioVoices)
     bool muted = false; // muted from the start (join windows of editor multiplayer play)
+    bool noDevice = false; // mixes without an output device (tests)
 };
 
 class Engine {
@@ -93,6 +96,22 @@ public:
     void stop(Handle handle, f32 fadeSeconds = 0.0f);
     void stopAll();
     bool playing(Handle handle) const;
+    // Dialogue: lines play one at a time and wait for each other. The higher priority goes first and interrupts a lower one; a line that waited
+    // longer than its event's lineWait is dropped. The subtitle shows when the line starts. stopAll() stops them too
+    void say(std::string_view event, Vec3 position, std::initializer_list<Param> params = {});
+    void say2D(std::string_view event, std::initializer_list<Param> params = {});
+    void stopLines(f32 fadeSeconds = 0.1f); // the one playing and all that wait
+    void lines(std::vector<LineInfo>& out) const; // the one playing first, then the waiting ones in the order they will play
+
+    // Banks: clips of events with a bank are in memory only while it is loaded. An event of a bank that isn't loaded still plays, read from
+    // disk with a warning. setBanks: exactly these are loaded afterwards (what stays is not decoded again; the new ones are loaded before the
+    // old ones are freed). Loading returns when the clips are decoded, so call it in GameInstance::start, behind the loading screen
+    void setBanks(const std::vector<std::string>& banks);
+    void loadBank(std::string_view bank);
+    void unloadBank(std::string_view bank);
+    bool bankLoaded(std::string_view bank) const;
+    void banks(std::vector<BankInfo>& out) const; // the banks events name (an empty name: events without one)
+
     // Value used when an event looks up an unknown parameter (e.g. "music_intensity"); also music stem parameters (e.g. "tension")
     void setGlobalParam(std::string_view name, f32 value);
 
@@ -129,7 +148,7 @@ public:
     void setReverbZones(const scene::Scene& scene);
     void setReverbZones(std::vector<ReverbZone> zones);
     const SpatialStats& spatialStats() const;
-    // After a match (editor play stop): music stops, snapshots go off, no occlusion world or reverb zones
+    // After a match (editor play stop): music and dialogue lines stop, snapshots go off, banks are unloaded, no occlusion world or reverb zones
     void resetMatch();
 
     void setListener(Vec3 position, Vec3 forward); // listener = camera (the engine calls this every frame via FrameParams)
@@ -154,7 +173,8 @@ public:
     bool peaks(const std::string& file, u32 bins, std::vector<f32>& out, f64& seconds) const;
     const EventDef* event(std::string_view name) const;
     void voices(std::vector<VoiceInfo>& out) const;
-    const std::deque<CullInfo>& culls() const;
+    const std::deque<CullInfo>& culls() const; // the last 256 sounds that were dropped, and why
+    f64 time() const; // seconds of update() so far: the clock of CullInfo::time
     void buses(std::vector<BusInfo>& out) const;
     void snapshots(std::vector<SnapshotInfo>& out) const;
     const Stats& stats() const;
@@ -166,8 +186,12 @@ private:
 
 // Live connection service audio/ (used by MkAudio, dev build games and the editor):
 //   POST audio/play     body "event=<name>&p.<param>=<value>..." → play at the listener
+//   POST audio/say      the same body → a dialogue line (only the event's own parameter is used)
 //   POST audio/reload   reload the event file now
-//   GET  audio/state    {"file","events","stats":{...},"voices":[...],"buses":[...],"music":{...},"snapshots":[...]}
+//   GET  audio/state    {"file","events","stats":{...},"voices":[...],"buses":[...],"music":{...},"snapshots":[...],"spatial":{...},
+//                        "dropSeq","drops":[{"seq","event","reason","age"}],"lines":[...],"banks":[...]}
+//        ?since=<seq>   only the drops after that number (oldest first). dropSeq is the newest one: the next poll's since. When it is
+//                       smaller than the poller's, the audio started over; when the first seq isn't since + 1, older ones were missed
 // engine() is called per request and returns the audio currently in use (nullptr if none → 503)
 void addLiveService(live::Server& server, std::function<Engine*()> engine);
 

@@ -24,6 +24,7 @@
 #include "mealkit/core/TextFormat.h"
 #if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
 #include "mealkit/audio/Audio.h"
+#include "mealkit/live/Server.h"
 #endif
 #include "mealkit/platform/Input.h"
 #include "mealkit/platform/Pack.h"
@@ -192,10 +193,10 @@ TEST_CASE(audio, audio_opus_decoder_fuzz) {
 }
 
 #if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
-// Audio glue: the smallest reverb zone around the listener is picked (rotated boxes too). Skipped without an output device
+// Audio glue: the smallest reverb zone around the listener is picked (rotated boxes too)
 TEST_CASE(audio, audio_reverb_zones) {
     audio::Engine engine;
-    if (!engine.init({4, true})) return;
+    TEST_CHECK(engine.init({4, true, true})); // no device
     std::vector<audio::ReverbZone> zones(2);
     zones[0].center = {0.0f, 0.0f, 0.0f};
     zones[0].half = {20.0f, 5.0f, 20.0f};
@@ -214,6 +215,190 @@ TEST_CASE(audio, audio_reverb_zones) {
     TEST_CHECK(zoneAt({30.0f, 0.0f, 0.0f}).empty());
     engine.resetMatch();
     TEST_CHECK(zoneAt({0.0f, 0.0f, 0.0f}).empty());
+}
+
+// A project folder with short clips and the given events; the old project root is back when it goes
+struct AudioProject {
+    std::string dir, oldRoot = projectRoot();
+    explicit AudioProject(const char* name, const std::string& events) : dir(executableDirectory() + "/" + name) {
+        createDirectories(dir + "/assets/sounds");
+        for (const char* each : {"a", "b", "c", "both"}) TEST_CHECK(writeTextFile(clip(each), wav(4800)));
+        write(events);
+        setProjectRoot(dir);
+    }
+    ~AudioProject() { setProjectRoot(oldRoot); }
+    void write(const std::string& events) const {
+        TEST_CHECK(writeTextFile(dir + "/assets/sounds.events", "@format audio-events 2\n\n" + events));
+    }
+    std::string clip(const std::string& name) const { return dir + "/assets/sounds/" + name + ".wav"; }
+    static std::string wav(u32 frames) { // mono, 16 bit, 48 kHz
+        std::string out;
+        const auto put = [&](u32 v, int bytes) {
+            for (int i = 0; i < bytes; ++i) out += static_cast<char>((v >> (8 * i)) & 0xFF);
+        };
+        out += "RIFF";
+        put(36 + frames * 2, 4);
+        out += "WAVEfmt ";
+        put(16, 4), put(1, 2), put(1, 2), put(48000, 4), put(96000, 4), put(2, 2), put(16, 2);
+        out += "data";
+        put(frames * 2, 4);
+        for (u32 i = 0; i < frames; ++i) put((i / 50) % 2 ? 8000 : 0, 2);
+        return out;
+    }
+};
+
+audio::EngineDesc withoutDevice() {
+    audio::EngineDesc desc;
+    desc.noDevice = true;
+    return desc;
+}
+
+constexpr const char* kBankEvents = "event ea\nclips sounds/a.wav sounds/both.wav\nbank A\n\n"
+                                    "event eb\nclips sounds/b.wav\nbank B\n\n"
+                                    "event ec\nclips sounds/c.wav sounds/both.wav\nbank C\n";
+
+// setBanks loads exactly the banks it's given; what stays isn't touched, a reload keeps them, resetMatch unloads them
+TEST_CASE(audio, audio_banks) {
+    const AudioProject project("test_audio_banks", kBankEvents);
+    audio::Engine engine;
+    engine.setBanks({"A"}); // nothing before init
+    TEST_CHECK(!engine.bankLoaded("A"));
+    TEST_CHECK(engine.init(withoutDevice()));
+    const auto bytes = [&](const char* name) {
+        std::vector<audio::BankInfo> banks;
+        engine.banks(banks);
+        for (const audio::BankInfo& b : banks)
+            if (b.name == name) return b.bytes;
+        return u64{0};
+    };
+    const auto clips = [&] {
+        engine.update(1.0 / 60.0); // stats
+        return engine.stats().clipBytes;
+    };
+    TEST_CHECK(clips() == 0);
+    engine.setBanks({"A", "B", "", "A"}); // an empty name and a second one change nothing
+    const u64 one = bytes("B");
+    TEST_CHECK(one > 0 && engine.bankLoaded("A") && engine.bankLoaded("B") && !engine.bankLoaded("C"));
+    TEST_CHECK(bytes("A") == one * 2 && clips() == one * 3);
+    for (const char* name : {"b", "both"}) TEST_CHECK(std::remove(project.clip(name).c_str()) == 0); // decoding one again would fail now
+    engine.setBanks({"B", "C"}); // both.wav is used by A and C
+    TEST_CHECK(!engine.bankLoaded("A") && engine.bankLoaded("B") && engine.bankLoaded("C"));
+    TEST_CHECK(bytes("C") == one * 2 && clips() == one * 3);
+    for (const char* name : {"b", "both"}) TEST_CHECK(writeTextFile(project.clip(name), AudioProject::wav(4800)));
+    engine.setBanks({"B", "C", "nobody"}); // only a warning
+    TEST_CHECK(clips() == one * 3);
+    engine.setBanks({"B"});
+    TEST_CHECK(!engine.bankLoaded("C") && !engine.bankLoaded("nobody") && clips() == one);
+
+    // A reload keeps loaded banks and decodes the clip an event got
+    project.write(std::string(kBankEvents) + "\nevent more\nclips sounds/a.wav\nbank B\n");
+    engine.reloadEvents();
+    TEST_CHECK(engine.bankLoaded("B") && clips() == one * 2);
+
+    engine.unloadBank("C"); // not loaded
+    engine.loadBank("C");
+    TEST_CHECK(engine.bankLoaded("C"));
+    engine.unloadBank("C");
+    TEST_CHECK(!engine.bankLoaded("C") && clips() == one * 2);
+    engine.resetMatch();
+    TEST_CHECK(!engine.bankLoaded("B") && clips() == 0);
+    engine.setBanks({"A"});
+    engine.shutdown();
+    TEST_CHECK(!engine.bankLoaded("A"));
+    TEST_CHECK(engine.init(withoutDevice()));
+    TEST_CHECK(!engine.bankLoaded("A"));
+}
+
+constexpr const char* kLineEvents = "event low\nclips sounds/a.wav\nbus voice\npriority 10\nsubtitle sub.low\n\n"
+                                    "event middle\nclips sounds/b.wav\nbus voice\npriority 50\n\n"
+                                    "event high\nclips sounds/c.wav\nbus voice\npriority 90\n";
+
+// Lines wait for each other by priority; a match's end takes them all
+TEST_CASE(audio, audio_lines) {
+    const AudioProject project("test_audio_lines", kLineEvents);
+    audio::Engine engine;
+    engine.say2D("middle"); // nothing before init
+    engine.stopLines();
+    TEST_CHECK(engine.init(withoutDevice()));
+    std::vector<audio::LineInfo> lines;
+    const auto names = [&] {
+        engine.lines(lines);
+        std::string out;
+        for (const audio::LineInfo& l : lines) out += (out.empty() ? "" : " ") + l.event + (l.playing ? "*" : "");
+        return out;
+    };
+    engine.say2D("low");
+    engine.say("middle", {1.0f, 0.0f, 0.0f});
+    TEST_CHECK(names() == "middle low" && engine.subtitles().empty());
+    engine.update(1.0 / 60.0);
+    TEST_CHECK(names() == "middle* low");
+    engine.say2D("high"); // interrupts
+    engine.update(1.0 / 60.0);
+    TEST_CHECK(names() == "high* low" && !engine.culls().empty() && std::string(engine.culls().back().reason) == "line interrupted");
+    engine.stopLines(0.0f);
+    TEST_CHECK(names().empty());
+    engine.update(1.0);
+    engine.say2D("low");
+    engine.update(1.0 / 60.0);
+    TEST_CHECK(names() == "low*" && engine.subtitles().size() == 1);
+    engine.say2D("middle");
+    engine.resetMatch();
+    TEST_CHECK(names().empty());
+}
+
+// audio/state for a poller: every dropped sound once, with its reason; the fields older tools read are still there. audio/play and audio/say
+TEST_CASE(audio, audio_live_service) {
+    const AudioProject project("test_audio_live", std::string(kBankEvents) + "\n" + kLineEvents +
+                                                      "\nevent slow\nclips sounds/a.wav\ncooldown 100\nparam speed\nparamMax 10\n"
+                                                      "\nevent fast\nclips sounds/a.wav\nparam speed\nparamMax 2\npitchAtMax 2\nsubtitle sub.fast\n");
+    audio::Engine engine;
+    audio::Engine* current = nullptr;
+    live::Server server;
+    live::ServerConfig config;
+    config.kind = "game";
+    config.token = "tok";
+    TEST_CHECK(server.start(config));
+    audio::addLiveService(server, [&] { return current; });
+    const auto get = [&](const std::string& query) { return server.handle("GET", "/tok/audio/state" + query, "", "").body; };
+    const auto post = [&](const std::string& path, const std::string& body) { return server.handle("POST", "/tok/audio/" + path, "", body).status; };
+    const auto has = [](const std::string& text, const std::string& part) { return text.find(part) != std::string::npos; };
+    TEST_CHECK(server.handle("GET", "/tok/audio/state", "", "").status == 503);
+    TEST_CHECK(engine.init(withoutDevice()));
+    current = &engine;
+
+    std::string state = get("");
+    for (const char* key : {"\"file\":", "\"events\":8", "\"stats\":{\"realVoices\":0", "\"updateMs\":", "\"clipBytes\":", "\"voices\":[", "\"buses\":[",
+                            "\"music\":{", "\"snapshots\":[", "\"spatial\":{", "\"dropSeq\":0,\"drops\":[]", "\"lines\":[]", "\"banks\":[{\"name\":\"\","})
+        TEST_CHECK(has(state, key));
+    TEST_CHECK(has(state, "{\"name\":\"A\",\"loaded\":false,\"events\":1,\"bytes\":0}"));
+
+    TEST_CHECK(post("play", "event=nobody") == 404 && post("say", "event=nobody") == 404 && post("sing", "event=slow") == 404);
+    TEST_CHECK(get("").find("\"dropSeq\":0") != std::string::npos); // a refused request isn't a dropped sound
+    TEST_CHECK(post("play", "event=slow&p.speed=5") == 200);
+    engine.update(0.5);
+    TEST_CHECK(post("play", "event=slow") == 200);
+    engine.update(0.5); // cooling down: number 1
+    engine.play2D("gone"); // number 2
+    engine.update(0.25);
+    state = get("?since=0");
+    TEST_CHECK(has(state, "\"dropSeq\":2,\"drops\":[{\"seq\":1,\"event\":\"slow\",\"reason\":\"cooldown\",\"age\":0.250},"
+                          "{\"seq\":2,\"event\":\"gone\",\"reason\":\"missing event\",\"age\":0.250}]"));
+    TEST_CHECK(has(get(""), "\"drops\":[{\"seq\":1,")); // without since: all that are kept
+    TEST_CHECK(has(get("?since=2"), "\"dropSeq\":2,\"drops\":[]")); // nothing twice
+    engine.play2D("gone");
+    TEST_CHECK(has(get("?since=2"), "\"dropSeq\":3,\"drops\":[{\"seq\":3,")); // nothing missed
+
+    TEST_CHECK(post("say", "event=middle&p.x=1") == 200 && post("say", "event=low") == 200 && post("say", "event=slow&p.speed=2") == 200);
+    engine.update(0.25);
+    state = get("");
+    TEST_CHECK(has(state, "\"lines\":[{\"event\":\"middle\",\"playing\":true,\"priority\":50,\"waited\":0},") && has(state, "{\"event\":\"low\",\"playing\":false,"));
+    // The parameter reaches the line: at speed 2 it is an octave higher, so the 0.1 s clip and its subtitle last half as long
+    engine.stopLines(0.0f);
+    engine.update(1.0);
+    TEST_CHECK(post("say", "event=fast&p.speed=2") == 200);
+    engine.update(0.01);
+    TEST_CHECK(engine.subtitles().size() == 1 && std::fabs(engine.subtitles()[0].secondsLeft - 0.05f) < 0.005f);
+    server.stop();
 }
 #endif
 

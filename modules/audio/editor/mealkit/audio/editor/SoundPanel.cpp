@@ -25,6 +25,9 @@ const char* reasonText(const char* r) {
     if (s == "inaudible") return tr("inaudible");
     if (s == "missing event") return tr("missing event");
     if (s == "missing clip") return tr("missing clip");
+    if (s == "missing music") return tr("missing music");
+    if (s == "line waited too long") return tr("line waited too long");
+    if (s == "line interrupted") return tr("line interrupted");
     return r;
 }
 
@@ -120,10 +123,30 @@ void SoundPanel::drawMonitor(audio::Engine& audio) {
         ImGui::EndTable();
     }
 
+    // ---- Dialogue lines and banks, only in games that use them
+    audio.lines(m_lines);
+    if (!m_lines.empty()) {
+        ImGui::SeparatorText(tr("Lines"));
+        for (const audio::LineInfo& l : m_lines) {
+            if (l.playing) ImGui::Text("%s", trf("%s  playing, priority %u", l.event.c_str(), l.priority).c_str());
+            else ImGui::TextDisabled("%s", trf("%s  waiting %.1f s, priority %u", l.event.c_str(), l.waited, l.priority).c_str());
+        }
+    }
+    audio.banks(m_banks);
+    if (std::any_of(m_banks.begin(), m_banks.end(), [](const audio::BankInfo& b) { return !b.name.empty(); })) {
+        ImGui::SeparatorText(tr("Banks"));
+        for (const audio::BankInfo& b : m_banks) {
+            const char* name = b.name.empty() ? tr("(no bank)") : b.name.c_str();
+            const f64 mb = static_cast<f64>(b.bytes) / (1024.0 * 1024.0);
+            if (b.loaded) ImGui::Text("%s", trf("%s  %u event(s), %.2f MB", name, b.events, mb).c_str());
+            else ImGui::TextDisabled("%s", trf("%s  not loaded, %u event(s)", name, b.events).c_str());
+        }
+    }
+
     // ---- Culled sounds
     ImGui::SeparatorText(tr("Culled (newest first)"));
     const std::deque<audio::CullInfo>& culls = audio.culls();
-    if (ImGui::BeginChild("##culls", ImVec2(0.0f, 0.0f))) {
+    if (ImGui::BeginChild("##culls", ImVec2(0.0f, std::max(ImGui::GetContentRegionAvail().y, 120.0f)))) { // a short window scrolls
         for (auto it = culls.rbegin(); it != culls.rend(); ++it)
             ImGui::TextDisabled("%s  %s", it->event.c_str(), reasonText(it->reason));
     }

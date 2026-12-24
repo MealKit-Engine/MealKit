@@ -3,6 +3,17 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## MkAudio 0.7 in the engine: dialogue lines, banks, dropped sounds seen from outside (2026-12-24; not released)
+
+ROADMAP "Audio features" A0. DECISIONS 2026-12-24 "Game code names the sound banks".
+
+- **`third_party/mkaudio` 0.7.1** (was 0.5.1): the limiter, bus effects, dialogue lines, banks and new event keys of "Bus effects, dialogue lines, banks and a profiler in MkAudio" below now work in games. 0.7.1 adds `CullInfo::number` (1, 2, 3 ... in the order sounds were dropped) and keeps the last 256 drops instead of 64. Files of format 2 read and sound as before.
+- **audio 0.1.2, for games**: `say`, `say2D`, `stopLines`, `lines`; `setBanks({"match"})` loads exactly these banks (new ones first, then the others go, so a clip both use is not decoded twice), `loadBank`, `unloadBank`, `bankLoaded`, `banks`. Loading blocks: call it in `GameInstance::start`, behind the loading screen. `resetMatch` (editor play stop) also stops lines and unloads banks; in a shipped game banks stay until the next `setBanks`. `EngineDesc::noDevice` mixes without a device, for tests.
+- **Live service**: `GET audio/state` also has `dropSeq`, `drops` (number, event, reason, age), `lines`, `banks` and `stats.clipBytes`; `?since=<number>` gives only the drops after it, so a tool that polls neither repeats nor misses one. `POST audio/say` plays a dialogue line. Only fields and paths were added, so the protocol number stays.
+- **[Sound Monitor]**: dialogue lines, banks and the three new reasons.
+- **Co-op sample**: its match sounds are the bank `match`, and a bell with a subtitle (`line_go`) is said when the round starts. `tools/make_sample_sounds.py <folder> <file.wav>...` writes single files into another folder.
+- **Checked (Linux)**: `mealkit_tests` (banks, lines and the live service without a device); replays and scenarios of both samples, with the replays' per-tick hashes of before, and `mp_test`; Release and Editor builds; the co-op sample played by a bot with software Vulkan and a null sound device, polled through `audio/state` (the bell, its subtitle, no drop repeated or missed); [Sound Monitor] with a line playing and a bank not loaded. **Not checked**: by ear, [Sound Monitor] while a match plays, Windows, macOS, Android, the browser, `tools/check.ps1`.
+
 ## UI that inverts what is behind it (2026-12-25; not released)
 
 - **`blend invert`** on a `.ui` node: its own shape, picture or text turns what is behind it to its negative, white all of it, black nothing, by its opacity (`blend normal` undoes a style's). It reaches everything drawn before the UI, the 3D picture included. Shadows and children draw as usual. RngUnlimited's original flashes the screen this way (Scratch's `invert` blend, the same formula).

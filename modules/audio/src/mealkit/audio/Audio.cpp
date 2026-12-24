@@ -2,6 +2,7 @@
 
 #include <mkaudio/Capture.h>
 
+#include "mealkit/core/Clock.h"
 #include "mealkit/core/Log.h"
 #include "mealkit/core/Profile.h"
 #include "mealkit/live/Server.h"
@@ -62,6 +63,27 @@ struct Engine::Impl {
     std::vector<ReverbZone> zones;
     i32 zone = -2; // zone the listener is in (-1 none, -2 not decided yet)
     SpatialStats spatial;
+    std::vector<std::string> loaded; // banks
+
+    bool named(std::string_view bank) const { // by an event of the file
+        for (const mkaudio::EventDef& e : file.events)
+            if (e.bank == bank) return true;
+        return false;
+    }
+
+    void load(std::string_view bank) {
+        if (bank.empty() || std::find(loaded.begin(), loaded.end(), bank) != loaded.end()) return;
+        if (!named(bank)) MEALKIT_WARN("Audio: no event is in bank %.*s", static_cast<int>(bank.size()), bank.data());
+        mixer.loadBank(bank);
+        loaded.emplace_back(bank);
+    }
+
+    void unload(std::string_view bank) {
+        const auto at = std::find(loaded.begin(), loaded.end(), bank);
+        if (at == loaded.end()) return;
+        mixer.unloadBank(bank);
+        loaded.erase(at);
+    }
 
     // A few mixed 3D voices per frame, in turn: a ray from the listener to the sound, stopping short of it
     void occlusion() {
@@ -172,6 +194,7 @@ bool Engine::init(const EngineDesc& desc) {
     mkaudio::Desc d;
     d.maxVoices = desc.maxVoices;
     d.muted = desc.muted;
+    d.noDevice = desc.noDevice;
     d.log = [](mkaudio::LogLevel level, const std::string& text) {
         if (level == mkaudio::LogLevel::Warn) MEALKIT_WARN("Audio: %s", text.c_str());
         else MEALKIT_INFO("Audio: %s", text.c_str());
@@ -193,6 +216,7 @@ bool Engine::init(const EngineDesc& desc) {
 void Engine::shutdown() {
     m->mixer.shutdown();
     m->file = {};
+    m->loaded.clear();
 }
 
 bool Engine::ready() const { return m->mixer.ready(); }
@@ -212,6 +236,43 @@ void Engine::stop(Handle h, f32 fadeSeconds) { m->mixer.stop(h, fadeSeconds); }
 void Engine::stopAll() { m->mixer.stopAll(); }
 
 bool Engine::playing(Handle h) const { return m->mixer.playing(h); }
+
+void Engine::say(std::string_view event, Vec3 position, std::initializer_list<Param> params) { m->mixer.say(event, toMk(position), params); }
+
+void Engine::say2D(std::string_view event, std::initializer_list<Param> params) { m->mixer.say2D(event, params); }
+
+void Engine::stopLines(f32 fadeSeconds) {
+    if (m->mixer.ready()) m->mixer.stopLines(fadeSeconds);
+}
+
+void Engine::lines(std::vector<LineInfo>& out) const { m->mixer.lines(out); }
+
+void Engine::setBanks(const std::vector<std::string>& banks) {
+    if (!m->mixer.ready()) return;
+    std::vector<std::string> old;
+    for (const std::string& bank : m->loaded)
+        if (std::find(banks.begin(), banks.end(), bank) == banks.end()) old.push_back(bank);
+    const size_t kept = m->loaded.size() - old.size();
+    if (old.empty() && std::all_of(banks.begin(), banks.end(), [&](const std::string& b) { return b.empty() || m->mixer.bankLoaded(b); })) return;
+    MEALKIT_ZONE("Audio banks");
+    const f64 start = nowSeconds();
+    for (const std::string& bank : banks) m->load(bank); // before the others go: a clip both use stays in memory
+    const size_t added = m->loaded.size() - old.size() - kept;
+    for (const std::string& bank : old) m->unload(bank);
+    MEALKIT_INFO("Audio: %zu bank(s) loaded, %zu kept, %zu unloaded in %.1f ms", added, kept, old.size(), (nowSeconds() - start) * 1000.0);
+}
+
+void Engine::loadBank(std::string_view bank) {
+    if (!m->mixer.ready()) return;
+    MEALKIT_ZONE("Audio banks");
+    m->load(bank);
+}
+
+void Engine::unloadBank(std::string_view bank) { m->unload(bank); }
+
+bool Engine::bankLoaded(std::string_view bank) const { return m->mixer.ready() && m->mixer.bankLoaded(bank); }
+
+void Engine::banks(std::vector<BankInfo>& out) const { m->mixer.banks(out); }
 
 void Engine::setGlobalParam(std::string_view name, f32 value) { m->mixer.setGlobalParam(name, value); }
 
@@ -253,6 +314,8 @@ void Engine::resetMatch() {
     m->world = nullptr;
     setReverbZones(std::vector<ReverbZone>{});
     m->mixer.stopMusic(0.0f);
+    stopLines(0.0f);
+    setBanks({});
     std::vector<SnapshotInfo> snapshots;
     m->mixer.snapshots(snapshots);
     for (const SnapshotInfo& s : snapshots) m->mixer.setSnapshot(s.name, false);
@@ -328,6 +391,8 @@ void Engine::closeCapture() { m->capture.close(); }
 
 const std::deque<CullInfo>& Engine::culls() const { return m->mixer.culls(); }
 
+f64 Engine::time() const { return m->time; }
+
 void Engine::buses(std::vector<BusInfo>& out) const { m->mixer.buses(out); }
 
 void Engine::snapshots(std::vector<SnapshotInfo>& out) const { m->mixer.snapshots(out); }
@@ -384,16 +449,25 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
             return r;
         }
         Engine& engine = *audio;
-        if (req.method == "POST" && req.path == "play") {
+        if (req.method == "POST" && (req.path == "play" || req.path == "say")) {
             std::string event;
             std::vector<std::pair<std::string, f32>> params;
             for (const auto& [key, value] : formFields(req.body)) {
                 if (key == "event") event = value;
                 else if (key.rfind("p.", 0) == 0) params.emplace_back(key.substr(2), static_cast<f32>(std::strtod(value.c_str(), nullptr)));
             }
-            if (!engine.event(event)) {
+            const EventDef* def = engine.event(event);
+            if (!def) {
                 r.status = 404;
                 r.body = "{\"ok\":false,\"error\":" + live::jsonString("no event '" + event + "' (saved?)") + "}";
+                return r;
+            }
+            if (req.path == "say") {
+                const auto own = std::find_if(params.begin(), params.end(), [&](const auto& p) { return !def->param.empty() && p.first == def->param; });
+                if (own == params.end()) engine.say(event, engine.listener());
+                else engine.say(event, engine.listener(), {{def->param.c_str(), own->second}});
+                MEALKIT_INFO("Audio: live say %s", event.c_str());
+                r.body = "{\"ok\":true}";
                 return r;
             }
             const Handle h = engine.play(event, engine.listener()); // at the listener: 3D events are heard up close too
@@ -411,7 +485,7 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
             const Stats& st = engine.stats();
             std::string out = "{\"file\":" + live::jsonString(engine.eventsPath()) + ",\"events\":" + std::to_string(engine.eventNames().size());
             out += ",\"stats\":{\"realVoices\":" + std::to_string(st.realVoices) + ",\"virtualVoices\":" + std::to_string(st.virtualVoices) +
-                   ",\"updateMs\":" + number(st.updateMs) + "},\"voices\":[";
+                   ",\"updateMs\":" + number(st.updateMs) + ",\"clipBytes\":" + std::to_string(st.clipBytes) + "},\"voices\":[";
             std::vector<VoiceInfo> voices;
             engine.voices(voices);
             for (size_t i = 0; i < voices.size(); ++i)
@@ -437,7 +511,36 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
             const SpatialStats& sp = engine.spatialStats();
             out += "],\"spatial\":{\"rays\":" + std::to_string(sp.rays) + ",\"occluded\":" + std::to_string(sp.occluded) +
                    ",\"zone\":" + live::jsonString(sp.zone) + "}";
-            r.body = out + "}";
+            // Dropped sounds: a poller asks for those after the last number it saw
+            const std::deque<CullInfo>& drops = engine.culls();
+            u64 since = 0;
+            for (const auto& [key, value] : formFields(req.query))
+                if (key == "since") since = std::strtoull(value.c_str(), nullptr, 10);
+            out += ",\"dropSeq\":" + std::to_string(drops.empty() ? 0 : drops.back().number) + ",\"drops\":[";
+            bool first = true;
+            for (const CullInfo& d : drops) {
+                if (d.number <= since) continue;
+                char age[32];
+                std::snprintf(age, sizeof(age), "%.3f", engine.time() - d.time);
+                out += std::string(first ? "" : ",") + "{\"seq\":" + std::to_string(d.number) + ",\"event\":" + live::jsonString(d.event) +
+                       ",\"reason\":" + live::jsonString(d.reason) + ",\"age\":" + age + "}";
+                first = false;
+            }
+            out += "],\"lines\":[";
+            std::vector<LineInfo> lines;
+            engine.lines(lines);
+            for (size_t i = 0; i < lines.size(); ++i)
+                out += std::string(i ? "," : "") + "{\"event\":" + live::jsonString(lines[i].event) + ",\"playing\":" +
+                       (lines[i].playing ? "true" : "false") + ",\"priority\":" + std::to_string(lines[i].priority) +
+                       ",\"waited\":" + number(lines[i].waited) + "}";
+            out += "],\"banks\":[";
+            std::vector<BankInfo> banks;
+            engine.banks(banks);
+            for (size_t i = 0; i < banks.size(); ++i)
+                out += std::string(i ? "," : "") + "{\"name\":" + live::jsonString(banks[i].name) + ",\"loaded\":" +
+                       (banks[i].loaded ? "true" : "false") + ",\"events\":" + std::to_string(banks[i].events) +
+                       ",\"bytes\":" + std::to_string(banks[i].bytes) + "}";
+            r.body = out + "]}";
             return r;
         }
         r.status = 404;

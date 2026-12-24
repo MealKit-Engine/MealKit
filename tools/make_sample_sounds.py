@@ -1,18 +1,28 @@
 # Makes the sample (sandbox) sounds: synthesizes sound effects/music in code and writes WAVs to assets/sounds/ (CC0, no external files).
-#   python tools/make_sample_sounds.py
+#   python tools/make_sample_sounds.py                        everything the sandbox has, into samples/sandbox
+#   python tools/make_sample_sounds.py <folder> <file.wav>... only these files, into another folder (the co-op sample's sounds)
 # Mono 16-bit 22050 Hz. Sound effects are short (decoded into memory), music is a 16-second loop (streamed).
 # Regenerating with the same script gives the same files (fixed random seed).
 import math
 import os
 import random
 import struct
+import sys
 import wave
 
 RATE = 22050
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "samples", "sandbox", "assets", "sounds")
+ONLY = sys.argv[2:]  # file names to write (empty: all but the co-op sample's own)
+COOP_ONLY = ["announce.wav"]
+if len(sys.argv) > 1:
+    if not ONLY:
+        sys.exit("usage: make_sample_sounds.py [<folder> <file.wav>...]")
+    ROOT = os.path.abspath(sys.argv[1])
 
 
 def write(name, samples, peak=0.9):
+    if name not in ONLY if ONLY else name in COOP_ONLY:
+        return
     m = max(1e-9, max(abs(s) for s in samples))
     scale = peak / m
     os.makedirs(ROOT, exist_ok=True)
@@ -231,3 +241,17 @@ for i in range(fade):
     k = i / fade
     out[i] = out[i] * k + out[n + i] * (1.0 - k)
 write("underwater.wav", out[:n], peak=0.6)
+
+# ---- Announcement (co-op sample): three bells going up, the last one held. A dialogue line, so its length is how long the subtitle shows
+n = seconds(2.0)
+out = [0.0] * n
+for k, note in enumerate((67, 72, 76)):
+    s0 = seconds(k * 0.22)
+    for i in range(n - s0):
+        t = i / RATE
+        bell = math.sin(2 * math.pi * midi(note) * t) + 0.5 * math.sin(2 * math.pi * midi(note) * 2.76 * t) * math.exp(-t / 0.12)
+        out[s0 + i] += bell * math.exp(-t / (0.7 if k == 2 else 0.35)) * min(1.0, t / 0.003)
+fade = seconds(0.2)
+for i in range(fade):
+    out[n - 1 - i] *= i / fade
+write("announce.wav", out, peak=0.7)

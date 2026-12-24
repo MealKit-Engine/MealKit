@@ -39,6 +39,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Vulkan validation layer on the Linux machine** (needs `sudo apt install vulkan-validationlayers`): then `check.ps1 -Only render` runs "Vulkan validation layer (play)" and the look dev debug layer check with the layer on instead of SKIPping (CHANGELOG "check.ps1 on Linux").
 - [ ] **D5's Accept button** hasn't been clicked in a check.
 - [ ] **Listen to the Ogg-cooked sounds** (CHANGELOG "Shipped sound as Ogg Vorbis"): play an exported game, especially loops and music stems, at quality 5.
+- [ ] **Listen to MkAudio 0.7 in a game** (CHANGELOG "MkAudio 0.7 in the engine"): the co-op sample's starting bell over the music (it ducks, the subtitle shows as long as it sounds), a second line waiting for the first, an echo or a compressor turned on for a bus in a real match, and MkAudio's **Profiler** watching a running game while sounds are dropped.
 - [ ] **[Debug] > [Cost] page by hand** (CHANGELOG "Technical artist T5"): open it in the editor, run A against B on a project and check the table, colors and the different-GPU warning.
 - [ ] **A screenshot or play GIF for the README** (`MealKitEditor --capture`): the user picks the shot. A **short demo video**: 4 players and 8,000 physics boxes on integrated graphics.
 
