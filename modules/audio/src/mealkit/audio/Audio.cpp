@@ -23,6 +23,7 @@ namespace mealkit::audio {
 namespace {
 
 constexpr f64 kFileCheckSeconds = 0.25;
+constexpr f64 kPreviewStep = 0.25; // one update counts at most this much of a preview's time, so a loading screen doesn't end it
 constexpr f32 kOcclusionNear = 1.5f; // the ray stops this far before the sound: the body making it (a character, a crate) doesn't hide it
 
 mkaudio::Vec3 toMk(Vec3 v) { return {v.x, v.y, v.z}; }
@@ -64,6 +65,8 @@ struct Engine::Impl {
     i32 zone = -2; // zone the listener is in (-1 none, -2 not decided yet)
     SpatialStats spatial;
     std::vector<std::string> loaded; // banks
+    PreviewInfo preview;
+    Audition audition; // of the preview
 
     bool named(std::string_view bank) const { // by an event of the file
         for (const mkaudio::EventDef& e : file.events)
@@ -138,24 +141,40 @@ struct Engine::Impl {
         return table;
     }
 
-    void loadEvents() {
+    void loadEvents() { // the file on disk, also after a preview
+        if (!preview.session.empty()) MEALKIT_INFO("Audio: preview ended");
+        listenTo({});
+        preview = {};
         path = findFile(oldTable);
         fileTime = path.empty() ? 0 : fileWriteTime(path);
-        file = {};
+        mkaudio::EventFile read;
         std::vector<mkaudio::ParseMessage> messages;
         if (oldTable) {
             std::string text;
             readTextFile(path, text);
-            mkaudio::parseEvents(tableToEvents(text), file, &messages);
+            mkaudio::parseEvents(tableToEvents(text), read, &messages);
             MEALKIT_WARN("Audio: %s is the old format - tools\\upgrade_project.ps1 converts it to assets/%s (MkAudio edits that)",
                          path.c_str(), kEventsFile);
         } else if (!path.empty()) {
             std::string text; // through readTextFile so it also comes from a pack (platform/Pack.h)
             readTextFile(path, text);
-            mkaudio::parseEvents(text, file, &messages);
+            mkaudio::parseEvents(text, read, &messages);
         }
         for (const mkaudio::ParseMessage& msg : messages)
             MEALKIT_WARN("%s:%u: %s%s", path.c_str(), msg.line, msg.error ? "" : "(warning) ", msg.text.c_str());
+        apply(std::move(read));
+        MEALKIT_INFO("Audio: %zu sound event(s), %zu music track(s), %zu snapshot(s) from %s", file.events.size(), file.music.size(),
+                     file.snapshots.size(), path.empty() ? "(no sounds.events)" : path.c_str());
+    }
+
+    void listenTo(Audition next) {
+        if (next.empty() && audition.empty()) return;
+        audition = std::move(next);
+        mixer.setAudition(audition);
+    }
+
+    void apply(mkaudio::EventFile&& read) {
+        file = std::move(read);
         mkaudio::resolveClips(file, [this](const std::string& name) {
             std::string found = findAssetFile(name);
             if (found.empty() && std::find(missingClips.begin(), missingClips.end(), name) == missingClips.end()) {
@@ -168,8 +187,6 @@ struct Engine::Impl {
         mixer.setEvents(file.events);
         mixer.setSnapshots(file.snapshots);
         mixer.setMusic(file.music);
-        MEALKIT_INFO("Audio: %zu sound event(s), %zu music track(s), %zu snapshot(s) from %s", file.events.size(), file.music.size(),
-                     file.snapshots.size(), path.empty() ? "(no sounds.events)" : path.c_str());
     }
 
     void pollFile() {
@@ -207,6 +224,7 @@ bool Engine::init(const EngineDesc& desc) {
             out.assign(bytes.begin(), bytes.end());
             return true;
         };
+    else d.streamFromMemory = true; // loose files are the ones an audio editor writes over while they play
     if (!m->mixer.init(d)) return false;
     m->loadEvents();
     MEALKIT_INFO("Audio: %u Hz, %u channel(s), up to %u voices", m->mixer.sampleRate(), m->mixer.channels(), m->mixer.maxVoices());
@@ -216,6 +234,8 @@ bool Engine::init(const EngineDesc& desc) {
 void Engine::shutdown() {
     m->mixer.shutdown();
     m->file = {};
+    m->preview = {};
+    m->audition = {};
     m->loaded.clear();
 }
 
@@ -351,6 +371,7 @@ void Engine::update(f64 dt) {
     MEALKIT_ZONE("Audio");
     m->time += dt;
     m->pollFile();
+    if (!m->preview.session.empty() && (m->preview.secondsLeft -= std::min(dt, kPreviewStep)) <= 0.0) m->loadEvents();
     m->reverbZone();
     m->mixer.update(dt);
     m->occlusion();
@@ -363,6 +384,53 @@ void Engine::reloadEvents() {
 }
 
 const std::string& Engine::eventsPath() const { return m->path; }
+
+bool Engine::previewEvents(std::string_view session, std::string_view text, std::vector<std::string>& messages) {
+    messages.clear();
+    if (!ready() || session.empty()) return false;
+    if (m->preview.session == session) m->preview.secondsLeft = kPreviewSeconds; // a refused text is still a sign of life
+    if (text.find_first_not_of(" \t\r\n") == std::string_view::npos) {
+        messages.push_back("the text is empty");
+        return false;
+    }
+    mkaudio::EventFile read;
+    std::vector<mkaudio::ParseMessage> notes;
+    const bool ours = mkaudio::parseEvents(text, read, &notes);
+    const bool errors = !ours || std::any_of(notes.begin(), notes.end(), [](const mkaudio::ParseMessage& n) { return n.error; });
+    for (const mkaudio::ParseMessage& n : notes)
+        if (n.error == errors) messages.push_back("line " + std::to_string(n.line) + ": " + n.text);
+    if (errors) return false;
+    if (m->preview.session != session) {
+        MEALKIT_INFO("Audio: previewing unsaved events (%.*s)", static_cast<int>(session.size()), session.data());
+        m->listenTo({}); // not what another tool silenced
+    }
+    m->preview = {std::string(session), kPreviewSeconds};
+    m->apply(std::move(read));
+    return true;
+}
+
+bool Engine::keepPreview(std::string_view session) {
+    if (session.empty() || m->preview.session != session) return false;
+    m->preview.secondsLeft = kPreviewSeconds;
+    return true;
+}
+
+void Engine::endPreview() {
+    if (!m->preview.session.empty()) m->loadEvents();
+}
+
+const PreviewInfo& Engine::preview() const { return m->preview; }
+
+void Engine::setAudition(const Audition& audition) {
+    if (!m->preview.session.empty()) m->listenTo(audition);
+}
+
+const Audition& Engine::audition() const { return m->audition; }
+
+bool Engine::reloadClip(std::string_view name) {
+    const std::string file = findAssetFile(std::string(name));
+    return !file.empty() && m->mixer.reloadClip(file);
+}
 
 std::vector<std::string> Engine::eventNames() const { return m->mixer.eventNames(); }
 
@@ -419,8 +487,9 @@ std::vector<std::pair<std::string, std::string>> formFields(const std::string& b
         std::string out;
         for (size_t i = 0; i < s.size(); ++i) {
             if (s[i] == '+') out += ' ';
-            else if (s[i] == '%' && i + 2 < s.size()) {
-                out += static_cast<char>(std::strtol(s.substr(i + 1, 2).c_str(), nullptr, 16));
+            else if (s[i] == '%' && i + 2 < s.size()) { // a whole events file comes this way, so no string per letter
+                const auto digit = [](char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 0; };
+                out += static_cast<char>(digit(s[i + 1]) * 16 + digit(s[i + 2]));
                 i += 2;
             } else out += s[i];
         }
@@ -455,6 +524,71 @@ struct LiveParam {
         return state || number;
     }
 };
+
+std::string stringArray(const std::vector<std::string>& texts) {
+    std::string out = "[";
+    for (const std::string& t : texts) out += (out.size() > 1 ? "," : "") + live::jsonString(t);
+    return out + "]";
+}
+
+live::Response failed(int status, const std::string& error) {
+    live::Response r;
+    r.status = status;
+    r.body = "{\"ok\":false,\"error\":" + live::jsonString(error) + "}";
+    return r;
+}
+
+std::vector<std::string> nameLines(const std::string& text) { // one per line
+    std::vector<std::string> out;
+    for (size_t pos = 0; pos < text.size();) {
+        const size_t end = std::min(text.find('\n', pos), text.size());
+        std::string name = text.substr(pos, end - pos);
+        if (!name.empty() && name.back() == '\r') name.pop_back();
+        if (!name.empty()) out.push_back(std::move(name));
+        pos = end + 1;
+    }
+    return out;
+}
+
+live::Response livePreview(Engine& engine, const std::string& body) {
+    std::string session, text;
+    std::vector<std::pair<std::vector<std::string> Audition::*, std::vector<std::string>>> silenced; // only what was sent
+    bool hasText = false, end = false;
+    for (auto& [key, value] : formFields(body)) {
+        if (key == "session") session = std::move(value);
+        else if (key == "text") text = std::move(value), hasText = true;
+        else if (key == "end") end = value == "1";
+        else if (key == "muteEvents") silenced.emplace_back(&Audition::muteEvents, nameLines(value));
+        else if (key == "soloEvents") silenced.emplace_back(&Audition::soloEvents, nameLines(value));
+        else if (key == "muteBuses") silenced.emplace_back(&Audition::muteBuses, nameLines(value));
+        else if (key == "soloBuses") silenced.emplace_back(&Audition::soloBuses, nameLines(value));
+    }
+    if (session.empty()) return failed(400, "session is missing");
+    std::vector<std::string> messages;
+    if (end) {
+        if (engine.preview().session == session) engine.endPreview(); // not another tool's
+    } else if (hasText) {
+        if (text.size() > kPreviewMaxText) return failed(413, "the events file is over " + std::to_string(kPreviewMaxText >> 20) + " MiB");
+        if (!engine.previewEvents(session, text, messages)) {
+            constexpr size_t kShown = 5;
+            std::string error;
+            for (size_t i = 0; i < messages.size() && i < kShown; ++i) error += (i ? "\n" : "") + messages[i];
+            if (messages.size() > kShown) error += "\n+" + std::to_string(messages.size() - kShown);
+            return failed(400, error);
+        }
+        if (messages.size() > 20) messages.resize(20);
+    } else if (!engine.keepPreview(session)) {
+        return failed(409, engine.preview().session.empty() ? "no preview" : "another tool is previewing");
+    }
+    if (!end && !silenced.empty()) {
+        Audition audition = engine.audition();
+        for (auto& [field, names] : silenced) audition.*field = std::move(names);
+        engine.setAudition(audition);
+    }
+    live::Response r;
+    r.body = "{\"ok\":true,\"events\":" + std::to_string(engine.eventNames().size()) + ",\"warnings\":" + stringArray(messages) + "}";
+    return r;
+}
 
 std::string number(f64 v) {
     char buf[32];
@@ -514,7 +648,17 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
             r.body = "{\"ok\":true}";
             return r;
         }
+        if (req.method == "POST" && req.path == "preview") return livePreview(engine, req.body);
         if (req.method == "POST" && req.path == "reload") {
+            std::string clips;
+            for (const auto& [key, value] : formFields(req.body))
+                if (key == "clips") clips = value;
+            if (!clips.empty()) { // only these files changed: the events, and a preview of them, stay
+                u32 count = 0;
+                for (const std::string& name : nameLines(clips)) count += engine.reloadClip(name) ? 1u : 0u;
+                r.body = "{\"ok\":true,\"clips\":" + std::to_string(count) + "}";
+                return r;
+            }
             engine.reloadEvents();
             r.body = "{\"ok\":true}";
             return r;
@@ -585,7 +729,10 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
                 out += std::string(i ? "," : "") + "{\"name\":" + live::jsonString(banks[i].name) + ",\"loaded\":" +
                        (banks[i].loaded ? "true" : "false") + ",\"events\":" + std::to_string(banks[i].events) +
                        ",\"bytes\":" + std::to_string(banks[i].bytes) + "}";
-            r.body = out + "]}";
+            out += "]";
+            if (const PreviewInfo& p = engine.preview(); !p.session.empty())
+                out += ",\"preview\":{\"session\":" + live::jsonString(p.session) + ",\"seconds\":" + number(p.secondsLeft) + "}";
+            r.body = out + "}";
             return r;
         }
         r.status = 404;

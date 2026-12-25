@@ -137,6 +137,7 @@ void SoundPanel::drawPreview(audio::Engine& audio) {
         ImGui::TextDisabled("%s", tr("No audio output device."));
         return;
     }
+    if (!audio.preview().session.empty()) ImGui::TextWrapped("%s", tr("MkAudio previews unsaved changes: these are not the sounds of the file."));
     // ---- Preview
     ImGui::SeparatorText(tr("Preview"));
     const std::vector<std::string> names = audio.eventNames();

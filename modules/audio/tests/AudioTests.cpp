@@ -25,6 +25,7 @@
 #if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
 #include "mealkit/audio/Audio.h"
 #include "mealkit/live/Server.h"
+#include "mealkit/physics/PhysicsWorld.h"
 #endif
 #include "mealkit/platform/Input.h"
 #include "mealkit/platform/Pack.h"
@@ -36,6 +37,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 
 using namespace mealkit;
 
@@ -541,6 +543,166 @@ TEST_CASE(audio, audio_live_states) {
     engine.update(0.01);
     TEST_CHECK(engine.subtitles().size() == 1 && std::fabs(engine.subtitles()[0].secondsLeft - 0.025f) < 0.005f);
     server.stop();
+}
+
+// Every file below a folder with its bytes: what a preview must not touch
+std::string folderContents(const std::string& dir) {
+    std::vector<std::string> files;
+    for (const auto& e : std::filesystem::recursive_directory_iterator(dir)) {
+        std::string bytes;
+        if (e.is_regular_file()) readTextFile(e.path().string(), bytes);
+        files.push_back(e.path().string() + "\n" + bytes);
+    }
+    std::sort(files.begin(), files.end());
+    std::string out;
+    for (const std::string& f : files) out += f + "\n";
+    return out;
+}
+
+std::string formEncode(const std::string& text) {
+    std::string out;
+    char hex[4];
+    for (const char c : text) {
+        std::snprintf(hex, sizeof(hex), "%%%02X", static_cast<unsigned>(static_cast<unsigned char>(c)));
+        out += hex;
+    }
+    return out;
+}
+
+constexpr const char* kPreviewText = "@format audio-events 2\n\nevent ea\nclips sounds/b.wav\npitch 2\nsubtitle sub.ea\n\nevent fresh\nclips sounds/c.wav\nloop true\n";
+
+struct PreviewGame { // a game with the live service
+    const AudioProject project{"test_audio_preview", "event ea\nclips sounds/a.wav\n\nevent hum\nclips sounds/b.wav\nloop true\n"};
+    audio::Engine engine;
+    live::Server server;
+    PreviewGame() {
+        TEST_CHECK(engine.init(withoutDevice()));
+        live::ServerConfig config;
+        config.kind = "game";
+        config.token = "tok";
+        TEST_CHECK(server.start(config));
+        audio::addLiveService(server, [this] { return &engine; });
+    }
+    ~PreviewGame() { server.stop(); }
+    live::Response post(const std::string& path, const std::string& body) { return server.handle("POST", "/tok/audio/" + path, "", body); }
+    int preview(const std::string& session, const std::string& more = {}) { return post("preview", "session=" + session + more).status; }
+    int send(const std::string& session, const std::string& text) { return preview(session, "&text=" + formEncode(text)); }
+    bool previewed() const { return engine.event("fresh") != nullptr; } // else the file on disk
+};
+
+// Unsaved events of a tool are heard at once, running sounds go on, and the file on disk comes back when the tool ends or falls silent
+TEST_CASE(audio, audio_preview) {
+    PreviewGame g;
+    const std::string before = folderContents(g.project.dir);
+    const audio::Handle ea = g.engine.play2D("ea");
+    const audio::Handle hum = g.engine.play2D("hum");
+    g.engine.update(0.01);
+    TEST_CHECK(g.preview("one") == 409 && g.preview("one", "&end=1") == 200 && g.post("preview", "text=x").status == 400);
+    const live::Response sent = g.post("preview", "session=one&text=" + formEncode(std::string(kPreviewText) + "wobble 3\n"));
+    TEST_CHECK(sent.status == 200 && sent.body == "{\"ok\":true,\"events\":2,\"warnings\":[\"line 11: unknown key 'wobble' ignored\"]}");
+    TEST_CHECK(g.previewed() && g.engine.event("ea")->pitch == 2.0f && g.engine.eventsPath() == g.project.dir + "/assets/sounds.events");
+    g.engine.update(0.01);
+    TEST_CHECK(g.engine.playing(ea) && !g.engine.playing(hum)); // hum isn't in the text
+    TEST_CHECK(g.post("play", "event=fresh").status == 200);    // heard without saving
+    g.engine.update(0.01);
+    TEST_CHECK(g.engine.stats().realVoices >= 1 && g.engine.culls().empty());
+    const std::string state = g.server.handle("GET", "/tok/audio/state", "", "").body;
+    TEST_CHECK(state.find("\"preview\":{\"session\":\"one\",\"seconds\":4.98}}") != std::string::npos);
+
+    // Refused texts change nothing
+    TEST_CHECK(g.send("one", "@format scene 1\n") == 400 && g.send("one", "") == 400 && g.previewed());
+    const live::Response bad = g.post("preview", "session=two&text=" + formEncode("@format audio-events 2\nevent a b\nevent c\nvolume loud\n"));
+    TEST_CHECK(bad.status == 400 && bad.body.rfind("{\"ok\":false,\"error\":\"line ", 0) == 0 && g.engine.preview().session == "one");
+    TEST_CHECK(g.send("two", std::string(audio::kPreviewMaxText + 1, '#')) == 413 && g.engine.preview().session == "one");
+    TEST_CHECK(g.send("one", "#" + std::string(audio::kPreviewMaxText - 1, ' ')) == 200 && !g.previewed()); // the longest
+
+    // Another tool takes over; the first one is told, and can't end it
+    TEST_CHECK(g.send("one", kPreviewText) == 200 && g.send("two", kPreviewText) == 200 && g.preview("one") == 409 && g.preview("two") == 200);
+    TEST_CHECK(g.preview("one", "&end=1") == 200 && g.previewed());
+    TEST_CHECK(g.preview("two", "&end=1") == 200 && !g.previewed() && g.engine.event("hum") && g.engine.event("ea")->pitch == 1.0f);
+    TEST_CHECK(g.server.handle("GET", "/tok/audio/state", "", "").body.find("\"preview\"") == std::string::npos);
+
+    // Mute and solo come with the preview and go with it
+    const auto silent = [&](size_t me, size_t se, size_t mb, size_t sb) {
+        const audio::Audition& a = g.engine.audition();
+        return a.muteEvents.size() == me && a.soloEvents.size() == se && a.muteBuses.size() == mb && a.soloBuses.size() == sb;
+    };
+    TEST_CHECK(g.preview("one", "&muteEvents=ea") == 409 && silent(0, 0, 0, 0));
+    TEST_CHECK(g.preview("one", "&muteEvents=ea%0Afresh&soloBuses=sfx&text=" + formEncode(kPreviewText)) == 200 && silent(2, 0, 0, 1));
+    TEST_CHECK(g.engine.audition().muteEvents[1] == "fresh" && g.preview("one", "&soloEvents=ea") == 200 && silent(2, 1, 0, 1)); // the rest stays
+    TEST_CHECK(g.preview("one", "&muteEvents=") == 200 && silent(0, 1, 0, 1) && g.send("one", kPreviewText) == 200 && silent(0, 1, 0, 1));
+    TEST_CHECK(g.send("two", kPreviewText) == 200 && silent(0, 0, 0, 0)); // another tool starts anew
+    TEST_CHECK(g.preview("two", "&muteBuses=ui") == 200 && silent(0, 0, 1, 0) && g.preview("two", "&end=1") == 200 && silent(0, 0, 0, 0));
+
+    // A clip a program wrote over is read again, without ending the preview
+    TEST_CHECK(g.send("one", kPreviewText) == 200);
+    const audio::Handle loop = g.engine.play2D("fresh");
+    g.engine.update(0.01);
+    TEST_CHECK(std::fabs(g.engine.playhead(loop).length - 0.1) < 0.001 && writeTextFile(g.project.clip("c"), AudioProject::wav(9600)));
+    TEST_CHECK(g.post("reload", "clips=sounds/c.wav%0Asounds/gone.wav").body == "{\"ok\":true,\"clips\":1}" && g.previewed());
+    g.engine.update(0.01);
+    TEST_CHECK(g.engine.playing(loop) && std::fabs(g.engine.playhead(loop).length - 0.2) < 0.001);
+    TEST_CHECK(writeTextFile(g.project.clip("c"), AudioProject::wav(4800)) && g.preview("one", "&end=1") == 200);
+
+    // Silence for 5 s ends it, a slow frame counts as a quarter second
+    TEST_CHECK(g.send("one", kPreviewText) == 200);
+    g.engine.update(10.0);
+    TEST_CHECK(g.previewed());
+    for (int i = 0; i < 18; ++i) g.engine.update(0.25);
+    TEST_CHECK(g.previewed() && g.preview("one") == 200); // kept
+    for (int i = 0; i < 19; ++i) g.engine.update(0.25);
+    TEST_CHECK(g.previewed());
+    g.engine.update(0.25);
+    TEST_CHECK(!g.previewed() && g.preview("one") == 409);
+
+    TEST_CHECK(g.send("one", kPreviewText) == 200 && g.post("reload", "").status == 200 && !g.previewed());
+    TEST_CHECK(folderContents(g.project.dir) == before); // nothing was written
+
+    // The disk wins: saving ends it
+    TEST_CHECK(g.send("one", kPreviewText) == 200);
+    g.project.write("event saved\nclips sounds/a.wav\n");
+    std::filesystem::last_write_time(g.project.dir + "/assets/sounds.events", std::filesystem::file_time_type::clock::now() + std::chrono::seconds(5));
+    g.engine.update(0.25);
+    g.engine.update(0.25);
+    TEST_CHECK(g.engine.event("saved") && !g.previewed() && g.preview("one") == 409);
+}
+
+// The same simulation with and without a tool previewing beside it: sound only looks at the world (rays)
+TEST_CASE(audio, audio_preview_simulation) {
+    PreviewGame g;
+    const auto run = [&](bool previewing) {
+        physics::PhysicsWorld world;
+        world.init(256, 1);
+        physics::BodyDesc ground;
+        ground.motion = physics::Motion::Static;
+        ground.position = {0.0f, -0.5f, 0.0f};
+        world.createBox({20.0f, 0.5f, 20.0f}, ground);
+        Pcg32 rng(7);
+        for (int i = 0; i < 20; ++i) {
+            physics::BodyDesc d;
+            d.position = {rng.range(-3.0f, 3.0f), rng.range(1.0f, 10.0f), rng.range(-3.0f, 3.0f)};
+            world.createBox({0.3f, 0.3f, 0.3f}, d);
+        }
+        std::vector<u64> hashes;
+        u32 rays = 0;
+        for (int tick = 0; tick < 120; ++tick) {
+            world.step(1.0f / 60.0f);
+            Hasher h;
+            world.hashState(h);
+            hashes.push_back(h.value);
+            if (!previewing) continue;
+            if (tick % 10 == 0) TEST_CHECK(g.send("one", std::string(kPreviewText) + "volume 0." + std::to_string(1 + tick / 20) + "\n") == 200);
+            if (tick % 10 == 5) g.engine.play("fresh", {0.0f, 1.0f, 8.0f});
+            g.engine.setOcclusionWorld(&world);
+            g.engine.update(1.0 / 60.0);
+            rays += g.engine.spatialStats().rays;
+        }
+        g.engine.setOcclusionWorld(nullptr);
+        TEST_CHECK(!previewing || rays > 0);
+        return hashes;
+    };
+    const std::vector<u64> plain = run(false);
+    TEST_CHECK(plain.front() != plain.back() && run(true) == plain);
 }
 #endif
 

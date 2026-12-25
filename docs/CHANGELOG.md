@@ -3,6 +3,16 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Audio edits heard in the running game (2026-12-25; not released)
+
+ROADMAP "Audio features" A4. DECISIONS 2026-12-25 "The tool previews".
+
+- **mkaudio 0.11.0**: mute and solo while listening (`setAudition`), a clip read again without stopping its sounds (`reloadClip`), a loop region per clip (`loopFrom`, `loopTo`), a spectrum, `folder`, `tag` and `color` for the tool's list, markers and loops of WAV files. The tool part is in MkAudio's changelog.
+- **Live service `POST audio/preview`** (audio 0.1.5): MkAudio sends its unsaved events file, and the game or editor plays it at once; playing sounds go on. A text with errors changes nothing. It ends 5 seconds after the tool falls silent, when the file on disk changes, and on `audio/reload`; the engine never writes a file. `audio/reload` with `clips` reads only those clips again. `audio/state` tells whether a preview is on, and [Sounds] says so too.
+- **MCP bridge**: `mealkit_audio_preview`.
+- **Music written over while it plays**: with loose files (not a pack) music and streams play from memory (`streamFromMemory`), since miniaudio crashed when an audio editor rendered over an OGG it was reading. A shipped game streams as before.
+- **Checked (Linux)**: `mealkit_tests` (`audio_preview`: heard, refused, too long, the lease and a 10 s frame, the file on disk wins, two tools, mute and solo, a clip read again, no file touched; `audio_preview_simulation`: the same physics hashes with and without previews), replays with the per-tick hashes of before, scenarios and `mp_test`, Release and Editor builds. A two-player co-op match with 12 previews in one of the two games: 1,800 ticks with the same hash in both, the project's files unchanged, and the saved sounds back after the tool was killed. The bridge's own tests. MkAudio itself against a running co-op game: a dragged volume, mute and solo, two tools at once, saving, quitting, a clip rendered again, the soundboard in the game. **Not checked**: the line in [Sounds], by ear, Windows, macOS, Android, the browser, `tools/check.ps1`.
+
 ## Audio event structure: tracks, start and end parts, chance, scatter (2026-12-25; not released)
 
 ROADMAP "Audio features" A3. DECISIONS 2026-12-24 "Audio event format 3".

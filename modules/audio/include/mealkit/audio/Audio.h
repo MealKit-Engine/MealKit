@@ -47,6 +47,7 @@ using ValueInfo = mkaudio::ValueInfo; // a parameter or modulator of a playing s
 using PartInfo = mkaudio::PartInfo; // a clip that plays inside a sound (one of its tracks, groups, start or end parts)
 using Playhead = mkaudio::Playhead; // where a sound is, in its clip or on its timeline
 using VoiceInfo = mkaudio::VoiceInfo;
+using Audition = mkaudio::Audition; // events and buses a tool mutes or solos while it listens
 using CullInfo = mkaudio::CullInfo; // reason is an English word from the runtime (the editor [Sound] panel translates it)
 using BusInfo = mkaudio::BusInfo;
 using Subtitle = mkaudio::Subtitle; // a sound with a subtitle played (same keys merge into one line and extend the time)
@@ -73,6 +74,15 @@ struct SpatialStats {
     u32 rays = 0;         // occlusion rays this frame
     u32 occluded = 0;     // mixed 3D voices currently behind something
     std::string zone;     // reverb zone the listener is in (index as text, empty if none)
+};
+
+inline constexpr f64 kPreviewSeconds = 5.0;           // a preview ends when its tool is silent for this long
+inline constexpr size_t kPreviewMaxText = 4u << 20;   // bytes of an events file taken for a preview
+
+// The unsaved events file of a tool (MkAudio) that is heard instead of the one on disk
+struct PreviewInfo {
+    std::string session;    // the tool's word for itself, empty = none
+    f64 secondsLeft = 0.0;  // until it ends by itself
 };
 
 struct EngineDesc {
@@ -178,6 +188,18 @@ public:
     void reloadEvents();
     const std::string& eventsPath() const; // file that was read (empty string if none)
 
+    // Unsaved edits of a tool, heard in the running game (audio/preview). Nothing is written, and the file on disk wins: when it changes, on
+    // reloadEvents() and when keepPreview() stops coming for kPreviewSeconds of update(), its events are back.
+    // false: the text has errors (listed in messages) and nothing changes. true: messages are warnings. Another session's preview is replaced
+    bool previewEvents(std::string_view session, std::string_view text, std::vector<std::string>& messages);
+    bool keepPreview(std::string_view session); // false: this session has none (it ended, or another one took over)
+    void endPreview();
+    const PreviewInfo& preview() const;
+    void setAudition(const Audition& audition); // only during a preview, and gone with it
+    const Audition& audition() const;
+    // Reads a clip (its name in the events file) again after a program wrote over it; sounds that use it go on. false: unreadable, or nothing uses it
+    bool reloadClip(std::string_view name);
+
     // Editor [Sound] panel
     std::vector<std::string> eventNames() const;
     // Editor [Assets] preview: plays one clip file (full path) 2D on the ui bus, replacing the previous one, and reads its waveform (see mkaudio::Mixer)
@@ -200,9 +222,13 @@ private:
 //   POST audio/play     body "event=<name>&p.<param>=<number or name of a state>..." → play at the listener. 404: no such event, or its
 //                       parameter has states and the value is neither one of them nor a number
 //   POST audio/say      the same body → a dialogue line (up to 16 parameters)
-//   POST audio/reload   reload the event file now
+//   POST audio/reload   reload the event file now (ends a preview). With "clips=<names, one per line>" only these clips are read again → {"ok","clips"}
+//   POST audio/preview  body "session=<word>&text=<the whole events file>" → heard instead of the file on disk, which is not written.
+//                       muteEvents, soloEvents, muteBuses, soloBuses (names, one per line): what is silent; left out = as it was, empty = none.
+//                       Without text: keeps it alive (needed every kPreviewSeconds). end=1: back to the file. Answers {"ok","events","warnings"};
+//                       400: no session, or errors in the text (nothing changes); 409: this session has no preview (any more); 413: too long
 //   GET  audio/state    {"file","events","stats":{...},"voices":[...],"buses":[...],"music":{...},"snapshots":[...],"spatial":{...},
-//                        "dropSeq","drops":[{"seq","event","reason","age"}],"lines":[...],"banks":[...]}
+//                        "dropSeq","drops":[{"seq","event","reason","age"}],"lines":[...],"banks":[...]}, and "preview":{"session","seconds"} while there is one
 //        ?since=<seq>   only the drops after that number (oldest first). dropSeq is the newest one: the next poll's since. When it is
 //                       smaller than the poller's, the audio started over; when the first seq isn't since + 1, older ones were missed
 // engine() is called per request and returns the audio currently in use (nullptr if none → 503)
