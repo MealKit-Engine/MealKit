@@ -221,8 +221,8 @@ public:
     void say2D(std::string_view event, std::initializer_list<Param> params = {});
     void stopLines(f32 fadeSeconds = 0.1f); // the one playing and all that wait
     std::vector<const EventDef*> dialogue(std::string_view name) const; // its lines. Empty: no such dialogue
-    // Clips named "voices/..." are looked up in voices/<language>/..., then voices/<fallback>/..., then as written. A line that plays ends in the
-    // old language. The settings module calls it with the player's choice
+    // Clips named "voices/..." are looked up in voices/<language>/..., then voices/<fallback>/..., then as written, then in the
+    // other languages' folders. A line that plays ends in the old language. The settings module calls it with the player's choice
     void setLanguage(std::string_view language, std::string_view fallback = {});
     const std::string& language() const;
     const std::string& fallbackLanguage() const;

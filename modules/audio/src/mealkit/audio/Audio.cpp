@@ -18,6 +18,7 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <optional>
 #include <utility>
 
@@ -53,6 +54,14 @@ constexpr const char* kVoices = "voices/"; // clips below it are looked up per l
 constexpr const char* kDefaultMaterial = "default"; // material line for walls without one of their own
 constexpr f32 kPortalSide = 0.3f;    // the rooms of a portal are looked up this far in front and behind it
 constexpr f32 kMaterialMargin = 0.1f; // a ray's hit counts for a marked object this near
+
+// A clip name as the cook step reads it: '/' between folders, relative to assets
+std::string clipPath(std::string name) {
+    std::replace(name.begin(), name.end(), '\\', '/');
+    if (name.compare(0, 7, "assets/") == 0) name.erase(0, 7);
+    return name;
+}
+bool voiceClip(const std::string& path) { return path.compare(0, std::string_view(kVoices).size(), kVoices) == 0; }
 
 // "en", "kor", "pt-BR": two or three small letters, then parts of letters and digits
 bool languageName(std::string_view s) {
@@ -156,6 +165,7 @@ struct Engine::Impl {
     mkaudio::Mixer mixer;
     EngineDesc desc;
     std::string language, fallback; // of the voices
+    std::map<std::string, std::string> clipLanguages; // clip file → language, for languageOf
     std::shared_ptr<HeadphoneSpatializer> spatializer, inMixer; // the game's, and the one the device was opened with: only once headphones are wanted
     bool headphones = false, headphonesOn = false; // the choice, and whether the mixer does it
     bool headphonesRefused = false; // it couldn't: not asked again every frame
@@ -310,6 +320,7 @@ struct Engine::Impl {
         d.speakers = desc.speakers;
         d.maxListeners = desc.maxListeners;
         d.spatializer = inMixer;
+        d.languageOf = [this](const std::string& clip) { return languageOf(clip); };
         d.log = [](mkaudio::LogLevel level, const std::string& text) {
             if (level == mkaudio::LogLevel::Warn) MEALKIT_WARN("Audio: %s", text.c_str());
             else MEALKIT_INFO("Audio: %s", text.c_str());
@@ -679,28 +690,41 @@ struct Engine::Impl {
         return out;
     }
 
-    // The language that is heard, for the subtitle times: the fallback when there are no recordings in the player's
+    // The language of clips that have none of their own (languageOf): the fallback when there are no recordings in the player's
     const std::string& spoken() const {
         const std::vector<std::string> all = voiceLanguages();
         return fallback.empty() || std::find(all.begin(), all.end(), language) != all.end() ? language : fallback;
     }
 
-    // A clip name of the events file → the file to open, empty if there is none
-    std::string findClip(const std::string& name) const {
-        if (name.compare(0, std::string_view(kVoices).size(), kVoices) != 0) return findAssetFile(name);
-        std::string found;
-        for (const std::string* each : {&language, &fallback})
-            if (!each->empty() && found.empty()) found = findAssetFile(mkaudio::voicePath(name, *each));
+    // A clip name of the events file → the file to open, empty if there is none. in: the language whose folder it is from, empty = none
+    std::string findClip(const std::string& written, std::string* in = nullptr) const {
+        const std::string name = clipPath(written);
+        if (!voiceClip(name)) return findAssetFile(name);
+        const auto from = [&](const std::string& each) {
+            std::string found = each.empty() ? std::string() : findAssetFile(mkaudio::voicePath(name, each));
+            if (!found.empty() && in) *in = each;
+            return found;
+        };
+        std::string found = from(language);
+        if (found.empty()) found = from(fallback);
         if (found.empty()) found = findAssetFile(name);
-        if (found.empty() && language.empty()) // nobody chose yet: any language
+        if (found.empty()) // better in another language than not at all
             for (const std::string& each : voiceLanguages())
-                if (found.empty()) found = findAssetFile(mkaudio::voicePath(name, each));
+                if (found = from(each); !found.empty()) break;
         return found;
     }
 
+    // The language a voice clip is spoken in, by its file: which cue lines fit it. Empty: not from a language's folder
+    std::string languageOf(const std::string& file) const {
+        const auto at = clipLanguages.find(file);
+        return at == clipLanguages.end() ? std::string() : at->second;
+    }
+
     void resolve() {
+        clipLanguages.clear();
         mkaudio::resolveClips(file, [this](const std::string& name) {
-            std::string found = findClip(name);
+            std::string in, found = findClip(name, &in);
+            if (!in.empty()) clipLanguages[found] = in;
             if (found.empty() && std::find(missingClips.begin(), missingClips.end(), name) == missingClips.end()) {
                 MEALKIT_WARN("Audio: clip assets/%s not found", name.c_str());
                 missingClips.push_back(name);
@@ -807,13 +831,14 @@ std::vector<const EventDef*> Engine::dialogue(std::string_view name) const {
     return out;
 }
 
-void Engine::setLanguage(std::string_view language, std::string_view fallback) {
+void Engine::setLanguage(std::string_view languageIn, std::string_view fallbackIn) {
+    std::string language(languageIn), fallback(fallbackIn); // copies: they may be our own language() and fallbackLanguage()
     if (m->language == language && m->fallback == fallback) return;
-    m->language = language;
-    m->fallback = fallback;
+    m->language = std::move(language);
+    m->fallback = std::move(fallback);
     if (!ready()) return;
     m->mixer.setLanguage(m->spoken());
-    const auto voice = [](const mkaudio::ClipRef& c) { return c.name.compare(0, std::string_view(kVoices).size(), kVoices) == 0; };
+    const auto voice = [](const mkaudio::ClipRef& c) { return voiceClip(clipPath(c.name)); };
     const auto speaks = [&](const EventDef& e) {
         return std::any_of(e.clips.begin(), e.clips.end(), voice) || std::any_of(e.nodes.begin(), e.nodes.end(), [&](const mkaudio::NodeDef& n) {
                    return voice(n.clip) || std::any_of(n.clips.begin(), n.clips.end(), voice);

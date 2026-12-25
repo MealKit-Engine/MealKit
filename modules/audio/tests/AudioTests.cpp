@@ -368,7 +368,9 @@ TEST_CASE(audio, audio_voices) {
                                "event a\nclips voices/a.wav\nbus voice\nsubtitle sub.a\n\nevent b\nclips voices/b.wav\nbus voice\nsubtitle sub.b\n\n"
                                "event old\nclips voices/old.wav\nbus voice\nsubtitle sub.old\n\n"
                                "event hi.guard\nclips voices/a.wav\nbus voice\ndialogue greet\nspeaker guard\nmouth true\n\n"
-                               "event hi.cook\nclips voices/b.wav\nbus voice\ndialogue greet\nspeaker cook\n", 3);
+                               "event hi.cook\nclips voices/b.wav\nbus voice\ndialogue greet\nspeaker cook\n\n"
+                               "event timed.a\nclips voices\\a.wav\nbus voice\nsubtitle sub.a\ncue 0.05 sub.a.en en\ncue 0.05 sub.a.ko ko\n\n"
+                               "event timed.b\nclips assets/voices/b.wav\nbus voice\nsubtitle sub.b\ncue 0.05 sub.b.en en\ncue 0.05 sub.b.ko ko\n", 3);
     const auto record = [&](const char* file, f64 seconds) {
         const std::string path = project.dir + "/assets/voices/" + file;
         createDirectories(parentDirectory(path));
@@ -397,6 +399,27 @@ TEST_CASE(audio, audio_voices) {
     TEST_CHECK(near(seconds("a"), 0.3f));
     engine.setLanguage("fr", "en"); // no such folder
     TEST_CHECK(near(seconds("a"), 0.1f));
+    engine.setLanguage("fr", "de"); // neither has a folder: another language is better than silence
+    TEST_CHECK(near(seconds("a"), 0.1f) && near(seconds("old"), 0.4f));
+
+    // Cues go with the recording that is heard: Korean has no b, and a line that plays ends as it began
+    const auto keyAt = [&](const char* event, const char* next) {
+        engine.stopLines(0.0f);
+        play(engine, 0.02);
+        engine.say2D(event);
+        play(engine, 0.02);
+        if (next) engine.setLanguage(next, "en");
+        play(engine, 0.05);
+        return engine.subtitles().size() == 1 ? engine.subtitles()[0].key : std::string();
+    };
+    engine.setLanguage("ko", "en");
+    TEST_CHECK(keyAt("timed.a", nullptr) == "sub.a.ko" && keyAt("timed.b", nullptr) == "sub.b.en");
+    engine.setLanguage("en");
+    TEST_CHECK(keyAt("timed.a", "ko") == "sub.a.en");
+    engine.setLanguage("ko", "en");
+    engine.setLanguage(engine.fallbackLanguage(), engine.language()); // its own strings
+    TEST_CHECK(engine.language() == "en" && engine.fallbackLanguage() == "ko");
+    engine.setLanguage("fr", "en");
 
     std::vector<audio::LineInfo> lines;
     TEST_CHECK(engine.dialogue("greet").size() == 2 && engine.dialogue("a").empty());
@@ -424,6 +447,8 @@ TEST_CASE(audio, audio_voices) {
         TEST_CHECK(state.find(part) != std::string::npos);
     TEST_CHECK(post("language", "language=ko") == 200 && engine.language() == "ko" && engine.fallbackLanguage() == "en");
     TEST_CHECK(post("language", "language=xx") == 404 && post("language", "") == 400 && engine.language() == "ko");
+    engine.setLanguage("en"); // no fallback: the language before becomes it
+    TEST_CHECK(post("language", "language=ko") == 200 && engine.language() == "ko" && engine.fallbackLanguage() == "en");
     server.stop();
 }
 
