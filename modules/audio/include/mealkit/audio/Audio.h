@@ -55,6 +55,8 @@ using Stats = mkaudio::Stats;
 using Quantize = mkaudio::Quantize;   // where a music switch or stinger lands: Immediate, Beat, Bar
 using MusicInfo = mkaudio::MusicInfo;
 using SnapshotInfo = mkaudio::SnapshotInfo;
+using EffectInfo = mkaudio::EffectInfo; // an effect of a bus (BusInfo::effects)
+using HdrInfo = mkaudio::HdrInfo;       // a bus with HDR: how loud its loudest sound is
 using LineInfo = mkaudio::LineInfo; // a dialogue line (say): the playing one or a waiting one
 using BankInfo = mkaudio::BankInfo; // clips that are in memory together (event key "bank")
 using ReverbParams = mkaudio::ReverbParams;
@@ -160,8 +162,17 @@ public:
     Handle stinger(std::string_view event, Quantize at = Quantize::Beat, std::initializer_list<Param> params = {}); // 2D, on the music's beat
     MusicInfo music() const;
     // Snapshots ("snapshot <name>": bus volume/lowpass sets, e.g. "pause"), faded in/out
-    void setSnapshot(std::string_view name, bool on);
+    void setSnapshot(std::string_view name, bool on); // not for output presets: setOutput
     bool snapshot(std::string_view name) const;
+    void setSnapshotIntensity(std::string_view name, f32 amount); // 0..1, how much of it is heard while it is on; moves there within its fade
+    // Output presets (snapshots with "output true", e.g. "night"): what the player listens with, on top of all snapshots, one at a time, "" = none.
+    // It belongs to the player, not the match: it stays through resetMatch() and when the file is read again. A name the file doesn't have plays as none
+    void setOutput(std::string_view name);
+    const std::string& output() const;
+    std::vector<std::string> outputs() const; // the presets there are, in the order of the file: the choices of an options menu
+    // A value of an effect line of a bus ("<effect>.<key>", or "on"), e.g. the drive of a distortion by how hurt the player is. Holds until the
+    // file is read again and until resetMatch()
+    void setEffect(std::string_view bus, std::string_view effect, std::string_view key, f32 value);
 
     // Occlusion: the match's physics world (nullptr = off). The engine sets it every frame from GameInstance::physics() after the game's update,
     // and update() casts up to kOcclusionRaysPerFrame rays from the listener to mixed 3D voices (blocked = muffled and quieter, eased by the runtime)
@@ -170,7 +181,8 @@ public:
     void setReverbZones(const scene::Scene& scene);
     void setReverbZones(std::vector<ReverbZone> zones);
     const SpatialStats& spatialStats() const;
-    // After a match (editor play stop): music and dialogue lines stop, snapshots go off, banks are unloaded, no occlusion world or reverb zones
+    // After a match (editor play stop): music and dialogue lines stop, snapshots go off and back to full intensity, values of setEffect are gone,
+    // banks are unloaded, no occlusion world or reverb zones. The output preset stays
     void resetMatch();
 
     void setListener(Vec3 position, Vec3 forward); // listener = camera (the engine calls this every frame via FrameParams)
@@ -211,6 +223,7 @@ public:
     f64 time() const; // seconds of update() so far: the clock of CullInfo::time
     void buses(std::vector<BusInfo>& out) const;
     void snapshots(std::vector<SnapshotInfo>& out) const;
+    void hdr(std::vector<HdrInfo>& out) const; // empty without a bus that has hdrWindow
     const Stats& stats() const;
 
 private:
@@ -227,7 +240,10 @@ private:
 //                       muteEvents, soloEvents, muteBuses, soloBuses (names, one per line): what is silent; left out = as it was, empty = none.
 //                       Without text: keeps it alive (needed every kPreviewSeconds). end=1: back to the file. Answers {"ok","events","warnings"};
 //                       400: no session, or errors in the text (nothing changes); 409: this session has no preview (any more); 413: too long
-//   GET  audio/state    {"file","events","stats":{...},"voices":[...],"buses":[...],"music":{...},"snapshots":[...],"spatial":{...},
+//   POST audio/snapshot body "name=<snapshot>&on=<0|1>&intensity=<0..1>" (one of the two, or both). 404: no such snapshot; 400: bad values, or it is
+//                       an output preset
+//   POST audio/output   body "name=<output preset>", empty = none. 404: no such preset
+//   GET  audio/state    {"file","events","stats":{...},"voices":[...],"buses":[...],"music":{...},"output","snapshots":[...],"hdr":[...],"spatial":{...},
 //                        "dropSeq","drops":[{"seq","event","reason","age"}],"lines":[...],"banks":[...]}, and "preview":{"session","seconds"} while there is one
 //        ?since=<seq>   only the drops after that number (oldest first). dropSeq is the newest one: the next poll's since. When it is
 //                       smaller than the poller's, the audio started over; when the first seq isn't since + 1, older ones were missed

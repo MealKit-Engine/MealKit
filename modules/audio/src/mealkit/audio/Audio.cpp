@@ -67,6 +67,7 @@ struct Engine::Impl {
     std::vector<std::string> loaded; // banks
     PreviewInfo preview;
     Audition audition; // of the preview
+    bool effectsSet = false; // setEffect since the buses were set
 
     bool named(std::string_view bank) const { // by an event of the file
         for (const mkaudio::EventDef& e : file.events)
@@ -184,6 +185,7 @@ struct Engine::Impl {
             return found;
         });
         mixer.setBuses(file.buses);
+        effectsSet = false;
         mixer.setEvents(file.events);
         mixer.setSnapshots(file.snapshots);
         mixer.setMusic(file.music);
@@ -236,6 +238,7 @@ void Engine::shutdown() {
     m->file = {};
     m->preview = {};
     m->audition = {};
+    m->effectsSet = false;
     m->loaded.clear();
 }
 
@@ -320,6 +323,24 @@ void Engine::setSnapshot(std::string_view name, bool on) { m->mixer.setSnapshot(
 
 bool Engine::snapshot(std::string_view name) const { return m->mixer.snapshot(name); }
 
+void Engine::setSnapshotIntensity(std::string_view name, f32 amount) { m->mixer.setSnapshotIntensity(name, amount); }
+
+void Engine::setOutput(std::string_view name) { m->mixer.setOutput(name); }
+
+const std::string& Engine::output() const { return m->mixer.output(); }
+
+std::vector<std::string> Engine::outputs() const {
+    std::vector<std::string> out;
+    for (const mkaudio::SnapshotDef& s : m->file.snapshots)
+        if (s.output) out.push_back(s.name);
+    return out;
+}
+
+void Engine::setEffect(std::string_view bus, std::string_view effect, std::string_view key, f32 value) {
+    m->mixer.setEffect(bus, effect, key, value);
+    m->effectsSet = true;
+}
+
 void Engine::setOcclusionWorld(const physics::PhysicsWorld* world) { m->world = world; }
 
 void Engine::setReverbZones(const scene::Scene& scene) {
@@ -348,7 +369,13 @@ void Engine::resetMatch() {
     setBanks({});
     std::vector<SnapshotInfo> snapshots;
     m->mixer.snapshots(snapshots);
-    for (const SnapshotInfo& s : snapshots) m->mixer.setSnapshot(s.name, false);
+    for (const SnapshotInfo& s : snapshots) {
+        if (s.output) continue; // the player's
+        m->mixer.setSnapshot(s.name, false);
+        m->mixer.setSnapshotIntensity(s.name, 1.0f);
+    }
+    if (m->effectsSet) m->mixer.setBuses(m->file.buses); // the values of the file again
+    m->effectsSet = false;
 }
 
 void Engine::setListener(Vec3 position, Vec3 forward) {
@@ -475,6 +502,8 @@ void Engine::buses(std::vector<BusInfo>& out) const { m->mixer.buses(out); }
 
 void Engine::snapshots(std::vector<SnapshotInfo>& out) const { m->mixer.snapshots(out); }
 
+void Engine::hdr(std::vector<HdrInfo>& out) const { m->mixer.hdr(out); }
+
 const Stats& Engine::stats() const { return m->mixer.stats(); }
 
 // ---------------------------------------------------------------- Live connection audio/
@@ -590,6 +619,44 @@ live::Response livePreview(Engine& engine, const std::string& body) {
     return r;
 }
 
+live::Response liveSnapshot(Engine& engine, const std::string& body) {
+    std::string name, on, intensity;
+    for (const auto& [key, value] : formFields(body)) {
+        if (key == "name") name = value;
+        else if (key == "on") on = value;
+        else if (key == "intensity") intensity = value;
+    }
+    char* end = nullptr;
+    const f32 amount = static_cast<f32>(std::strtod(intensity.c_str(), &end));
+    if (!intensity.empty() && (*end || !(amount >= 0.0f && amount <= 1.0f))) return failed(400, "intensity is a number from 0 to 1");
+    if (!on.empty() && on != "0" && on != "1") return failed(400, "on is 0 or 1");
+    std::vector<SnapshotInfo> all;
+    engine.snapshots(all);
+    const auto found = std::find_if(all.begin(), all.end(), [&](const SnapshotInfo& s) { return s.name == name; });
+    if (found == all.end()) return failed(404, "no snapshot '" + name + "' (saved?)");
+    if (found->output) return failed(400, "'" + name + "' is an output preset: use audio/output");
+    if (on.empty() && intensity.empty()) return failed(400, "give on or intensity");
+    if (!intensity.empty()) engine.setSnapshotIntensity(name, amount); // first, so it doesn't start at the old one
+    if (!on.empty()) engine.setSnapshot(name, on == "1");
+    live::Response r;
+    r.body = "{\"ok\":true}";
+    return r;
+}
+
+live::Response liveOutput(Engine& engine, const std::string& body) {
+    std::string name;
+    bool given = false;
+    for (const auto& [key, value] : formFields(body))
+        if (key == "name") name = value, given = true;
+    if (!given) return failed(400, "name is missing (empty: no output preset)");
+    const std::vector<std::string> all = engine.outputs();
+    if (!name.empty() && std::find(all.begin(), all.end(), name) == all.end()) return failed(404, "no output preset '" + name + "' (saved?)");
+    engine.setOutput(name);
+    live::Response r;
+    r.body = "{\"ok\":true}";
+    return r;
+}
+
 std::string number(f64 v) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%.4g", v);
@@ -649,6 +716,8 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
             return r;
         }
         if (req.method == "POST" && req.path == "preview") return livePreview(engine, req.body);
+        if (req.method == "POST" && req.path == "snapshot") return liveSnapshot(engine, req.body);
+        if (req.method == "POST" && req.path == "output") return liveOutput(engine, req.body);
         if (req.method == "POST" && req.path == "reload") {
             std::string clips;
             for (const auto& [key, value] : formFields(req.body))
@@ -676,6 +745,7 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
                        (voices[i].virtualVoice ? "true" : "false") + ",\"loop\":" + (voices[i].loop ? "true" : "false") +
                        ",\"audibility\":" + number(voices[i].audibility) + ",\"distance\":" + number(voices[i].distance) +
                        ",\"occlusion\":" + number(voices[i].occlusion);
+                if (voices[i].hdr != 0.0f) out += ",\"hdr\":" + number(voices[i].hdr);
                 engine.values(voices[i].handle, values);
                 std::string params;
                 for (const ValueInfo& v : values)
@@ -685,18 +755,32 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
             out += "],\"buses\":[";
             std::vector<BusInfo> buses;
             engine.buses(buses);
-            for (size_t i = 0; i < buses.size(); ++i)
+            for (size_t i = 0; i < buses.size(); ++i) {
                 out += std::string(i ? "," : "") + "{\"name\":" + live::jsonString(buses[i].name) + ",\"volume\":" + number(buses[i].volume) +
                        ",\"mix\":" + number(buses[i].mix) + ",\"peak\":" + number(buses[i].peak) + ",\"duck\":" + number(buses[i].duck) +
-                       ",\"snapshot\":" + number(buses[i].snapshot) + "}";
+                       ",\"snapshot\":" + number(buses[i].snapshot) + ",\"sends\":[";
+                for (const mkaudio::SendDef& s : buses[i].sends)
+                    out += std::string(&s != buses[i].sends.data() ? "," : "") + "{\"bus\":" + live::jsonString(s.bus) + ",\"amount\":" + number(s.amount) + "}";
+                out += "],\"effects\":[";
+                for (const EffectInfo& e : buses[i].effects)
+                    out += std::string(&e != buses[i].effects.data() ? "," : "") + "{\"id\":" + live::jsonString(e.id) + ",\"kind\":\"" + mkaudio::effectName(e.kind) +
+                           "\",\"on\":" + (e.on ? "true" : "false") + ",\"gain\":" + number(e.gain) + "}";
+                out += "]}";
+            }
             const MusicInfo music = engine.music();
             out += "],\"music\":{\"track\":" + live::jsonString(music.track) + ",\"next\":" + live::jsonString(music.next) +
-                   ",\"bar\":" + std::to_string(music.bar) + ",\"beat\":" + number(music.beat) + "},\"snapshots\":[";
+                   ",\"bar\":" + std::to_string(music.bar) + ",\"beat\":" + number(music.beat) + "},\"output\":" + live::jsonString(engine.output()) + ",\"snapshots\":[";
             std::vector<SnapshotInfo> snapshots;
             engine.snapshots(snapshots);
             for (size_t i = 0; i < snapshots.size(); ++i)
                 out += std::string(i ? "," : "") + "{\"name\":" + live::jsonString(snapshots[i].name) + ",\"on\":" + (snapshots[i].on ? "true" : "false") +
-                       ",\"weight\":" + number(snapshots[i].weight) + "}";
+                       ",\"weight\":" + number(snapshots[i].weight) + ",\"intensity\":" + number(snapshots[i].intensity) + ",\"priority\":" +
+                       std::to_string(snapshots[i].priority) + ",\"output\":" + (snapshots[i].output ? "true" : "false") + "}";
+            out += "],\"hdr\":[";
+            std::vector<HdrInfo> hdr;
+            engine.hdr(hdr);
+            for (size_t i = 0; i < hdr.size(); ++i)
+                out += std::string(i ? "," : "") + "{\"bus\":" + live::jsonString(hdr[i].bus) + ",\"top\":" + number(hdr[i].top) + ",\"window\":" + number(hdr[i].window) + "}";
             const SpatialStats& sp = engine.spatialStats();
             out += "],\"spatial\":{\"rays\":" + std::to_string(sp.rays) + ",\"occluded\":" + std::to_string(sp.occluded) +
                    ",\"zone\":" + live::jsonString(sp.zone) + "}";

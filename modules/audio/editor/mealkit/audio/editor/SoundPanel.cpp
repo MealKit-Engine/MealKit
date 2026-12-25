@@ -188,11 +188,31 @@ void SoundPanel::drawMonitor(audio::Engine& audio) {
         f32 volume = b.volume;
         ImGui::SetNextItemWidth(160.0f);
         if (ImGui::SliderFloat(b.name.c_str(), &volume, 0.0f, 1.5f, "%.2f")) audio.setBusVolume(b.name, volume);
+        if ((!b.effects.empty() || !b.sends.empty()) && ImGui::BeginItemTooltip()) {
+            for (const audio::EffectInfo& e : b.effects) {
+                const std::string text = trf("Effect %s (%s)", e.id.c_str(), mkaudio::effectName(e.kind));
+                if (e.on) ImGui::TextUnformatted(text.c_str());
+                else ImGui::TextDisabled("%s", trf("%s, off", text.c_str()).c_str());
+            }
+            for (const mkaudio::SendDef& s : b.sends) ImGui::TextUnformatted(trf("Send to %s: %.2f", s.bus.c_str(), s.amount).c_str());
+            ImGui::EndTooltip();
+        }
         ImGui::SameLine(260.0f);
         char overlay[32];
         std::snprintf(overlay, sizeof(overlay), "%.2f", b.peak);
         ImGui::ProgressBar(std::min(b.peak, 1.0f), ImVec2(-FLT_MIN, 0.0f), overlay);
         ImGui::PopID();
+    }
+
+    const std::vector<std::string> outputs = audio.outputs();
+    if (!outputs.empty()) { // what the player would choose in the options
+        ImGui::SetNextItemWidth(160.0f);
+        if (beginCombo(tr("Output preset"), audio.output().empty() ? tr("(none)") : audio.output().c_str())) {
+            if (ImGui::Selectable(tr("(none)"), audio.output().empty())) audio.setOutput("");
+            for (const std::string& name : outputs)
+                if (ImGui::Selectable(name.c_str(), name == audio.output())) audio.setOutput(name);
+            ImGui::EndCombo();
+        }
     }
 
     // ---- Voices

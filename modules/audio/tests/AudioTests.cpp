@@ -667,6 +667,99 @@ TEST_CASE(audio, audio_preview) {
     TEST_CHECK(g.engine.event("saved") && !g.previewed() && g.preview("one") == 409);
 }
 
+constexpr const char* kMixEvents = "mixbus master\nlimiter true\neffect late compressor\nlate.on false\nlate.makeup 6\n\n"
+                                   "mixbus hall\neffect room reverb\nroom.dry 0\n\n"
+                                   "mixbus sfx\nsend hall 0.25\neffect grit distortion\ngrit.drive 6\nhdrWindow 30\n\n"
+                                   "snapshot tv\nfade 0\noutput true\nset master late.on 1\n\n"
+                                   "snapshot hurt\nfade 0\npriority 3\nset sfx grit.drive 20\n\n"
+                                   "snapshot night\nfade 0\noutput true\nset master late.on 1\nset master late.threshold -30\n\n"
+                                   "event hum\nclips sounds/a.wav\nloop true\nloudness 12\nspatial false\n";
+
+// Snapshot intensity, effect values and output presets, in code and through the live service. The output is the player's: a match doesn't take it
+TEST_CASE(audio, audio_mixing) {
+    const AudioProject project("test_audio_mixing", kMixEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    live::Server server;
+    live::ServerConfig config;
+    config.kind = "game";
+    config.token = "tok";
+    TEST_CHECK(server.start(config));
+    audio::addLiveService(server, [&] { return &engine; });
+    const auto post = [&](const std::string& path, const std::string& body) { return server.handle("POST", "/tok/audio/" + path, "", body); };
+    const auto has = [&](const std::string& part) { return server.handle("GET", "/tok/audio/state", "", "").body.find(part) != std::string::npos; };
+    const auto step = [&](int n = 5) {
+        for (int i = 0; i < n; ++i) engine.update(0.05);
+    };
+    const auto snapshot = [&](const std::string& name) {
+        std::vector<audio::SnapshotInfo> all;
+        engine.snapshots(all);
+        for (const audio::SnapshotInfo& s : all)
+            if (s.name == name) return s;
+        TEST_CHECK(false);
+        return audio::SnapshotInfo{};
+    };
+    const auto effectOn = [&](const std::string& bus, const std::string& id) {
+        std::vector<audio::BusInfo> buses;
+        engine.buses(buses);
+        for (const audio::BusInfo& b : buses)
+            for (const audio::EffectInfo& e : b.effects)
+                if (b.name == bus && e.id == id) return e.on;
+        TEST_CHECK(false);
+        return false;
+    };
+    TEST_CHECK((engine.outputs() == std::vector<std::string>{"tv", "night"}) && engine.output().empty());
+    engine.play2D("hum");
+    step();
+    TEST_CHECK(has("\"output\":\"\",\"snapshots\":[") && has("{\"name\":\"hurt\",\"on\":false,\"weight\":0,\"intensity\":1,\"priority\":3,\"output\":false}"));
+    TEST_CHECK(has("\"sends\":[{\"bus\":\"hall\",\"amount\":0.25}],\"effects\":[{\"id\":\"grit\",\"kind\":\"distortion\",\"on\":true,\"gain\":1}]"));
+    TEST_CHECK(has("{\"id\":\"late\",\"kind\":\"compressor\",\"on\":false") && has("\"hdr\":[{\"bus\":\"sfx\",\"top\":") && has("\"window\":30}]"));
+
+    // Snapshot
+    TEST_CHECK(post("snapshot", "name=hurt&on=1&intensity=0.5").body == "{\"ok\":true}");
+    step();
+    TEST_CHECK(engine.snapshot("hurt") && snapshot("hurt").intensity == 0.5f && has("\"intensity\":0.5"));
+    TEST_CHECK(post("snapshot", "name=hurt&intensity=1").status == 200 && engine.snapshot("hurt") && post("snapshot", "name=hurt&on=0").status == 200);
+    step();
+    TEST_CHECK(!engine.snapshot("hurt") && snapshot("hurt").intensity == 1.0f);
+    TEST_CHECK(post("snapshot", "name=gone&on=1").status == 404 && post("snapshot", "on=1").status == 404 && post("snapshot", "name=hurt").status == 400);
+    for (const char* bad : {"on=yes", "intensity=2", "intensity=-1", "intensity=x", "intensity=nan"}) TEST_CHECK(post("snapshot", std::string("name=hurt&") + bad).status == 400);
+    TEST_CHECK(post("snapshot", "name=night&on=1").status == 400 && !engine.snapshot("hurt"));
+
+    // Output
+    TEST_CHECK(post("output", "name=night").status == 200 && engine.output() == "night");
+    step();
+    TEST_CHECK(effectOn("master", "late") && has("\"output\":\"night\""));
+    TEST_CHECK(post("output", "name=gone").status == 404 && post("output", "name=hurt").status == 404 && post("output", "").status == 400 && engine.output() == "night");
+
+    // A match ends: what it set is gone, what the player chose stays. It also stays when the file is read again
+    engine.setSnapshot("hurt", true);
+    engine.setSnapshotIntensity("hurt", 0.25f);
+    engine.setEffect("sfx", "grit", "on", 0.0f);
+    step();
+    TEST_CHECK(!effectOn("sfx", "grit"));
+    engine.resetMatch();
+    step();
+    TEST_CHECK(effectOn("sfx", "grit") && !engine.snapshot("hurt") && snapshot("hurt").intensity == 1.0f);
+    TEST_CHECK(engine.output() == "night" && effectOn("master", "late"));
+    TEST_CHECK(post("reload", "").status == 200);
+    step();
+    TEST_CHECK(engine.output() == "night" && effectOn("master", "late"));
+    TEST_CHECK(post("output", "name=").status == 200 && engine.output().empty());
+    step();
+    TEST_CHECK(!effectOn("master", "late"));
+
+    // A preset the file doesn't have: plays as none, and starts when it comes
+    engine.setOutput("later");
+    step();
+    TEST_CHECK(engine.output() == "later" && !effectOn("master", "late"));
+    project.write(std::string(kMixEvents) + "\nsnapshot later\nfade 0\noutput true\nset master late.on 1\n");
+    engine.reloadEvents();
+    step();
+    TEST_CHECK(engine.outputs().size() == 3 && effectOn("master", "late"));
+    server.stop();
+}
+
 // The same simulation with and without a tool previewing beside it: sound only looks at the world (rays)
 TEST_CASE(audio, audio_preview_simulation) {
     PreviewGame g;

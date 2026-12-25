@@ -3,6 +3,19 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Audio mixing: free effects, sends, HDR, output presets (2026-12-25; not released)
+
+ROADMAP "Audio features" A5. DECISIONS 2026-12-25 "Free effects are".
+
+- **mkaudio 0.12.0**: `effect` lines on a bus, event or preset, played in their order (eq, compressor, echo, reverb, limiter, distortion, chorus, flanger, pitch, tremolo, radio, convolution with a recording, stereo width); `send` to other buses, so many sounds share one reverb; HDR (`hdrWindow`, `loudness`); snapshots with `set`, `priority` and an intensity; output presets (`output true`). A file without these lines runs the same code as before. The tool's mixer view is in MkAudio's changelog.
+- **audio 0.1.6, for games**: `setSnapshotIntensity`, `setOutput`, `output`, `outputs` (the names for an options menu), `setEffect`, `hdr`. `resetMatch` also sets intensities back to 1 and drops the values of `setEffect`; the output preset stays, it is the player's.
+- **Live service**: `POST audio/snapshot` and `POST audio/output`. `audio/state` has `output`, `hdr`, the intensity and priority of snapshots, and the sends and effects of buses.
+- **[Sounds]**: the output preset can be chosen, and the effects and sends of a bus show when the mouse is over its slider.
+- **MCP bridge**: `mealkit_audio_mix`.
+- **Co-op sample**: a bus `arena` with a short reverb, which gets a little of all sound effects.
+- **module-settings 0.2.2** (not tagged, so not in the engine yet): `AudioSettings::output`, saved and applied with the volumes. It also builds with an older audio module. The settings screen has no row for it.
+- **Not built or run yet** with the finished mkaudio 0.12.0: nothing of this has been heard, and the tests (`audio_mixing`, `settings_audio_output_applied`) and the replays still have to run with it. While the runtime was only headers and empty functions, the engine (Release tests and Editor) compiled against it on Linux, and `audio_mixing` failed there, as it had to. The bridge's own tests passed.
+
 ## Audio edits heard in the running game (2026-12-25; not released)
 
 ROADMAP "Audio features" A4. DECISIONS 2026-12-25 "The tool previews".
