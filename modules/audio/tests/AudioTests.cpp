@@ -1136,16 +1136,42 @@ TEST_CASE(audio, audio_walls) {
         walls[i] = world.createBox({5.0f, 5.0f, 0.1f}, wall);
     }
     std::vector<u32> asked;
-    engine.setOcclusionWorld(&world, [&](u32 body) {
+    engine.setWallMaterials([&](u32 body) {
         asked.push_back(body);
         return std::string("wood");
     });
+    engine.setOcclusionWorld(&world); // every frame in a game: it leaves the materials alone
     const audio::Handle h = engine.play("hum", {0.0f, 0.0f, 30.0f});
     play(engine, 3.0);
     TEST_CHECK(asked.size() >= 3 && asked.size() % 3 == 0 && asked[0] == walls[0] && asked[1] == walls[1] && asked[2] == walls[2]);
     TEST_CHECK(std::find(asked.begin(), asked.end(), walls[3]) == asked.end()); // three walls at most
     const audio::VoiceInfo* v = voiceOf(engine, h, voices);
     TEST_CHECK(v && v->blocked > 0.99f && engine.spatialStats().rays == 3);
+    asked.clear();
+    engine.setOcclusionWorld(&world);
+    play(engine, 0.2);
+    TEST_CHECK(!asked.empty());
+    engine.resetMatch(); // ends the game's own materials and the number of rays
+    engine.setOcclusionWorld(&world);
+    asked.clear();
+    engine.play("hum", {0.0f, 0.0f, 30.0f});
+    play(engine, 0.2);
+    TEST_CHECK(asked.empty());
+    engine.setOcclusionWorld(nullptr);
+
+    // Only the upper point is hidden: the wall's material counts though the middle is free
+    physics::PhysicsWorld half;
+    half.init(64, 1);
+    wall.position = {0.0f, 3.0f, 5.0f};
+    half.createBox({5.0f, 2.8f, 0.1f}, wall); // from 0.2 up
+    engine.setOcclusionRays(5);
+    engine.setWallMaterials([&](u32 body) {
+        asked.push_back(body);
+        return std::string("wood");
+    });
+    engine.setOcclusionWorld(&half);
+    play(engine, 0.2);
+    TEST_CHECK(!asked.empty());
     engine.setOcclusionWorld(nullptr);
 }
 
@@ -1167,12 +1193,13 @@ TEST_CASE(audio, audio_rooms) {
     add("sound_portal", "door", {0.0f, 0.0f, 0.0f}, {0.1f, 2.0f, 1.0f}, {{"open", "0.5"}});
     add("sound_portal", "lost", {-5.0f, 0.0f, 0.0f}, {0.1f, 2.0f, 1.0f}, {});
     add("sound_portal", "window", {-5.0f, 1.0f, 5.0f}, {2.0f, 1.0f, 0.1f}, {});
+    engine.setPortalOpen("window", 0.25f); // before the scene's sounds are set: kept
     engine.setReverbZones(s);
     TEST_CHECK((engine.roomNames() == std::vector<std::string>{"hall", "cellar"}) && engine.hasRooms());
     TEST_CHECK(engine.roomAt({-1.0f, 0.0f, 0.0f}) == "hall" && engine.roomAt({5.0f, 0.0f, 0.0f}) == "cellar" && engine.roomAt({0.0f, 9.0f, 0.0f}).empty());
     std::vector<audio::PortalInfo> portals;
     engine.portals(portals);
-    TEST_CHECK(portals.size() == 3 && portals[0].name == "door" && portals[0].open == 0.5f && portals[1].open == 1.0f);
+    TEST_CHECK(portals.size() == 3 && portals[0].name == "door" && portals[0].open == 0.5f && portals[1].open == 1.0f && portals[2].open == 0.25f);
     const auto joins = [&](size_t i, const char* a, const char* b) { return (portals[i].a == a && portals[i].b == b) || (portals[i].a == b && portals[i].b == a); };
     TEST_CHECK(joins(0, "hall", "cellar") && joins(1, "hall", "hall") && joins(2, "hall", ""));
 
@@ -1193,6 +1220,8 @@ TEST_CASE(audio, audio_rooms) {
     audio::addLiveService(server, [&] { return &engine; });
     const auto has = [&](const std::string& part) { return server.handle("GET", "/tok/audio/state", "", "").body.find(part) != std::string::npos; };
     TEST_CHECK(has("\"rooms\":[\"hall\",\"cellar\"]") && has("{\"name\":\"door\",\"open\":1,\"a\":") && has("\"spatializer\":\"\",\"channels\":2}"));
+    TEST_CHECK(has("\"roomBoxes\":[{\"room\":\"hall\",\"x\":-5,\"y\":0,\"z\":0,\"hx\":5,\"hy\":2,\"hz\":5,\"yaw\":") && has("\"listeners\":[{\"listener\":0,\"x\":-2,\"y\":0,"));
+    TEST_CHECK(has("\"hw\":0.5,\"hh\":1,\"yaw\":"));
     TEST_CHECK(has("\"room\":\"cellar\",\"path\":\"portal\"") && has("\"listener\":0,\"blocked\":"));
     engine.resetMatch();
     TEST_CHECK(!engine.hasRooms() && has("\"rooms\":[],\"portals\":[],") && !has("\"path\":\"portal\""));
@@ -1227,6 +1256,32 @@ TEST_CASE(audio, audio_surround) {
     TEST_CHECK(engine.pushStream(stream, silence.data(), 480) == 0);
     engine.setSurround(false);
     TEST_CHECK(engine.channels() == 2);
+}
+
+// Who listens to a sound hears that the device ended it, music goes on without a second start, and music that was stopped stays away
+TEST_CASE(audio, audio_restart_music) {
+    const AudioProject project("test_audio_restart", "event hum\nclips sounds/a.wav\nloop true\n\nmusic song\nstems sounds/a.wav\n");
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    using audio::NoticeKind;
+    u32 started = 0, ended = 0;
+    std::vector<audio::Notice> hum;
+    const audio::Subscription music = engine.listen(audio::noticeBit(NoticeKind::MusicStarted) | audio::noticeBit(NoticeKind::MusicEnded), {},
+                                                    [&](const audio::Notice& n) { ++(n.kind == NoticeKind::MusicStarted ? started : ended); });
+    engine.playMusic("song");
+    const audio::Handle h = engine.play2D("hum");
+    const audio::Subscription one = engine.listen(h, audio::noticeBit(NoticeKind::Ended), [&](const audio::Notice& n) { hum.push_back(n); });
+    play(engine, 0.3);
+    TEST_CHECK(started == 1 && ended == 0 && hum.empty());
+    engine.setSurround(true);
+    TEST_CHECK(hum.size() == 1 && hum[0].reason == audio::EndReason::Stopped && hum[0].handle.index == h.index);
+    play(engine, 0.3);
+    TEST_CHECK(engine.music().track == "song" && started == 1 && ended == 0 && hum.size() == 1);
+    engine.stopMusic(2.0f);
+    play(engine, 0.1);
+    engine.setSurround(false); // while it fades out
+    play(engine, 0.1);
+    TEST_CHECK(engine.music().track.empty() && started == 1 && ended == 1);
 }
 
 struct TestSpatializer : audio::HeadphoneSpatializer {
@@ -1272,6 +1327,12 @@ TEST_CASE(audio, audio_headphones) {
     engine.resetMatch();
     TEST_CHECK(!engine.hasSpatializer() && engine.headphones() && ears.use_count() == 1);
     play(engine, 0.1);
+    engine.setSpatializer(ears); // the next match, with headphones on: the device opens now, so what start() plays stays
+    TEST_CHECK(ears->opened == 2);
+    const audio::Handle first = engine.play("hum", {3.0f, 0.0f, 0.0f});
+    play(engine, 0.1);
+    TEST_CHECK(engine.playing(first) && ears->opened == 2);
+    engine.resetMatch();
 
 #if MEALKIT_TEST_HRTF // built with Steam Audio: a file that isn't there leaves the panning
     audio::useHrtf(engine, "hrtf/none.sofa");

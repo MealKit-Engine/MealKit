@@ -106,6 +106,8 @@ struct PortalInfo {
     std::string name;
     f32 open = 1.0f;
     std::string a, b; // the rooms on its two sides, empty = outside. The same on both: it does nothing
+    Vec3 center, right;
+    f32 halfWidth = 0.0f, halfHeight = 0.0f;
 };
 
 struct ListenerPose {
@@ -298,20 +300,22 @@ public:
 
     // Occlusion: the match's physics world (nullptr = off). The engine sets it every frame from GameInstance::physics() after the game's update,
     // and update() casts up to kOcclusionRaysPerFrame rays from the listener to mixed 3D voices (blocked = muffled and quieter, eased by the runtime)
-    // With "material" lines in sounds.events the wall says how much comes through: surfaceOf(body) names the material of a body. Without it, it is
-    // the scene object with a field "surface" (setSurfaces) at the place the ray hit
-    void setOcclusionWorld(const physics::PhysicsWorld* world, std::function<std::string(u32 body)> surfaceOf = {});
-    void setOcclusionRays(u32 rays); // EngineDesc::occlusionRays: 1 or 5
+    // With "material" lines in sounds.events the wall says how much comes through: that of the scene object with a field "surface" (setSurfaces) at
+    // the place the ray hit
+    void setOcclusionWorld(const physics::PhysicsWorld* world);
+    void setWallMaterials(std::function<std::string(u32 body)> surfaceOf); // names the material of a body instead. Stays until resetMatch()
+    void setOcclusionRays(u32 rays); // EngineDesc::occlusionRays: 1 or 5, until resetMatch()
     // Reverb zones from a scene's reverb_zone objects (world boxes). Empty scene = none (reverb fades out). Also the rooms (zones with a field
     // "room") and portals (sound_portal objects, a box whose thinnest side is the way through) of the scene
     void setReverbZones(const scene::Scene& scene);
     void setReverbZones(std::vector<ReverbZone> zones);
     // Rooms and portals: a sound in another room comes around through the doors, or muffled through the wall, whichever is louder. No rooms: no cost
     void setRooms(std::vector<Room> rooms, std::vector<Portal> portals);
-    void setPortalOpen(std::string_view name, f32 open); // 0..1, from what the view shows of the door; eased by the runtime
+    void setPortalOpen(std::string_view name, f32 open); // 0..1, from what the view shows of the door; eased by the runtime. Also before the portals are set
     void portals(std::vector<PortalInfo>& out) const;
     std::string_view roomAt(Vec3 position) const; // empty = outside
     bool hasRooms() const;
+    const std::vector<Room>& rooms() const;
     std::vector<std::string> roomNames() const; // each once
     // Floor materials: scene objects of any kind with a field "surface" ("field surface wood"). Their boxes (a model's bounds, a terrain's heights)
     // are taken as they are now: something that moves later keeps its place here. View only: the simulation can't read them
@@ -327,12 +331,14 @@ public:
 
     void setListener(Vec3 position, Vec3 forward); // listener = camera (the engine calls this every frame via FrameParams)
     Vec3 listener() const;
+    std::vector<ListenerPose> listeners() const; // the one, or those of setListeners
     // Split screen: up to EngineDesc::maxListeners. A sound plays once, for the nearest one. The engine itself passes one (setListener)
     void setListeners(const std::vector<ListenerPose>& listeners);
 
     // How the player listens (settings audio.surround and audio.headphones). Both stay through a match.
-    // setSurround: the speakers of the device (5.1, 7.1) instead of stereo. A change opens the device again: sounds that play end without a notice,
-    // music goes on at its place; volumes, snapshots, banks, streams and listeners are kept
+    // setSurround: the speakers of the device (5.1, 7.1) instead of stereo. A change opens the device again. Sounds that play end, and who listens to
+    // one by its handle gets Ended (Stopped): start loops again there. The music goes on at its place, a playlist with its first track; volumes,
+    // snapshots, banks, streams and listeners are kept
     void setSurround(bool on);
     bool surround() const;
     // Directions for headphones. Does nothing without a spatializer, with more than two speakers or several listeners. The first time it is
@@ -340,7 +346,8 @@ public:
     void setHeadphones(bool on);
     bool headphones() const;    // the choice
     bool hasSpatializer() const; // the game has one: only then an options menu should offer it
-    void setSpatializer(std::shared_ptr<HeadphoneSpatializer> spatializer); // costs nothing until headphones are on. nullptr = none
+    void setSpatializer(std::shared_ptr<HeadphoneSpatializer> spatializer); // costs nothing until headphones are on. nullptr = none.
+    // Given while the player wants headphones, it opens the device again at once: call it in start() before sounds are started
     std::string spatializerName() const; // while it is heard, else empty
     u32 channels() const;       // mixed now: 2, 6 or 8
     void setBusVolume(std::string_view bus, f32 volume);
@@ -411,7 +418,8 @@ private:
 //        ?notices=<seq> also "noticeSeq","notices":[{"seq","kind","name","late"}] after that number, with "marker", "section", "bar" and "beat", or "reason" by kind.
 //                       Recorded from the first such request until kRecordSeconds after the last one; nothing listens otherwise
 //        "music" has "section", "nextSection", "nextIn" (seconds), "playlist", "bpm" and "beats" (per bar)
-//        a voice has "listener", "room", "blocked" and "path" ("direct" or "portal"); "spatial" has "rooms", "portals":[{"name","open","a","b"}],
+//        a voice has "listener", "room", "blocked" and "path" ("direct" or "portal"); "spatial" has "rooms", "portals":[{"name","open","a","b","x","y","z","hw","hh","yaw"}],
+//        "roomBoxes":[{"room","x","y","z","hx","hy","hz","yaw"}], "listeners":[{"listener","x","y","z","yaw"}],
 //        "spatializer" (its name while it is heard) and "channels"
 //        "spatial" has "surface" and "surfaceEvent": the last floor material a sound got
 // engine() is called per request and returns the audio currently in use (nullptr if none → 503)

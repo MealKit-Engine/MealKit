@@ -47,7 +47,7 @@ struct Surface {
 };
 
 constexpr const char* kRoomField = "room";             // of a reverb_zone, and
-constexpr const char* kTypeSoundPortal = "sound_portal"; // the kind: scene 0.3.23. By name, so an older module works too
+constexpr const char* kTypeSoundPortal = "sound_portal"; // the kind: scene 0.3.23. By name: the sound works with an older module too (which draws the object as a box and hashes it)
 constexpr const char* kOpenField = "open";
 constexpr const char* kVoices = "voices/"; // clips below it are looked up per language
 constexpr const char* kDefaultMaterial = "default"; // material line for walls without one of their own
@@ -137,6 +137,7 @@ struct Listeners {
         u32 kinds = 0;
         std::string name;
         Listener f;
+        Handle handle; // ofSound
     };
     mkaudio::Mixer* mixer = nullptr;
     std::vector<Entry> entries;
@@ -145,9 +146,9 @@ struct Listeners {
     void remove(u32 id) {
         const auto at = std::find_if(entries.begin(), entries.end(), [&](const Entry& e) { return e.id == id; });
         if (at == entries.end()) return;
-        const u32 inMixer = at->mixerId;
+        const Entry gone = std::move(*at); // dies last: what the function holds may let go of a Subscription and come back here
         entries.erase(at);
-        if (inMixer) mixer->unlisten(inMixer);
+        if (gone.mixerId) mixer->unlisten(gone.mixerId);
     }
 };
 
@@ -156,7 +157,20 @@ struct Engine::Impl {
     EngineDesc desc;
     std::string language, fallback; // of the voices
     std::shared_ptr<HeadphoneSpatializer> spatializer, inMixer; // the game's, and the one the device was opened with: only once headphones are wanted
-    bool headphones = false, headphonesOn = false; // the choice, and what the mixer was told
+    bool headphones = false, headphonesOn = false; // the choice, and whether the mixer does it
+    bool headphonesRefused = false; // it couldn't: not asked again every frame
+    std::string wantedMusic; // the last playMusic, until stopMusic: music() still tells about a track that fades out
+    u32 initRays = 1;
+    std::vector<std::pair<std::string, f32>> doors; // setPortalOpen, also of portals that come later
+    // What the mixer knows and a restart puts back. Kept while the device doesn't open, for the next try
+    struct Kept {
+        std::vector<BusInfo> buses;
+        std::vector<SnapshotInfo> snapshots;
+        MusicInfo music;
+        std::string output;
+        std::vector<std::string> banks;
+    };
+    std::optional<Kept> kept;
     struct Stream {
         u32 id = 0, mixerId = 0;
         std::string bus;
@@ -186,7 +200,7 @@ struct Engine::Impl {
     std::string path; // file that was read
     unsigned long long fileTime = 0;
     bool oldTable = false;
-    Vec3 listener;
+    Vec3 listener, forward{0.0f, 0.0f, 1.0f};
     const physics::PhysicsWorld* world = nullptr;
     u32 rayCursor = 0;
     std::vector<mkaudio::Emitter> emitters;
@@ -223,11 +237,20 @@ struct Engine::Impl {
         recorder = 0;
     }
 
-    void startRecorder() {
-        recorder = mixer.listen(~0u, {}, [this](const Notice& n) {
+    // The music that goes on after a restart begins anew for the mixer, not for who listens: its first MusicStarted isn't told
+    static Listener without(std::string resumed, Listener f) {
+        if (resumed.empty()) return f;
+        return [resumed = std::move(resumed), f = std::move(f)](const Notice& n) mutable {
+            if (!resumed.empty() && n.kind == NoticeKind::MusicStarted && n.name == resumed) return resumed.clear();
+            f(n);
+        };
+    }
+
+    void startRecorder(const std::string& resumed = {}) {
+        recorder = mixer.listen(~0u, {}, without(resumed, [this](const Notice& n) {
             notices.push_back({++noticeNumber, n});
             if (notices.size() > kMaxRecorded) notices.pop_front();
-        });
+        }));
     }
 
     std::string_view surfaceAt(Vec3 position) const {
@@ -300,7 +323,7 @@ struct Engine::Impl {
                 return true;
             };
         else d.streamFromMemory = true; // loose files are the ones an audio editor writes over while they play
-        headphonesOn = false;
+        headphonesOn = headphonesRefused = false;
         if (mixer.init(d)) return true;
         if (desc.speakers == Speakers::Stereo) return false;
         MEALKIT_WARN("Audio: the device doesn't open with its own speakers - stereo");
@@ -308,24 +331,49 @@ struct Engine::Impl {
         return mixer.init(d);
     }
 
-    // The device again, with other speakers or another spatializer. What the game and the player set is put back; sounds that play are lost
+    // The device again, with other speakers or another spatializer. What the game and the player set is put back; sounds that play are lost, and who listens to
+    // one of them is told that it was stopped. When the device doesn't open, the next change tries again
     void restart() {
-        if (!mixer.ready()) return; // init() takes the new values, or there is no device
-        std::vector<BusInfo> buses;
-        mixer.buses(buses);
-        std::vector<SnapshotInfo> snapshots;
-        mixer.snapshots(snapshots);
-        const MusicInfo music = mixer.music();
-        const std::string output = mixer.output();
-        const std::vector<std::string> banks = std::exchange(loaded, {});
+        std::vector<std::pair<Listener, Notice>> over; // told at the end: they may play something
+        if (mixer.ready()) {
+            Kept k;
+            mixer.buses(k.buses);
+            mixer.snapshots(k.snapshots);
+            k.music = mixer.music();
+            k.output = mixer.output();
+            k.banks = std::exchange(loaded, {});
+            kept = std::move(k);
+            desc.muted = mixer.muted();
+            mixer.unlistenAll();
+            mixer.shutdown();
+            std::vector<Listeners::Entry> stay;
+            for (Listeners::Entry& e : listening->entries) {
+                if (!e.ofSound) stay.push_back(std::move(e));
+                else if (e.kinds & mkaudio::noticeBit(NoticeKind::Ended)) {
+                    Notice n;
+                    n.kind = NoticeKind::Ended;
+                    n.reason = EndReason::Stopped;
+                    n.handle = e.handle;
+                    n.name = e.name;
+                    over.emplace_back(std::move(e.f), std::move(n));
+                }
+            }
+            listening->entries.swap(stay);
+        } else if (!kept) return; // init() takes the new values, or there was no device
+        if (openMixer()) putBack(over);
+        for (const auto& [f, n] : over) f(n);
+    }
+
+    void putBack(std::vector<std::pair<Listener, Notice>>& over) {
+        const Kept k = std::move(*kept);
+        kept.reset();
+        const MusicInfo& music = k.music;
+        const std::string output = k.output;
+        const std::vector<SnapshotInfo>& snapshots = k.snapshots;
         const std::vector<EffectValue> values = effects;
-        desc.muted = mixer.muted();
-        mixer.unlistenAll();
-        mixer.shutdown();
-        if (!openMixer()) return;
         send();
-        for (const std::string& bank : banks) load(bank);
-        for (const BusInfo& b : buses) mixer.setBusVolume(b.name, b.volume);
+        for (const std::string& bank : k.banks) load(bank);
+        for (const BusInfo& b : k.buses) mixer.setBusVolume(b.name, b.volume);
         for (const EffectValue& v : values) mixer.setEffect(v.bus, v.effect, v.key, v.value);
         effects = values;
         for (const SnapshotInfo& s : snapshots) {
@@ -337,13 +385,26 @@ struct Engine::Impl {
         zone = -2; // the reverb again
         sendRooms();
         sendListeners();
-        std::erase_if(listening->entries, [](const Listeners::Entry& e) { return e.ofSound; });
-        for (Listeners::Entry& e : listening->entries) e.mixerId = mixer.listen(e.kinds, e.name, e.f);
-        if (recorder) startRecorder();
+        // The track goes on at its place, a playlist with its first track. One that was over by itself, or was fading out, doesn't come back
+        const bool plays = !wantedMusic.empty() && !(music.track.empty() && music.next.empty());
+        const bool sameTrack = plays && music.playlist.empty() && music.track == wantedMusic;
+        const std::string resumed = sameTrack || (plays && music.playlist == wantedMusic) ? wantedMusic : std::string();
+        for (Listeners::Entry& e : listening->entries) {
+            e.mixerId = mixer.listen(e.kinds, e.name, without(resumed, e.f));
+            if (!(e.kinds & mkaudio::noticeBit(NoticeKind::MusicEnded))) continue;
+            for (const std::string* name : {&music.track, &music.playlist}) {
+                if (name->empty() || *name == resumed || (!e.name.empty() && e.name != *name)) continue;
+                Notice n;
+                n.kind = NoticeKind::MusicEnded;
+                n.reason = EndReason::Stopped;
+                n.name = *name;
+                over.emplace_back(e.f, std::move(n));
+            }
+        }
+        if (recorder) startRecorder(resumed);
         for (Stream& s : streams) s.mixerId = mixer.openStream(s.bus, s.rate, s.spatial);
-        if (!music.playlist.empty()) mixer.playMusic(music.playlist);
-        else if (!music.track.empty()) mixer.playMusicFrom(music.track, music.seconds);
-        if (!music.next.empty() && music.playlist.empty()) mixer.playMusic(music.next);
+        if (sameTrack) mixer.playMusicFrom(wantedMusic, music.seconds);
+        else if (plays) mixer.playMusic(wantedMusic);
     }
 
     Stream* stream(u32 id) {
@@ -384,23 +445,30 @@ struct Engine::Impl {
         }
         if (usable && spatializer->state() == HeadphoneSpatializer::State::Unloaded) spatializer->load();
         const bool on = usable && spatializer->state() == HeadphoneSpatializer::State::Ready;
-        if (on == headphonesOn) return;
-        headphonesOn = on;
-        if (!mixer.setHeadphones(on) && on) MEALKIT_WARN("Audio: no directions for headphones - panning");
+        if (!on) headphonesRefused = false;
+        if (on == headphonesOn || headphonesRefused) return;
+        const bool done = mixer.setHeadphones(on);
+        headphonesOn = on && done;
+        headphonesRefused = on && !done;
+        if (headphonesRefused) MEALKIT_WARN("Audio: no directions for headphones - panning");
     }
 
     // ---- Occlusion with several rays or materials
 
-    // What the wall at a hit is made of. Empty: not known
+    // What the wall at a hit is made of. Empty: not known. As with floors a box says more than the ground, and the ground more than the bounds of
+    // a model; of several the smallest
     std::string materialAt(u32 body, Vec3 point) const {
         if (surfaceOf) return surfaceOf(body);
+        const Surface* best = nullptr;
+        const auto rank = [](const Surface& s) { return s.model ? 2 : s.terrain ? 1 : 0; };
+        const auto volume = [](const Surface& s) { return s.half.x * s.half.y * s.half.z; };
         for (const Surface& s : surfaces) {
             f32 y = 0.0f;
             if (s.terrain ? shapes.terrainHeight && shapes.terrainHeight(*s.terrain, point.x, point.z, y) && std::fabs(point.y - y) <= kMaterialMargin
                           : inBox(point, s.center, Quat{-s.inverse.x, -s.inverse.y, -s.inverse.z, s.inverse.w}, s.half + Vec3{kMaterialMargin, kMaterialMargin, kMaterialMargin}))
-                return s.name;
+                if (!best || rank(s) < rank(*best) || (rank(s) == rank(*best) && volume(s) < volume(*best))) best = &s;
         }
-        return {};
+        return best ? best->name : std::string();
     }
 
     const mkaudio::MaterialDef* material(const std::string& name) const {
@@ -448,6 +516,11 @@ struct Engine::Impl {
         return best;
     }
 
+    const std::vector<VoiceInfo>& voicesNow() {
+        mixer.voices(voiceList);
+        return voiceList;
+    }
+
     static bool same(Handle a, Handle b) { return a.index == b.index && a.generation == b.generation; }
 
     // Voices in turn as long as the budget lasts: how much of a sound is hidden (5 rays), and what comes through the walls
@@ -492,7 +565,7 @@ struct Engine::Impl {
                     const Vec3 way = (to + around[i]) * shorter;
                     if (!world->castRay(from, way, hit)) continue;
                     ++blocked;
-                    if (i == 0 && !file.materials.empty()) known = throughWalls(from, way, hit, o, rays);
+                    if (blocked == 1 && !file.materials.empty()) known = throughWalls(from, way, hit, o, rays);
                 }
                 o.blocked = static_cast<f32>(blocked) / static_cast<f32>(count);
                 rayDebt += rays;
@@ -676,6 +749,7 @@ bool Engine::init(const EngineDesc& desc) {
     shutdown();
     m->desc = desc;
     m->desc.maxListeners = std::clamp(desc.maxListeners, 1u, 4u);
+    m->initRays = desc.occlusionRays;
     if (!m->openMixer()) return false;
     m->loadEvents();
     MEALKIT_INFO("Audio: %u Hz, %u channel(s), up to %u voices", m->mixer.sampleRate(), m->mixer.channels(), m->mixer.maxVoices());
@@ -696,6 +770,9 @@ void Engine::shutdown() {
     m->checked.clear();
     m->headphonesOn = false;
     m->inMixer = nullptr;
+    m->wantedMusic.clear();
+    m->doors.clear();
+    m->kept.reset();
 }
 
 bool Engine::ready() const { return m->mixer.ready(); }
@@ -806,11 +883,20 @@ void Engine::setGlobalParam(std::string_view name, f32 value) { m->mixer.setGlob
 
 void Engine::setGlobalParam(std::string_view name, std::string_view state) { m->mixer.setGlobalParam(name, state); }
 
-void Engine::playMusic(std::string_view track) { m->mixer.playMusic(track); }
+void Engine::playMusic(std::string_view track) {
+    m->wantedMusic = track;
+    m->mixer.playMusic(track);
+}
 
-void Engine::playMusic(std::string_view track, Quantize at) { m->mixer.playMusic(track, at); }
+void Engine::playMusic(std::string_view track, Quantize at) {
+    m->wantedMusic = track;
+    m->mixer.playMusic(track, at);
+}
 
-void Engine::stopMusic(f32 fadeSeconds) { m->mixer.stopMusic(fadeSeconds); }
+void Engine::stopMusic(f32 fadeSeconds) {
+    m->wantedMusic.clear();
+    m->mixer.stopMusic(fadeSeconds);
+}
 
 Handle Engine::stinger(std::string_view event, Quantize at, std::initializer_list<Param> params) { return m->mixer.stinger(event, at, params); }
 
@@ -848,18 +934,21 @@ Subscription Engine::listen(u32 kinds, std::string_view name, Listener f) {
     if (!inMixer) return s;
     s.m_id = all.next++;
     s.m_owner = m->listening;
-    all.entries.push_back({s.m_id, inMixer, false, kinds, std::string(name), std::move(f)});
+    all.entries.push_back({s.m_id, inMixer, false, kinds, std::string(name), std::move(f), {}});
     return s;
 }
 
 Subscription Engine::listen(Handle handle, u32 kinds, Listener f) {
     Subscription s;
     Listeners& all = *m->listening;
-    const u32 inMixer = m->mixer.listen(handle, kinds, std::move(f));
+    const u32 inMixer = m->mixer.listen(handle, kinds, f);
     if (!inMixer) return s;
     s.m_id = all.next++;
     s.m_owner = m->listening;
-    all.entries.push_back({s.m_id, inMixer, true, kinds, {}, {}});
+    std::string event;
+    for (const VoiceInfo& v : m->voicesNow())
+        if (Impl::same(v.handle, handle)) event = v.event;
+    all.entries.push_back({s.m_id, inMixer, true, kinds, std::move(event), std::move(f), handle});
     return s;
 }
 
@@ -902,10 +991,9 @@ void Engine::setEffect(std::string_view bus, std::string_view effect, std::strin
     m->effects.push_back({std::string(bus), std::string(effect), std::string(key), value});
 }
 
-void Engine::setOcclusionWorld(const physics::PhysicsWorld* world, std::function<std::string(u32 body)> surfaceOf) {
-    m->world = world;
-    m->surfaceOf = std::move(surfaceOf);
-}
+void Engine::setOcclusionWorld(const physics::PhysicsWorld* world) { m->world = world; }
+
+void Engine::setWallMaterials(std::function<std::string(u32 body)> surfaceOf) { m->surfaceOf = std::move(surfaceOf); }
 
 void Engine::setOcclusionRays(u32 rays) { m->desc.occlusionRays = rays; }
 
@@ -921,6 +1009,7 @@ void Engine::setReverbZones(const scene::Scene& scene) {
         const scene::ReverbZoneFields f = scene::readObject<scene::ReverbZoneFields>(e);
         zones.push_back({t.position, t.rotation, t.scale * 0.5f, {f.roomSize, f.damping, f.wet, f.width}, f.fade});
     }
+    if (scene.entities.empty()) m->doors.clear(); // the match is over
     setReverbZones(std::move(zones));
     if (!rooms.empty() || !m->rooms.empty() || !portals.empty() || !m->portals.empty()) setRooms(std::move(rooms), std::move(portals));
 }
@@ -928,11 +1017,17 @@ void Engine::setReverbZones(const scene::Scene& scene) {
 void Engine::setRooms(std::vector<Room> rooms, std::vector<Portal> portals) {
     m->rooms = std::move(rooms);
     m->portals = std::move(portals);
+    for (const auto& [name, open] : m->doors)
+        for (Portal& p : m->portals)
+            if (p.name == name) p.open = open;
     if (ready()) m->sendRooms();
 }
 
 void Engine::setPortalOpen(std::string_view name, f32 open) {
     open = std::clamp(open, 0.0f, 1.0f);
+    const auto known = std::find_if(m->doors.begin(), m->doors.end(), [&](const auto& d) { return d.first == name; });
+    if (known != m->doors.end()) known->second = open;
+    else m->doors.emplace_back(name, open);
     for (Portal& p : m->portals)
         if (p.name == name) p.open = open;
     if (ready()) m->mixer.setPortalOpen(name, open);
@@ -942,13 +1037,15 @@ void Engine::portals(std::vector<PortalInfo>& out) const {
     out.clear();
     for (const Portal& p : m->portals) {
         const Vec3 ahead = cross(p.right, p.up) * kPortalSide;
-        out.push_back({p.name, p.open, std::string(m->roomAt(p.center + ahead)), std::string(m->roomAt(p.center - ahead))});
+        out.push_back({p.name, p.open, std::string(m->roomAt(p.center + ahead)), std::string(m->roomAt(p.center - ahead)), p.center, p.right, p.halfWidth, p.halfHeight});
     }
 }
 
 std::string_view Engine::roomAt(Vec3 position) const { return m->roomAt(position); }
 
 bool Engine::hasRooms() const { return !m->rooms.empty(); }
+
+const std::vector<Room>& Engine::rooms() const { return m->rooms; }
 
 std::vector<std::string> Engine::roomNames() const {
     std::vector<std::string> out;
@@ -1020,11 +1117,13 @@ void Engine::resetMatch() {
     if (recording) m->startRecorder();
     m->world = nullptr;
     m->surfaceOf = {};
+    m->desc.occlusionRays = m->initRays;
+    m->doors.clear();
     m->listeners.clear(); // setListener is one again
     setReverbZones(std::vector<ReverbZone>{});
     if (!m->rooms.empty() || !m->portals.empty()) setRooms({}, {});
     setSurfaces(scene::Scene{});
-    m->mixer.stopMusic(0.0f);
+    stopMusic(0.0f);
     stopLines(0.0f);
     setBanks({});
     std::vector<SnapshotInfo> snapshots;
@@ -1036,11 +1135,16 @@ void Engine::resetMatch() {
     }
     if (!m->effects.empty()) m->mixer.setBuses(m->file.buses); // the values of the file again
     m->effects.clear();
+    if (m->kept) { // the device is away: nothing of the match comes back with it
+        m->kept->banks.clear();
+        std::erase_if(m->kept->snapshots, [](const SnapshotInfo& s) { return !s.output; });
+    }
     setSpatializer(nullptr); // last: with one, the device is opened again
 }
 
 void Engine::setListener(Vec3 position, Vec3 forward) {
     m->listener = position;
+    m->forward = forward;
     m->listeners.clear();
     m->mixer.setListener(toMk(position), toMk(forward));
 }
@@ -1055,7 +1159,7 @@ void Engine::setListeners(const std::vector<ListenerPose>& listeners) {
 
 void Engine::setSurround(bool on) {
     const Speakers speakers = on ? Speakers::Device : Speakers::Stereo;
-    if (m->desc.speakers == speakers) return;
+    if (m->desc.speakers == speakers && !m->kept) return;
     m->desc.speakers = speakers;
     m->restart();
 }
@@ -1071,8 +1175,10 @@ bool Engine::hasSpatializer() const { return m->spatializer != nullptr; }
 void Engine::setSpatializer(std::shared_ptr<HeadphoneSpatializer> spatializer) {
     if (m->spatializer == spatializer) return;
     m->spatializer = std::move(spatializer);
-    if (!m->inMixer) return; // update() opens the device again when headphones are wanted
-    const std::shared_ptr<HeadphoneSpatializer> old = std::exchange(m->inMixer, nullptr); // alive until no sound uses it
+    const std::shared_ptr<HeadphoneSpatializer> old = m->inMixer; // alive until no sound uses it
+    m->updateHeadphones(); // at once when they are wanted: a restart in the next update() would end what the game starts now
+    if (!m->inMixer || m->inMixer == m->spatializer) return;
+    m->inMixer = nullptr;
     m->restart();
 }
 
@@ -1080,7 +1186,17 @@ u32 Engine::channels() const { return m->mixer.channels(); }
 
 Vec3 Engine::listener() const { return m->listener; }
 
-void Engine::setBusVolume(std::string_view name, f32 volume) { m->mixer.setBusVolume(name, volume); }
+std::vector<ListenerPose> Engine::listeners() const {
+    if (!m->listeners.empty()) return m->listeners;
+    return {{m->listener, m->forward}};
+}
+
+void Engine::setBusVolume(std::string_view name, f32 volume) {
+    if (m->kept) // the device is away
+        for (BusInfo& b : m->kept->buses)
+            if (b.name == name) b.volume = volume;
+    m->mixer.setBusVolume(name, volume);
+}
 
 f32 Engine::busVolume(std::string_view name) const { return m->mixer.busVolume(name); }
 
@@ -1281,6 +1397,12 @@ struct LiveParam {
         return !text.empty();
     }
 };
+
+std::string place(Vec3 p) { // to the millimetre in large worlds, which number() isn't
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), ",\"x\":%.7g,\"y\":%.7g,\"z\":%.7g", p.x, p.y, p.z);
+    return buf;
+}
 
 std::string stringArray(const std::vector<std::string>& texts) {
     std::string out = "[";
@@ -1606,7 +1728,18 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
             engine.portals(portals);
             for (size_t i = 0; i < portals.size(); ++i)
                 out += std::string(i ? "," : "") + "{\"name\":" + live::jsonString(portals[i].name) + ",\"open\":" + number(portals[i].open) + ",\"a\":" +
-                       live::jsonString(portals[i].a) + ",\"b\":" + live::jsonString(portals[i].b) + "}";
+                       live::jsonString(portals[i].a) + ",\"b\":" + live::jsonString(portals[i].b) + place(portals[i].center) + ",\"hw\":" + number(portals[i].halfWidth) +
+                       ",\"hh\":" + number(portals[i].halfHeight) + ",\"yaw\":" + number(std::atan2(-portals[i].right.z, portals[i].right.x)) + "}";
+            out += "],\"roomBoxes\":[";
+            for (const Room& room : engine.rooms()) {
+                const Vec3 right = rotate(room.rotation, Vec3{1.0f, 0.0f, 0.0f});
+                out += std::string(&room != engine.rooms().data() ? "," : "") + "{\"room\":" + live::jsonString(room.name) + place(room.center) + ",\"hx\":" + number(room.half.x) +
+                       ",\"hy\":" + number(room.half.y) + ",\"hz\":" + number(room.half.z) + ",\"yaw\":" + number(std::atan2(-right.z, right.x)) + "}";
+            }
+            out += "],\"listeners\":[";
+            const std::vector<ListenerPose> ears = engine.listeners();
+            for (size_t i = 0; i < ears.size(); ++i)
+                out += std::string(i ? "," : "") + "{\"listener\":" + std::to_string(i) + place(ears[i].position) + ",\"yaw\":" + number(std::atan2(ears[i].forward.x, ears[i].forward.z)) + "}";
             out += "],\"spatializer\":" + live::jsonString(engine.spatializerName()) + ",\"channels\":" + std::to_string(engine.channels()) + "}";
             // Dropped sounds: a poller asks for those after the last number it saw
             const std::deque<CullInfo>& drops = engine.culls();

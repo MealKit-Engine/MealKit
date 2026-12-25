@@ -42,6 +42,7 @@ public:
         if (m_state != State::Unloaded || m_rate == 0) return;
         m_state = State::Loading;
         finish();
+        m_path = findAssetFile(m_file); // main thread only
         jobs::acquire(); // the pool outlives the job
         m_pool = true;
         m_task = jobs::run([this] { m_state = read() ? State::Ready : State::Failed; });
@@ -50,7 +51,7 @@ public:
 private:
     bool read() {
         std::string bytes, error;
-        if (!readTextFile(findAssetFile(m_file), bytes)) {
+        if (!m_path.empty() || !readTextFile(m_path, bytes)) {
             MEALKIT_WARN("Audio: %s can't be read - no directions for headphones", m_file.c_str());
             return false;
         }
@@ -67,7 +68,7 @@ private:
         if (std::exchange(m_pool, false)) jobs::release();
     }
 
-    std::string m_file;
+    std::string m_file, m_path; // relative to assets, and where it is
     u32 m_rate = 0, m_block = 0, m_channels = 0;
     std::shared_ptr<mkaudio::Spatializer> m_steam; // written by the job, read after Ready
     std::atomic<State> m_state{State::Unloaded};
