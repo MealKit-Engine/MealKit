@@ -362,6 +362,71 @@ TEST_CASE(audio, audio_lines) {
     TEST_CHECK(names().empty());
 }
 
+// Clips in voices/ come from the player's language, then the project's, then as written. A dialogue picks its line by the speaker
+TEST_CASE(audio, audio_voices) {
+    const AudioProject project("test_audio_voices",
+                               "event a\nclips voices/a.wav\nbus voice\nsubtitle sub.a\n\nevent b\nclips voices/b.wav\nbus voice\nsubtitle sub.b\n\n"
+                               "event old\nclips voices/old.wav\nbus voice\nsubtitle sub.old\n\n"
+                               "event hi.guard\nclips voices/a.wav\nbus voice\ndialogue greet\nspeaker guard\nmouth true\n\n"
+                               "event hi.cook\nclips voices/b.wav\nbus voice\ndialogue greet\nspeaker cook\n", 3);
+    const auto record = [&](const char* file, f64 seconds) {
+        const std::string path = project.dir + "/assets/voices/" + file;
+        createDirectories(parentDirectory(path));
+        TEST_CHECK(writeTextFile(path, AudioProject::wav(static_cast<u32>(seconds * 48000.0))));
+    };
+    record("en/a.wav", 0.1);
+    record("en/b.wav", 0.2);
+    record("ko/a.wav", 0.3); // ko has no b
+    record("old.wav", 0.4);
+    audio::Engine engine;
+    engine.setLanguage("en"); // before init: kept
+    TEST_CHECK(engine.init(withoutDevice()));
+    TEST_CHECK(engine.voiceLanguages() == std::vector<std::string>({"en", "ko"}) && engine.language() == "en");
+    const auto seconds = [&](const char* event) { // which recording it is, by its length
+        engine.stopLines(0.0f);
+        play(engine, 0.02);
+        engine.say2D(event);
+        engine.update(0.01);
+        return engine.subtitles().size() == 1 ? engine.subtitles()[0].secondsLeft : 0.0f;
+    };
+    const auto near = [](f32 a, f32 b) { return std::fabs(a - b) < 0.03f; };
+    TEST_CHECK(near(seconds("a"), 0.1f) && near(seconds("b"), 0.2f) && near(seconds("old"), 0.4f));
+    engine.setLanguage("ko", "en");
+    TEST_CHECK(near(seconds("a"), 0.3f) && near(seconds("b"), 0.2f) && near(seconds("old"), 0.4f));
+    engine.reloadEvents(); // the language stays
+    TEST_CHECK(near(seconds("a"), 0.3f));
+    engine.setLanguage("fr", "en"); // no such folder
+    TEST_CHECK(near(seconds("a"), 0.1f));
+
+    std::vector<audio::LineInfo> lines;
+    TEST_CHECK(engine.dialogue("greet").size() == 2 && engine.dialogue("a").empty());
+    engine.stopLines(0.0f);
+    play(engine, 0.02);
+    engine.say2D("greet", {audio::stateParam("speaker", "cook")});
+    engine.update(0.01);
+    engine.lines(lines);
+    TEST_CHECK(lines.size() == 1 && lines[0].event == "hi.cook" && lines[0].speaker == "cook" && engine.mouthOf("cook") == 0.0f); // no "mouth true"
+    engine.stopLines(0.0f);
+    play(engine, 0.02);
+
+    live::Server server;
+    live::ServerConfig config;
+    config.kind = "game";
+    config.token = "tok";
+    TEST_CHECK(server.start(config));
+    audio::addLiveService(server, [&] { return &engine; });
+    const auto post = [&](const std::string& path, const std::string& body) { return server.handle("POST", "/tok/audio/" + path, "", body).status; };
+    TEST_CHECK(post("say", "event=greet&p.speaker=guard") == 200 && post("say", "event=greet&p.speaker=") == 404 && post("play", "event=greet") == 404);
+    play(engine, 0.05);
+    TEST_CHECK(engine.mouthOf("guard") > 0.0f && engine.mouthOf("cook") == 0.0f);
+    const std::string state = server.handle("GET", "/tok/audio/state", "", "").body;
+    for (const char* part : {"\"dialogue\":\"greet\",\"speaker\":\"guard\",\"mouth\":", "\"language\":\"fr\",\"voiceLanguages\":[\"en\",\"ko\"]"})
+        TEST_CHECK(state.find(part) != std::string::npos);
+    TEST_CHECK(post("language", "language=ko") == 200 && engine.language() == "ko" && engine.fallbackLanguage() == "en");
+    TEST_CHECK(post("language", "language=xx") == 404 && post("language", "") == 400 && engine.language() == "ko");
+    server.stop();
+}
+
 // audio/state for a poller: every dropped sound once, with its reason; the fields older tools read are still there. audio/play and audio/say
 TEST_CASE(audio, audio_live_service) {
     const AudioProject project("test_audio_live", std::string(kBankEvents) + "\n" + kLineEvents +

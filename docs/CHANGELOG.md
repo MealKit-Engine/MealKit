@@ -3,6 +3,18 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Dialogue and languages (2026-12-25; not released)
+
+ROADMAP "Audio features" A9. DECISIONS 2026-12-25 "A dialogue is a group".
+
+- **mkaudio 0.16.0** (expected; the engine doesn't compile without it): lines of a `dialogue` picked by `speaker` and `if` conditions, subtitles that change during a line (`cue`), a value for the mouth (`mouth true`). The CSV table, the list of recordings and placeholder voices are in the tool. A file without the new lines plays as before.
+- **audio 0.1.10**: a clip `voices/a.wav` comes from `assets/voices/<language>/`, then from the project's language, then as written. `setLanguage`, `voiceLanguages`, `dialogue`, `mouth`, `mouthOf`. Changing the language works while the game runs; the line that plays ends in the old one.
+- **module-game 0.2.75**: the cook step packs the voices of every language, or of the project setting `voiceLanguages`; without it a shipped game has no voices. It also warns about clips a sound event names that aren't there, with the name of the event. Subtitles start with the speaker's name when the strings have `speaker.<name>`. `assets/voices/` is a kind folder.
+- **module-settings 0.2.4**: tells the audio engine the player's language, and has a setting for the voices of its own (`gameplay.voiceLanguage`, empty follows the text). Its row is there when the project has voices in two languages or more.
+- **Live service**: `POST audio/language`, dialogue names in `audio/say`; `language`, `voiceLanguages`, `subtitles`, and `dialogue`, `speaker`, `mouth` of a line in `audio/state`. **MCP bridge**: `mealkit_audio_recordings`.
+- **Co-op sample**: only the words of the setting. It has no voices, and real recordings are for people to make.
+- **Not built or run yet**: nothing of this was compiled. New tests that have never run: `audio_voices`, `cook_voices`, `settings_voice_language`, and on the bridge `audio state passes the language, the speaker and the mouth through` and `audio recordings asks MkAudio`. No game was exported and nothing has been heard.
+
 ## Rooms, walls, surround and headphones (2026-12-25; not released)
 
 ROADMAP "Audio features" A8. DECISIONS 2026-12-25 "HRTF is an opt-in library".

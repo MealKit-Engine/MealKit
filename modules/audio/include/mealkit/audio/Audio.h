@@ -213,9 +213,21 @@ public:
     bool playing(Handle handle) const;
     // Dialogue: lines play one at a time and wait for each other. The higher priority goes first and interrupts a lower one; a line that waited
     // longer than its event's lineWait is dropped. The subtitle shows when the line starts. stopAll() stops them too
+    // event may also be a dialogue: events with "dialogue <name>" are its lines, and the one whose conditions fit the parameters best is said:
+    //   ctx.audio.say("greet", at, {stateParam("speaker", "guard"), {"health", 0.2f}});
     void say(std::string_view event, Vec3 position, std::initializer_list<Param> params = {});
     void say2D(std::string_view event, std::initializer_list<Param> params = {});
     void stopLines(f32 fadeSeconds = 0.1f); // the one playing and all that wait
+    std::vector<const EventDef*> dialogue(std::string_view name) const; // its lines. Empty: no such dialogue
+    // Clips named "voices/..." are looked up in voices/<language>/..., then voices/<fallback>/..., then as written. A line that plays ends in the
+    // old language. The settings module calls it with the player's choice
+    void setLanguage(std::string_view language, std::string_view fallback = {});
+    const std::string& language() const;
+    const std::string& fallbackLanguage() const;
+    std::vector<std::string> voiceLanguages() const; // folders of assets/voices/ named like a language ("en", "pt-BR")
+    // How far the mouth is open, 0..1, from the loudness of the recording. Only for events with "mouth true"; 0 otherwise. For the picture only
+    f32 mouth(Handle handle) const;
+    f32 mouthOf(std::string_view speaker) const; // of the line this speaker says now
     void lines(std::vector<LineInfo>& out) const; // the one playing first, then the waiting ones in the order they will play
 
     // Banks: clips of events with a bank are in memory only while it is loaded. An event of a bank that isn't loaded still plays, read from
@@ -379,7 +391,8 @@ private:
 // Live connection service audio/ (used by MkAudio, dev build games and the editor):
 //   POST audio/play     body "event=<name>&p.<param>=<number or name of a state>..." → play at the listener. 404: no such event, or its
 //                       parameter has states and the value is neither one of them nor a number
-//   POST audio/say      the same body → a dialogue line (up to 16 parameters)
+//   POST audio/say      the same body → a dialogue line (up to 16 parameters). The name may be a dialogue
+//   POST audio/language body "language=<name>" → voices in another language until the settings change it. 404: no such folder in assets/voices/
 //   POST audio/reload   reload the event file now (ends a preview). With "clips=<names, one per line>" only these clips are read again → {"ok","clips"}
 //   POST audio/preview  body "session=<word>&text=<the whole events file>" → heard instead of the file on disk, which is not written.
 //                       muteEvents, soloEvents, muteBuses, soloBuses (names, one per line): what is silent; left out = as it was, empty = none.

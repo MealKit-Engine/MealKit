@@ -15,6 +15,7 @@
 #include <mkaudio/Events.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
@@ -48,9 +49,18 @@ struct Surface {
 constexpr const char* kRoomField = "room";             // of a reverb_zone, and
 constexpr const char* kTypeSoundPortal = "sound_portal"; // the kind: scene 0.3.23. By name, so an older module works too
 constexpr const char* kOpenField = "open";
+constexpr const char* kVoices = "voices/"; // clips below it are looked up per language
 constexpr const char* kDefaultMaterial = "default"; // material line for walls without one of their own
 constexpr f32 kPortalSide = 0.3f;    // the rooms of a portal are looked up this far in front and behind it
 constexpr f32 kMaterialMargin = 0.1f; // a ray's hit counts for a marked object this near
+
+// "en", "kor", "pt-BR": two or three small letters, then parts of letters and digits
+bool languageName(std::string_view s) {
+    size_t small = 0;
+    while (small < s.size() && s[small] >= 'a' && s[small] <= 'z') ++small;
+    if (small < 2 || small > 3 || (small < s.size() && s[small] != '-') || s.back() == '-') return false;
+    return std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isalnum(c) || c == '-'; });
+}
 
 std::string textField(const scene::Entity& e, const char* name) {
     for (const auto& [key, value] : e.fields)
@@ -144,6 +154,7 @@ struct Listeners {
 struct Engine::Impl {
     mkaudio::Mixer mixer;
     EngineDesc desc;
+    std::string language, fallback; // of the voices
     std::shared_ptr<HeadphoneSpatializer> spatializer, inMixer; // the game's, and the one the device was opened with: only once headphones are wanted
     bool headphones = false, headphonesOn = false; // the choice, and what the mixer was told
     struct Stream {
@@ -588,16 +599,46 @@ struct Engine::Impl {
         mixer.setAudition(audition);
     }
 
-    void apply(mkaudio::EventFile&& read) {
-        file = std::move(read);
+    static std::vector<std::string> voiceLanguages() {
+        const std::string dir = findAsset(std::string("assets/") + std::string(kVoices, 6)); // without the slash
+        std::vector<std::string> out = dir.empty() ? std::vector<std::string>() : listDirectories(dir);
+        std::erase_if(out, [](const std::string& name) { return !languageName(name); });
+        return out;
+    }
+
+    // The language that is heard, for the subtitle times: the fallback when there are no recordings in the player's
+    const std::string& spoken() const {
+        const std::vector<std::string> all = voiceLanguages();
+        return fallback.empty() || std::find(all.begin(), all.end(), language) != all.end() ? language : fallback;
+    }
+
+    // A clip name of the events file → the file to open, empty if there is none
+    std::string findClip(const std::string& name) const {
+        if (name.compare(0, std::string_view(kVoices).size(), kVoices) != 0) return findAssetFile(name);
+        std::string found;
+        for (const std::string* each : {&language, &fallback})
+            if (!each->empty() && found.empty()) found = findAssetFile(mkaudio::voicePath(name, *each));
+        if (found.empty()) found = findAssetFile(name);
+        if (found.empty() && language.empty()) // nobody chose yet: any language
+            for (const std::string& each : voiceLanguages())
+                if (found.empty()) found = findAssetFile(mkaudio::voicePath(name, each));
+        return found;
+    }
+
+    void resolve() {
         mkaudio::resolveClips(file, [this](const std::string& name) {
-            std::string found = findAssetFile(name);
+            std::string found = findClip(name);
             if (found.empty() && std::find(missingClips.begin(), missingClips.end(), name) == missingClips.end()) {
                 MEALKIT_WARN("Audio: clip assets/%s not found", name.c_str());
                 missingClips.push_back(name);
             }
             return found;
         });
+    }
+
+    void apply(mkaudio::EventFile&& read) {
+        file = std::move(read);
+        resolve();
         surfaceEvents.clear();
         for (const mkaudio::EventDef& e : file.events)
             for (const mkaudio::ParamDef& p : e.params)
@@ -608,6 +649,7 @@ struct Engine::Impl {
     void send() { // the file as it was read
         mixer.setBuses(file.buses);
         effects.clear();
+        mixer.setLanguage(spoken());
         mixer.setEvents(file.events);
         mixer.setSnapshots(file.snapshots);
         mixer.setMusic(file.music);
@@ -679,6 +721,41 @@ void Engine::parts(Handle h, std::vector<PartInfo>& out) const { m->mixer.parts(
 Playhead Engine::playhead(Handle h) const { return m->mixer.playhead(h); }
 
 void Engine::setPosition(Handle h, Vec3 position) { m->mixer.setPosition(h, toMk(position)); }
+
+std::vector<const EventDef*> Engine::dialogue(std::string_view name) const {
+    std::vector<const EventDef*> out;
+    if (name.empty()) return out;
+    for (const EventDef& e : m->file.events)
+        if (e.dialogue == name) out.push_back(&e);
+    return out;
+}
+
+void Engine::setLanguage(std::string_view language, std::string_view fallback) {
+    if (m->language == language && m->fallback == fallback) return;
+    m->language = language;
+    m->fallback = fallback;
+    if (!ready()) return;
+    m->mixer.setLanguage(m->spoken());
+    const auto voice = [](const mkaudio::ClipRef& c) { return c.name.compare(0, std::string_view(kVoices).size(), kVoices) == 0; };
+    const auto speaks = [&](const EventDef& e) {
+        return std::any_of(e.clips.begin(), e.clips.end(), voice) || std::any_of(e.nodes.begin(), e.nodes.end(), [&](const mkaudio::NodeDef& n) {
+                   return voice(n.clip) || std::any_of(n.clips.begin(), n.clips.end(), voice);
+               });
+    };
+    if (std::none_of(m->file.events.begin(), m->file.events.end(), speaks)) return;
+    m->resolve();
+    m->mixer.setEvents(m->file.events);
+}
+
+const std::string& Engine::language() const { return m->language; }
+
+const std::string& Engine::fallbackLanguage() const { return m->fallback; }
+
+std::vector<std::string> Engine::voiceLanguages() const { return Impl::voiceLanguages(); }
+
+f32 Engine::mouth(Handle h) const { return m->mixer.mouth(h); }
+
+f32 Engine::mouthOf(std::string_view speaker) const { return m->mixer.mouthOf(speaker); }
 
 void Engine::setDirection(Handle h, Vec3 forward) { m->mixer.setDirection(h, toMk(forward)); }
 
@@ -1078,7 +1155,7 @@ void Engine::setAudition(const Audition& audition) {
 const Audition& Engine::audition() const { return m->audition; }
 
 bool Engine::reloadClip(std::string_view name) {
-    const std::string file = findAssetFile(std::string(name));
+    const std::string file = m->findClip(std::string(name));
     return !file.empty() && m->mixer.reloadClip(file);
 }
 
@@ -1195,6 +1272,14 @@ struct LiveParam {
         state = std::any_of(p->states.begin(), p->states.end(), [&](const mkaudio::ParamState& s) { return s.name == text; });
         return state || number;
     }
+
+    // For a dialogue: its conditions compare words as words, so any will do (the speaker, a state)
+    bool readWord() {
+        char* end = nullptr;
+        value = static_cast<f32>(std::strtod(text.c_str(), &end));
+        state = !text.empty() && *end;
+        return !text.empty();
+    }
 };
 
 std::string stringArray(const std::vector<std::string>& texts) {
@@ -1220,6 +1305,19 @@ std::vector<std::string> nameLines(const std::string& text) { // one per line
         pos = end + 1;
     }
     return out;
+}
+
+live::Response liveLanguage(Engine& engine, const std::string& body) {
+    std::string name;
+    for (const auto& [key, value] : formFields(body))
+        if (key == "language") name = value;
+    if (name.empty()) return failed(400, "language is missing");
+    const std::vector<std::string> all = engine.voiceLanguages();
+    if (std::find(all.begin(), all.end(), name) == all.end()) return failed(404, "no folder assets/voices/" + name);
+    engine.setLanguage(name, engine.fallbackLanguage().empty() ? engine.language() : engine.fallbackLanguage());
+    live::Response r;
+    r.body = "{\"ok\":true}";
+    return r;
 }
 
 live::Response livePreview(Engine& engine, const std::string& body) {
@@ -1399,13 +1497,13 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
                 else if (key.rfind("p.", 0) == 0) params.push_back({key.substr(2), value});
             }
             const EventDef* def = engine.event(event);
-            if (!def) {
+            if (!def && (req.path != "say" || engine.dialogue(event).empty())) {
                 r.status = 404;
                 r.body = "{\"ok\":false,\"error\":" + live::jsonString("no event '" + event + "' (saved?)") + "}";
                 return r;
             }
             for (LiveParam& p : params)
-                if (!p.read(*def)) {
+                if (!(def ? p.read(*def) : p.readWord())) {
                     r.status = 404;
                     r.body = "{\"ok\":false,\"error\":" + live::jsonString("no state '" + p.text + "' of " + p.name + " in event '" + event + "' (saved?)") + "}";
                     return r;
@@ -1431,6 +1529,7 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
         }
         if (req.method == "POST" && req.path == "preview") return livePreview(engine, req.body);
         if (req.method == "POST" && req.path == "snapshot") return liveSnapshot(engine, req.body);
+        if (req.method == "POST" && req.path == "language") return liveLanguage(engine, req.body);
         if (req.method == "POST" && req.path == "output") return liveOutput(engine, req.body);
         if (req.method == "POST" && req.path == "music") return liveMusic(engine, req.body);
         if (req.method == "POST" && req.path == "reload") {
@@ -1530,10 +1629,20 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
             out += "],\"lines\":[";
             std::vector<LineInfo> lines;
             engine.lines(lines);
-            for (size_t i = 0; i < lines.size(); ++i)
+            for (size_t i = 0; i < lines.size(); ++i) {
                 out += std::string(i ? "," : "") + "{\"event\":" + live::jsonString(lines[i].event) + ",\"playing\":" +
                        (lines[i].playing ? "true" : "false") + ",\"priority\":" + std::to_string(lines[i].priority) +
-                       ",\"waited\":" + number(lines[i].waited) + "}";
+                       ",\"waited\":" + number(lines[i].waited);
+                if (!lines[i].dialogue.empty()) out += ",\"dialogue\":" + live::jsonString(lines[i].dialogue);
+                if (!lines[i].speaker.empty())
+                    out += ",\"speaker\":" + live::jsonString(lines[i].speaker) + ",\"mouth\":" + number(lines[i].playing ? engine.mouthOf(lines[i].speaker) : 0.0f);
+                out += "}";
+            }
+            out += "],\"language\":" + live::jsonString(engine.language()) + ",\"voiceLanguages\":" + stringArray(engine.voiceLanguages()) + ",\"subtitles\":[";
+            const std::vector<Subtitle>& subtitles = engine.subtitles();
+            for (size_t i = 0; i < subtitles.size(); ++i)
+                out += std::string(i ? "," : "") + "{\"key\":" + live::jsonString(subtitles[i].key) + ",\"speaker\":" + live::jsonString(subtitles[i].speaker) +
+                       ",\"left\":" + number(subtitles[i].secondsLeft) + "}";
             out += "],\"banks\":[";
             std::vector<BankInfo> banks;
             engine.banks(banks);
