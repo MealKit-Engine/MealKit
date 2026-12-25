@@ -8,7 +8,7 @@ enable_language(C)
 file(GLOB phonon_c_sources CONFIGURE_DEPENDS deps/libmysofa/hdf/*.c deps/libmysofa/hrtf/*.c deps/libmysofa/resampler/*.c deps/zlib/*.c)
 add_library(mkaudio_phonon_deps STATIC EXCLUDE_FROM_ALL ${phonon_c_sources} deps/pffft/pffft.c deps/pffft/pffft_common.c)
 target_include_directories(mkaudio_phonon_deps SYSTEM PUBLIC deps/pffft deps/libmysofa/hrtf ours/libmysofa deps/zlib)
-target_compile_definitions(mkaudio_phonon_deps PRIVATE Z_PREFIX _USE_MATH_DEFINES PFFFT_SCALVEC_ENABLED=1)
+target_compile_definitions(mkaudio_phonon_deps PRIVATE Z_PREFIX _USE_MATH_DEFINES PFFFT_SCALVEC_ENABLED=1 PFFFT_ENABLE_NEON=1) # NEON: nothing on x86
 set_target_properties(mkaudio_phonon_deps PROPERTIES C_STANDARD 11 C_EXTENSIONS ON)
 
 # --- Steam Audio: plain C++ with SSE2 or NEON. No IPP, Embree, OpenCL, AVX ---
@@ -26,6 +26,11 @@ elseif(ANDROID)
     target_link_libraries(mkaudio_phonon PRIVATE log)
 elseif(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
     target_link_libraries(mkaudio_phonon PRIVATE m dl pthread)
+endif()
+
+if(EMSCRIPTEN) # as in Valve's build: the byte order header knows Emscripten only as Linux, and PFFFT takes its NEON code (which becomes SIMD128) only on ARM
+    set_source_files_properties(deps/libmysofa/hrtf/reader.c PROPERTIES COMPILE_DEFINITIONS __linux__=1)
+    set_source_files_properties(deps/pffft/pffft.c PROPERTIES COMPILE_DEFINITIONS __arm__=1)
 endif()
 
 foreach(lib mkaudio_phonon mkaudio_phonon_deps)

@@ -1871,10 +1871,7 @@ class FlatBufferBuilder {
     vector_downward &buf_;
 
    private:
-    TableKeyComparator &operator=(const TableKeyComparator &other) {
-      buf_ = other.buf_;
-      return *this;
-    }
+    TableKeyComparator &operator=(const TableKeyComparator &other) = delete; // MealKit: assigned a class that can't be copied, which newer clang refuses
   };
   /// @endcond
 

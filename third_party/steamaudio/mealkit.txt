@@ -9,3 +9,4 @@ usedIn engine (the opt-in library mealkit_hrtf links it)
 inGame yes
 kept core/ (the plain C++ sources), generated/ (flatc output), deps/ (PFFFT, libmysofa, zlib's unpacking, FlatBuffers headers), data/cipic_124.sofa; no IPP, Embree, OpenCL, AVX or built-in table. README.md has the versions and how to update
 why directions on headphones (HRTF) for games that link mealkit_hrtf (docs/DECISIONS.md 2026-12-25 "HRTF is an opt-in library"). LICENSE holds the texts of every part.
+patched deps/flatbuffers/flatbuffers/flatbuffers.h TableKeyComparator::operator= is deleted (newer clang); tools/update_steamaudio.ps1 applies it

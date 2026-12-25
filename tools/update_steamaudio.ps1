@@ -3,7 +3,7 @@
 #     -From   the unpacked source of a Steam Audio release (has core/ and LICENSE.md)
 #     -Deps   a folder with pffft/, mysofa/, zlib/ and fb/ (FlatBuffers), each unpacked at the commit core/build/dependencies.json names
 #     -Flatc  flatc built from that same fb/ folder: its output is committed, so a build of the engine runs no code generator
-# Every source file stays as Valve and the libraries published it. CMakeLists.txt, README.md, mealkit.txt and ours/ are written by hand and are not touched.
+# Every source file stays as Valve and the libraries published it, except one line of FlatBuffers (below). CMakeLists.txt, README.md, mealkit.txt and ours/ are written by hand and are not touched.
 # LICENSE is put together from the license files here. Afterwards: update version, README.md and mealkit.txt, then run tools/gen_notices.ps1.
 param(
     [Parameter(Mandatory)][string]$From,
@@ -14,7 +14,8 @@ $ErrorActionPreference = "Stop"
 $to = Join-Path (Split-Path -Parent $PSScriptRoot) "third_party/steamaudio"
 $src = Join-Path $From "core/src/core"
 $utf8 = New-Object System.Text.UTF8Encoding $false
-foreach ($d in $src, "$Deps/pffft", "$Deps/mysofa", "$Deps/zlib", "$Deps/fb") { if (-not (Test-Path $d)) { throw "$d not found" } }
+foreach ($d in $src, "$From/LICENSE.md", "$From/core/THIRDPARTY.md", "$From/core/data/hrtf/cipic_124.sofa", $Flatc, "$Deps/pffft/LICENSE.txt", "$Deps/mysofa/LICENSE", "$Deps/zlib/zlib.h",
+    "$Deps/zlib/zconf.h", "$Deps/fb/include/flatbuffers/flatbuffers.h") { if (-not (Test-Path $d)) { throw "$d not found" } }
 
 foreach ($d in "core", "generated", "deps", "data") {
     $old = Join-Path $to $d
@@ -56,6 +57,13 @@ Copy-Files "$Deps/mysofa" "$to/deps/libmysofa" @("LICENSE")
 Copy-Files "$Deps/zlib" "$to/deps/zlib" @("adler32.c", "crc32.c", "inffast.c", "inflate.c", "inftrees.c", "zutil.c",
     "crc32.h", "gzguts.h", "inffast.h", "inffixed.h", "inflate.h", "inftrees.h", "zlib.h", "zconf.h", "zutil.h", "LICENSE") # only unpacking
 Copy-Files "$Deps/fb/include/flatbuffers" "$to/deps/flatbuffers/flatbuffers" @("base.h", "flatbuffers.h", "stl_emulation.h")
+# This operator assigns a class that can't be copied; nobody calls it, and newer clang refuses it
+$file = "$to/deps/flatbuffers/flatbuffers/flatbuffers.h"
+$text = [IO.File]::ReadAllText($file).Replace("`r`n", "`n")
+$old = "    TableKeyComparator &operator=(const TableKeyComparator &other) {`n      buf_ = other.buf_;`n      return *this;`n    }`n"
+if (-not $text.Contains($old)) { throw "TableKeyComparator::operator= isn't as expected: is the change still needed?" }
+$new = "    TableKeyComparator &operator=(const TableKeyComparator &other) = delete; // MealKit: assigned a class that can't be copied, which newer clang refuses`n"
+[IO.File]::WriteAllText($file, $text.Replace($old, $new), $utf8)
 
 # --- data: the measured ears a game copies to assets/hrtf ---
 Copy-Files (Join-Path $From "core/data/hrtf") "$to/data" @("cipic_124.sofa")

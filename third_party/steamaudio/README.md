@@ -13,7 +13,7 @@ Directions for headphones, for games that link `mealkit_hrtf`. Everything else o
 | `deps/pffft` | PFFFT e0bf595c98ded55cc457a371c1b29c8cab552628 | float only |
 | `deps/libmysofa` | libmysofa 1.3.3, dd315a8ec1fee7193d40e4a59b12c5590a4a918c | reads the SOFA file |
 | `deps/zlib` | zlib 1.3.1, 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf | only unpacking, names prefixed with `z_` |
-| `deps/flatbuffers` | FlatBuffers 1.12.0, 6df40a2471737b27271bdd9b900ab5f3aec746c7 | three headers |
+| `deps/flatbuffers` | FlatBuffers 1.12.0, 6df40a2471737b27271bdd9b900ab5f3aec746c7 | three headers, one line changed: `TableKeyComparator::operator=` is deleted, because newer clang refuses its body (`tools/update_steamaudio.ps1` does it) |
 | `data/cipic_124.sofa` | CIPIC database, as shipped with Steam Audio | copy it to a game's `assets/hrtf/`. It isn't packed from here |
 | `ours/`, `CMakeLists.txt`, `mealkit.txt`, this file | MealKit | |
 
