@@ -1,4 +1,4 @@
-// Vendored copy of module-ui v0.2.3; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-ui v0.3.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/render/Fwd.h"
@@ -39,6 +39,8 @@ class Actions;
 //   Rereads when files (.ui, theme, fonts, images) change. Controls are the mouse plus input actions ui.up/down/left/right/confirm/back (keyboard/gamepad),
 //   and ui.pick if the project has it (picks a "drag" node up that is a button too). "<action:jump>" in a text shows the player's binding for the device in use.
 //   Text input (textInput) writes keyboard-typed text (Input::text) into a string field and fires an action on Enter (the game doesn't receive the keyboard while typing).
+//   It has a caret, a selection, the clipboard and undo; Tab goes to the next widget. Optional actions: ui.pick, ui.stick (an Axis2, for
+//   "radialPick" wheels). Numbers, dates and plurals in texts ("{gold:n}") follow the string table's language.
 namespace mealkit::ui {
 
 using ScreenId = mkui::ScreenId;
@@ -46,6 +48,7 @@ using mkui::kNoScreen;
 using Action = mkui::Action;
 using ScreenInfo = mkui::ScreenInfo; // used by the preview panel and checks
 using NodeBox = mkui::NodeBox;
+using TagOptions = mkui::TagOptions; // drawAt: distance scaling and fading, staying at the screen's edge
 
 struct FrameInput {
     const Input* input = nullptr;          // mouse (no mouse if absent)
@@ -78,6 +81,12 @@ public:
     }
     void setScale(f32 uiScale); // UI scale from settings (default 1)
     f32 scale() const;
+    // Accessibility (the player's settings): letters alone larger (0.5 to 3), animations that move or repeat stop, the theme's "variant contrast"
+    // lines, and a voice that reads the focused widget, new values and "live" texts (platform/Speech.h)
+    void setTextScale(f32 scale);
+    void setReducedMotion(bool on);
+    void setHighContrast(bool on);
+    void setScreenReader(bool on);
     // Pixels a notch or system bars cover at the edges, and the share of the screen a TV may cut on each side (0 to 0.2): "safeArea"
     // nodes keep out of both. The game sets them (the platform layer doesn't ask the device yet)
     void setSafeArea(f32 top, f32 right, f32 bottom, f32 left);
@@ -102,6 +111,23 @@ public:
     void drawAt(ScreenId templateScreen, Vec3 worldPosition, const Vm& viewModel, bool clampToEdges = false) {
         drawAt(templateScreen, worldPosition, reflect::View{&reflect::typeOf<Vm>(), &viewModel}, clampToEdges);
     }
+    void drawAt(ScreenId templateScreen, Vec3 worldPosition, reflect::View viewModel, const TagOptions& options);
+    template <class Vm>
+    void drawAt(ScreenId templateScreen, Vec3 worldPosition, const Vm& viewModel, const TagOptions& options) {
+        drawAt(templateScreen, worldPosition, reflect::View{&reflect::typeOf<Vm>(), &viewModel}, options);
+    }
+
+    // Shows a screen for some seconds, one after the other when several are asked for ("Saved", "Achievement"). The view model has to live as long
+    void toast(const std::string& uiPath, f64 seconds, reflect::View viewModel = {}, i32 layer = 1000);
+    template <class Vm>
+    void toast(const std::string& uiPath, f64 seconds, Vm& viewModel, i32 layer = 1000) {
+        toast(uiPath, seconds, reflect::View{&reflect::typeOf<Vm>(), &viewModel}, layer);
+    }
+
+    // The mkui runtime itself, for what has no name here: popups, scrolling to a node, state machines, "local" values, players sharing a
+    // display, the access tree, frame statistics (mkui/Ui.h). update() and render() stay this class's.
+    // The renderer draws no world panels (mkui drawPanel) and no "backdropBlur" yet
+    mkui::System& runtime();
 
     // Lays out and draws (after 3D, before debug UI). Inside a renderer frame
     void render(render::Renderer& renderer);
@@ -119,6 +145,7 @@ public:
     void setPreviewState(ScreenId screen, i32 node, mkui::State state); // editor: a Document node shows this state (node < 0: none)
     void moveFocus(ScreenId screen, int direction); // editor: one ui.* move (0 up, 1 down, 2 left, 3 right)
     void setFocusVisible(bool always); // preview: always show the focus indicator
+    void hideFor(u32 frames);          // the next render() calls draw nothing: a picture of the game without its UI (live ui/hide)
     u32 quadCount() const;             // rectangle count of the last render
     // Editor preview: string table text lengthened by about 40%, accented and bracketed ("[Sett~ ~~]" style) to find text that won't fit
     // translations (pseudo-localization). Rereads the open screens
@@ -142,7 +169,7 @@ private:
 
 // Live connection ui/ (MkUI Designer takes a running game's real view-model values): GET ui/screens lists open screens with the
 // bound view model type, GET ui/values?screen=ui/menu.ui gives that screen's view model as "path value" pairs (reflect::toText).
-// system() may return nullptr (editor not playing: 503)
+// POST ui/hide (frames=60) keeps the UI off the screen that long. system() may return nullptr (editor not playing: 503)
 void addLiveService(live::Server& server, std::function<System*()> system);
 
 } // namespace mealkit::ui

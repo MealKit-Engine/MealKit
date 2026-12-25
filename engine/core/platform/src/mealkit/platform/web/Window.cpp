@@ -5,7 +5,9 @@
 
 #include "mealkit/core/Log.h"
 
+#include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <vector>
 
@@ -144,6 +146,11 @@ bool Window::create(const WindowDesc& desc) {
     emscripten_set_focus_callback(target, w, true, onFocus);
     emscripten_set_resize_callback(target, w, true, onResize);
     emscripten_set_pointerlockchange_callback(EMSCRIPTEN_EVENT_TARGET_DOCUMENT, w, true, onPointerLock);
+    EM_ASM({
+        document.addEventListener("paste", (e) => {
+            if (e.clipboardData) Module.mkClipboard = e.clipboardData.getData("text/plain");
+        });
+    });
     setTitle(desc.title);
     return true;
 }
@@ -270,6 +277,22 @@ std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, 
     }
     }
     return 0;
+}
+
+// The page may only read the clipboard while the user pastes (the paste event of Ctrl+V, before the next frame), so that text is kept
+bool clipboardText(std::string& out) {
+    char* text = static_cast<char*>(EM_ASM_PTR({ return Module.mkClipboard ? stringToNewUTF8(Module.mkClipboard) : 0; }));
+    if (!text) return false;
+    out = text;
+    std::free(text);
+    return !out.empty();
+}
+
+void setClipboardText(const std::string& text) {
+    EM_ASM({
+        Module.mkClipboard = UTF8ToString($0);
+        if (navigator.clipboard) navigator.clipboard.writeText(Module.mkClipboard).catch(() => {});
+    }, text.c_str());
 }
 
 } // namespace mealkit

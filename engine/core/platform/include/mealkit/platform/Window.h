@@ -135,4 +135,9 @@ private:
     void* m_hookUser = nullptr;
 };
 
+// The clipboard's text (UTF-8), through the window made last. false when there is none. A browser gives what was pasted into the page last;
+// Android keeps the text inside the game
+bool clipboardText(std::string& out);
+void setClipboardText(const std::string& text);
+
 } // namespace mealkit

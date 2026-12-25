@@ -308,6 +308,7 @@ std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, 
                 const u32 low = [text characterAtIndex:++i];
                 c = 0x10000 + ((c - 0xD800) << 10) + (low - 0xDC00);
             }
+            if (c == 0x7F && (event.modifierFlags & NSEventModifierFlagOption)) continue; // Option+Backspace is a word (Input::presses)
             if (c == 0x7F) m_input.addText(8); // Backspace
             else if (c >= 0x20 && !(c >= 0xF700 && c <= 0xF8FF)) m_input.addText(c); // not the function key range
         }
@@ -365,6 +366,20 @@ std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, 
     default: break;
     }
     return 0;
+}
+
+bool clipboardText(std::string& out) {
+    NSString* text = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+    if (text.length == 0) return false;
+    out = text.UTF8String;
+    return true;
+}
+
+void setClipboardText(const std::string& text) {
+    NSString* string = [NSString stringWithUTF8String:text.c_str()];
+    if (!string) return;
+    [NSPasteboard.generalPasteboard clearContents];
+    [NSPasteboard.generalPasteboard setString:string forType:NSPasteboardTypeString];
 }
 
 } // namespace mealkit
