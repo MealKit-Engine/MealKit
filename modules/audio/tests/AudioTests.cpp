@@ -220,7 +220,8 @@ TEST_CASE(audio, audio_reverb_zones) {
 // A project folder with short clips and the given events; the old project root is back when it goes
 struct AudioProject {
     std::string dir, oldRoot = projectRoot();
-    explicit AudioProject(const char* name, const std::string& events) : dir(executableDirectory() + "/" + name) {
+    int version; // of the events file
+    explicit AudioProject(const char* name, const std::string& events, int format = 2) : dir(executableDirectory() + "/" + name), version(format) {
         createDirectories(dir + "/assets/sounds");
         for (const char* each : {"a", "b", "c", "both"}) TEST_CHECK(writeTextFile(clip(each), wav(4800)));
         write(events);
@@ -228,7 +229,7 @@ struct AudioProject {
     }
     ~AudioProject() { setProjectRoot(oldRoot); }
     void write(const std::string& events) const {
-        TEST_CHECK(writeTextFile(dir + "/assets/sounds.events", "@format audio-events 2\n\n" + events));
+        TEST_CHECK(writeTextFile(dir + "/assets/sounds.events", "@format audio-events " + std::to_string(version) + "\n\n" + events));
     }
     std::string clip(const std::string& name) const { return dir + "/assets/sounds/" + name + ".wav"; }
     static std::string wav(u32 frames) { // mono, 16 bit, 48 kHz
@@ -398,6 +399,93 @@ TEST_CASE(audio, audio_live_service) {
     TEST_CHECK(post("say", "event=fast&p.speed=2") == 200);
     engine.update(0.01);
     TEST_CHECK(engine.subtitles().size() == 1 && std::fabs(engine.subtitles()[0].secondsLeft - 0.05f) < 0.005f);
+    server.stop();
+}
+
+// An event with several parameters and a parameter with names for its values, and one that measures and moves by itself
+constexpr const char* kStateEvents = "event step\nloop true\ncontainer switch\nparam surface\nparameter surface\nsurface.max 2\nsurface.state grass 0\n"
+                                     "surface.state wood 1\nparameter wet\nwet.max 10\nwet.default 4\ncurve wet volume 0:1 10:0.5\n"
+                                     "clip g sounds/a.wav\ng.when grass\nclip w sounds/b.wav\nw.when wood\n\n"
+                                     "event engine\nloop true\nclips sounds/c.wav\nparameter rpm\nrpm.max 10\nrpm.speed 2\n"
+                                     "parameter far\nfar.max 100\nfar.source distance\ncurve far lowpass 0:20000 100:500\n"
+                                     "modulator shake lfo\nshake.shape square\ncurve shake pitch 0:1 1:1.1\n\n"
+                                     "event line\nclips sounds/a.wav\nparameter one\nparameter two\ntwo.state low 1\ntwo.state high 2\ntwo.max 2\n"
+                                     "curve one pitch 0:1 1:2\ncurve two pitch 0:1 2:2\nsubtitle sub.line\n";
+
+// The value of a playing sound's parameter or modulator; -1: it has none of that name
+f32 valueOf(const audio::Engine& engine, audio::Handle h, const std::string& name) {
+    std::vector<audio::ValueInfo> values;
+    engine.values(h, values);
+    for (const audio::ValueInfo& v : values)
+        if (v.name == name) return v.value;
+    return -1.0f;
+}
+
+// Parameters by the name of a state, for one sound and for all; what is measured; what values() tells
+TEST_CASE(audio, audio_states) {
+    const AudioProject project("test_audio_states", kStateEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    const audio::Handle step = engine.play("step", {1.0f, 0.0f, 0.0f}, {audio::stateParam("surface", "wood"), {"wet", 20.0f}});
+    TEST_CHECK(valueOf(engine, step, "surface") == -1.0f); // not before the first update
+    engine.update(0.01);
+    TEST_CHECK(valueOf(engine, step, "surface") == 1.0f && valueOf(engine, step, "wet") == 10.0f); // the range counts
+    engine.setParam(step, "surface", "grass");
+    engine.setParam(step, "wet", 2.0f);
+    engine.update(0.01);
+    TEST_CHECK(valueOf(engine, step, "surface") == 0.0f && valueOf(engine, step, "wet") == 2.0f);
+    engine.setGlobalParam("surface", "wood"); // for sounds that aren't told themselves
+    const audio::Handle other = engine.play2D("step");
+    engine.update(0.01);
+    TEST_CHECK(valueOf(engine, other, "surface") == 1.0f && valueOf(engine, step, "surface") == 0.0f && valueOf(engine, other, "wet") == 4.0f);
+    TEST_CHECK(engine.culls().empty());
+    engine.play2D("step", {{"surface", 2.0f}}); // no clip for it
+    engine.update(0.01);
+    TEST_CHECK(engine.culls().size() == 1 && std::string(engine.culls()[0].reason) == "nothing picked");
+
+    const audio::Handle car = engine.play("engine", {30.0f, 0.0f, 0.0f});
+    engine.update(0.01);
+    TEST_CHECK(std::fabs(valueOf(engine, car, "far") - 30.0f) < 0.01f && valueOf(engine, car, "rpm") == 0.0f && valueOf(engine, car, "shake") >= 0.0f);
+    engine.setParam(car, "rpm", 10.0f);
+    engine.setPosition(car, {50.0f, 0.0f, 0.0f});
+    engine.update(0.5);
+    TEST_CHECK(std::fabs(valueOf(engine, car, "rpm") - 1.0f) < 0.01f && std::fabs(valueOf(engine, car, "far") - 50.0f) < 0.01f); // 2 units a second
+    engine.stopAll();
+    engine.update(0.5);
+    TEST_CHECK(valueOf(engine, car, "rpm") == -1.0f);
+}
+
+TEST_CASE(audio, audio_live_states) {
+    const AudioProject project("test_audio_live_states", kStateEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    live::Server server;
+    live::ServerConfig config;
+    config.kind = "game";
+    config.token = "tok";
+    TEST_CHECK(server.start(config));
+    audio::addLiveService(server, [&] { return &engine; });
+    const auto post = [&](const std::string& path, const std::string& body) { return server.handle("POST", "/tok/audio/" + path, "", body); };
+    const auto drops = [&] { return engine.culls().size(); };
+    TEST_CHECK(post("play", "event=step&p.surface=wood&p.wet=3").status == 200);
+    engine.update(0.01);
+    TEST_CHECK(drops() == 0 && engine.stats().realVoices == 1);
+    TEST_CHECK(post("play", "event=step&p.surface=1").status == 200); // numbers as before
+    engine.update(0.01);
+    TEST_CHECK(drops() == 0 && engine.stats().realVoices == 2);
+    TEST_CHECK(post("play", "event=step&p.surface=2").status == 200);
+    engine.update(0.01);
+    TEST_CHECK(drops() == 1);
+    const live::Response refused = post("play", "event=step&p.surface=lava");
+    TEST_CHECK(refused.status == 404 && refused.body.find("no state 'lava' of surface") != std::string::npos);
+    TEST_CHECK(post("say", "event=step&p.surface=lava").status == 404);
+    engine.update(0.01);
+    TEST_CHECK(drops() == 1 && engine.stats().realVoices == 2); // a refused request plays nothing
+
+    // A line takes several parameters: two octaves higher, so the 0.1 s clip lasts a quarter
+    TEST_CHECK(post("say", "event=line&p.one=1&p.two=high").status == 200);
+    engine.update(0.01);
+    TEST_CHECK(engine.subtitles().size() == 1 && std::fabs(engine.subtitles()[0].secondsLeft - 0.025f) < 0.005f);
     server.stop();
 }
 #endif

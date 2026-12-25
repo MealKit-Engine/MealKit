@@ -39,8 +39,11 @@ inline constexpr const char* kOldSoundTable = "sounds.table"; // format up to 0.
 
 // Use the runtime's value types as is (playback handle, parameters, event definitions, [Sound] panel info)
 using Param = mkaudio::Param;
+using mkaudio::stateParam;          // a parameter by the name of a state of the event: play("step", at, {stateParam("surface", "wood")})
 using Handle = mkaudio::Handle;     // one playing sound. Becomes invalid when it ends or is cut (later calls are ignored)
 using EventDef = mkaudio::EventDef;
+using ParamDef = mkaudio::ParamDef; // a declared parameter of an event: range, states, where the value comes from
+using ValueInfo = mkaudio::ValueInfo; // a parameter or modulator of a playing sound and its value now
 using VoiceInfo = mkaudio::VoiceInfo;
 using CullInfo = mkaudio::CullInfo; // reason is an English word from the runtime (the editor [Sound] panel translates it)
 using BusInfo = mkaudio::BusInfo;
@@ -92,6 +95,9 @@ public:
     Handle play(std::string_view event, Vec3 position, std::initializer_list<Param> params = {});
     Handle play2D(std::string_view event, std::initializer_list<Param> params = {}); // no position (UI, background music)
     void setParam(Handle handle, std::string_view name, f32 value);
+    void setParam(Handle handle, std::string_view name, std::string_view state); // by the name of a state: "wood". Ignored by an event without it
+    // What moves in a playing sound now: its parameters (after range and speed) and modulators. Empty before the first update() and once it ended
+    void values(Handle handle, std::vector<ValueInfo>& out) const;
     void setPosition(Handle handle, Vec3 position);
     void stop(Handle handle, f32 fadeSeconds = 0.0f);
     void stopAll();
@@ -114,6 +120,7 @@ public:
 
     // Value used when an event looks up an unknown parameter (e.g. "music_intensity"); also music stem parameters (e.g. "tension")
     void setGlobalParam(std::string_view name, f32 value);
+    void setGlobalParam(std::string_view name, std::string_view state); // each event looks the state up in its own parameter (one weather for all)
 
     // PCM streams for sound the game makes itself (voice chat): mono floats played on a bus. See mkaudio::Mixer::openStream
     // spatial: placed with setStreamPosition and heard through the listener (setListener), like a 3D sound
@@ -185,8 +192,9 @@ private:
 };
 
 // Live connection service audio/ (used by MkAudio, dev build games and the editor):
-//   POST audio/play     body "event=<name>&p.<param>=<value>..." → play at the listener
-//   POST audio/say      the same body → a dialogue line (only the event's own parameter is used)
+//   POST audio/play     body "event=<name>&p.<param>=<number or name of a state>..." → play at the listener. 404: no such event, or its
+//                       parameter has states and the value is neither one of them nor a number
+//   POST audio/say      the same body → a dialogue line (up to 16 parameters)
 //   POST audio/reload   reload the event file now
 //   GET  audio/state    {"file","events","stats":{...},"voices":[...],"buses":[...],"music":{...},"snapshots":[...],"spatial":{...},
 //                        "dropSeq","drops":[{"seq","event","reason","age"}],"lines":[...],"banks":[...]}

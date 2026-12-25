@@ -40,6 +40,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **D5's Accept button** hasn't been clicked in a check.
 - [ ] **Listen to the Ogg-cooked sounds** (CHANGELOG "Shipped sound as Ogg Vorbis"): play an exported game, especially loops and music stems, at quality 5.
 - [ ] **Listen to MkAudio 0.7 in a game** (CHANGELOG "MkAudio 0.7 in the engine"): the co-op sample's starting bell over the music (it ducks, the subtitle shows as long as it sounds), a second line waiting for the first, an echo or a compressor turned on for a bus in a real match, and MkAudio's **Profiler** watching a running game while sounds are dropped.
+- [ ] **Listen to audio parameters in a game** (CHANGELOG "Audio parameters, states, curves and modulators"): a push in the co-op sample close by and across the field (muffled), and in MkAudio an LFO on the pitch, an ADSR that fades on stop and a parameter with a speed: no clicks or steps.
 - [ ] **[Debug] > [Cost] page by hand** (CHANGELOG "Technical artist T5"): open it in the editor, run A against B on a project and check the table, colors and the different-GPU warning.
 - [ ] **A screenshot or play GIF for the README** (`MealKitEditor --capture`): the user picks the shot. A **short demo video**: 4 players and 8,000 physics boxes on integrated graphics.
 

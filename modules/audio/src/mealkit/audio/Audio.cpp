@@ -229,6 +229,10 @@ Handle Engine::play2D(std::string_view event, std::initializer_list<Param> param
 
 void Engine::setParam(Handle h, std::string_view name, f32 value) { m->mixer.setParam(h, name, value); }
 
+void Engine::setParam(Handle h, std::string_view name, std::string_view state) { m->mixer.setParam(h, name, state); }
+
+void Engine::values(Handle h, std::vector<ValueInfo>& out) const { m->mixer.values(h, out); }
+
 void Engine::setPosition(Handle h, Vec3 position) { m->mixer.setPosition(h, toMk(position)); }
 
 void Engine::stop(Handle h, f32 fadeSeconds) { m->mixer.stop(h, fadeSeconds); }
@@ -275,6 +279,8 @@ bool Engine::bankLoaded(std::string_view bank) const { return m->mixer.ready() &
 void Engine::banks(std::vector<BankInfo>& out) const { m->mixer.banks(out); }
 
 void Engine::setGlobalParam(std::string_view name, f32 value) { m->mixer.setGlobalParam(name, value); }
+
+void Engine::setGlobalParam(std::string_view name, std::string_view state) { m->mixer.setGlobalParam(name, state); }
 
 void Engine::playMusic(std::string_view track) { m->mixer.playMusic(track); }
 
@@ -429,6 +435,23 @@ std::vector<std::pair<std::string, std::string>> formFields(const std::string& b
     return out;
 }
 
+// "p.<name>=<text>": the name of a state of that parameter, else a number
+struct LiveParam {
+    std::string name, text;
+    f32 value = 0.0f;
+    bool state = false;
+
+    bool read(const EventDef& def) { // false: the parameter has states, and this is neither one of them nor a number
+        char* end = nullptr;
+        value = static_cast<f32>(std::strtod(text.c_str(), &end));
+        const bool number = !text.empty() && !*end;
+        const auto p = std::find_if(def.params.begin(), def.params.end(), [&](const ParamDef& d) { return d.name == name; });
+        if (p == def.params.end() || p->states.empty()) return true;
+        state = std::any_of(p->states.begin(), p->states.end(), [&](const mkaudio::ParamState& s) { return s.name == text; });
+        return state || number;
+    }
+};
+
 std::string number(f64 v) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%.4g", v);
@@ -451,10 +474,10 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
         Engine& engine = *audio;
         if (req.method == "POST" && (req.path == "play" || req.path == "say")) {
             std::string event;
-            std::vector<std::pair<std::string, f32>> params;
+            std::vector<LiveParam> params;
             for (const auto& [key, value] : formFields(req.body)) {
                 if (key == "event") event = value;
-                else if (key.rfind("p.", 0) == 0) params.emplace_back(key.substr(2), static_cast<f32>(std::strtod(value.c_str(), nullptr)));
+                else if (key.rfind("p.", 0) == 0) params.push_back({key.substr(2), value});
             }
             const EventDef* def = engine.event(event);
             if (!def) {
@@ -462,16 +485,27 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
                 r.body = "{\"ok\":false,\"error\":" + live::jsonString("no event '" + event + "' (saved?)") + "}";
                 return r;
             }
-            if (req.path == "say") {
-                const auto own = std::find_if(params.begin(), params.end(), [&](const auto& p) { return !def->param.empty() && p.first == def->param; });
-                if (own == params.end()) engine.say(event, engine.listener());
-                else engine.say(event, engine.listener(), {{def->param.c_str(), own->second}});
+            for (LiveParam& p : params)
+                if (!p.read(*def)) {
+                    r.status = 404;
+                    r.body = "{\"ok\":false,\"error\":" + live::jsonString("no state '" + p.text + "' of " + p.name + " in event '" + event + "' (saved?)") + "}";
+                    return r;
+                }
+            if (req.path == "say") { // a line has no handle, and a list in code has a fixed length: an empty name is no parameter
+                Param p[16];
+                std::fill(std::begin(p), std::end(p), Param{"", 0.0f});
+                for (size_t i = 0; i < params.size() && i < std::size(p); ++i)
+                    p[i] = {params[i].name.c_str(), params[i].value, params[i].state ? params[i].text.c_str() : nullptr};
+                engine.say(event, engine.listener(), {p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15]});
                 MEALKIT_INFO("Audio: live say %s", event.c_str());
                 r.body = "{\"ok\":true}";
                 return r;
             }
             const Handle h = engine.play(event, engine.listener()); // at the listener: 3D events are heard up close too
-            for (const auto& [name, value] : params) engine.setParam(h, name, value);
+            for (const LiveParam& p : params) {
+                if (p.state) engine.setParam(h, p.name, std::string_view(p.text));
+                else engine.setParam(h, p.name, p.value);
+            }
             MEALKIT_INFO("Audio: live play %s", event.c_str());
             r.body = "{\"ok\":true}";
             return r;

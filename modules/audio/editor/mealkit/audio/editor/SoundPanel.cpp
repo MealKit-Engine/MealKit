@@ -3,8 +3,12 @@
 
 #include "mealkit/editor/Strings.h"
 
+#include <mkaudio/Events.h>
+
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 #include <imgui.h>
@@ -25,13 +29,95 @@ const char* reasonText(const char* r) {
     if (s == "inaudible") return tr("inaudible");
     if (s == "missing event") return tr("missing event");
     if (s == "missing clip") return tr("missing clip");
+    if (s == "nothing picked") return tr("nothing picked");
     if (s == "missing music") return tr("missing music");
     if (s == "line waited too long") return tr("line waited too long");
     if (s == "line interrupted") return tr("line interrupted");
     return r;
 }
 
+// Everything the game can tell this event: what it declares, and what it or a group only uses by name
+std::vector<audio::ParamDef> paramsOf(const audio::EventDef& def) {
+    std::vector<audio::ParamDef> out = def.params;
+    const auto used = [&](const std::string& name, f32 min, f32 max) {
+        if (name.empty() || std::any_of(out.begin(), out.end(), [&](const audio::ParamDef& p) { return p.name == name; })) return;
+        audio::ParamDef p;
+        p.name = name;
+        p.min = min;
+        p.max = max;
+        out.push_back(std::move(p));
+    };
+    used(def.param, def.paramMin, def.paramMax);
+    for (const mkaudio::NodeDef& n : def.nodes)
+        if (n.container == mkaudio::Container::Switch || n.container == mkaudio::Container::Blend) {
+            f32 max = 1.0f; // as far as its children go
+            for (const mkaudio::NodeDef& c : def.nodes)
+                if (c.in == n.id) max = std::max(max, static_cast<f32>(std::atof(c.when.c_str())));
+            used(n.param, 0.0f, max);
+        }
+    return out;
+}
+
 } // namespace
+
+void SoundPanel::drawParams(audio::Engine& audio, const audio::EventDef& def) {
+    if (m_paramsFor != def.name) {
+        m_paramsFor = def.name;
+        m_params.clear();
+    }
+    ImGui::PushID("params");
+    for (const audio::ParamDef& p : paramsOf(def)) {
+        ImGui::PushID(p.name.c_str());
+        const f32 lo = std::min(p.min, p.max), hi = std::max(p.min, p.max);
+        const bool measured = p.source != mkaudio::ParamSource::Game; // distance, angle, speed: the mixer knows it, unless it is given here
+        bool given = !measured || m_params.contains(p.name);
+        const auto at = m_params.find(p.name);
+        f32 value = std::clamp(at != m_params.end() ? at->second : p.hasInitial ? p.initial : lo, lo, hi);
+        bool changed = false;
+        if (measured) {
+            if (ImGui::Checkbox("##given", &given)) {
+                if (given) changed = true;
+                else m_params.erase(p.name); // the sound that plays keeps it, the next one measures again
+            }
+            ImGui::SetItemTooltip("%s", tr("Measured by the game (distance, angle or speed). Turn on to give it a value here."));
+            ImGui::SameLine();
+        }
+        ImGui::BeginDisabled(!given);
+        ImGui::SetNextItemWidth(220.0f - (measured ? ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x : 0.0f));
+        if (!p.states.empty()) {
+            const auto near = std::min_element(p.states.begin(), p.states.end(), [&](const mkaudio::ParamState& a, const mkaudio::ParamState& b) {
+                return std::fabs(a.value - value) < std::fabs(b.value - value);
+            });
+            if (beginCombo(p.name.c_str(), near->name.c_str())) {
+                for (const mkaudio::ParamState& s : p.states)
+                    if (ImGui::Selectable(s.name.c_str(), &s == &*near)) {
+                        value = s.value;
+                        changed = true;
+                    }
+                ImGui::EndCombo();
+            }
+        } else if (ImGui::SliderFloat(p.name.c_str(), &value, lo, hi)) {
+            changed = true;
+        }
+        ImGui::EndDisabled();
+        if (changed) {
+            m_params[p.name] = value;
+            if (m_previewOf == def.name) audio.setParam(m_preview, p.name, value);
+        }
+        ImGui::PopID();
+    }
+    ImGui::PopID();
+    // What moves by itself: parameters with a speed, modulators
+    m_values.clear();
+    if (m_previewOf == def.name) audio.values(m_preview, m_values);
+    std::string now;
+    for (const audio::ValueInfo& v : m_values) {
+        char text[32];
+        std::snprintf(text, sizeof(text), " %.3g", v.value);
+        now += (now.empty() ? "" : ", ") + v.name + text;
+    }
+    if (!now.empty()) ImGui::TextDisabled("%s", trf("Now: %s", now.c_str()).c_str());
+}
 
 void SoundPanel::drawPreview(audio::Engine& audio) {
     if (!audio.ready()) {
@@ -52,19 +138,20 @@ void SoundPanel::drawPreview(audio::Engine& audio) {
     const audio::EventDef* def = audio.event(m_event);
     if (ImGui::Button(tr("Play")) && def) {
         audio.stop(m_preview);
-        m_preview = audio.play2D(m_event, {{def->param.c_str(), m_param}});
+        m_previewOf = m_event;
+        m_preview = audio.play2D(m_event); // starts in the next update(), with the values given here
+        for (const audio::ParamDef& p : paramsOf(*def)) {
+            const auto at = m_paramsFor == m_event ? m_params.find(p.name) : m_params.end();
+            if (at != m_params.end()) audio.setParam(m_preview, p.name, at->second);
+            else if (p.source == mkaudio::ParamSource::Game) audio.setParam(m_preview, p.name, p.hasInitial ? p.initial : p.min);
+        }
     }
     ImGui::SameLine();
     if (ImGui::Button(tr("Stop"))) audio.stop(m_preview, 0.2f);
-    if (def && !def->param.empty()) { // curve/switch/blend parameter
-        ImGui::SetNextItemWidth(220.0f);
-        if (ImGui::SliderFloat(def->param.c_str(), &m_param, std::min(def->paramMin, def->paramMax),
-                               std::max(def->paramMin, def->paramMax)))
-            audio.setParam(m_preview, def->param, m_param);
-    }
+    if (def) drawParams(audio, *def);
     if (def) {
         std::string clips;
-        for (const mkaudio::ClipRef& c : def->clips) clips += (clips.empty() ? "" : " ") + c.name;
+        mkaudio::forEachClip(*def, [&](const mkaudio::ClipRef& c) { clips += (clips.empty() ? "" : " ") + c.name; });
         ImGui::TextDisabled("%s", trf("%s | bus %s%s", clips.c_str(), def->bus.c_str(), def->loop ? " | loop" : "").c_str());
     }
     ImGui::TextDisabled("%s", tr("Edit sound events in MkAudio (Tools menu)."));

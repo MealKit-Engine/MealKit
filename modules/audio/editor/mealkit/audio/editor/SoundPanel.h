@@ -3,6 +3,7 @@
 #include "mealkit/editor/Panel.h"
 #include "mealkit/audio/Audio.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -16,9 +17,14 @@ public:
     void drawMonitor(audio::Engine& audio) override; // [Debug] page: buses, voices, dialogue lines, banks, culled plays
 
 private:
+    void drawParams(audio::Engine& audio, const audio::EventDef& def); // a row per parameter the game can give the event
+
     std::string m_event;
-    f32 m_param = 0.0f;
+    std::map<std::string, f32> m_params; // given by hand, of m_paramsFor
+    std::string m_paramsFor;
     audio::Handle m_preview;
+    std::string m_previewOf; // the event m_preview plays (another may be selected by now)
+    std::vector<audio::ValueInfo> m_values;
     std::vector<audio::VoiceInfo> m_voices;
     std::vector<audio::BusInfo> m_buses;
     std::vector<audio::LineInfo> m_lines;

@@ -3,6 +3,17 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Audio parameters, states, curves and modulators (2026-12-25; not released)
+
+ROADMAP "Audio features" A2. DECISIONS 2026-12-24 "Audio event format 3".
+
+- **mkaudio 0.9.0** plays what format 3 declares: any number of parameters (range, default, a speed they move at), measured ones (`.source distance`, `angle`, `speed`), states (`surface.state wood 1`), curves with any number of points and a shape per segment on the volume, pitch and low-pass of the event or of one part, modulators (LFO, ADSR, follower of a bus's level), and groups and clips with their own volume and pitch. A switch without a match drops the sound with the new reason `nothing picked`. An event without parameters or parts runs the same code as before.
+- **audio 0.1.3, for games**: `audio::stateParam("surface", "wood")` in `play` and `say`, `setParam` and `setGlobalParam` with the name of a state, `values(handle, out)` for the parameters and modulators of a playing sound now.
+- **Live service**: `p.<name>=` of `audio/play` and `audio/say` takes a state as well as a number. A value that is neither for a parameter with states is a 404. `audio/say` passes up to 16 parameters (it was the event's own one).
+- **[Sounds]**: a slider for each parameter and a list for one with states, a measured parameter can be given a value, and the values of the playing sound are shown.
+- **Co-op sample**: a push far away sounds muffled (`curve far lowpass`, by distance).
+- **Checked (Linux)**: `mealkit_tests` (states for one sound and for all, range, speed, distance, the live service); replays and scenarios of both samples with the per-tick hashes of before, and `mp_test`; Release and Editor builds; [Sounds] with a silent device (a state picked, a measured parameter given a value); the push of the sample rendered at four distances. **Not checked**: by ear, Windows, macOS, Android, the browser, `tools/check.ps1`. Values per voice are not in `audio/state`: the runtime's voice list has no handle.
+
 ## Audio event format 3 and presets (2026-12-24; not released)
 
 DECISIONS 2026-12-24 "Audio event format 3".
