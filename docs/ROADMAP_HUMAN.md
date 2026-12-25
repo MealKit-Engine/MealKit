@@ -26,12 +26,14 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Push the remaining local commits** (after the user runs full `tools\check.ps1`), and the first run of the new CI job `linux-frontend` on GitHub.
 - [ ] **Tag the 0.2.0 template modules**: `matchflow`, `screens`, `camrig` (and `effects`) are published (`KingProtea99/module-<name>`, `v0.1.x` tags, entries in MealKit-Modules), and their 0.2.0 commits are pushed to `main`, but no `v0.2.0` tag exists, so the registry still lists the old versions (`matchflow` 0.1.0, `screens` 0.1.2, `camrig` 0.1.0, `effects` 0.1.1). Pushing the tags is the user's call (account).
 - [ ] **Read the Docs** for `MealKit-Docs` and the **Windows on ARM CI runner** (both waited on publication).
+- [ ] **A code signing certificate for Windows** (`docs/ROADMAP.md` HUB5): bought or applied for by the user; without it the Manager and tool installers show a SmartScreen warning.
 - [ ] **Sponsorship** (the user is looking into it): `FUNDING.yml` in the org `.github` repo once decided. GitHub Sponsors pays out to South Korea (Stripe, W-8BEN); Open Source Collective needs about 100 stars; taxes to check first.
 - [ ] **Consoles** (Xbox, PlayStation, Switch): registration in each developer program and dev kits. Code goes in a private repo (NDA).
 - [ ] **A Penpot designer**: redraw the default screens in Penpot and export to `art/ui/` (was ROADMAP "Game screen UI part 3"; screens are otherwise edited in MkUI Designer; Penpot sources are saved by hand, DECISIONS 2026-10-20); also check state variants and per-token-set themes in real Penpot.
 
 ## A person looking at or clicking something
 
+- [ ] **Windows: Stop and the time limit in MkQA, and starting MealKit-MCP** (CHANGELOG "Four suite tool fixes"): [Stop] during mp_test ends every game window (`taskkill /T`), and the MCP server answers from a folder with a space in its path. The code was only compiled or read on Linux.
 - [ ] **Drag a `gizmo=radius` handle by hand** in MkRender.
 - [ ] **MkRender next to the editor at the same DPI** (TOOL_DESIGN section 6 item 7): compare the look of both windows, then the MkRender row of section 7.
 - [ ] **MkRender hand editing checks and the Manager installing it** on Linux.
@@ -52,6 +54,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Open design questions** the roadmap leaves for the user: R3 free camera shipping or dev-only; R4 where dialogue state lives; R1 Git LFS default; A1/A2 open questions.
 - [ ] **Outside feedback** on the contracts (`docs/CONTRACTS.md`) and the first-run experience: needs people other than the user.
 - [ ] **When to start** each tool-suite split.
+- [ ] **Scope of the suite tools** (`docs/ROADMAP.md` "Suite tools at commercial level", the lines marked "row first"): prefab instances in the scene format, lightmaps in MkRender although Blender bakes them, a temporal upscaler, light and high contrast themes, release channels.
 - [ ] **Whether to publish MkRender as a product of its own.**
 
 ## Deferred features (`docs/ROADMAP.md` "Deferred features, now planned", 2026-12-02)
@@ -65,7 +68,7 @@ What the planned items need from a person. The code side stays in `ROADMAP.md`.
 - [ ] **Module market (#27)**: GitHub OAuth app and Pages/Releases settings under the user's account.
 - [ ] **Figma plugin (#29)**: a Figma account to test and publish the plugin.
 - [ ] **Rollback netcode (#24), server verification (#25)**: two PCs with a real lag link for the feel of rollback and for a replay upload to a real verifier.
-- [ ] **Scripting, fixed-point, general ECS, plugin structure (#31~#34)**: each needs its DECISIONS row decided with the user first (how the ECS structure and determinism are kept).
+- [ ] **Scripting and fixed-point (#31, #32)**: each needs its DECISIONS row decided with the user first (how the ECS structure and determinism are kept).
 
 ## Blocked on a decision, an account or a device (code work waiting)
 

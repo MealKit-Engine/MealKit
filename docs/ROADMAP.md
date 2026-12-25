@@ -9,7 +9,7 @@ Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (
 **Next, in order**:
 1. **Deferred features, now planned** (2026-12-02): the rest of the tiers below in their order (#1 packet encryption, #2 Opus and #3 voice chat are done in code; voice chat's device checks are in `docs/ROADMAP_HUMAN.md`).
 2. **Module composition** leftovers (section below).
-3. **The pool**, picked before work starts (suggested order when nothing above is blocked; it interleaves with the tiers when the user picks): AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps → the rest of the tool suite rows → optimization #5~#7 only after a measured bottleneck.
+3. **The pool**, picked before work starts (suggested order when nothing above is blocked; it interleaves with the tiers when the user picks): AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps → the rest of the tool suite rows ("Suite tools at commercial level" has the order between the tools) → optimization #5~#7 only after a measured bottleneck.
 
 Work that needs a person, a device, an account or a decision (the first beta release, gamepad rumble, multiplayer modes with the lobby browser, stage 5 and the hand checks of items written on Linux) is in `docs/ROADMAP_HUMAN.md`.
 
@@ -67,6 +67,7 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 - `audio` stays in the engine until its glue moves into MkAudio.
 - Docs repo: `--dump-reference` reference generation and Weblate (agents already have `API.txt`, CHANGELOG "API index for agents").
 - Point lights above 4,096 per frame (`forwardPlusMaxLights` default): shared-memory light chunks in `LightCull.hlsl`, only when a game needs it (`notes/archive/LIGHT_LIMITS_DESIGN_2026-12-17.md` section 7). The 2-pass compaction was decided against (`docs/CHANGELOG.md` "Point light limits"); the rest of that design (settings, Auto, measurement, WebGPU compute) is built.
+- From FuseTag's look overhaul (`notes/archive/ENGINE_PROPOSALS_FROM_FUSETAG_2026-12-10.md`, not decided): a `sound_emitter` scene object that repeats a sound event at its place (P9; now only `reverb_zone`, so ambience is played by game code); `--capture-views <folder>`, one picture per saved viewpoint for before and after comparisons (P5; the editor has camera bookmarks, the game has no such option); terrain and mesh materials with a baked texture per chunk plus a detail normal, or two layers blended by vertex color (P11).
 - 2D, when a game asks: 2D shadows (occluders) and sprite normal maps. Sprites stay view only (`docs/DECISIONS.md` "2D games run on the 3D engine").
 
 ### [ ] External library review follow-ups (reviewed 2026-10-29)
@@ -80,13 +81,14 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 - **Determinism**: only the slot count changes. A "two players on one peer" scenario in `mp_test`. **Cost**: medium to large.
 
 ### [ ] Optimization candidates (proposed 2026-10-29) — wait for a measured bottleneck
-#1~#4 and #9 are done, #8 (PGO) was measured with no gain and moved to the deferred table (now planned #30, gated). The rest is done only when a measurement shows the cost it removes (`--benchmark` before and after); one that saves nothing is dropped and moved to the deferred table. On `coop --benchmark 15` (2026-11-02) the frame was 2.29 ms, GPU-bound at 2.26 of 8 ms, shadow pass 0.53 of 1.50 ms, so #5 and #7 keep waiting.
+#1~#4 and #9 are done, #8 (PGO) was measured with no gain and moved to the deferred table (where it stays: `docs/DECISIONS.md` 2026-12-25). The rest is done only when a measurement shows the cost it removes (`--benchmark` before and after); one that saves nothing is dropped and moved to the deferred table. On `coop --benchmark 15` (2026-11-02) the frame was 2.29 ms, GPU-bound at 2.26 of 8 ms, shadow pass 0.53 of 1.50 ms, so #5 and #7 keep waiting.
 
 | # | Technique | Where | What it saves | Cost / risk |
 |---|---|---|---|---|
 | 5 | **Static shadow layer** (the whole-atlas skip is built: `docs/CHANGELOG.md` "Shadow cache") | `Renderer::drawShadows` | Static scene objects drawn into the cascade once and copied each frame while the sun and cascade box don't move; only moving bodies drawn on top, so one moving body no longer redraws the whole atlas | Needs an instance static flag and a GPU depth copy (none in the RHI yet) or a second depth target per cascade. Gain only with many static objects (terrain, scatter) |
 | 7 | **Animation LOD** | view-side pose update (`samplePose`, `skinPalette`) | Distant or small characters update their pose every 2nd/4th frame, off-screen ones not at all (the simulation pose path is untouched) | Visible stepping up close; driven by the same screen size as mesh LOD |
 | 6 | **Variable rate shading (tier 1)** | RHI + `Renderer` | Per-draw coarse shading (2×2) for the sky, distant LODs and fog-covered objects (DX12 `RSSetShadingRate`, Vulkan `VK_KHR_fragment_shading_rate`) | Toggleable, off where the device lacks it. Golden images with a tolerance. Last |
+| 10 | **Merging static meshes in the cook** (FuseTag proposal P10) | `--cook` | Fewer draws: static `decoration` with the same material merged per cell (about 32 m); FuseTag was limited by draws and pixels, not triangles (209-239 draws, 8 ms on an integrated GPU, 2026-12-10) | Coarser culling, bigger pack; editing keeps the originals |
 
 None touches `sim/`.
 
@@ -114,7 +116,6 @@ MealKit is a suite with the engine + general-purpose editor at the center, where
 
 Items, in suggested order:
 - [ ] **Opt-in rendering features** (`docs/DECISIONS.md` 2026-11-04, one at a time, each with its cost measured with `--benchmark` on the reference PC and shown to the developer; view-side; additions only). Shared first piece: project settings for each feature and the player quality presets with a per-game lock are built (`docs/CHANGELOG.md` "Quality presets"; left there: the editor warning when the enabled features exceed the project GPU budgets already exists for the budget sum, a preset preview in the editor, per-feature preset tables a game can override); still to do: an editor warning when the enabled features exceed the project GPU budgets. Order: (1) glTF occlusion texture applied to ambient light only, UI blur, screen-space outlines, mesh particles → (2) post passes that don't run when off: SMAA, EASU upscaling, depth of field, motion blur → (3) Forward+, SSAO and GPU particles (RHI compute is in, G1) → (4) real-time GI, technique chosen when started. Deferred rendering only when a game shows a need Forward+ can't meet. Project surface shaders are built (`docs/CHANGELOG.md` "Project surface shaders, first part" and the entries above it).
-- [ ] **MkQA next candidates**: none listed (running `tests/*.scenario` with results, Save as Scenario from a report and `mp_test` runs are in MkQA, `../tools/MkQA/README.md`).
 - [ ] **Real-time co-edit** (built 2026-12-15 to 2026-12-16, recorded 2026-12-19 from the code; `docs/CHANGELOG.md` "Real-time co-edit", `docs/DECISIONS.md` 2026-12-19; design `notes/archive/REALTIME_COEDIT_DESIGN_2026-12-15.md` and `notes/archive/COEDIT_TABLES_SCOPE_2026-12-16.md`; no MkRender window or editor is needed for the unit tests). Several MkRender windows edit one scene through an ordering server, and several MealKit editors edit table and tuning files the same way. Parts:
   - [x] Stage 0: edit API (`SceneEdit`), every scene change is a co-edit op, op based undo, `--check-edits` (MkRender `tool/SceneEdit.cpp`, test `mkrender_sceneedit_test`).
   - [x] Stage 1: op format and rules (`mkcontract/Coedit.h`), ordering server (`CoeditSession.h`), TCP transport (`CoeditNet.h`), MkRender host and join (`--coedit-host`, `--coedit-join`, File menu "Host co-edit..." / "Join co-edit...", `tool/CoeditLink.*`, `tool/CoeditApp.cpp`).
@@ -137,8 +138,66 @@ Items, in suggested order:
   - [ ] **A7. Music**: sections and markers (intro, A, B, end) with conditional jumps, a transition table (from, to, fill, where it lands), a parameter and curve per stem, random stem combinations, tempo and time signature changes inside a track, transitions that keep the position, playlists, automatic ducking under stingers.
   - [ ] **A8. Spatial**: Steam Audio HRTF (planned #19), rooms and portals (sound comes around through the door), partial occlusion from several rays and transmission per material (now one ray, blocked or not; engine), sound size and direction cones, distance curves for low-pass, reverb send and 2D/3D blend, several listeners (split screen), 5.1/7.1 mixing (now stereo).
   - [ ] **A9. Dialogue and languages**: a voice folder per language with a list of missing recordings, dialogue tables from CSV, placeholder voices from a local text-to-speech program (tool only), lines picked by conditions (speaker, situation, health), a mouth value from loudness for lip movement, timed subtitles for long lines.
-  - [ ] **A10. Profiling and memory**: recording a game's audio session and scrubbing back through it, CPU per bus and effect and the audio thread's load, `loadBank` without waiting, compression settings per platform, Opus for event clips (`docs/DECISIONS.md` 2026-12-02 left `.opus` music out: add a row before changing that), checks for event names the code plays but nobody defined and events nothing plays.
+  - [ ] **A10. Profiling and memory**: recording a game's audio session and scrubbing back through it, CPU per bus and effect and the audio thread's load, `loadBank` without waiting, compression settings per platform, Opus for voice and event clips (decided: `docs/DECISIONS.md` 2026-12-25; music stays Ogg), checks for event names the code plays but nobody defined and events nothing plays.
   - [ ] **A11. Procedural sounds**: wind, engine and UI sounds synthesized without clip files, as a clip source any container can use.
+- [ ] **Suite tools at commercial level** (proposed 2026-12-25 from a read of each tool's code against what commercial tools of its kind offer; **only the lines marked "decided" are decided**: pick the others before work starts). MkAudio has its own list ("Audio features" above) and is being worked on, so nothing below touches it. MkRender's list (RD0-RD13) is in `tools/MkRender/docs/ROADMAP.md` section 6. "Row first" marks an item whose scope needs a `docs/DECISIONS.md` row decided with the user; "engine" marks lines that also need a change in the engine or a module.
+  - **For every line**: a headless library and CLI first, then the UI (`docs/DECISIONS.md` 2026-12-19); older files are read and give the same result; a feature that is off costs nothing; a test covers it, a golden picture where it draws; graphics on DX12 and Vulkan together; new tool text has its Korean; `--check` knows its mistakes; the README and the manual describe it. Judging by eye goes to `docs/ROADMAP_HUMAN.md`.
+  - **Suggested order**: the fixes (FX0, QA0, MUI0, RD0, HUB0, MCP0, CON0) → KIT0-KIT2, which the other tools build on → MkFx (the widest gap: one burst of round sparks per effect) → MkQA QA1-QA5 → MkRender RD1-RD4 → MkUI → Manager, Contract and MCP → the rest.
+  - **Left out because it is decided** (`docs/DECISIONS.md`): a general sequencer, visual scripting, binary plugins, asset GUIDs, crash report libraries and a collection server, the deferred co-edit steps (host migration, internet relay).
+- [ ] **MkFx features** (the Niagara / VFX Graph / PopcornFX list; the runtime is `module-feedback`, the drawing is MkRender, so most lines are "engine"). Today an effect is one instant burst of camera-facing round sparks with gravity, drag, and size and color keys.
+  - [ ] **FX0. Fixes**: renaming an effect also changes the `.feedback` lines that use it (now only a warning); `--check` reports values out of range; a test that the tool's `Sim.cpp` and the runtime step give the same particles (two hand-kept copies).
+  - [ ] **FX1. Effect format 2, designed as one** (decided: `docs/DECISIONS.md` 2026-12-25; FX2-FX4 fill it): several emitters in one effect, curves with free points and easing, a random value between two curves, named parameters, timing; still text that merges by hand, with migration from 1.
+  - [ ] **FX2. Emission and motion** (engine): a continuous rate, timed bursts, emission per distance moved; duration, loop, delay and prewarm; shapes (cone, box, ring, edge, mesh surface); local or world space, inherited velocity; sub-emitters on birth, death and collision; wind, vortex, attractor and curl noise; collision with planes and the depth buffer (view only).
+  - [ ] **FX3. Effects a game can hold** (engine): a handle to move, turn, stop and follow an object with (now `spawn(name, position, strength)` and no way back to it), parameters set by name, a priority per effect. Sparks above 16,384 are dropped silently now: report it.
+  - [ ] **FX4. Looks** (engine): textures and flipbooks with frame blending, stretched sparks, ribbons and trails, beams, mesh particles ("Opt-in rendering features" (1)), lit and distortion particles, multiply blending, sorting, a light per particle, surface shaders (T14).
+  - [ ] **FX5. Scale** (engine): fewer particles by distance and quality preset, culling bounds, a cap per effect, GPU particles ("Opt-in rendering features" (3)).
+  - [ ] **FX6. Tool workflow**: a timeline with scrubbing, mute and solo per emitter, copy and paste between effects and projects, own presets and effects that inherit from another, shape and direction handles in the view, unsaved edits shown in the running game (CON3), A/B comparison, folders and tags, texture import and flipbook packing.
+  - [ ] **FX7. Preview and checks** (decided: MkFx links the mkrender library, `docs/DECISIONS.md` 2026-12-25): the preview drawn by the game's renderer with fog, tone mapping, soft fade and a model or scene behind it; an overdraw heat map; golden pictures of effects; the reaction's sound, light and shake played with the effect.
+- [ ] **MkQA features** (the Backtrace / TestRail / Gauntlet list).
+  - [ ] **QA0. Fixes**: `--file` opens a `.rec` as its manifest promises; reports read off the UI thread; compressed zips read; a warning or a build when the exe is older than the code; JUnit export from the window.
+  - [ ] **QA1. Call stacks** (engine): the crash handler writes the stack (now code, address and thread only), symbols kept per build, MkQA shows function and line, groups the same crash by stack and across builds, opens the dump in a debugger.
+  - [ ] **QA2. Triage**: status, note, owner and "fixed in" per report, reports of several PCs from a shared folder, a GitHub issue made or linked from a report (now the clipboard), files and a short video attached to a report, delete to the trash.
+  - [ ] **QA3. Writing tests**: scenario steps and assertions edited in the window (now read-only), parameters, suites and tags, manual checklists with who checked what in which build.
+  - [ ] **QA4. Runs**: several at once, retry and a flaky mark, repeat and soak runs, random input, a matrix of player count and lag, jitter and loss (`tools/mp_test.ps1` takes them, MkQA does not pass them); nightly runs through the CLI and CI, no scheduler of our own.
+  - [ ] **QA5. History**: results kept per build in text (now lost when the project changes), what broke since the last build, trends, an HTML report.
+  - [ ] **QA6. Performance tests**: budgets for frame time, tick time, memory and load time on top of `--benchmark`, a chart over builds, a failure on a regression.
+  - [ ] **QA7. Picture tests**: a game's own shots against approved ones with a difference view and tolerance (together with T10).
+  - [ ] **QA8. Desyncs**: desync dumps in the list, the first tick and field that differ (`tools/desync_diff.ps1`), the replay opened at a chosen tick.
+  - [ ] **QA9. Wider runs**: sanitizer builds, saves of older versions, strings and overflowing text of every language, Android and Steam Deck over the network (devices: `docs/ROADMAP_HUMAN.md`).
+- [ ] **MkUI features** (the UMG / NoesisGUI / Coherent list; the runtime and the Designer already cover most of it; adds to "UI features" above).
+  - [ ] **MUI0. Fixes**: click areas that follow animated transforms; the Designer reads JPEG like the engine and undoes a theme rename; its preview matches the engine's shadow falloff, image brightness and blur; lists inside rows taken from a running game; a migration path before `.ui` leaves format 1.
+  - [ ] **MUI1. Drawing**: more than one 2048 atlas page for glyphs and for images, sharp large text (multi-channel distance fields), layer blur, shaders on nodes (T14), a 3D model, a video and `.fx` particles inside a screen.
+  - [ ] **MUI2. Layout and widgets**: locked aspect ratio, conditions on width, DPI and device class (now shape only), named slots, a tree that folds, a table with resizable columns, virtual lists with rows of different heights, a minimap, focus groups, several touches at once.
+  - [ ] **MUI3. Motion**: a timeline over several nodes that also edits `delay`, `event`, `onEnd` and `path` (now kept but not shown), animations shared between screens.
+  - [ ] **MUI4. Sound on widgets** (engine): a sound event on press, focus and open written in the `.ui`, a default in the theme. Haptics wait for rumble (E2, `docs/ROADMAP_HUMAN.md`).
+  - [ ] **MUI5. Languages**: pseudo-localization in the Designer (only the engine's `ui` module has it), a font order per language, text shaping (planned #18).
+  - [ ] **MUI6. Designer workflow**: autosave and recovery (KIT1), find and replace across screens, copy and paste of a style, own guides and rulers, hide and lock in the tree, forward and back, an asset browser with thumbnails, unsaved edits shown in the running game (CON3).
+  - [ ] **MUI7. Tests and cost**: clicks recorded and replayed as a test, layout time and real draw calls in [Runtime], a diff and merge that understand `.ui` nodes, tests that drive the Designer itself.
+- [ ] **MkKit features** (shared by every tool; taking MkAudio's own version of a part into the kit waits until its current work is done).
+  - [ ] **KIT0. Background jobs**: one job type with progress, output, cancel and a queue (Manager and MkQA each have their own, without cancel).
+  - [ ] **KIT1. Nothing lost**: autosave and recovery after a crash in every editor (only MkRender autosaves), a crash report of the tool itself that MkQA can open (no tool writes one), an undo history panel.
+  - [ ] **KIT2. Shared editors**: curve, gradient, timeline and node graph (MkFx, MkUI and MkRender each have a part of their own), a property grid that edits several objects and resets to the default.
+  - [ ] **KIT3. Assets**: a picker with thumbnails, file dialogs, large tables and trees that draw only what is visible, assets dragged from one tool to another.
+  - [ ] **KIT4. Look and access** (row first: the suite has one dark theme): a UI scale setting and a scale per monitor (now read once at start), text size, light and high contrast themes, named panel layouts, native Wayland windows.
+  - [ ] **KIT5. Languages** (decided: `docs/DECISIONS.md` 2026-12-25): language files loaded at start (now two languages compiled in), the system's language at first start.
+  - [ ] **KIT6. Tests and help**: golden pictures of the tools' windows in CTest, the kit's tests without a MkAudio checkout beside it, one settings window, help pages opened from the tool.
+- [ ] **Manager features** (the Unity Hub / Epic launcher list; module browsing stays in the editor's modules panel).
+  - [ ] **HUB0. Jobs and fixes**: progress in bytes, cancel and resume for every install, clone and sync (on KIT0); PowerShell required by the Linux package that needs it, and the package at the current version; a project folder dragged into the window to import it, an engine taken off the list (its folder stays), a UI scale setting, the last finished jobs with their output.
+  - [ ] **HUB1. Releases**: release notes, a choice of older engine patches, removing an engine, going back to a tool's previous version, stable and preview channels (row first), a signed index (now SHA-256 from the same index as the address).
+  - [ ] **HUB2. Projects**: the pinned engine version changed from the list, a preview of what an upgrade changes, duplicate and archive, tags, a last opened column, size on disk and clearing build folders, uncommitted and unpushed work in the row.
+  - [ ] **HUB3. Build and export** from the project row through the engine's scripts, a check of the Android and web toolchains, fix buttons on Linux.
+  - [ ] **HUB4. New project**: a module picker (the template's module list is read but no screen shows it).
+  - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
+  - [ ] **HUB6. Support**: a diagnostics zip, settings export and import, a proxy setting, a page with samples, news and tutorials, tests of the install script.
+- [ ] **Contract and MCP features**.
+  - [ ] **CON0. Fixes**: `mkcoedit_server` replaces its file without deleting it first (a crash in between leaves only the `.tmp`) and saves painted files and tables too (now the scene only); a periodic snapshot, so a long session doesn't turn newcomers away (at 100,000 painting ops now; decided: `docs/DECISIONS.md` 2026-12-25); a longer room token and a limit on wrong tries for LAN sessions.
+  - [ ] **CON1. Formats written down**: `.fx`, `.ui`, `.scenario`, `.rec`, sound events, tables and the report zips in the contract, one `check` command for all of them, fuzzing of every parser.
+  - [ ] **CON2. References**: find every use of an asset and rename it across scenes, tables, screens, effects and sounds, by path, as one library call every tool uses.
+  - [ ] **CON3. Live link**: reconnecting, a client for the event stream, and one way to send unsaved edits to a running game (MkFx, MkUI; engine).
+  - [ ] **MCP0. Packaging**: a manifest so the Manager installs it, CI.
+  - [ ] **MCP1. Protocol**: pictures returned as images, read-only and destructive marks, required fields, progress and cancel, the manual and `API.txt` as searchable resources.
+  - [ ] **MCP2. Writing** (decided: `docs/DECISIONS.md` 2026-12-25; now reading, running and tuning in memory only): scenes, screens, tables, effects and sound events edited only through each tool's CLI and its checks, with a dry run and undo.
+  - [ ] **MCP3. QA**: scenarios written and run, reports and replays opened, `mp_test` with network conditions.
 
 ---
 
@@ -149,6 +208,7 @@ Pick items before work starts, and put open design questions in `docs/DECISIONS.
 - **Tables** (`module-data`, `TablesPanel.cpp`; `.table` stays the source, Excel or Google Sheets only for editing): watch the remembered CSV for changes, so a save in the spreadsheet offers the reimport by itself (Reimport, the preview and the Excel trap checks are done, `docs/CHANGELOG.md` "Tables: Reimport"). No formulas in the engine.
 - **[Debug] split into windows** (decided 2026-11-25; [Console], [Profiler] and [Simulation State] are already dockable windows and the [Window] menu is grouped): a "Debug" layout preset that docks them as tabs, the "Build" preset putting [Build Profiles] + [Build Output] large (the profiles window floats now), and saved `layout.ini` window names moving to the new names on load if any name changed. Select by condition is deferred.
 - **Play timeline** (33): a mark for the tick where a rewind replay differs from the recording (`SimDebug::replayError` is only text, so `Timeline` needs a tick field and `kApiVersion` goes up) and simulation event ticks (solo play only, decided 2026-11-24).
+- **Smaller ideas** (from `notes/archive/EDITOR_UX_PROPOSALS_2026-11-25.md`; not found in the code by name on 2026-12-25): recent commands and settings pages in the command palette, a mark on shortcuts that collide, three first-step cards in a new project, a tint while playing, a click on a log line's tick that takes the replay there.
 
 ## Technical artist proposals (proposed 2026-11-04, not scheduled)
 
@@ -187,7 +247,7 @@ Stand-ins that were written down only in code comments. None blocks the current 
 
 Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECISIONS.md` 2026-12-02), in the order below; the row's `#N` is its place here. **Voice chat comes first** (after the two items it needs). The approaches are proposals: before an item starts, its design questions become a `docs/DECISIONS.md` row decided with the user (CLAUDE.md "design questions"). Everything stays opt-in with no cost when off, view-side unless a row says otherwise, and keeps the two fixed rules (ECS structure, determinism). Items needing a person, a device or an account have their line in `docs/ROADMAP_HUMAN.md` "Deferred features". Sizes: S ≤ 1 day, M a few days, L a week or more. Done items are removed here and described in `docs/CHANGELOG.md`.
 
-**Gates** (finished only if the measurement says so; otherwise the row goes back to "Not included" with the numbers): #10 GPU-driven rendering (`--benchmark` shows CPU render preparation as the bottleneck), #24 rollback netcode (8 ticks of re-simulation fit the 4 ms tick budget), #30 PGO (a CPU-bound case gains).
+**Gates** (finished only if the measurement says so; otherwise the row goes back to "Not included" with the numbers): #10 GPU-driven rendering (`--benchmark` shows CPU render preparation as the bottleneck), #24 rollback netcode (8 ticks of re-simulation fit the 4 ms tick budget). #14 deferred rendering, #30 PGO, #33 general ECS and #34 engine DLLs left the plan on 2026-12-25 (`docs/DECISIONS.md`); the numbers of the others stay.
 
 ### Tier 1: voice chat
 #1 packet encryption, #2 Opus and #3 voice chat V1~V5 are done (`docs/CHANGELOG.md` "Packet encryption for direct UDP", "Opus and the stb_vorbis review", "Voice chat V1" … "Voice chat V5"; design in "Voice chat V1"). Left for agents:
@@ -207,7 +267,6 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 | 11 | **Real-time GI** | Technique chosen 2026-12-19: a rasterized probe volume (a prototype is built, `docs/CHANGELOG.md` "Probe volume GI"; DDGI needs ray tracing, #13, and voxel GI was the heavier alternative). Left: sun shadows beyond the main view's cascades (the faces use the main view's shadow map only), a cheaper update (one pass cube target, a lower face size), a volume that follows the camera, occlusion between probe and surface (chebyshev), baked probes as the default path, the editor box gizmo, the DX12 hand check. Default stays baked SH and probes | #9, #13 for ray-traced probes | L |
 | 12 | **Mesh shaders** | Meshlet path for static meshes (meshoptimizer is already vendored), DX12 mesh shaders and `VK_EXT_mesh_shader`; off on devices without them | #10 | L |
 | 13 | **Ray tracing** | RHI acceleration structures (DXR, `VK_KHR_ray_query`); first user is probe tracing for #11, then shadows and reflections; off without hardware | RHI work, a DXR GPU | L |
-| 14 | **Deferred rendering** | A G-buffer path for a "High" preset only; shares the project surface functions; goldens double. Built last because it doubles every material feature | #9~#13 | XL |
 
 ### Tier 4: gameplay, animation, UI and audio
 | # | Item | Proposed approach | Needs | Size |
@@ -231,16 +290,13 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 ### Tier 6: tools
 | # | Item | Proposed approach | Needs | Size |
 |---|---|---|---|---|
-| 29 | **Figma integration** | A Figma plugin (runs inside Figma, so no REST rate limit) that exports frames to the `.ui` intermediate format | a Figma account | M |
-| 30 | **PGO** (gated) | Repeat on Linux clang (`-fprofile-use`) and MSVC when a CPU-bound case exists; keep only a measured gain | a CPU-bound case | S |
+| 29 | **Figma integration** | A Figma plugin (runs inside Figma, so no REST rate limit) that exports frames to the `.ui` intermediate format. A smaller first step: a script that reports where Figma variables and `theme.ui` differ, writing nothing | a Figma account | M |
 
 ### Tier 7: changes that touch the two fixed rules (last; the DECISIONS row must say how the ECS structure and determinism are kept)
 | # | Item | Proposed approach | Needs | Size |
 |---|---|---|---|---|
 | 31 | **Scripting, the rest** | The view-side part is built (CHANGELOG "Scripting"; mods reach players through the Steam Workshop, CHANGELOG "Steam Workshop for mods"). Left: scripts reading more of the view (a generic way to bind UI values to `script::Runtime::values`; coop does it by hand through one HUD field), sound and camera hooks, a script SDK for languages other than C, **simulation scripts** as an integer-only subset with a fuel limit per tick and their state inside the hashed `WorldState` (SimCheck learns the wasm imports; its own DECISIONS row first), Windows/Android/macOS builds of `third_party/wamr` checked, no browser build (no WAMR platform layer for Emscripten) | #23 for mods | L |
 | 32 | **Fixed-point gameplay math** | A `Fixed` type in `core/DetMath.h` and a SimCheck rule that lets a project require it in its gameplay code. Jolt stays float. Compare on every CI platform | cross-platform runs (`docs/ROADMAP_HUMAN.md`) | M |
-| 33 | **General ECS** | An opt-in archetype storage for a kind, with the same id-order iteration and `MEALKIT_FIELD` hashing, and systems still listed in explicit order. The flat arrays stay the default | #32 not required | L |
-| 34 | **Plugin structure** (microkernel) | Engine modules as separate DLLs only in dev and editor builds (a module interface plus a load list; the module repos already match), shipping builds still link statically | none | M–L |
 
 ## Gaps against common engine features (proposed 2026-11-25, not scheduled)
 
@@ -252,7 +308,7 @@ Re-reviewed 2026-11-25 against a second term list (Unreal 5, Unity 6, GAS, Niaga
 
 - [ ] G9. **Fracture and destruction** (M~L; DECISIONS row first). A pre-fractured model (pieces cut in Blender) that is swapped for rigid bodies on a hit, with pieces created in a fixed order and removed after a tick budget so the simulation stays bounded and deterministic. Not Chaos-style runtime fracturing. Open: sim-side bodies (hashed) or view-side debris only; the piece cap.
 
-Re-reviewed 2026-12-07 for features common in Unity and Unreal that appear nowhere in this roadmap or in `docs/DECISIONS.md`. Each needs a DECISIONS row decided with the user before code starts. Looked at and left out: level streaming / World Partition (every lockstep peer holds the full simulation state; view-side streaming is planned #22), occlusion culling (CHANGELOG says no plans; GPU-driven culling is planned #10, gated), a sequencer and visual scripting (decided not to build, "Roles and tools review").
+Re-reviewed 2026-12-07 for features common in Unity and Unreal that appear nowhere in this roadmap or in `docs/DECISIONS.md`. Each needs a DECISIONS row decided with the user before code starts. Looked at and left out: level streaming / World Partition (every lockstep peer holds the full simulation state; view-side streaming is planned #22), visual scripting and a general sequencer (decided not to build, "Roles and tools review"; a small cutscene timeline is planned, MkRender RD13). Occlusion culling is part of planned #10 (Hi-Z, gated).
 
 - [ ] G12. **Vehicle physics** (M). Jolt's `VehicleConstraint` (wheeled, inside Jolt, so the cross-platform determinism build covers it) as a scene kind or a source module; suits physics party games and is the base for the racing template (planned #21). Open: a built-in scene kind like `joint` or a source module; input mapping to the 8-byte tick input.
 - [ ] G13. **Water and buoyancy** (M). Built: CHANGELOG "Water material", "Water volumes, buoyancy and swimming", "Water refraction, ripples and the view from below" and "Currents, planar reflection, caustics, wet surfaces, underwater sound"; left: diving, ragdoll parts floating, and the DX12 check.
@@ -327,15 +383,15 @@ A pass over every game development role, applying criterion ④ role by role. **
 | Texture art | Texture cache, [Look Dev] [Materials] page | — |
 | Animation | State table, animation events, 2D blend spaces, two-bone IK, visual root motion, motion warping | Sim-side root motion (planned #15) |
 | Technical art | [Look Dev] [Materials] page, pixel inspector, project surface shaders, material graph | T3, T10 |
-| VFX | Own particle runtime | Mesh and GPU particles as opt-ins |
+| VFX | Own particle runtime, MkFx | "MkFx features" |
 | UI/UX | MkUI Designer; Penpot optional | Nothing (Figma when designers can only use Figma) |
 | Sound and music | DAW → MkAudio | "Audio features" |
-| Localization | Per-language string files, font glyph check, pseudo-localization in MkUI Designer | R5 |
+| Localization | Per-language string files, font glyph check, pseudo-localization in the engine's `ui` module (not in MkUI Designer yet, MUI5) | R5 |
 | Build and release | D1 shared folder, Manager packages | R2 publishing, R6; D1's check on a real PC |
 | Data analysis | No telemetry | R7 |
 | Marketing | No capture mode | R3 |
 
-Gameplay, engine and network programming, concept art, modeling and rigging, cinematics (no sequencer, decided), QA and production need nothing from us.
+Gameplay, engine and network programming, concept art, modeling and rigging, cinematics (Blender, plus the small cutscene timeline of MkRender RD13), QA and production need nothing from us.
 
 - Later, when a game asks: R5 translation exchange (string files to and from a translation tool's format, missing keys, overflowing text); R6 store upload script around `steamcmd` after Export; R7 analytics module (needs a server, stays outside the engine).
-- **Not to build**: scheduling, issue tracking and document tools; modeling, texture painting and composing tools; visual scripting (the module composition event → action table has no branches or loops, `docs/DECISIONS.md` 2026-12-03) and a sequencer.
+- **Not to build**: scheduling, issue tracking and document tools; modeling, texture painting and composing tools; visual scripting (the module composition event → action table has no branches or loops, `docs/DECISIONS.md` 2026-12-03) and a general sequencer (the cutscene timeline, MkRender RD13, only places events in time: `docs/DECISIONS.md` 2026-12-25).
