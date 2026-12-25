@@ -325,6 +325,142 @@ TEST_CASE(audio, audio_banks) {
     TEST_CHECK(!engine.bankLoaded("A"));
 }
 
+// In the background: the game goes on, and the end is the same as with loadBank
+TEST_CASE(audio, audio_bank_async) {
+    const AudioProject project("test_audio_bank_async", kBankEvents);
+    audio::Engine engine;
+    engine.loadBankAsync("A"); // nothing before init
+    TEST_CHECK(engine.bankProgress("A") == 0.0f && !engine.bankLoading("A"));
+    TEST_CHECK(engine.init(withoutDevice()));
+    const auto wait = [&](const char* bank) {
+        f32 last = 0.0f;
+        bool forward = true;
+        for (int i = 0; i < 2000 && !engine.bankLoaded(bank); ++i) {
+            engine.update(0.01);
+            forward = forward && engine.bankProgress(bank) >= last;
+            last = engine.bankProgress(bank);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        engine.update(0.01); // stats
+        return forward && engine.bankLoaded(bank) && engine.bankProgress(bank) == 1.0f && !engine.bankLoading(bank);
+    };
+    engine.loadBankAsync("A");
+    engine.loadBankAsync("A"); // one load
+    TEST_CHECK(engine.bankLoading("A") || engine.bankLoaded("A"));
+    TEST_CHECK(wait("A"));
+    const u64 bytes = engine.stats().clipBytes;
+    engine.unloadBank("A");
+    engine.loadBank("A");
+    engine.update(0.01);
+    TEST_CHECK(bytes > 0 && engine.stats().clipBytes == bytes);
+    engine.loadBankAsync("B");
+    engine.loadBank("B"); // waits for the rest
+    TEST_CHECK(engine.bankLoaded("B"));
+    engine.loadBankAsync("C");
+    engine.setBanks({"C"});
+    TEST_CHECK(engine.bankLoaded("C") && !engine.bankLoaded("A") && !engine.bankLoaded("B"));
+    engine.setBanks({});
+    std::remove(project.clip("b").c_str());
+    engine.loadBankAsync("B");
+    TEST_CHECK(wait("B")); // a missing clip is a warning, not a loading screen without an end
+    for (int i = 0; i < 20; ++i) { // the end of a match or of the engine in the middle
+        engine.loadBankAsync("A");
+        engine.loadBankAsync("C");
+        if (i % 2) engine.resetMatch();
+        else {
+            engine.shutdown();
+            TEST_CHECK(engine.init(withoutDevice()));
+        }
+        TEST_CHECK(!engine.bankLoaded("A") && !engine.bankLoading("C"));
+    }
+}
+
+std::string unbase64(const std::string& text) {
+    std::string out;
+    u32 v = 0, bits = 0;
+    for (const char c : text) {
+        const int digit = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52 : c == '+' ? 62 : c == '/' ? 63 : 64;
+        if (digit > 63) break;
+        v = v << 6 | static_cast<u32>(digit);
+        if ((bits += 6) < 8) continue;
+        bits -= 8;
+        out += static_cast<char>(v >> bits & 0xFF);
+    }
+    return out;
+}
+
+// A recording is fetched in pieces that make the saved file; the CPU numbers are there only while somebody asks; clips are encoded on request
+TEST_CASE(audio, audio_recording) {
+    const AudioProject project("test_audio_recording", "event hum\nclips sounds/a.wav\nloop true\n");
+    audio::Engine engine;
+    TEST_CHECK(!engine.startRecording() && !engine.recording().on);
+    TEST_CHECK(engine.init(withoutDevice()));
+    live::Server server;
+    live::ServerConfig config;
+    config.kind = "game";
+    config.token = "tok";
+    TEST_CHECK(server.start(config));
+    audio::addLiveService(server, [&] { return &engine; });
+    const auto get = [&](const std::string& path) { return server.handle("GET", "/tok/audio/" + path, "", ""); };
+    const auto post = [&](const std::string& path, const std::string& body) { return server.handle("POST", "/tok/audio/" + path, "", body); };
+    const auto text = [](const std::string& json, const std::string& key) { // of a field without quotes in it
+        const std::string start = "\"" + key + "\":\"";
+        const size_t at = json.find(start);
+        if (at == std::string::npos) return std::string();
+        return json.substr(at + start.size(), json.find('"', at + start.size()) - at - start.size());
+    };
+    TEST_CHECK(get("record/data").status == 404 && get("record").body.find("\"on\":false,\"seconds\":0.0") != std::string::npos);
+    TEST_CHECK(!engine.saveRecording(project.dir + "/none.mkas"));
+    for (const char* bad : {"", "on=2", "on=1&maxSeconds=0", "on=1&maxSeconds=x", "on=1&maxSeconds="}) TEST_CHECK(post("record", bad).status == 400);
+    TEST_CHECK(post("record", "on=1&maxSeconds=60").status == 200);
+    engine.play("hum", {0.0f, 0.0f, 1.0f});
+    play(engine, 3.0);
+    engine.resetMatch(); // goes on
+    play(engine, 1.0);
+    TEST_CHECK(engine.recording().on && engine.recording().seconds > 3.5 && engine.recording().dropped == 0);
+    TEST_CHECK(post("record", "on=0").status == 200 && !engine.recording().on);
+    const u64 bytes = engine.recording().bytes;
+    play(engine, 0.5);
+    TEST_CHECK(bytes > 0 && engine.recording().bytes == bytes);
+    const std::string file = project.dir + "/run.mkas";
+    std::string saved;
+    TEST_CHECK(engine.saveRecording(file) && readTextFile(file, saved) && saved.compare(0, 4, "MKAS") == 0);
+    const std::string whole = get("record/data?chunk=0").body;
+    TEST_CHECK(unbase64(text(whole, "head")) + unbase64(text(whole, "data")) == saved);
+    audio::RecordedChunks a, b;
+    TEST_CHECK(engine.recordedChunks(0, 1, a) && a.first == 0 && a.next == 1 && !a.data.empty()); // one chunk at least
+    TEST_CHECK(engine.recordedChunks(a.next, size_t(1) << 20, b) && b.first == 1 && b.head + a.data + b.data == saved);
+    TEST_CHECK(engine.recordedChunks(b.next, 1, a) && a.data.empty() && a.next == b.next);
+
+    // CPU
+    const auto has = [&](const char* part) { return get("state").body.find(part) != std::string::npos; };
+    TEST_CHECK(!has("\"cpu\":") && engine.cpu().buses.empty() && post("profile", "on=yes").status == 400);
+    TEST_CHECK(post("profile", "on=1").status == 200);
+    engine.play("hum", {0.0f, 0.0f, 1.0f});
+    play(engine, 1.5);
+    TEST_CHECK(engine.cpu().load > 0.0f && has("\"cpu\":{\"load\":") && has("\"reverbUs\":"));
+    play(engine, 4.0);
+    TEST_CHECK(has("\"cpu\":")); // the question itself keeps it on
+    play(engine, 5.5);
+    TEST_CHECK(!engine.profiling() && !has("\"cpu\":"));
+
+    // Encoding
+    const audio::ClipEncoder before = audio::Engine::clipEncoder();
+    audio::Engine::setClipEncoder({});
+    TEST_CHECK(post("encode", "clip=sounds/a.wav&codec=vorbis 5").status == 400);
+    audio::Engine::setClipEncoder([](const std::string& wav, const std::string& codec, std::string& out, std::string& error) {
+        error = "no " + codec;
+        out = wav.substr(0, 4) + codec;
+        return codec != "mp3";
+    });
+    const live::Response encoded = post("encode", "clip=sounds/a.wav&codec=opus 32");
+    TEST_CHECK(encoded.status == 200 && unbase64(text(encoded.body, "data")) == "RIFFopus 32" && encoded.body.find("\"after\":11,") != std::string::npos);
+    TEST_CHECK(post("encode", "clip=sounds/a.wav&codec=mp3").status == 400 && post("encode", "clip=sounds/none.wav&codec=none").status == 404 &&
+               post("encode", "clip=sounds/../sounds/a.wav&codec=none").status == 404 && post("encode", "codec=none").status == 400);
+    audio::Engine::setClipEncoder(before);
+    server.stop();
+}
+
 constexpr const char* kLineEvents = "event low\nclips sounds/a.wav\nbus voice\npriority 10\nsubtitle sub.low\n\n"
                                     "event middle\nclips sounds/b.wav\nbus voice\npriority 50\n\n"
                                     "event high\nclips sounds/c.wav\nbus voice\npriority 90\n";

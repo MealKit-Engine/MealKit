@@ -64,6 +64,9 @@ using SnapshotInfo = mkaudio::SnapshotInfo;
 using EffectInfo = mkaudio::EffectInfo; // an effect of a bus (BusInfo::effects)
 using HdrInfo = mkaudio::HdrInfo;       // a bus with HDR: how loud its loudest sound is
 using LineInfo = mkaudio::LineInfo; // a dialogue line (say): the playing one or a waiting one
+using SessionLimits = mkaudio::SessionLimits; // of a recording: bytes, seconds, frames per second, with sound or not
+using CpuInfo = mkaudio::CpuInfo;   // load of the audio thread and what the buses cost
+using Decoders = mkaudio::Decoders; // reads more kinds of clip files (Opus: the opt-in library mealkit_audio_opus)
 using BankInfo = mkaudio::BankInfo; // clips that are in memory together (event key "bank")
 using ReverbParams = mkaudio::ReverbParams;
 // What Engine::listen tells: a sound started, ended or passed a marker, the music's beats, bars and markers
@@ -164,6 +167,23 @@ struct NoticeInfo {
 
 inline constexpr f64 kRecordSeconds = 5.0;            // notices are recorded for this long after the last recordNotices()
 inline constexpr size_t kMaxRecorded = 256;
+inline constexpr f64 kProfileSeconds = 5.0;           // setProfiling(true) holds for this long
+
+// A recording of what the mixer did (startRecording)
+struct RecordingInfo {
+    bool on = false;
+    f64 seconds = 0.0; // that are kept
+    u64 bytes = 0;
+    u64 dropped = 0;   // chunks of a second that went from the start because of the limits
+};
+// Whole chunks of it: head + data is a file, and the data of the next call goes behind
+struct RecordedChunks {
+    u64 first = 0, next = 0; // number of the first chunk in data, and the one to ask for next. They count on when old chunks go
+    std::string head, data;
+};
+// A WAV file as another codec ("vorbis 5", "opus 32", "adpcm", "none") -> a file. The cook step's encoders, given by the game module
+using ClipEncoder = std::function<bool(const std::string& wav, const std::string& codec, std::string& out, std::string& error)>;
+
 inline constexpr f64 kPreviewSeconds = 5.0;           // a preview ends when its tool is silent for this long
 inline constexpr size_t kPreviewMaxText = 4u << 20;   // bytes of an events file taken for a preview
 
@@ -237,6 +257,11 @@ public:
     // old ones are freed). Loading returns when the clips are decoded, so call it in GameInstance::start, behind the loading screen
     void setBanks(const std::vector<std::string>& banks);
     void loadBank(std::string_view bank);
+    // In the background: returns at once, so a loading screen can go on moving until bankProgress() is 1. Events of the bank play meanwhile, read
+    // from disk. loadBank() or setBanks() with the bank wait for the rest. In browsers it is decoded in update(), a little per frame
+    void loadBankAsync(std::string_view bank);
+    f32 bankProgress(std::string_view bank) const; // 0..1. 1: loaded, also when a clip is missing (a warning in the log)
+    bool bankLoading(std::string_view bank) const;
     void unloadBank(std::string_view bank);
     bool bankLoaded(std::string_view bank) const;
     void banks(std::vector<BankInfo>& out) const; // the banks events name (an empty name: events without one)
@@ -375,6 +400,25 @@ public:
     // Reads a clip (its name in the events file) again after a program wrote over it; sounds that use it go on. false: unreadable, or nothing uses it
     bool reloadClip(std::string_view name);
 
+    // Records what update() leaves behind (voices, buses, music, drops), so a tool can go back through it: MkAudio opens the file. Goes on through
+    // resetMatch(). Off, it costs one test per frame. startRecording() again throws the last one away
+    bool startRecording(const SessionLimits& limits = {}); // false without an output device
+    void stopRecording();
+    RecordingInfo recording() const;
+    bool saveRecording(const std::string& path) const; // full path, e.g. userDataDirectory() + "/sound.mkas" on a phone. false: nothing recorded, or not writable
+    bool recordedChunks(u64 from, size_t maxBytes, RecordedChunks& out) const; // false: nothing recorded
+    // CPU time per bus and effect, and the load of the audio thread. Measuring costs a little itself, so it ends kProfileSeconds after the last call
+    void setProfiling(bool on);
+    bool profiling() const;
+    CpuInfo cpu() const; // zeros while it is off
+
+    // More codecs, for all engines of the program: before init(). mealkit_audio_opus does it by itself when a game links it
+    static void setClipDecoders(const Decoders* decoders);
+    static bool playsOpus();
+    static void setClipEncoder(ClipEncoder encoder); // for audio/encode, development builds
+    static const ClipEncoder& clipEncoder();
+    std::string clipFile(std::string_view name) const; // the file a clip name of the events file means now (language of the voices). Empty: none
+
     // Editor [Sound] panel
     std::vector<std::string> eventNames() const;
     // Editor [Assets] preview: plays one clip file (full path) 2D on the ui bus, replacing the previous one, and reads its waveform (see mkaudio::Mixer)
@@ -411,6 +455,13 @@ private:
 //   POST audio/music    body "track=<name>" → playMusic, "section=<id>" → musicGoTo, "next=1" → musicNext, "stop=1" → stopMusic: one of them, or a section
 //                       together with the track that plays. at=<immediate|beat|bar> with the first three. 404: no such track or section; 400: anything
 //                       else, also a section of a track that doesn't play, and next without a playlist
+//   POST audio/record   body "on=<0|1>", "maxSeconds=<10..7200>", "audio=1" (also the sound, the last 120 s) -> records what the mixer does
+//   GET  audio/record   {"on","seconds","bytes","dropped"}
+//   GET  audio/record/data?chunk=<n>  {"ok","first","next","head","data"}: whole chunks from number n on in base64, 1 MB an answer at most. 404:
+//                       nothing recorded
+//   POST audio/profile  body "on=<0|1>" -> "cpu" in audio/state, until kProfileSeconds after the last audio/state
+//   POST audio/encode   body "clip=<name in the events file>&codec=<none|vorbis 1..10|opus 16..256|adpcm>" -> {"ok","before","after","data"} (base64), as the
+//                       cook step packs it. 404: no such clip; 400: not a plain WAV, or this program has no such encoder; 413: too long
 //   GET  audio/state    {"file","events","stats":{...},"voices":[...],"buses":[...],"music":{...},"output","snapshots":[...],"hdr":[...],"spatial":{...},
 //                        "dropSeq","drops":[{"seq","event","reason","age"}],"lines":[...],"banks":[...]}, and "preview":{"session","seconds"} while there is one
 //        ?since=<seq>   only the drops after that number (oldest first). dropSeq is the newest one: the next poll's since. When it is
@@ -421,6 +472,7 @@ private:
 //        a voice has "listener", "room", "blocked" and "path" ("direct" or "portal"); "spatial" has "rooms", "portals":[{"name","open","a","b","x","y","z","hw","hh","yaw"}],
 //        "roomBoxes":[{"room","x","y","z","hx","hy","hz","yaw"}], "listeners":[{"listener","x","y","z","yaw"}],
 //        "spatializer" (its name while it is heard) and "channels"
+//        "cpu":{"load","loadMax","overruns","voicesUs","buses":[...]} only while profiling. A bank that loads in the background has "progress"
 //        "spatial" has "surface" and "surfaceEvent": the last floor material a sound got
 // engine() is called per request and returns the audio currently in use (nullptr if none → 503)
 void addLiveService(live::Server& server, std::function<Engine*()> engine);

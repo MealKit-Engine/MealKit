@@ -5,6 +5,7 @@
 #include "mealkit/core/Clock.h"
 #include "mealkit/core/Log.h"
 #include "mealkit/core/Profile.h"
+#include "mealkit/jobs/Jobs.h"
 #include "mealkit/live/Server.h"
 #include "mealkit/physics/PhysicsWorld.h"
 #include "mealkit/platform/Pack.h"
@@ -13,6 +14,7 @@
 #include "mealkit/scene/Scene.h"
 
 #include <mkaudio/Events.h>
+#include <mkaudio/Session.h>
 
 #include <algorithm>
 #include <cctype>
@@ -20,6 +22,7 @@
 #include <cstdlib>
 #include <map>
 #include <optional>
+#include <thread>
 #include <utility>
 
 // Glue layer: mixing, voice management, and the event file format are the mkaudio runtime (third_party/mkaudio). Here we find and pass files, and wire up asset paths, logging, profiling, and the live connection.
@@ -138,6 +141,14 @@ std::string tableToEvents(const std::string& table) {
 
 } // namespace
 
+namespace {
+const Decoders* g_decoders = nullptr; // set while the program starts (mealkit_audio_opus), so before any engine
+ClipEncoder& encoderSlot() {
+    static ClipEncoder encoder;
+    return encoder;
+}
+} // namespace
+
 // What Subscriptions point to. The ids are ours: when the device is opened again the runtime gives new ones
 struct Listeners {
     struct Entry {
@@ -181,6 +192,11 @@ struct Engine::Impl {
         std::vector<std::string> banks;
     };
     std::optional<Kept> kept;
+    std::unique_ptr<mkaudio::SessionRecorder> recording; // startRecording
+    bool profiling = false;
+    f64 profileUntil = 0.0;
+    std::deque<jobs::Task> bankJobs; // clips decoded for loadBankAsync
+    bool pool = false;               // jobs::acquire() for them
     struct Stream {
         u32 id = 0, mixerId = 0;
         std::string bus;
@@ -298,11 +314,24 @@ struct Engine::Impl {
         return false;
     }
 
-    void load(std::string_view bank) {
-        if (bank.empty() || std::find(loaded.begin(), loaded.end(), bank) != loaded.end()) return;
-        if (!named(bank)) MEALKIT_WARN("Audio: no event is in bank %.*s", static_cast<int>(bank.size()), bank.data());
-        mixer.loadBank(bank);
-        loaded.emplace_back(bank);
+    // now: also finishes a bank that loads in the background
+    void load(std::string_view bank, bool now = true) {
+        if (bank.empty()) return;
+        const bool known = std::find(loaded.begin(), loaded.end(), bank) != loaded.end();
+        if (known && (!now || mixer.bankLoaded(bank))) return;
+        if (!known && !named(bank)) MEALKIT_WARN("Audio: no event is in bank %.*s", static_cast<int>(bank.size()), bank.data());
+        if (now) mixer.loadBank(bank);
+        else mixer.loadBankAsync(bank);
+        if (!known) loaded.emplace_back(bank);
+    }
+
+    // The runtime takes what the jobs made in its own update()
+    void reapJobs(bool all) {
+        if (all) bankJobs.clear(); // waits for them
+        else std::erase_if(bankJobs, [](const jobs::Task& t) { return t.isReady(); });
+        if (!pool || !bankJobs.empty()) return;
+        pool = false;
+        jobs::release();
     }
 
     void unload(std::string_view bank) {
@@ -334,6 +363,15 @@ struct Engine::Impl {
                 return true;
             };
         else d.streamFromMemory = true; // loose files are the ones an audio editor writes over while they play
+        d.decoders = g_decoders;
+#ifndef __EMSCRIPTEN__ // jobs run inline there, so the mixer decodes a slice per update() instead
+        if (std::thread::hardware_concurrency() > 1)
+            d.runJob = [this](std::function<void()> job) {
+                if (!pool) jobs::acquire();
+                pool = true;
+                bankJobs.push_back(jobs::run(std::move(job)));
+            };
+#endif
         headphonesOn = headphonesRefused = false;
         if (mixer.init(d)) return true;
         if (desc.speakers == Speakers::Stereo) return false;
@@ -357,6 +395,7 @@ struct Engine::Impl {
             desc.muted = mixer.muted();
             mixer.unlistenAll();
             mixer.shutdown();
+            reapJobs(true);
             std::vector<Listeners::Entry> stay;
             for (Listeners::Entry& e : listening->entries) {
                 if (!e.ofSound) stay.push_back(std::move(e));
@@ -393,6 +432,7 @@ struct Engine::Impl {
         }
         mixer.setOutput(output);
         if (!audition.empty()) mixer.setAudition(audition);
+        if (profiling) mixer.setProfiling(true);
         zone = -2; // the reverb again
         sendRooms();
         sendListeners();
@@ -783,6 +823,9 @@ bool Engine::init(const EngineDesc& desc) {
 void Engine::shutdown() {
     m->dropListeners();
     m->mixer.shutdown();
+    m->reapJobs(true);
+    m->recording.reset();
+    m->profiling = false;
     m->notices.clear();
     m->surfaceEvents.clear();
     m->file = {};
@@ -896,6 +939,16 @@ void Engine::loadBank(std::string_view bank) {
     if (!m->mixer.ready()) return;
     MEALKIT_ZONE("Audio banks");
     m->load(bank);
+}
+
+void Engine::loadBankAsync(std::string_view bank) {
+    if (m->mixer.ready()) m->load(bank, false);
+}
+
+f32 Engine::bankProgress(std::string_view bank) const { return m->mixer.ready() ? m->mixer.bankProgress(bank) : 0.0f; }
+
+bool Engine::bankLoading(std::string_view bank) const {
+    return m->mixer.ready() && std::find(m->loaded.begin(), m->loaded.end(), bank) != m->loaded.end() && !m->mixer.bankLoaded(bank);
 }
 
 void Engine::unloadBank(std::string_view bank) { m->unload(bank); }
@@ -1237,7 +1290,10 @@ void Engine::update(f64 dt) {
     if (!m->preview.session.empty() && (m->preview.secondsLeft -= std::min(dt, kPreviewStep)) <= 0.0) m->loadEvents();
     m->reverbZone();
     m->updateHeadphones();
+    if (m->profiling && m->time > m->profileUntil) setProfiling(false);
     m->mixer.update(dt);
+    if (m->recording) m->recording->add(m->mixer, m->time);
+    m->reapJobs(false);
     if (m->recorder && m->time > m->recordUntil) {
         m->mixer.unlisten(m->recorder);
         m->recorder = 0;
@@ -1299,6 +1355,53 @@ bool Engine::reloadClip(std::string_view name) {
     const std::string file = m->findClip(std::string(name));
     return !file.empty() && m->mixer.reloadClip(file);
 }
+
+bool Engine::startRecording(const SessionLimits& limits) {
+    if (!ready()) return false;
+    m->recording = std::make_unique<mkaudio::SessionRecorder>();
+    m->recording->start(limits);
+    return true;
+}
+
+void Engine::stopRecording() {
+    if (m->recording) m->recording->stop(); // add() does nothing any more, and what there is stays
+}
+
+RecordingInfo Engine::recording() const {
+    if (!m->recording) return {};
+    return {m->recording->on(), m->recording->seconds(), m->recording->bytes(), m->recording->dropped()};
+}
+
+bool Engine::saveRecording(const std::string& path) const { return m->recording && writeTextFile(path, m->recording->save()); }
+
+bool Engine::recordedChunks(u64 from, size_t maxBytes, RecordedChunks& out) const {
+    if (!m->recording) return false;
+    out = {};
+    out.head = m->recording->head();
+    out.data = m->recording->chunks(from, maxBytes, out.first, out.next);
+    return true;
+}
+
+void Engine::setProfiling(bool on) {
+    m->profileUntil = m->time + kProfileSeconds;
+    if (on == m->profiling || (on && !ready())) return;
+    m->profiling = on;
+    m->mixer.setProfiling(on);
+}
+
+bool Engine::profiling() const { return m->profiling; }
+
+CpuInfo Engine::cpu() const { return m->profiling ? m->mixer.cpu() : CpuInfo{}; }
+
+void Engine::setClipDecoders(const Decoders* decoders) { g_decoders = decoders; }
+
+bool Engine::playsOpus() { return g_decoders != nullptr; }
+
+void Engine::setClipEncoder(ClipEncoder encoder) { encoderSlot() = std::move(encoder); }
+
+const ClipEncoder& Engine::clipEncoder() { return encoderSlot(); }
+
+std::string Engine::clipFile(std::string_view name) const { return m->findClip(std::string(name)); }
 
 std::vector<std::string> Engine::eventNames() const { return m->mixer.eventNames(); }
 
@@ -1581,6 +1684,87 @@ live::Response liveMusic(Engine& engine, const std::string& body) {
     return r;
 }
 
+std::string base64(const std::string& bytes) {
+    constexpr const char* kDigits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string out;
+    out.reserve((bytes.size() + 2) / 3 * 4);
+    for (size_t i = 0; i < bytes.size(); i += 3) {
+        const size_t n = std::min<size_t>(3, bytes.size() - i);
+        u32 v = 0;
+        for (size_t k = 0; k < 3; ++k) v = v << 8 | (k < n ? static_cast<u8>(bytes[i + k]) : 0u);
+        for (size_t k = 0; k < 4; ++k) out += k <= n ? kDigits[v >> (18 - 6 * k) & 63] : '=';
+    }
+    return out;
+}
+
+// Files in answers: a reader with more than 4 MB waiting is cut off (live::Server), and base64 adds a third
+constexpr size_t kRecordAnswer = 760u << 10; // with base64 under 1 MB, beside a small head
+constexpr size_t kEncodeAnswer = 5u << 19;   // 2.5 MiB
+constexpr size_t kEncodeSource = 32u << 20;  // encoding holds the frame up: about 5 minutes of mono
+
+live::Response liveRecord(Engine& engine, const std::string& body) {
+    std::string on;
+    SessionLimits limits;
+    for (const auto& [key, value] : formFields(body)) {
+        if (key == "on") on = value;
+        else if (key == "audio") limits.audio = value == "1";
+        else if (key == "maxSeconds") {
+            char* end = nullptr;
+            const f32 seconds = std::strtof(value.c_str(), &end);
+            if (value.empty() || *end || !(seconds >= 10.0f && seconds <= 7200.0f)) return failed(400, "maxSeconds is a number from 10 to 7200");
+            limits.maxSeconds = seconds;
+        }
+    }
+    if (on != "0" && on != "1") return failed(400, "on is 0 or 1");
+    if (on == "1") engine.startRecording(limits);
+    else engine.stopRecording();
+    live::Response r;
+    r.body = "{\"ok\":true}";
+    return r;
+}
+
+live::Response liveRecordData(Engine& engine, const std::string& query) {
+    u64 from = 0;
+    for (const auto& [key, value] : formFields(query))
+        if (key == "chunk") from = std::strtoull(value.c_str(), nullptr, 10);
+    RecordedChunks chunks;
+    if (!engine.recordedChunks(from, kRecordAnswer, chunks)) return failed(404, "nothing was recorded");
+    live::Response r;
+    r.body = "{\"ok\":true,\"first\":" + std::to_string(chunks.first) + ",\"next\":" + std::to_string(chunks.next) + ",\"head\":\"" + base64(chunks.head) +
+             "\",\"data\":\"" + base64(chunks.data) + "\"}";
+    return r;
+}
+
+live::Response liveEncode(Engine& engine, const std::string& body) {
+    std::string clip, codec, wav, out, error;
+    for (const auto& [key, value] : formFields(body)) {
+        if (key == "clip") clip = value;
+        else if (key == "codec") codec = value;
+    }
+    if (clip.empty() || codec.empty()) return failed(400, "give clip and codec");
+    const std::string file = clip.find("..") == std::string::npos ? engine.clipFile(clip) : std::string();
+    if (file.empty()) return failed(404, "no clip assets/" + clip);
+    if (!Engine::clipEncoder()) return failed(400, "this program has no encoder (a development build has one; in the editor press Play once)");
+    if (!readTextFile(file, wav)) return failed(404, "cannot read assets/" + clip);
+    if (wav.size() > kEncodeSource) return failed(413, "the clip is over " + std::to_string(kEncodeSource >> 20) + " MiB");
+    if (!Engine::clipEncoder()(wav, codec, out, error)) return failed(400, error);
+    if (out.size() > kEncodeAnswer) return failed(413, "the encoded clip is too long to send");
+    live::Response r;
+    r.body = "{\"ok\":true,\"before\":" + std::to_string(wav.size()) + ",\"after\":" + std::to_string(out.size()) + ",\"data\":\"" + base64(out) + "\"}";
+    return r;
+}
+
+live::Response liveProfile(Engine& engine, const std::string& body) {
+    std::string on;
+    for (const auto& [key, value] : formFields(body))
+        if (key == "on") on = value;
+    if (on != "0" && on != "1") return failed(400, "on is 0 or 1");
+    engine.setProfiling(on == "1");
+    live::Response r;
+    r.body = "{\"ok\":true}";
+    return r;
+}
+
 std::string number(f64 v) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%.4g", v);
@@ -1679,6 +1863,18 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
         if (req.method == "POST" && req.path == "language") return liveLanguage(engine, req.body);
         if (req.method == "POST" && req.path == "output") return liveOutput(engine, req.body);
         if (req.method == "POST" && req.path == "music") return liveMusic(engine, req.body);
+        if (req.method == "POST" && req.path == "record") return liveRecord(engine, req.body);
+        if (req.method == "POST" && req.path == "profile") return liveProfile(engine, req.body);
+        if (req.method == "POST" && req.path == "encode") return liveEncode(engine, req.body);
+        if (req.method == "GET" && req.path == "record/data") return liveRecordData(engine, req.query);
+        if (req.method == "GET" && req.path == "record") {
+            const RecordingInfo info = engine.recording();
+            char seconds[32];
+            std::snprintf(seconds, sizeof(seconds), "%.1f", info.seconds);
+            r.body = std::string("{\"on\":") + (info.on ? "true" : "false") + ",\"seconds\":" + seconds + ",\"bytes\":" + std::to_string(info.bytes) +
+                     ",\"dropped\":" + std::to_string(info.dropped) + "}";
+            return r;
+        }
         if (req.method == "POST" && req.path == "reload") {
             std::string clips;
             for (const auto& [key, value] : formFields(req.body))
@@ -1807,8 +2003,20 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
             for (size_t i = 0; i < banks.size(); ++i)
                 out += std::string(i ? "," : "") + "{\"name\":" + live::jsonString(banks[i].name) + ",\"loaded\":" +
                        (banks[i].loaded ? "true" : "false") + ",\"events\":" + std::to_string(banks[i].events) +
-                       ",\"bytes\":" + std::to_string(banks[i].bytes) + "}";
+                       ",\"bytes\":" + std::to_string(banks[i].bytes) +
+                       (engine.bankLoading(banks[i].name) ? ",\"progress\":" + number(engine.bankProgress(banks[i].name)) : "") + "}";
             out += "]";
+            if (engine.profiling()) {
+                engine.setProfiling(true); // somebody still looks
+                const CpuInfo cpu = engine.cpu();
+                out += ",\"cpu\":{\"load\":" + number(cpu.load) + ",\"loadMax\":" + number(cpu.loadMax) + ",\"overruns\":" + std::to_string(cpu.overruns) +
+                       ",\"voicesUs\":" + number(cpu.voicesUs) + ",\"buses\":[";
+                for (const mkaudio::BusCpu& b : cpu.buses)
+                    out += std::string(&b != cpu.buses.data() ? "," : "") + "{\"name\":" + live::jsonString(b.name) + ",\"filterUs\":" + number(b.filterUs) +
+                           ",\"eqUs\":" + number(b.eqUs) + ",\"compressorUs\":" + number(b.compressorUs) + ",\"echoUs\":" + number(b.echoUs) + ",\"reverbUs\":" +
+                           number(b.reverbUs) + ",\"limiterUs\":" + number(b.limiterUs) + ",\"effectsUs\":" + number(b.effectsUs) + ",\"maxUs\":" + number(b.maxUs) + "}";
+                out += "]}";
+            }
             if (listens) {
                 out += ",\"noticeSeq\":" + std::to_string(engine.recordNotices()) + ",\"notices\":[";
                 bool none = true;

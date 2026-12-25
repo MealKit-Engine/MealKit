@@ -3,6 +3,18 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Audio profiling, background banks, codecs (2026-12-25; not released)
+
+ROADMAP "Audio features" A10. DECISIONS 2026-12-25 "Opus for clips of sound events" and "A recorded audio session".
+
+- **mkaudio 0.17.0** (expected; the engine doesn't compile without it): `loadBankAsync`, `SessionRecorder`, `setProfiling`, an Ogg Opus reader as the library `mkaudio_opus`, the event key `compress` (which only the cook step reads), and the checks for names nobody defined and events nothing plays.
+- **audio 0.1.13**: `loadBankAsync`, `bankProgress`; `startRecording`, `stopRecording`, `saveRecording`; `setProfiling`, `cpu`. Decoding runs on the engine's job pool, which is held only while something loads. Off, a recording costs one test per frame and profiling nothing in the glue.
+- **Codecs** (module-game 0.2.78): `soundCodecDesktop`, `soundCodecAndroid` and `soundCodecWeb` in the project settings, and `compress` per event or preset. Without them an export should have the same bytes as before (Vorbis at `shippedSoundQuality`, ADPCM for browsers); this was not compared. The export lists files and sizes per codec and the ten largest sounds. Android cooks a pack of its own only with `soundCodecAndroid` (`--cook-android`).
+- **Opus**: `mealkit_audio_opus`, a library a game links. The cook step encodes with `third_party/opus` (20 ms frames, exact length for loops) and refuses `opus` in a game without the library. Music never becomes Opus.
+- **Live service**: `audio/record`, `audio/record/data`, `audio/profile`, `audio/encode`; `cpu` and `progress` of banks in `audio/state`. **MCP bridge**: `mealkit_audio_record`, `cpu` in `mealkit_audio_state`, `problems` and `strict` in `mealkit_check_audio`.
+- Limits: files in packs are read on the main thread, because reading packs from two threads hasn't been tested. In the editor `audio/encode` works after Play was pressed once.
+- **Not built or run yet**: nothing of this was compiled. New tests that have never run: `audio_bank_async`, `audio_recording`, `cook_sound_codecs`, `cook_encode_sound`, and on the bridge `audio state measures CPU time on request`, `audio record starts, stops and saves a file` and `check audio lists the problems of the events file`. No game was exported, no Opus clip was heard, and no number (size, load, loading time) was measured.
+
 ## Dialogue and languages (2026-12-25; not released)
 
 ROADMAP "Audio features" A9. DECISIONS 2026-12-25 "A dialogue is a group".

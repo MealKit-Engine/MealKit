@@ -576,6 +576,9 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     if(MEALKIT_HRTF AND EXISTS ${MEALKIT_STEAMAUDIO_DIR}/core)
         set(MKAUDIO_STEAMAUDIO_DIR ${MEALKIT_STEAMAUDIO_DIR})
     endif()
+    # Opus for clips: MkAudio builds mkaudio_opus (its own small Ogg reader) when it knows an Opus library; mealkit_audio_opus below wraps it
+    set(MKAUDIO_OPUS_DIR ${MEALKIT_THIRD_PARTY}/opus)
+    set(MKAUDIO_OPUS_TARGET mealkit_opus) # links this one instead of compiling the folder: a game with voice chat has it already
     set(MKAUDIO_BUILD_TESTS OFF)
     set(MKAUDIO_BUILD_TOOL OFF) # the authoring tool is built in the MkAudio repo
     add_subdirectory(${mealkit_mkaudio_dir} ${CMAKE_CURRENT_BINARY_DIR}/mkaudio)
@@ -795,7 +798,8 @@ if(NOT MEALKIT_HEADLESS_ONLY)
 endif()
 
 if(MEALKIT_DEV_BUILD AND TARGET mealkit) # Cook.cpp is in the front end library
-    target_link_libraries(mealkit PRIVATE mealkit_vorbisenc)
+    target_link_libraries(mealkit PRIVATE mealkit_vorbisenc mealkit_opus) # Opus: only its encoder is called here
+    target_compile_definitions(mealkit PRIVATE MEALKIT_COOK_OPUS=1)
 endif()
 
 # --- ModCook: converts a mod folder's glTF/HDR files into cooked files for --make-mod (docs/MODDING.md). Development builds only: they hold the glTF reader ---
@@ -827,6 +831,17 @@ if(TARGET mealkit AND TARGET mkaudio_steam AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR
     target_link_libraries(mealkit_hrtf PUBLIC mealkit PRIVATE mkaudio_steam)
     set_target_properties(mealkit_hrtf mkaudio_steam PROPERTIES POSITION_INDEPENDENT_CODE ON)
     set_target_properties(mkaudio_steam PROPERTIES EXCLUDE_FROM_ALL ON)
+endif()
+
+# --- Ogg Opus clips (opt-in: a game that links mealkit_audio_opus can ship sound events as Opus, others don't grow) ---
+if(TARGET mealkit AND TARGET mkaudio_opus)
+    set_target_properties(mkaudio_opus PROPERTIES POSITION_INDEPENDENT_CODE ON EXCLUDE_FROM_ALL ON)
+    add_library(mealkit_audio_opus INTERFACE)
+    target_link_libraries(mealkit_audio_opus INTERFACE mealkit)
+    if(NOT MEALKIT_BUILD_KIND STREQUAL "Editor") # the editor unloads the game's library, and hears the WAV files anyway
+        target_link_libraries(mealkit_audio_opus INTERFACE mkaudio_opus)
+        target_sources(mealkit_audio_opus INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/../modules/audio/src/mealkit/audio/opus/Register.cpp)
+    endif()
 endif()
 
 # --- Script module (opt-in, docs/DECISIONS.md 2026-12-16 "Scripting": WebAssembly view scripts run by WAMR; a game links mealkit_script, as with voice) ---
@@ -861,6 +876,10 @@ if(MEALKIT_IS_ENGINE)
     if(TARGET mealkit_hrtf)
         target_link_libraries(mealkit_tests PRIVATE mealkit_hrtf)
         target_compile_definitions(mealkit_tests PRIVATE MEALKIT_TEST_HRTF=1)
+    endif()
+    if(TARGET mealkit_audio_opus AND NOT MEALKIT_HEADLESS_ONLY AND NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
+        target_link_libraries(mealkit_tests PRIVATE mealkit_audio_opus)
+        target_compile_definitions(mealkit_tests PRIVATE MEALKIT_TEST_OPUS=1)
     endif()
     mealkit_device_path(mealkit_tests_engine_dir "${MEALKIT_ENGINE_DIR}" engine)
     target_compile_definitions(mealkit_tests PRIVATE MEALKIT_ENGINE_DIR="${mealkit_tests_engine_dir}") # Penpot plugin expected files
