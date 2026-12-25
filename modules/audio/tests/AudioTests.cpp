@@ -457,6 +457,7 @@ TEST_CASE(audio, audio_recording) {
     TEST_CHECK(encoded.status == 200 && unbase64(text(encoded.body, "data")) == "RIFFopus 32" && encoded.body.find("\"after\":11,") != std::string::npos);
     TEST_CHECK(post("encode", "clip=sounds/a.wav&codec=mp3").status == 400 && post("encode", "clip=sounds/none.wav&codec=none").status == 404 &&
                post("encode", "clip=sounds/../sounds/a.wav&codec=none").status == 404 && post("encode", "codec=none").status == 400);
+    TEST_CHECK(writeTextFile(project.dir + "/assets/sounds/odd.wav", "OggS, not a WAV") && post("encode", "clip=sounds/odd.wav&codec=none").status == 400);
     audio::Engine::setClipEncoder(before);
     server.stop();
 }
@@ -1492,9 +1493,15 @@ TEST_CASE(audio, audio_restart_music) {
     engine.playMusic("song");
     const audio::Handle h = engine.play2D("hum");
     const audio::Subscription one = engine.listen(h, audio::noticeBit(NoticeKind::Ended), [&](const audio::Notice& n) { hum.push_back(n); });
+    const audio::Handle over = engine.play2D("hum"); // ended before the device opens again: its listener isn't told twice
+    u32 told = 0;
+    const audio::Subscription early = engine.listen(over, audio::noticeBit(NoticeKind::Ended), [&](const audio::Notice&) { ++told; });
+    engine.stop(over);
     play(engine, 0.3);
-    TEST_CHECK(started == 1 && ended == 0 && hum.empty());
+    TEST_CHECK(started == 1 && ended == 0 && hum.empty() && told == 1);
+    engine.playMusic("nothing"); // no such track: what plays stays the music that comes back
     engine.setSurround(true);
+    TEST_CHECK(told == 1);
     TEST_CHECK(hum.size() == 1 && hum[0].reason == audio::EndReason::Stopped && hum[0].handle.index == h.index);
     play(engine, 0.3);
     TEST_CHECK(engine.music().track == "song" && started == 1 && ended == 0 && hum.size() == 1);
@@ -1562,6 +1569,21 @@ TEST_CASE(audio, audio_headphones) {
         std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
     TEST_CHECK(engine.hasSpatializer() && engine.spatializerName().empty());
+    engine.resetMatch();
+
+    std::string table; // the one in the repository is read and used
+    TEST_CHECK(readTextFile(std::string(MEALKIT_ENGINE_DIR) + "/third_party/steamaudio/data/cipic_124.sofa", table));
+    createDirectories(project.dir + "/assets/hrtf");
+    TEST_CHECK(writeTextFile(project.dir + "/assets/" + audio::kHrtfFile, table));
+    audio::useHrtf(engine);
+    for (int i = 0; i < 5000 && engine.spatializerName().empty(); ++i) {
+        play(engine, 0.01);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    TEST_CHECK(engine.spatializerName() == "HRTF");
+    const audio::Handle side = engine.play("hum", {3.0f, 0.0f, 0.0f});
+    play(engine, 0.1);
+    TEST_CHECK(engine.playing(side));
     engine.resetMatch();
 #endif
 }

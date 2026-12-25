@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <map>
+#include <memory>
 #include <optional>
 #include <thread>
 #include <utility>
@@ -158,6 +159,7 @@ struct Listeners {
         std::string name;
         Listener f;
         Handle handle; // ofSound
+        std::shared_ptr<bool> ended; // ofSound: it was told Ended, and isn't told again when the device is opened again
     };
     mkaudio::Mixer* mixer = nullptr;
     std::vector<Entry> entries;
@@ -189,7 +191,7 @@ struct Engine::Impl {
         std::vector<SnapshotInfo> snapshots;
         MusicInfo music;
         std::string output;
-        std::vector<std::string> banks;
+        std::vector<std::pair<std::string, bool>> banks; // whether it was loaded: one that still loaded in the background does so again
     };
     std::optional<Kept> kept;
     std::unique_ptr<mkaudio::SessionRecorder> recording; // startRecording
@@ -390,7 +392,10 @@ struct Engine::Impl {
             mixer.snapshots(k.snapshots);
             k.music = mixer.music();
             k.output = mixer.output();
-            k.banks = std::exchange(loaded, {});
+            for (std::string& bank : std::exchange(loaded, {})) {
+                const bool ready = mixer.bankLoaded(bank);
+                k.banks.emplace_back(std::move(bank), ready);
+            }
             kept = std::move(k);
             desc.muted = mixer.muted();
             mixer.unlistenAll();
@@ -399,7 +404,7 @@ struct Engine::Impl {
             std::vector<Listeners::Entry> stay;
             for (Listeners::Entry& e : listening->entries) {
                 if (!e.ofSound) stay.push_back(std::move(e));
-                else if (e.kinds & mkaudio::noticeBit(NoticeKind::Ended)) {
+                else if ((e.kinds & mkaudio::noticeBit(NoticeKind::Ended)) && !*e.ended) {
                     Notice n;
                     n.kind = NoticeKind::Ended;
                     n.reason = EndReason::Stopped;
@@ -422,7 +427,7 @@ struct Engine::Impl {
         const std::vector<SnapshotInfo>& snapshots = k.snapshots;
         const std::vector<EffectValue> values = effects;
         send();
-        for (const std::string& bank : k.banks) load(bank);
+        for (const auto& [bank, ready] : k.banks) load(bank, ready);
         for (const BusInfo& b : k.buses) mixer.setBusVolume(b.name, b.volume);
         for (const EffectValue& v : values) mixer.setEffect(v.bus, v.effect, v.key, v.value);
         effects = values;
@@ -962,12 +967,12 @@ void Engine::setGlobalParam(std::string_view name, f32 value) { m->mixer.setGlob
 void Engine::setGlobalParam(std::string_view name, std::string_view state) { m->mixer.setGlobalParam(name, state); }
 
 void Engine::playMusic(std::string_view track) {
-    m->wantedMusic = track;
+    if (musicTrack(track)) m->wantedMusic = track; // an unknown name changes nothing, the runtime warns
     m->mixer.playMusic(track);
 }
 
 void Engine::playMusic(std::string_view track, Quantize at) {
-    m->wantedMusic = track;
+    if (musicTrack(track)) m->wantedMusic = track;
     m->mixer.playMusic(track, at);
 }
 
@@ -1012,21 +1017,25 @@ Subscription Engine::listen(u32 kinds, std::string_view name, Listener f) {
     if (!inMixer) return s;
     s.m_id = all.next++;
     s.m_owner = m->listening;
-    all.entries.push_back({s.m_id, inMixer, false, kinds, std::string(name), std::move(f), {}});
+    all.entries.push_back({s.m_id, inMixer, false, kinds, std::string(name), std::move(f), {}, {}});
     return s;
 }
 
 Subscription Engine::listen(Handle handle, u32 kinds, Listener f) {
     Subscription s;
     Listeners& all = *m->listening;
-    const u32 inMixer = m->mixer.listen(handle, kinds, f);
+    auto ended = std::make_shared<bool>(false);
+    const u32 inMixer = m->mixer.listen(handle, kinds, [f, ended](const Notice& n) {
+        if (n.kind == NoticeKind::Ended) *ended = true;
+        f(n);
+    });
     if (!inMixer) return s;
     s.m_id = all.next++;
     s.m_owner = m->listening;
     std::string event;
     for (const VoiceInfo& v : m->voicesNow())
         if (Impl::same(v.handle, handle)) event = v.event;
-    all.entries.push_back({s.m_id, inMixer, true, kinds, std::move(event), std::move(f), handle});
+    all.entries.push_back({s.m_id, inMixer, true, kinds, std::move(event), std::move(f), handle, std::move(ended)});
     return s;
 }
 
@@ -1747,6 +1756,7 @@ live::Response liveEncode(Engine& engine, const std::string& body) {
     if (!Engine::clipEncoder()) return failed(400, "this program has no encoder (a development build has one; in the editor press Play once)");
     if (!readTextFile(file, wav)) return failed(404, "cannot read assets/" + clip);
     if (wav.size() > kEncodeSource) return failed(413, "the clip is over " + std::to_string(kEncodeSource >> 20) + " MiB");
+    if (wav.compare(0, 4, "RIFF") != 0 || wav.compare(8, 4, "WAVE") != 0) return failed(400, "assets/" + clip + " is not a WAV file"); // before "none" hands it back
     if (!Engine::clipEncoder()(wav, codec, out, error)) return failed(400, error);
     if (out.size() > kEncodeAnswer) return failed(413, "the encoded clip is too long to send");
     live::Response r;

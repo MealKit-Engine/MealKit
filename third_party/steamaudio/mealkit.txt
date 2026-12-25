@@ -1,0 +1,11 @@
+# MealKit third-party metadata ("key value" lines). tools\gen_notices.ps1 builds third_party/VERSIONS.txt and
+# THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "외부 라이브러리 두기".
+name Steam Audio
+version v4.8.1
+license Apache-2.0, BSD-3-Clause, Zlib
+licenseFile LICENSE
+source https://github.com/ValveSoftware/steam-audio
+usedIn engine (the opt-in library mealkit_hrtf links it)
+inGame yes
+kept core/ (the plain C++ sources), generated/ (flatc output), deps/ (PFFFT, libmysofa, zlib's unpacking, FlatBuffers headers), data/cipic_124.sofa; no IPP, Embree, OpenCL, AVX or built-in table. README.md has the versions and how to update
+why directions on headphones (HRTF) for games that link mealkit_hrtf (docs/DECISIONS.md 2026-12-25 "HRTF is an opt-in library"). LICENSE holds the texts of every part.

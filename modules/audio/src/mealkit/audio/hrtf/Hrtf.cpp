@@ -51,7 +51,7 @@ public:
 private:
     bool read() {
         std::string bytes, error;
-        if (!m_path.empty() || !readTextFile(m_path, bytes)) {
+        if (m_path.empty() || !readTextFile(m_path, bytes)) {
             MEALKIT_WARN("Audio: %s can't be read - no directions for headphones", m_file.c_str());
             return false;
         }

@@ -8,3 +8,6 @@
 *.otf binary
 *.ttf binary
 *.ttc binary
+*.sofa binary
+third_party/steamaudio/core/** -text
+third_party/steamaudio/deps/** -text
