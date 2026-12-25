@@ -36,13 +36,6 @@ constexpr f32 kSurfaceAbove = 0.25f, kSurfaceDown = 3.0f; // surfaceAt starts th
 constexpr const char* kSurfaceField = "surface"; // scene::kSurfaceField from scene 0.3.22 on; an older one keeps the field's text too
 constexpr f32 kOcclusionNear = 1.5f; // the ray stops this far before the sound: the body making it (a character, a crate) doesn't hide it
 
-// The material of a scene object, empty if it has none
-std::string surfaceField(const scene::Entity& e) {
-    for (const auto& [key, value] : e.fields)
-        if (key == kSurfaceField) return value;
-    return {};
-}
-
 struct Surface {
     std::string name;
     Vec3 center, half; // world box
@@ -1158,7 +1151,7 @@ void Engine::setSurfaces(const scene::Scene& scene, const SurfaceShapes& shapes)
     m->spatial.surfaceEvent.clear();
     for (const scene::Entity& e : scene.entities) {
         Surface s;
-        s.name = surfaceField(e);
+        s.name = textField(e, kSurfaceField);
         if (s.name.empty()) continue;
         const scene::Transform t = scene::worldTransform(scene, e);
         const auto half = [](f32 size, f32 scale) { return std::fabs(size * scale) * 0.5f; };
