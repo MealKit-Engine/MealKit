@@ -24,6 +24,9 @@
 #include "mealkit/core/TextFormat.h"
 #if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
 #include "mealkit/audio/Audio.h"
+#if MEALKIT_TEST_HRTF
+#include "mealkit/audio/Hrtf.h"
+#endif
 #include "mealkit/live/Server.h"
 #include "mealkit/physics/PhysicsWorld.h"
 #include "mealkit/scene/Scene.h"
@@ -255,6 +258,15 @@ audio::EngineDesc withoutDevice() {
     audio::EngineDesc desc;
     desc.noDevice = true;
     return desc;
+}
+
+// Frames of a game without a device: the clock of the sounds only runs while they are mixed
+void play(audio::Engine& engine, f64 seconds) {
+    std::vector<f32> out(480 * engine.channels()); // 10 ms at 48 kHz
+    for (int i = 0; i < static_cast<int>(seconds * 100.0 + 0.5); ++i) {
+        engine.update(0.01);
+        engine.render(out.data(), 480);
+    }
 }
 
 constexpr const char* kBankEvents = "event ea\nclips sounds/a.wav sounds/both.wav\nbank A\n\n"
@@ -681,9 +693,7 @@ TEST_CASE(audio, audio_listen) {
     {
         audio::Engine engine;
         TEST_CHECK(engine.init(withoutDevice()));
-        const auto step = [&](int n) {
-            for (int i = 0; i < n; ++i) engine.update(0.01);
-        };
+        const auto step = [&](int n) { play(engine, n * 0.01); };
         std::vector<audio::Notice> heard;
         const auto hear = [&](const audio::Notice& n) { heard.push_back(n); };
 
@@ -753,7 +763,7 @@ TEST_CASE(audio, audio_notices_live) {
     const auto has = [](const std::string& text, const char* part) { return text.find(part) != std::string::npos; };
     const auto shot = [&] {
         engine.play2D("short");
-        for (int i = 0; i < 30; ++i) engine.update(0.01);
+        play(engine, 0.3);
     };
     shot();
     TEST_CHECK(!has(state(""), "\"notice") && engine.notices().empty()); // nobody asked
@@ -797,6 +807,10 @@ TEST_CASE(audio, audio_surfaces) {
     add(scene::kTypeTerrain, "grass", {60.0f, 0.0f, 0.0f}, {20.0f, 4.0f, 20.0f});
     const u32 parent = add(scene::kTypeSolid, "", {100.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}).id;
     add(scene::kTypeSolid, "ice", {3.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}).parent = parent;
+    scene::Entity& tiles = add(scene::kTypeTilemap, "brick", {200.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 2.0f}); // position: the lower left corner of the grid
+    for (const auto& [key, value] : reflect::TextFields{{"width", "4"}, {"height", "2"}, {"cellSize", "1"}, {"solid", "1"}, {"cells", ". . . . 1 1 1 ."}}) tiles.fields.push_back({key, value});
+    add(scene::kTypeDecoration, "leaves", {-4.0f, 0.5f, 4.0f}, {1.0f, 1.0f, 1.0f}).model = "crate.glb"; // a tree on the wood
+    add(scene::kTypeDecoration, "leaves", {-40.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}).model = "crate.glb";
     audio::SurfaceShapes shapes;
     shapes.modelBounds = [](const std::string& model, Vec3& min, Vec3& max) {
         min = {-1.0f, 0.0f, -1.0f};
@@ -816,6 +830,10 @@ TEST_CASE(audio, audio_surfaces) {
     TEST_CHECK(engine.surfaceAt({41.5f, 4.0f, 1.5f}) == "metal" && engine.surfaceAt({42.5f, 4.0f, 0.0f}).empty());
     TEST_CHECK(engine.surfaceAt({60.0f, 1.0f, 0.0f}) == "grass" && engine.surfaceAt({69.0f, 1.0f, 0.0f}) == "grass" && engine.surfaceAt({71.0f, 1.0f, 0.0f}).empty());
     TEST_CHECK(engine.surfaceAt({103.0f, 0.5f, 0.0f}) == "ice");
+    TEST_CHECK(engine.surfaceAt({200.5f, 1.0f, 0.0f}) == "brick" && engine.surfaceAt({202.9f, 1.0f, 0.9f}) == "brick"); // the solid cells only
+    TEST_CHECK(engine.surfaceAt({203.5f, 1.0f, 0.0f}).empty() && engine.surfaceAt({199.5f, 1.0f, 0.0f}).empty());
+    TEST_CHECK(engine.surfaceAt({-4.0f, 0.5f, 4.0f}) == "wood");    // under the tree, inside the box around its model
+    TEST_CHECK(engine.surfaceAt({-40.0f, 0.5f, 0.0f}) == "leaves"); // in a model with nothing below
 
     // What the event plays with
     const auto played = [&](const char* event, Vec3 at, std::initializer_list<audio::Param> params = {}) {
@@ -837,7 +855,7 @@ TEST_CASE(audio, audio_surfaces) {
     TEST_CHECK(engine.surfaceAt({0.0f, 0.5f, 0.0f}).empty() && played("step", {0.0f, 0.5f, 0.0f}) == 0.0f && engine.spatialStats().surface.empty());
 }
 
-constexpr const char* kMusicEvents = "music plain\nstems sounds/c.wav\nbpm 120\n\n"
+constexpr const char* kMusicEvents = "music plain\nstems sounds/long.wav\nbpm 120\n\n"
                                      "music battle\nstems sounds/long.wav\nbpm 240\nsection calm 0\nsection loud 2 4\njump calm loud at bar if threat = 1\njump calm calm\n"
                                      "jump loud loud\nparameter threat\n\n"
                                      "music radio\ntracks plain battle\n";
@@ -859,9 +877,7 @@ TEST_CASE(audio, audio_music) {
     const auto post = [&](const std::string& body) { return server.handle("POST", "/tok/audio/music", "", body).status; };
     const auto state = [&](const std::string& query = {}) { return server.handle("GET", "/tok/audio/state" + query, "", "").body; };
     const auto has = [](const std::string& text, const char* part) { return text.find(part) != std::string::npos; };
-    const auto run = [&](f64 seconds) {
-        for (int i = 0; i < static_cast<int>(seconds * 100.0 + 0.5); ++i) engine.update(0.01);
-    };
+    const auto run = [&](f64 seconds) { play(engine, seconds); };
     TEST_CHECK(engine.musicTrack("battle") && engine.musicTrack("battle")->sections.size() == 2 && !engine.musicTrack("gone"));
     TEST_CHECK(has(state(), "\"music\":{\"track\":\"\",\"next\":\"\",") && has(state(), "\"section\":\"\",\"nextSection\":\"\""));
     for (const char* bad : {"", "at=bar", "track=battle&stop=1", "next=1&stop=1", "track=battle&at=soon", "stop=1&at=bar", "next=1", "track=battle&section=loud"}) TEST_CHECK(post(bad) == 400);
@@ -893,6 +909,7 @@ TEST_CASE(audio, audio_music) {
     TEST_CHECK(engine.music().playlist == "radio" && engine.music().track == "plain" && post("next=1&at=immediate") == 200);
     run(0.5);
     TEST_CHECK(engine.music().track == "battle" && has(state(), "\"playlist\":\"radio\""));
+    TEST_CHECK(post("track=radio&section=loud") == 200 && post("track=battle&section=loud") == 200 && post("track=plain&section=loud") == 400); // the playlist or its track
     TEST_CHECK(post("stop=1") == 200);
     run(1.5);
     TEST_CHECK(engine.music().track.empty());
@@ -991,6 +1008,215 @@ TEST_CASE(audio, audio_mixing) {
     step();
     TEST_CHECK(engine.outputs().size() == 3 && effectOn("master", "late"));
     server.stop();
+}
+
+constexpr const char* kSpaceEvents = "material wood volume 0.5 lowpass 2000\nmaterial default volume 0.2 lowpass 800\n\n"
+                                     "mixbus master\n\nmixbus sfx\neffect grit distortion\ngrit.drive 6\n\n"
+                                     "snapshot hurt\nfade 0\nset sfx grit.drive 20\n\n"
+                                     "event hum\nclips sounds/a.wav\nloop true\nsize 2\nmaxDistance 50\nmaxInstances 32\n";
+
+const audio::VoiceInfo* voiceOf(const audio::Engine& engine, audio::Handle h, std::vector<audio::VoiceInfo>& voices) {
+    engine.voices(voices);
+    for (const audio::VoiceInfo& v : voices)
+        if (v.handle.index == h.index && v.handle.generation == h.generation) return &v;
+    return nullptr;
+}
+
+// How much of a sound is hidden (5 rays), walls followed by their material, and rays that stay in the budget of a frame
+TEST_CASE(audio, audio_walls) {
+    physics::PhysicsWorld world;
+    world.init(64, 1);
+    physics::BodyDesc wall;
+    wall.motion = physics::Motion::Static;
+    wall.position = {0.0f, 3.0f, 5.0f};
+    world.createBox({5.0f, 2.5f, 0.1f}, wall); // hides the upper of the five points only
+    std::vector<audio::VoiceInfo> voices;
+    {
+        const AudioProject project("test_audio_walls", "event hum\nclips sounds/a.wav\nloop true\nsize 2\nmaxDistance 50\nmaxInstances 32\n", 3); // no materials
+        audio::EngineDesc desc = withoutDevice();
+        desc.occlusionRays = 5;
+        audio::Engine engine;
+        TEST_CHECK(engine.init(desc));
+        engine.setListener({}, {0.0f, 0.0f, 1.0f});
+        engine.setOcclusionWorld(&world);
+        const audio::Handle h = engine.play("hum", {0.0f, 0.0f, 10.0f});
+        play(engine, 3.0);
+        const audio::VoiceInfo* v = voiceOf(engine, h, voices);
+        TEST_CHECK(v && std::fabs(v->blocked - 0.2f) < 0.01f);
+        engine.setOcclusionRays(1); // the middle is free
+        play(engine, 3.0);
+        v = voiceOf(engine, h, voices);
+        TEST_CHECK(v && v->blocked < 0.01f && engine.spatialStats().rays == 1);
+
+        engine.setOcclusionRays(5);
+        for (int i = 1; i < 16; ++i) {
+            engine.play("hum", {static_cast<f32>(i) - 8.0f, 0.0f, 12.0f});
+            play(engine, 0.1);
+        }
+        u32 rays = 0;
+        for (int i = 0; i < 100; ++i) {
+            play(engine, 0.01);
+            rays += engine.spatialStats().rays;
+        }
+        TEST_CHECK(rays > 400 && rays <= 100 * audio::kOcclusionRayBudget + 8);
+    }
+
+    const AudioProject project("test_audio_walls", kSpaceEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    engine.setListener({}, {0.0f, 0.0f, 1.0f});
+    physics::BodyId walls[4];
+    for (int i = 0; i < 4; ++i) {
+        wall.position = {0.0f, 0.0f, 20.0f + static_cast<f32>(i)};
+        walls[i] = world.createBox({5.0f, 5.0f, 0.1f}, wall);
+    }
+    std::vector<u32> asked;
+    engine.setOcclusionWorld(&world, [&](u32 body) {
+        asked.push_back(body);
+        return std::string("wood");
+    });
+    const audio::Handle h = engine.play("hum", {0.0f, 0.0f, 30.0f});
+    play(engine, 3.0);
+    TEST_CHECK(asked.size() >= 3 && asked.size() % 3 == 0 && asked[0] == walls[0] && asked[1] == walls[1] && asked[2] == walls[2]);
+    TEST_CHECK(std::find(asked.begin(), asked.end(), walls[3]) == asked.end()); // three walls at most
+    const audio::VoiceInfo* v = voiceOf(engine, h, voices);
+    TEST_CHECK(v && v->blocked > 0.99f && engine.spatialStats().rays == 3);
+    engine.setOcclusionWorld(nullptr);
+}
+
+// Rooms are reverb zones with a room name, portals are boxes whose thinnest side is the way through
+TEST_CASE(audio, audio_rooms) {
+    const AudioProject project("test_audio_rooms", kSpaceEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    scene::Scene s;
+    const auto add = [&](const char* type, const char* name, Vec3 position, Vec3 size, reflect::TextFields fields) {
+        scene::Entity& e = s.add(type, name);
+        e.position = position;
+        e.scale = size;
+        e.fields = std::move(fields);
+    };
+    add(scene::kTypeReverbZone, "z1", {-5.0f, 0.0f, 0.0f}, {10.0f, 4.0f, 10.0f}, {{"room", "hall"}});
+    add(scene::kTypeReverbZone, "z2", {5.0f, 0.0f, 0.0f}, {10.0f, 4.0f, 10.0f}, {{"room", "cellar"}});
+    add(scene::kTypeReverbZone, "z3", {5.0f, 0.0f, 0.0f}, {2.0f, 2.0f, 2.0f}, {}); // reverb only
+    add("sound_portal", "door", {0.0f, 0.0f, 0.0f}, {0.1f, 2.0f, 1.0f}, {{"open", "0.5"}});
+    add("sound_portal", "lost", {-5.0f, 0.0f, 0.0f}, {0.1f, 2.0f, 1.0f}, {});
+    add("sound_portal", "window", {-5.0f, 1.0f, 5.0f}, {2.0f, 1.0f, 0.1f}, {});
+    engine.setReverbZones(s);
+    TEST_CHECK((engine.roomNames() == std::vector<std::string>{"hall", "cellar"}) && engine.hasRooms());
+    TEST_CHECK(engine.roomAt({-1.0f, 0.0f, 0.0f}) == "hall" && engine.roomAt({5.0f, 0.0f, 0.0f}) == "cellar" && engine.roomAt({0.0f, 9.0f, 0.0f}).empty());
+    std::vector<audio::PortalInfo> portals;
+    engine.portals(portals);
+    TEST_CHECK(portals.size() == 3 && portals[0].name == "door" && portals[0].open == 0.5f && portals[1].open == 1.0f);
+    const auto joins = [&](size_t i, const char* a, const char* b) { return (portals[i].a == a && portals[i].b == b) || (portals[i].a == b && portals[i].b == a); };
+    TEST_CHECK(joins(0, "hall", "cellar") && joins(1, "hall", "hall") && joins(2, "hall", ""));
+
+    engine.setListener({-2.0f, 0.0f, 0.0f}, {1.0f, 0.0f, 0.0f});
+    const audio::Handle h = engine.play("hum", {2.0f, 0.0f, 0.0f});
+    engine.setPortalOpen("door", 2.0f); // at most 1
+    play(engine, 1.0);
+    engine.portals(portals);
+    std::vector<audio::VoiceInfo> voices;
+    const audio::VoiceInfo* v = voiceOf(engine, h, voices);
+    TEST_CHECK(portals[0].open == 1.0f && v && v->room == "cellar" && v->viaPortal);
+
+    live::Server server;
+    live::ServerConfig config;
+    config.kind = "game";
+    config.token = "tok";
+    TEST_CHECK(server.start(config));
+    audio::addLiveService(server, [&] { return &engine; });
+    const auto has = [&](const std::string& part) { return server.handle("GET", "/tok/audio/state", "", "").body.find(part) != std::string::npos; };
+    TEST_CHECK(has("\"rooms\":[\"hall\",\"cellar\"]") && has("{\"name\":\"door\",\"open\":1,\"a\":") && has("\"spatializer\":\"\",\"channels\":2}"));
+    TEST_CHECK(has("\"room\":\"cellar\",\"path\":\"portal\"") && has("\"listener\":0,\"blocked\":"));
+    engine.resetMatch();
+    TEST_CHECK(!engine.hasRooms() && has("\"rooms\":[],\"portals\":[],") && !has("\"path\":\"portal\""));
+    server.stop();
+}
+
+// Other speakers open the device again. What the game and the player set is still there; an equal choice does nothing
+TEST_CASE(audio, audio_surround) {
+    const AudioProject project("test_audio_surround", kSpaceEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()) && engine.channels() == 2 && !engine.surround());
+    engine.setBusVolume("sfx", 0.25f);
+    engine.setSnapshot("hurt", true);
+    u32 started = 0;
+    const audio::Subscription all = engine.listen(audio::noticeBit(audio::NoticeKind::Started), "hum", [&](const audio::Notice&) { ++started; });
+    const u32 stream = engine.openStream("sfx", 48000, false);
+    const std::vector<f32> silence(480, 0.0f);
+    const Vec3 near{0.0f, 0.0f, 2.0f};
+    const audio::Handle old = engine.play("hum", near);
+    play(engine, 0.1);
+    TEST_CHECK(started == 1 && engine.playing(old) && engine.pushStream(stream, silence.data(), 480) == 480);
+    engine.setSurround(false);
+    TEST_CHECK(engine.playing(old));
+    engine.setSurround(true);
+    TEST_CHECK(engine.surround() && engine.ready() && !engine.playing(old));
+    TEST_CHECK(engine.busVolume("sfx") == 0.25f && engine.snapshot("hurt") && engine.event("hum"));
+    const audio::Handle now = engine.play("hum", near);
+    play(engine, 0.1);
+    TEST_CHECK(started == 2 && engine.playing(now) && !engine.playing(old)); // an old handle is never another sound
+    TEST_CHECK(engine.pushStream(stream, silence.data(), 480) == 480);
+    engine.closeStream(stream);
+    TEST_CHECK(engine.pushStream(stream, silence.data(), 480) == 0);
+    engine.setSurround(false);
+    TEST_CHECK(engine.channels() == 2);
+}
+
+struct TestSpatializer : audio::HeadphoneSpatializer {
+    struct Effect : mkaudio::SpatialEffect {
+        void process(const float* mono, float* const* out, uint32_t frames, const mkaudio::SpatialSource&) noexcept override {
+            for (uint32_t i = 0; i < frames; ++i) out[0][i] = out[1][i] = mono[i];
+        }
+        void reset() noexcept override {}
+    };
+    u32 opened = 0, loads = 0;
+    State now = State::Unloaded;
+    const char* name() const override { return "test"; }
+    bool open(uint32_t, uint32_t, uint32_t, std::string&) override { return ++opened > 0; }
+    std::unique_ptr<mkaudio::SpatialEffect> create() override { return std::make_unique<Effect>(); }
+    State state() const override { return now; }
+    void load() override {
+        ++loads;
+        now = State::Loading;
+    }
+};
+
+// The spatializer isn't touched before the player wants headphones, isn't heard before it is read, and is gone after a match
+TEST_CASE(audio, audio_headphones) {
+    const AudioProject project("test_audio_headphones", kSpaceEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()) && !engine.hasSpatializer());
+    const auto ears = std::make_shared<TestSpatializer>();
+    engine.setSpatializer(ears);
+    engine.play("hum", {3.0f, 0.0f, 0.0f});
+    play(engine, 0.1);
+    TEST_CHECK(engine.hasSpatializer() && ears->opened == 0 && ears->loads == 0);
+    engine.setHeadphones(true);
+    play(engine, 0.1);
+    TEST_CHECK(ears->opened == 1 && ears->loads == 1 && engine.spatializerName().empty());
+    ears->now = audio::HeadphoneSpatializer::State::Ready;
+    engine.play("hum", {3.0f, 0.0f, 0.0f});
+    play(engine, 0.1);
+    TEST_CHECK(engine.spatializerName() == "test");
+    engine.setHeadphones(false);
+    play(engine, 0.1);
+    TEST_CHECK(engine.spatializerName().empty() && ears->opened == 1);
+    engine.setHeadphones(true);
+    engine.resetMatch();
+    TEST_CHECK(!engine.hasSpatializer() && engine.headphones() && ears.use_count() == 1);
+    play(engine, 0.1);
+
+#if MEALKIT_TEST_HRTF // built with Steam Audio: a file that isn't there leaves the panning
+    audio::useHrtf(engine, "hrtf/none.sofa");
+    for (int i = 0; i < 50; ++i) {
+        play(engine, 0.01);
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    TEST_CHECK(engine.hasSpatializer() && engine.spatializerName().empty());
+    engine.resetMatch();
+#endif
 }
 
 // The same simulation with and without a tool previewing beside it: sound only looks at the world (rays)

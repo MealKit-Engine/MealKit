@@ -3,6 +3,7 @@
 #include "mealkit/core/Math.h"
 
 #include <mkaudio/Mixer.h>
+#include <mkaudio/Spatializer.h>
 
 #include <deque>
 #include <functional>
@@ -24,6 +25,7 @@
 // profile markers, live connection service audio/ (the authoring tool plays in a running game and sees state).
 // Spatial glue (docs/ROADMAP.md "Spatial audio and interactive music"): occlusion rays through the match's physics world (setOcclusionWorld) and
 // scene reverb zones (setReverbZones) become the runtime's per-voice occlusion and reverb values. Both only read; nothing here touches the simulation.
+// Rooms and portals (zones with a room name, sound_portal objects) and floor materials come from the scene the same way.
 namespace mealkit::live {
 class Server;
 }
@@ -71,7 +73,10 @@ using EndReason = mkaudio::EndReason;
 using Listener = mkaudio::Listener;
 using mkaudio::noticeBit; // the kinds to hear: noticeBit(NoticeKind::MusicBeat) | noticeBit(NoticeKind::MusicBar)
 
-inline constexpr u32 kOcclusionRaysPerFrame = 4; // mixed 3D voices checked per frame (in turn)
+inline constexpr u32 kOcclusionRaysPerFrame = 4; // mixed 3D voices checked per frame (in turn), a ray each
+inline constexpr u32 kOcclusionRayBudget = 8;    // rays per frame on average when a voice needs several (EngineDesc::occlusionRays 5, or materials)
+inline constexpr u32 kMaxWalls = 3;              // that a sound is followed through (materials of sounds.events)
+using Speakers = mkaudio::Speakers;              // Stereo, or Device: 5.1 or 7.1 when the device has it
 
 // Reverb zone in world coordinates (scene reverb_zone object)
 struct ReverbZone {
@@ -80,6 +85,41 @@ struct ReverbZone {
     Vec3 half; // half size
     ReverbParams reverb;
     f32 fade = 0.8f;
+};
+
+// A room: boxes with the same name are one room. A point is in the smallest box that holds it; no box = outside
+struct Room {
+    std::string name;
+    Vec3 center;
+    Quat rotation;
+    Vec3 half;
+};
+// A door or window: a rectangle that sound comes through from the room behind it to the one in front (scene sound_portal object)
+struct Portal {
+    std::string name;
+    Vec3 center;
+    Vec3 right{1.0f, 0.0f, 0.0f}, up{0.0f, 1.0f, 0.0f}; // unit
+    f32 halfWidth = 0.5f, halfHeight = 1.0f;
+    f32 open = 1.0f; // 0 closed .. 1 open
+};
+struct PortalInfo {
+    std::string name;
+    f32 open = 1.0f;
+    std::string a, b; // the rooms on its two sides, empty = outside. The same on both: it does nothing
+};
+
+struct ListenerPose {
+    Vec3 position;
+    Vec3 forward{0.0f, 0.0f, 1.0f};
+    Vec3 up{0.0f, 1.0f, 0.0f};
+};
+
+// HRTF, directions for headphones: given to Engine::setSpatializer by the opt-in library mealkit_hrtf (mealkit/audio/Hrtf.h)
+class HeadphoneSpatializer : public mkaudio::Spatializer {
+public:
+    enum class State : u8 { Unloaded, Loading, Ready, Failed };
+    virtual State state() const = 0;
+    virtual void load() = 0; // starts in the background, after open()
 };
 
 struct SpatialStats {
@@ -98,6 +138,7 @@ struct SurfaceShapes {
 };
 
 // Holds a listener: it hears nothing more once this is gone. Keep it in the object the callback uses. May outlive the Engine
+struct Listeners;
 class Subscription {
 public:
     Subscription() = default;
@@ -109,7 +150,7 @@ public:
 
 private:
     friend class Engine;
-    std::weak_ptr<mkaudio::Mixer*> m_owner;
+    std::weak_ptr<Listeners> m_owner;
     u32 m_id = 0;
 };
 
@@ -134,6 +175,9 @@ struct EngineDesc {
     u32 maxVoices = 32; // number of actually mixed voices (project setting audioVoices)
     bool muted = false; // muted from the start (join windows of editor multiplayer play)
     bool noDevice = false; // mixes without an output device (tests)
+    Speakers speakers = Speakers::Stereo;
+    u32 maxListeners = 1;  // up to 4 (setListeners)
+    u32 occlusionRays = 1; // rays to a sound: 1 = behind a wall or not, 5 = also how much of it is hidden
 };
 
 class Engine {
@@ -147,6 +191,9 @@ public:
     bool init(const EngineDesc& desc = {});
     void shutdown();
     bool ready() const;
+    // EngineDesc::noDevice only: mixes the next frames (interleaved, channels() each) and moves the clock of the sounds on, which otherwise stands
+    // still. Returns the frames written
+    u64 render(f32* out, u64 frames);
 
     // Plays a sound event. The actual start happens in update() (if the same event is played many times in one frame, up to the limit, loudest first).
     // An event with a parameter "surface" that has states gets the floor under the position (surfaceAt), unless params give one
@@ -160,6 +207,7 @@ public:
     void parts(Handle handle, std::vector<PartInfo>& out) const;
     Playhead playhead(Handle handle) const;
     void setPosition(Handle handle, Vec3 position);
+    void setDirection(Handle handle, Vec3 forward); // where it faces, for events with a cone. Without a call it sounds the same all around
     void stop(Handle handle, f32 fadeSeconds = 0.0f);
     void stopAll();
     bool playing(Handle handle) const;
@@ -238,10 +286,21 @@ public:
 
     // Occlusion: the match's physics world (nullptr = off). The engine sets it every frame from GameInstance::physics() after the game's update,
     // and update() casts up to kOcclusionRaysPerFrame rays from the listener to mixed 3D voices (blocked = muffled and quieter, eased by the runtime)
-    void setOcclusionWorld(const physics::PhysicsWorld* world);
-    // Reverb zones from a scene's reverb_zone objects (world boxes). Empty scene = none (reverb fades out)
+    // With "material" lines in sounds.events the wall says how much comes through: surfaceOf(body) names the material of a body. Without it, it is
+    // the scene object with a field "surface" (setSurfaces) at the place the ray hit
+    void setOcclusionWorld(const physics::PhysicsWorld* world, std::function<std::string(u32 body)> surfaceOf = {});
+    void setOcclusionRays(u32 rays); // EngineDesc::occlusionRays: 1 or 5
+    // Reverb zones from a scene's reverb_zone objects (world boxes). Empty scene = none (reverb fades out). Also the rooms (zones with a field
+    // "room") and portals (sound_portal objects, a box whose thinnest side is the way through) of the scene
     void setReverbZones(const scene::Scene& scene);
     void setReverbZones(std::vector<ReverbZone> zones);
+    // Rooms and portals: a sound in another room comes around through the doors, or muffled through the wall, whichever is louder. No rooms: no cost
+    void setRooms(std::vector<Room> rooms, std::vector<Portal> portals);
+    void setPortalOpen(std::string_view name, f32 open); // 0..1, from what the view shows of the door; eased by the runtime
+    void portals(std::vector<PortalInfo>& out) const;
+    std::string_view roomAt(Vec3 position) const; // empty = outside
+    bool hasRooms() const;
+    std::vector<std::string> roomNames() const; // each once
     // Floor materials: scene objects of any kind with a field "surface" ("field surface wood"). Their boxes (a model's bounds, a terrain's heights)
     // are taken as they are now: something that moves later keeps its place here. View only: the simulation can't read them
     void setSurfaces(const scene::Scene& scene, const SurfaceShapes& shapes = {});
@@ -250,11 +309,28 @@ public:
     std::string_view surfaceAt(Vec3 position) const;
     const SpatialStats& spatialStats() const;
     // After a match (editor play stop): music and dialogue lines stop, snapshots go off and back to full intensity, values of setEffect are gone,
-    // banks are unloaded, no occlusion world, reverb zones or surfaces, and nobody listens any more (listen). The output preset stays
+    // banks are unloaded, no occlusion world, reverb zones, rooms or surfaces, one listener, and nobody listens any more (listen). The output preset,
+    // the speakers and the choice of headphones stay; the spatializer itself goes (its code may be in the game's library)
     void resetMatch();
 
     void setListener(Vec3 position, Vec3 forward); // listener = camera (the engine calls this every frame via FrameParams)
     Vec3 listener() const;
+    // Split screen: up to EngineDesc::maxListeners. A sound plays once, for the nearest one. The engine itself passes one (setListener)
+    void setListeners(const std::vector<ListenerPose>& listeners);
+
+    // How the player listens (settings audio.surround and audio.headphones). Both stay through a match.
+    // setSurround: the speakers of the device (5.1, 7.1) instead of stereo. A change opens the device again: sounds that play end without a notice,
+    // music goes on at its place; volumes, snapshots, banks, streams and listeners are kept
+    void setSurround(bool on);
+    bool surround() const;
+    // Directions for headphones. Does nothing without a spatializer, with more than two speakers or several listeners. The first time it is
+    // turned on the device is opened again as above and the table is read in the background; until then sounds are panned as usual
+    void setHeadphones(bool on);
+    bool headphones() const;    // the choice
+    bool hasSpatializer() const; // the game has one: only then an options menu should offer it
+    void setSpatializer(std::shared_ptr<HeadphoneSpatializer> spatializer); // costs nothing until headphones are on. nullptr = none
+    std::string spatializerName() const; // while it is heard, else empty
+    u32 channels() const;       // mixed now: 2, 6 or 8
     void setBusVolume(std::string_view bus, f32 volume);
     f32 busVolume(std::string_view bus) const;
     void setMuted(bool muted); // when the window loses focus (setting "Mute when unfocused")
@@ -322,6 +398,8 @@ private:
 //        ?notices=<seq> also "noticeSeq","notices":[{"seq","kind","name","late"}] after that number, with "marker", "section", "bar" and "beat", or "reason" by kind.
 //                       Recorded from the first such request until kRecordSeconds after the last one; nothing listens otherwise
 //        "music" has "section", "nextSection", "nextIn" (seconds), "playlist", "bpm" and "beats" (per bar)
+//        a voice has "listener", "room", "blocked" and "path" ("direct" or "portal"); "spatial" has "rooms", "portals":[{"name","open","a","b"}],
+//        "spatializer" (its name while it is heard) and "channels"
 //        "spatial" has "surface" and "surfaceEvent": the last floor material a sound got
 // engine() is called per request and returns the audio currently in use (nullptr if none → 503)
 void addLiveService(live::Server& server, std::function<Engine*()> engine);

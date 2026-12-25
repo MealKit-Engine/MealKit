@@ -3,6 +3,21 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Rooms, walls, surround and headphones (2026-12-25; not released)
+
+ROADMAP "Audio features" A8. DECISIONS 2026-12-25 "HRTF is an opt-in library".
+
+- **mkaudio 0.15.0** (expected; the engine doesn't compile without it): size and cones of a source, curves over distance for low-pass, sends, direction and spread, materials, rooms and portals, up to four listeners, 5.1 and 7.1, `sub`, and the interface `Spatializer`. A file without the new lines plays as before.
+- **audio 0.1.9**: `setOcclusionRays(5)` (how much of a sound is hidden, 8 rays per frame), walls followed by their `material` lines (three at most), `setRooms`, `setPortalOpen`, `setDirection`, `setListeners`, `setSurround`, `setHeadphones`. Defaults are as before: one ray, stereo, no headphones.
+- **Rooms in scenes**: `reverb_zone` has a field `room`, and the new kind `sound_portal` is a door or window (module-scene 0.3.23). Both are view only and outside the content hash. **[Sounds]** lists them; a portal with the same room on both sides is red.
+- **Surround changes while the game runs**: the device opens again, and volumes, snapshots, banks, listeners, voice chat streams and the music are put back. Playing sounds end.
+- **Headphones (HRTF)**: `mealkit_hrtf`, a library a game links, with the ears as an asset (`assets/hrtf/`, packed by module-game 0.2.74). **Steam Audio's source is not in the repository yet**, so the library doesn't exist in a build and nothing changes. The settings row then stays hidden.
+- **Settings** (module-settings 0.2.3): `audio.surround` and `audio.headphones`, both off. The co-op sample has the words for them.
+- **Live service**: `listener`, `blocked`, `room`, `path` per voice; `rooms`, `portals`, `spatializer`, `channels` under `spatial`.
+- **Fixed in A6** (review): floors of tilemaps are their solid cells; standing inside the bounds of a marked model no longer hides the floor below; `Engine::render` lets the callback tests run without a device, where the clock stood still; the manual says to `reset()` a `Subscription` in `stop()`.
+- Limits: a scene with rooms needs the modules above; split screen itself isn't in the engine; two walls in one collision body count once; the headphone row appears after the first match has started, since games give the spatializer in `start`.
+- **Not built or run yet**: nothing of this was compiled. New tests that have never run: `audio_walls`, `audio_rooms`, `audio_surround`, `audio_headphones`, `scene_sound_rooms`, `settings_audio_speakers`, `settings_audio_speakers_applied`, and `audio state passes rooms and portals through` (bridge). Nothing has been heard.
+
 ## Music with sections, transitions, playlists (2026-12-25; not released)
 
 ROADMAP "Audio features" A7. DECISIONS 2026-12-25 "Music sections, jumps".

@@ -233,12 +233,18 @@ void SoundPanel::drawMonitor(audio::Engine& audio) {
         return a.audibility > b.audibility;
     });
     const ImGuiTableFlags flags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY;
-    if (ImGui::BeginTable("##voices", 4, flags, ImVec2(0.0f, 180.0f))) {
+    const bool rooms = audio.hasRooms();
+    if (ImGui::BeginTable("##voices", rooms ? 7 : 5, flags, ImVec2(0.0f, 180.0f))) {
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableSetupColumn(tr("Event"));
         ImGui::TableSetupColumn(tr("State"));
         ImGui::TableSetupColumn(tr("Audibility"));
         ImGui::TableSetupColumn(tr("Distance"));
+        ImGui::TableSetupColumn(tr("Blocked"));
+        if (rooms) {
+            ImGui::TableSetupColumn(tr("Room"));
+            ImGui::TableSetupColumn(tr("Path"));
+        }
         ImGui::TableHeadersRow();
         for (const audio::VoiceInfo& v : m_voices) {
             ImGui::TableNextRow();
@@ -256,8 +262,36 @@ void SoundPanel::drawMonitor(audio::Engine& audio) {
             ImGui::Text("%.3f", v.audibility);
             ImGui::TableNextColumn();
             ImGui::Text("%.1f m", v.distance);
+            ImGui::TableNextColumn();
+            if (v.blocked > 0.0f) ImGui::Text("%.0f %%", v.blocked * 100.0f);
+            if (rooms) {
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(v.room.empty() ? tr("(outside)") : v.room.c_str());
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(v.viaPortal ? tr("portal") : tr("direct"));
+            }
         }
         ImGui::EndTable();
+    }
+
+    // ---- Rooms and portals, only in scenes that have them
+    std::vector<audio::PortalInfo> portals;
+    audio.portals(portals);
+    if (rooms || !portals.empty()) {
+        ImGui::SeparatorText(tr("Rooms and portals"));
+        std::string names;
+        for (const std::string& r : audio.roomNames()) names += (names.empty() ? "" : ", ") + r;
+        ImGui::TextWrapped("%s", names.c_str());
+        const std::string_view here = audio.roomAt(audio.listener());
+        ImGui::TextDisabled("%s", trf("Listener: %s", here.empty() ? tr("(outside)") : std::string(here).c_str()).c_str());
+        for (const audio::PortalInfo& p : portals) {
+            const std::string line = trf("%s: %s - %s, open %.0f %%", p.name.c_str(), p.a.empty() ? tr("(outside)") : p.a.c_str(), p.b.empty() ? tr("(outside)") : p.b.c_str(), p.open * 100.0f);
+            if (p.a != p.b) ImGui::TextUnformatted(line.c_str());
+            else {
+                ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.35f, 1.0f), "%s", line.c_str());
+                ImGui::SetItemTooltip("%s", tr("The same room on both sides: this portal does nothing. Its thinnest side must point from one room to the other."));
+            }
+        }
     }
 
     // ---- Dialogue lines and banks, only in games that use them

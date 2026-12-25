@@ -46,6 +46,7 @@ const std::vector<Kind> kKinds = {
     {"effects", {".efkefc", ".efk", ".fx", ".png"}},
     {"ui", {".ui", ".png"}},
     {"fonts", {".ttf", ".otf", ".txt"}},
+    {"hrtf", {".sofa", ".txt"}},
     {"tables", {".table"}},
     {"animation", {".anim"}},
     {"cutscenes", {".cutscene"}},

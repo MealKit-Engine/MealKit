@@ -42,7 +42,45 @@ struct Surface {
     Vec3 center, half; // world box
     Quat inverse;      // of its rotation
     std::unique_ptr<scene::Entity> terrain; // in world coordinates. Its heights count, not the box
+    bool model = false; // the box is only the bounds of a model: a point inside may well stand on something else
 };
+
+constexpr const char* kRoomField = "room";             // of a reverb_zone, and
+constexpr const char* kTypeSoundPortal = "sound_portal"; // the kind: scene 0.3.23. By name, so an older module works too
+constexpr const char* kOpenField = "open";
+constexpr const char* kDefaultMaterial = "default"; // material line for walls without one of their own
+constexpr f32 kPortalSide = 0.3f;    // the rooms of a portal are looked up this far in front and behind it
+constexpr f32 kMaterialMargin = 0.1f; // a ray's hit counts for a marked object this near
+
+std::string textField(const scene::Entity& e, const char* name) {
+    for (const auto& [key, value] : e.fields)
+        if (key == name) return value;
+    return {};
+}
+
+bool inBox(Vec3 p, Vec3 center, Quat rotation, Vec3 half) {
+    const Vec3 at = rotate(Quat{-rotation.x, -rotation.y, -rotation.z, rotation.w}, p - center);
+    return std::fabs(at.x) <= half.x && std::fabs(at.y) <= half.y && std::fabs(at.z) <= half.z;
+}
+
+// The box is as thin as the wall: its thinnest side is the way through
+Portal portalOf(const scene::Entity& e, const scene::Transform& t) {
+    const f32 size[3] = {std::fabs(t.scale.x), std::fabs(t.scale.y), std::fabs(t.scale.z)};
+    const Vec3 axis[3] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}};
+    int through = 2;
+    for (int i = 1; i >= 0; --i)
+        if (size[i] < size[through]) through = i;
+    const int up = through == 1 ? 2 : 1, right = 3 - through - up;
+    Portal p;
+    p.name = e.name;
+    p.center = t.position;
+    p.right = rotate(t.rotation, axis[right]);
+    p.up = rotate(t.rotation, axis[up]);
+    p.halfWidth = size[right] * 0.5f;
+    p.halfHeight = size[up] * 0.5f;
+    if (const std::string open = textField(e, kOpenField); !open.empty()) p.open = std::clamp(static_cast<f32>(std::atof(open.c_str())), 0.0f, 1.0f);
+    return p;
+}
 
 // Distance straight down from `from` to a box, 0 inside it, -1 if it isn't under there
 f32 dropToBox(const Surface& s, Vec3 from) {
@@ -81,8 +119,53 @@ std::string tableToEvents(const std::string& table) {
 
 } // namespace
 
+// What Subscriptions point to. The ids are ours: when the device is opened again the runtime gives new ones
+struct Listeners {
+    struct Entry {
+        u32 id = 0, mixerId = 0;
+        bool ofSound = false; // of one handle: over when the device is opened again
+        u32 kinds = 0;
+        std::string name;
+        Listener f;
+    };
+    mkaudio::Mixer* mixer = nullptr;
+    std::vector<Entry> entries;
+    u32 next = 1;
+
+    void remove(u32 id) {
+        const auto at = std::find_if(entries.begin(), entries.end(), [&](const Entry& e) { return e.id == id; });
+        if (at == entries.end()) return;
+        const u32 inMixer = at->mixerId;
+        entries.erase(at);
+        if (inMixer) mixer->unlisten(inMixer);
+    }
+};
+
 struct Engine::Impl {
     mkaudio::Mixer mixer;
+    EngineDesc desc;
+    std::shared_ptr<HeadphoneSpatializer> spatializer, inMixer; // the game's, and the one the device was opened with: only once headphones are wanted
+    bool headphones = false, headphonesOn = false; // the choice, and what the mixer was told
+    struct Stream {
+        u32 id = 0, mixerId = 0;
+        std::string bus;
+        u32 rate = 48000;
+        bool spatial = false;
+    };
+    std::vector<Stream> streams; // ids of ours, for the same reason as Listeners
+    u32 nextStream = 1;
+    std::vector<Room> rooms;
+    std::vector<Portal> portals;
+    std::vector<ListenerPose> listeners; // more than one, else empty
+    std::function<std::string(u32)> surfaceOf;
+    i32 rayDebt = 0; // rays over the budget of the frames before
+    struct Checked {
+        Handle handle;
+        u32 frame = 0;
+    };
+    std::vector<Checked> checked; // when a sound had its rays last
+    u32 rayFrame = 0;
+    std::vector<VoiceInfo> voiceList;
     mkaudio::Capture capture;
     bool micPending = false;
     mkaudio::EventFile file; // definitions returned by event() (clip files are resolved paths)
@@ -102,8 +185,12 @@ struct Engine::Impl {
     std::vector<std::string> loaded; // banks
     PreviewInfo preview;
     Audition audition; // of the preview
-    bool effectsSet = false; // setEffect since the buses were set
-    std::shared_ptr<mkaudio::Mixer*> owner = std::make_shared<mkaudio::Mixer*>(&mixer); // what Subscriptions point to
+    struct EffectValue {
+        std::string bus, effect, key;
+        f32 value = 0.0f;
+    };
+    std::vector<EffectValue> effects; // setEffect since the buses were set
+    std::shared_ptr<Listeners> listening = newListeners();
     std::vector<Surface> surfaces;
     SurfaceShapes shapes;
     std::vector<std::string> surfaceEvents; // the ones with a parameter "surface" that has states
@@ -112,10 +199,16 @@ struct Engine::Impl {
     f64 recordUntil = 0.0;
     u32 recorder = 0; // our own listener
 
+    std::shared_ptr<Listeners> newListeners() {
+        auto out = std::make_shared<Listeners>();
+        out->mixer = &mixer;
+        return out;
+    }
+
     // Nobody hears anything any more, and Subscriptions still around let go of nothing
     void dropListeners() {
         mixer.unlistenAll();
-        owner = std::make_shared<mkaudio::Mixer*>(&mixer);
+        listening = newListeners();
         recorder = 0;
     }
 
@@ -127,18 +220,22 @@ struct Engine::Impl {
     }
 
     std::string_view surfaceAt(Vec3 position) const {
-        std::string_view best;
+        std::string_view best, around; // around: a model whose bounds hold the point, when there is nothing below
         f32 nearest = kSurfaceDown;
         const Vec3 from = position + Vec3{0.0f, kSurfaceAbove, 0.0f};
         for (const Surface& s : surfaces) {
             f32 distance = -1.0f, y = 0.0f;
             if (!s.terrain) distance = dropToBox(s, from);
             else if (shapes.terrainHeight && shapes.terrainHeight(*s.terrain, position.x, position.z, y)) distance = from.y - y;
+            if (s.model && distance == 0.0f) {
+                if (around.empty()) around = s.name;
+                continue;
+            }
             if (distance < 0.0f || distance > nearest || (distance == nearest && !best.empty())) continue;
             nearest = distance;
             best = s.name;
         }
-        return best;
+        return best.empty() ? around : best;
     }
 
     void giveSurface(Handle h, std::string_view event, Vec3 position, std::initializer_list<Param> params) {
@@ -171,12 +268,241 @@ struct Engine::Impl {
         loaded.erase(at);
     }
 
+    bool openMixer() {
+        mkaudio::Desc d;
+        d.maxVoices = desc.maxVoices;
+        d.muted = desc.muted;
+        d.noDevice = desc.noDevice;
+        d.speakers = desc.speakers;
+        d.maxListeners = desc.maxListeners;
+        d.spatializer = inMixer;
+        d.log = [](mkaudio::LogLevel level, const std::string& text) {
+            if (level == mkaudio::LogLevel::Warn) MEALKIT_WARN("Audio: %s", text.c_str());
+            else MEALKIT_INFO("Audio: %s", text.c_str());
+        };
+        // With a pack mounted (shipping, platform/Pack.h) clips are read from it; otherwise miniaudio opens the loose files (and streams music)
+        if (packsMounted())
+            d.readFile = [](const std::string& path, std::vector<uint8_t>& out) {
+                std::string bytes;
+                if (!readTextFile(path, bytes)) return false;
+                out.assign(bytes.begin(), bytes.end());
+                return true;
+            };
+        else d.streamFromMemory = true; // loose files are the ones an audio editor writes over while they play
+        headphonesOn = false;
+        if (mixer.init(d)) return true;
+        if (desc.speakers == Speakers::Stereo) return false;
+        MEALKIT_WARN("Audio: the device doesn't open with its own speakers - stereo");
+        d.speakers = desc.speakers = Speakers::Stereo;
+        return mixer.init(d);
+    }
+
+    // The device again, with other speakers or another spatializer. What the game and the player set is put back; sounds that play are lost
+    void restart() {
+        if (!mixer.ready()) return; // init() takes the new values, or there is no device
+        std::vector<BusInfo> buses;
+        mixer.buses(buses);
+        std::vector<SnapshotInfo> snapshots;
+        mixer.snapshots(snapshots);
+        const MusicInfo music = mixer.music();
+        const std::string output = mixer.output();
+        const std::vector<std::string> banks = std::exchange(loaded, {});
+        const std::vector<EffectValue> values = effects;
+        desc.muted = mixer.muted();
+        mixer.unlistenAll();
+        mixer.shutdown();
+        if (!openMixer()) return;
+        send();
+        for (const std::string& bank : banks) load(bank);
+        for (const BusInfo& b : buses) mixer.setBusVolume(b.name, b.volume);
+        for (const EffectValue& v : values) mixer.setEffect(v.bus, v.effect, v.key, v.value);
+        effects = values;
+        for (const SnapshotInfo& s : snapshots) {
+            mixer.setSnapshotIntensity(s.name, s.intensity);
+            if (!s.output) mixer.setSnapshot(s.name, s.on);
+        }
+        mixer.setOutput(output);
+        if (!audition.empty()) mixer.setAudition(audition);
+        zone = -2; // the reverb again
+        sendRooms();
+        sendListeners();
+        std::erase_if(listening->entries, [](const Listeners::Entry& e) { return e.ofSound; });
+        for (Listeners::Entry& e : listening->entries) e.mixerId = mixer.listen(e.kinds, e.name, e.f);
+        if (recorder) startRecorder();
+        for (Stream& s : streams) s.mixerId = mixer.openStream(s.bus, s.rate, s.spatial);
+        if (!music.playlist.empty()) mixer.playMusic(music.playlist);
+        else if (!music.track.empty()) mixer.playMusicFrom(music.track, music.seconds);
+        if (!music.next.empty() && music.playlist.empty()) mixer.playMusic(music.next);
+    }
+
+    Stream* stream(u32 id) {
+        const auto at = std::find_if(streams.begin(), streams.end(), [&](const Stream& s) { return s.id == id; });
+        return at == streams.end() ? nullptr : &*at;
+    }
+
+    void sendListeners() {
+        if (listeners.empty()) return; // setListener comes every frame
+        std::vector<mkaudio::ListenerDef> defs;
+        for (const ListenerPose& l : listeners) defs.push_back({toMk(l.position), toMk(l.forward), toMk(l.up)});
+        mixer.setListeners(defs);
+    }
+
+    void sendRooms() {
+        std::vector<mkaudio::RoomDef> r;
+        for (const Room& room : rooms) r.push_back({room.name, toMk(room.center), toMk(room.half), {room.rotation.x, room.rotation.y, room.rotation.z, room.rotation.w}});
+        std::vector<mkaudio::PortalDef> p;
+        for (const Portal& portal : portals)
+            p.push_back({portal.name, toMk(portal.center), toMk(portal.right), toMk(portal.up), portal.halfWidth, portal.halfHeight, portal.open});
+        mixer.setRooms(std::move(r), std::move(p));
+    }
+
+    std::string_view roomAt(Vec3 position) const {
+        const Room* best = nullptr;
+        const auto volume = [](const Room& r) { return r.half.x * r.half.y * r.half.z; };
+        for (const Room& r : rooms)
+            if (inBox(position, r.center, r.rotation, r.half) && (!best || volume(r) < volume(*best))) best = &r;
+        return best ? std::string_view(best->name) : std::string_view();
+    }
+
+    // The choice reaches the mixer once the table is read
+    void updateHeadphones() {
+        const bool usable = headphones && spatializer && mixer.channels() == 2 && listeners.empty();
+        if (usable && inMixer != spatializer) {
+            inMixer = spatializer;
+            restart();
+        }
+        if (usable && spatializer->state() == HeadphoneSpatializer::State::Unloaded) spatializer->load();
+        const bool on = usable && spatializer->state() == HeadphoneSpatializer::State::Ready;
+        if (on == headphonesOn) return;
+        headphonesOn = on;
+        if (!mixer.setHeadphones(on) && on) MEALKIT_WARN("Audio: no directions for headphones - panning");
+    }
+
+    // ---- Occlusion with several rays or materials
+
+    // What the wall at a hit is made of. Empty: not known
+    std::string materialAt(u32 body, Vec3 point) const {
+        if (surfaceOf) return surfaceOf(body);
+        for (const Surface& s : surfaces) {
+            f32 y = 0.0f;
+            if (s.terrain ? shapes.terrainHeight && shapes.terrainHeight(*s.terrain, point.x, point.z, y) && std::fabs(point.y - y) <= kMaterialMargin
+                          : inBox(point, s.center, Quat{-s.inverse.x, -s.inverse.y, -s.inverse.z, s.inverse.w}, s.half + Vec3{kMaterialMargin, kMaterialMargin, kMaterialMargin}))
+                return s.name;
+        }
+        return {};
+    }
+
+    const mkaudio::MaterialDef* material(const std::string& name) const {
+        const mkaudio::MaterialDef* other = nullptr;
+        for (const mkaudio::MaterialDef& d : file.materials) {
+            if (!name.empty() && d.name == name) return &d;
+            if (d.name == kDefaultMaterial && !other) other = &d;
+        }
+        return other;
+    }
+
+    // Through the walls between two points, from the first hit on. false: one of them lets nothing through that we know of, so the event's own values count
+    bool throughWalls(Vec3 from, Vec3 way, physics::RayHit hit, mkaudio::Occlusion& out, i32& rays) const {
+        out.volume = 1.0f;
+        out.lowpass = 0.0f;
+        u32 seen[kMaxWalls] = {};
+        for (u32 wall = 0; wall < kMaxWalls; ++wall) {
+            from = from + way * hit.fraction;
+            way = way * (1.0f - hit.fraction);
+            if (std::find(seen, seen + wall, hit.body) == seen + wall) { // the same body again (a hollow one) is one wall
+                const mkaudio::MaterialDef* d = material(materialAt(hit.body, from));
+                if (!d) return false;
+                out.volume *= d->volume;
+                if (d->lowpass > 0.0f) out.lowpass = out.lowpass > 0.0f ? std::min(out.lowpass, d->lowpass) : d->lowpass;
+            }
+            seen[wall] = hit.body;
+            if (wall + 1 == kMaxWalls || out.volume <= 0.0f || length(way) < 0.01f) break;
+            const u32 last = hit.body;
+            hit = {};
+            ++rays;
+            if (!world->castRay(from, way, hit, last)) break;
+        }
+        return true;
+    }
+
+    // The sound whose turn it is: loud (so mostly near) ones more often, new ones at once
+    size_t nextToCheck(const std::vector<f32>& audibility) const {
+        size_t best = 0;
+        f32 bestScore = -1.0f;
+        for (size_t i = 0; i < emitters.size(); ++i) {
+            const f32 waited = checked[i].frame == 0 ? 1.0e6f : static_cast<f32>(rayFrame - checked[i].frame);
+            const f32 score = waited * (0.25f + audibility[i]);
+            if (score > bestScore) best = i, bestScore = score;
+        }
+        return best;
+    }
+
+    static bool same(Handle a, Handle b) { return a.index == b.index && a.generation == b.generation; }
+
+    // Voices in turn as long as the budget lasts: how much of a sound is hidden (5 rays), and what comes through the walls
+    void partialOcclusion() {
+        rayDebt = std::max(rayDebt - static_cast<i32>(kOcclusionRayBudget), 0);
+        mixer.voices(voiceList);
+        ++rayFrame;
+        std::vector<Checked> now;
+        std::vector<f32> audibility;
+        for (const mkaudio::Emitter& e : emitters) {
+            const auto before = std::find_if(checked.begin(), checked.end(), [&](const Checked& c) { return same(c.handle, e.handle); });
+            now.push_back({e.handle, before == checked.end() ? 0u : before->frame});
+            const auto voice = std::find_if(voiceList.begin(), voiceList.end(), [&](const VoiceInfo& v) { return same(v.handle, e.handle); });
+            audibility.push_back(voice == voiceList.end() ? 0.0f : voice->audibility);
+        }
+        checked = std::move(now);
+        for (size_t n = 0; n < emitters.size() && rayDebt < static_cast<i32>(kOcclusionRayBudget); ++n) {
+            const size_t at = nextToCheck(audibility);
+            if (checked[at].frame == rayFrame) break; // all had theirs
+            checked[at].frame = rayFrame;
+            const mkaudio::Emitter& e = emitters[at];
+            const auto voice = std::find_if(voiceList.begin(), voiceList.end(), [&](const VoiceInfo& v) { return same(v.handle, e.handle); });
+            const u32 ear = voice == voiceList.end() ? 0u : static_cast<u32>(voice->listener);
+            const Vec3 from = ear < listeners.size() ? listeners[ear].position : listener;
+            const Vec3 to = Vec3{e.position.x, e.position.y, e.position.z} - from;
+            const f32 distance = length(to);
+            mkaudio::Occlusion o;
+            o.blocked = 0.0f;
+            bool known = false;
+            if (distance > kOcclusionNear * 2.0f) {
+                const f32 shorter = (distance - kOcclusionNear) / distance;
+                const EventDef* def = voice == voiceList.end() ? nullptr : mixer.event(voice->event);
+                const f32 radius = std::max(def ? def->size : 0.0f, 0.3f);
+                const Vec3 ahead = to * (1.0f / distance);
+                const Vec3 right = normalize(cross(std::fabs(ahead.y) > 0.99f ? Vec3{1.0f, 0.0f, 0.0f} : Vec3{0.0f, 1.0f, 0.0f}, ahead)), up = cross(ahead, right);
+                const Vec3 around[5] = {{}, right * radius, right * -radius, up * radius, up * -radius};
+                const u32 count = desc.occlusionRays > 1 ? 5u : 1u;
+                i32 rays = static_cast<i32>(count);
+                u32 blocked = 0;
+                for (u32 i = 0; i < count; ++i) {
+                    physics::RayHit hit;
+                    const Vec3 way = (to + around[i]) * shorter;
+                    if (!world->castRay(from, way, hit)) continue;
+                    ++blocked;
+                    if (i == 0 && !file.materials.empty()) known = throughWalls(from, way, hit, o, rays);
+                }
+                o.blocked = static_cast<f32>(blocked) / static_cast<f32>(count);
+                rayDebt += rays;
+                spatial.rays += static_cast<u32>(rays);
+            }
+            if (known) mixer.setOcclusion(e.handle, o, ear);
+            else if (ear == 0) mixer.setOcclusion(e.handle, o.blocked); // the event's own occlusionVolume and occlusionLowpass
+            else {
+                const EventDef* def = mixer.event(voice->event);
+                mixer.setOcclusion(e.handle, {o.blocked, def ? def->occlusionVolume : 1.0f, def ? def->occlusionLowpass : 0.0f}, ear);
+            }
+        }
+    }
+
     // A few mixed 3D voices per frame, in turn: a ray from the listener to the sound, stopping short of it
     void occlusion() {
         spatial.rays = spatial.occluded = 0;
         mixer.emitters(emitters);
         for (const mkaudio::Emitter& e : emitters) spatial.occluded += e.occlusion > 0.5f ? 1u : 0u;
         if (!world || emitters.empty()) return;
+        if (desc.occlusionRays > 1 || !file.materials.empty() || !listeners.empty()) return partialOcclusion();
         const u32 n = std::min<u32>(kOcclusionRaysPerFrame, static_cast<u32>(emitters.size()));
         for (u32 i = 0; i < n; ++i) {
             const mkaudio::Emitter& e = emitters[(rayCursor + i) % emitters.size()];
@@ -195,18 +521,24 @@ struct Engine::Impl {
 
     // The smallest zone containing the listener sets the reverb (none: back to dry)
     void reverbZone() {
-        i32 best = -1;
-        f32 bestVolume = 0.0f;
-        for (size_t i = 0; i < zones.size(); ++i) {
-            const ReverbZone& z = zones[i];
-            const Quat inv{-z.rotation.x, -z.rotation.y, -z.rotation.z, z.rotation.w};
-            const Vec3 p = rotate(inv, listener - z.center);
-            if (std::fabs(p.x) > z.half.x || std::fabs(p.y) > z.half.y || std::fabs(p.z) > z.half.z) continue;
-            const f32 volume = z.half.x * z.half.y * z.half.z;
-            if (best < 0 || volume < bestVolume) {
-                best = static_cast<i32>(i);
-                bestVolume = volume;
+        const auto zoneAt = [&](Vec3 at) {
+            i32 best = -1;
+            f32 bestVolume = 0.0f;
+            for (size_t i = 0; i < zones.size(); ++i) {
+                const ReverbZone& z = zones[i];
+                if (!inBox(at, z.center, z.rotation, z.half)) continue;
+                const f32 volume = z.half.x * z.half.y * z.half.z;
+                if (best < 0 || volume < bestVolume) {
+                    best = static_cast<i32>(i);
+                    bestVolume = volume;
+                }
             }
+            return best;
+        };
+        i32 best = zoneAt(listener);
+        for (size_t i = 1; i < listeners.size(); ++i) { // several: the one with the most reverb
+            const i32 other = zoneAt(listeners[i].position);
+            if (other >= 0 && (best < 0 || zones[static_cast<size_t>(other)].reverb.wet > zones[static_cast<size_t>(best)].reverb.wet)) best = other;
         }
         if (best == zone) return;
         const f32 fade = best >= 0 ? zones[static_cast<size_t>(best)].fade : zone >= 0 && zone < static_cast<i32>(zones.size()) ? zones[static_cast<size_t>(zone)].fade : 0.8f;
@@ -270,8 +602,12 @@ struct Engine::Impl {
         for (const mkaudio::EventDef& e : file.events)
             for (const mkaudio::ParamDef& p : e.params)
                 if (p.name == kSurfaceParam && !p.states.empty()) surfaceEvents.push_back(e.name);
+        send();
+    }
+
+    void send() { // the file as it was read
         mixer.setBuses(file.buses);
-        effectsSet = false;
+        effects.clear();
         mixer.setEvents(file.events);
         mixer.setSnapshots(file.snapshots);
         mixer.setMusic(file.music);
@@ -296,24 +632,9 @@ Engine::~Engine() {
 
 bool Engine::init(const EngineDesc& desc) {
     shutdown();
-    mkaudio::Desc d;
-    d.maxVoices = desc.maxVoices;
-    d.muted = desc.muted;
-    d.noDevice = desc.noDevice;
-    d.log = [](mkaudio::LogLevel level, const std::string& text) {
-        if (level == mkaudio::LogLevel::Warn) MEALKIT_WARN("Audio: %s", text.c_str());
-        else MEALKIT_INFO("Audio: %s", text.c_str());
-    };
-    // With a pack mounted (shipping, platform/Pack.h) clips are read from it; otherwise miniaudio opens the loose files (and streams music)
-    if (packsMounted())
-        d.readFile = [](const std::string& file, std::vector<uint8_t>& out) {
-            std::string bytes;
-            if (!readTextFile(file, bytes)) return false;
-            out.assign(bytes.begin(), bytes.end());
-            return true;
-        };
-    else d.streamFromMemory = true; // loose files are the ones an audio editor writes over while they play
-    if (!m->mixer.init(d)) return false;
+    m->desc = desc;
+    m->desc.maxListeners = std::clamp(desc.maxListeners, 1u, 4u);
+    if (!m->openMixer()) return false;
     m->loadEvents();
     MEALKIT_INFO("Audio: %u Hz, %u channel(s), up to %u voices", m->mixer.sampleRate(), m->mixer.channels(), m->mixer.maxVoices());
     return true;
@@ -327,11 +648,17 @@ void Engine::shutdown() {
     m->file = {};
     m->preview = {};
     m->audition = {};
-    m->effectsSet = false;
+    m->effects.clear();
     m->loaded.clear();
+    m->streams.clear();
+    m->checked.clear();
+    m->headphonesOn = false;
+    m->inMixer = nullptr;
 }
 
 bool Engine::ready() const { return m->mixer.ready(); }
+
+u64 Engine::render(f32* out, u64 frames) { return m->mixer.render(out, frames); }
 
 Handle Engine::play(std::string_view event, Vec3 position, std::initializer_list<Param> params) {
     const Handle h = m->mixer.play(event, toMk(position), params);
@@ -352,6 +679,8 @@ void Engine::parts(Handle h, std::vector<PartInfo>& out) const { m->mixer.parts(
 Playhead Engine::playhead(Handle h) const { return m->mixer.playhead(h); }
 
 void Engine::setPosition(Handle h, Vec3 position) { m->mixer.setPosition(h, toMk(position)); }
+
+void Engine::setDirection(Handle h, Vec3 forward) { m->mixer.setDirection(h, toMk(forward)); }
 
 void Engine::stop(Handle h, f32 fadeSeconds) { m->mixer.stop(h, fadeSeconds); }
 
@@ -430,22 +759,30 @@ Subscription& Subscription::operator=(Subscription&& other) noexcept {
 }
 
 void Subscription::reset() {
-    if (const std::shared_ptr<mkaudio::Mixer*> owner = m_owner.lock(); owner && m_id) (*owner)->unlisten(m_id);
+    if (const std::shared_ptr<Listeners> owner = m_owner.lock(); owner && m_id) owner->remove(m_id);
     m_owner.reset();
     m_id = 0;
 }
 
 Subscription Engine::listen(u32 kinds, std::string_view name, Listener f) {
     Subscription s;
-    s.m_id = m->mixer.listen(kinds, name, std::move(f));
-    s.m_owner = m->owner;
+    Listeners& all = *m->listening;
+    const u32 inMixer = m->mixer.listen(kinds, name, f);
+    if (!inMixer) return s;
+    s.m_id = all.next++;
+    s.m_owner = m->listening;
+    all.entries.push_back({s.m_id, inMixer, false, kinds, std::string(name), std::move(f)});
     return s;
 }
 
 Subscription Engine::listen(Handle handle, u32 kinds, Listener f) {
     Subscription s;
-    s.m_id = m->mixer.listen(handle, kinds, std::move(f));
-    s.m_owner = m->owner;
+    Listeners& all = *m->listening;
+    const u32 inMixer = m->mixer.listen(handle, kinds, std::move(f));
+    if (!inMixer) return s;
+    s.m_id = all.next++;
+    s.m_owner = m->listening;
+    all.entries.push_back({s.m_id, inMixer, true, kinds, {}, {}});
     return s;
 }
 
@@ -480,21 +817,70 @@ std::vector<std::string> Engine::outputs() const {
 
 void Engine::setEffect(std::string_view bus, std::string_view effect, std::string_view key, f32 value) {
     m->mixer.setEffect(bus, effect, key, value);
-    m->effectsSet = true;
+    for (Impl::EffectValue& v : m->effects)
+        if (v.bus == bus && v.effect == effect && v.key == key) {
+            v.value = value;
+            return;
+        }
+    m->effects.push_back({std::string(bus), std::string(effect), std::string(key), value});
 }
 
-void Engine::setOcclusionWorld(const physics::PhysicsWorld* world) { m->world = world; }
+void Engine::setOcclusionWorld(const physics::PhysicsWorld* world, std::function<std::string(u32 body)> surfaceOf) {
+    m->world = world;
+    m->surfaceOf = std::move(surfaceOf);
+}
+
+void Engine::setOcclusionRays(u32 rays) { m->desc.occlusionRays = rays; }
 
 void Engine::setReverbZones(const scene::Scene& scene) {
     std::vector<ReverbZone> zones;
+    std::vector<Room> rooms;
+    std::vector<Portal> portals;
     for (const scene::Entity& e : scene.entities) {
+        if (e.is(kTypeSoundPortal)) portals.push_back(portalOf(e, scene::worldTransform(scene, e)));
         if (!e.is(scene::kTypeReverbZone)) continue;
         const scene::Transform t = scene::worldTransform(scene, e);
+        if (std::string room = textField(e, kRoomField); !room.empty()) rooms.push_back({std::move(room), t.position, t.rotation, t.scale * 0.5f});
         const scene::ReverbZoneFields f = scene::readObject<scene::ReverbZoneFields>(e);
         zones.push_back({t.position, t.rotation, t.scale * 0.5f, {f.roomSize, f.damping, f.wet, f.width}, f.fade});
     }
     setReverbZones(std::move(zones));
+    if (!rooms.empty() || !m->rooms.empty() || !portals.empty() || !m->portals.empty()) setRooms(std::move(rooms), std::move(portals));
 }
+
+void Engine::setRooms(std::vector<Room> rooms, std::vector<Portal> portals) {
+    m->rooms = std::move(rooms);
+    m->portals = std::move(portals);
+    if (ready()) m->sendRooms();
+}
+
+void Engine::setPortalOpen(std::string_view name, f32 open) {
+    open = std::clamp(open, 0.0f, 1.0f);
+    for (Portal& p : m->portals)
+        if (p.name == name) p.open = open;
+    if (ready()) m->mixer.setPortalOpen(name, open);
+}
+
+void Engine::portals(std::vector<PortalInfo>& out) const {
+    out.clear();
+    for (const Portal& p : m->portals) {
+        const Vec3 ahead = cross(p.right, p.up) * kPortalSide;
+        out.push_back({p.name, p.open, std::string(m->roomAt(p.center + ahead)), std::string(m->roomAt(p.center - ahead))});
+    }
+}
+
+std::string_view Engine::roomAt(Vec3 position) const { return m->roomAt(position); }
+
+bool Engine::hasRooms() const { return !m->rooms.empty(); }
+
+std::vector<std::string> Engine::roomNames() const {
+    std::vector<std::string> out;
+    for (const Room& r : m->rooms)
+        if (std::find(out.begin(), out.end(), r.name) == out.end()) out.push_back(r.name);
+    return out;
+}
+
+std::string Engine::spatializerName() const { return m->headphonesOn ? m->spatializer->name() : std::string(); }
 
 void Engine::setReverbZones(std::vector<ReverbZone> zones) {
     m->zones = std::move(zones);
@@ -515,6 +901,21 @@ void Engine::setSurfaces(const scene::Scene& scene, const SurfaceShapes& shapes)
         s.center = t.position;
         s.half = {half(1.0f, t.scale.x), half(1.0f, t.scale.y), half(1.0f, t.scale.z)};
         s.inverse = {-t.rotation.x, -t.rotation.y, -t.rotation.z, t.rotation.w};
+        if (e.is(scene::kTypeTilemap)) { // its position is a corner of the grid, and only solid cells are floor
+            scene::Entity map = e;
+            map.parent = 0;
+            map.position = t.position;
+            map.rotation = t.rotation;
+            map.scale = t.scale;
+            for (const scene::TileBox& box : scene::tilemapBoxes(map)) {
+                Surface tile;
+                tile.name = s.name;
+                tile.center = box.center;
+                tile.half = box.size * 0.5f;
+                m->surfaces.push_back(std::move(tile));
+            }
+            continue;
+        }
         Vec3 min, max;
         if (e.is(scene::kTypeTerrain)) {
             s.terrain = std::make_unique<scene::Entity>(e);
@@ -526,6 +927,7 @@ void Engine::setSurfaces(const scene::Scene& scene, const SurfaceShapes& shapes)
             const Vec3 size = max - min, middle = (min + max) * 0.5f;
             s.center = t.position + rotate(t.rotation, Vec3{middle.x * t.scale.x, middle.y * t.scale.y, middle.z * t.scale.z});
             s.half = {half(size.x, t.scale.x), half(size.y, t.scale.y), half(size.z, t.scale.z)};
+            s.model = true;
         }
         m->surfaces.push_back(std::move(s));
     }
@@ -540,7 +942,10 @@ void Engine::resetMatch() {
     m->dropListeners(); // first: what ends below is told to nobody, and no code of the game's library is held
     if (recording) m->startRecorder();
     m->world = nullptr;
+    m->surfaceOf = {};
+    m->listeners.clear(); // setListener is one again
     setReverbZones(std::vector<ReverbZone>{});
+    if (!m->rooms.empty() || !m->portals.empty()) setRooms({}, {});
     setSurfaces(scene::Scene{});
     m->mixer.stopMusic(0.0f);
     stopLines(0.0f);
@@ -552,14 +957,49 @@ void Engine::resetMatch() {
         m->mixer.setSnapshot(s.name, false);
         m->mixer.setSnapshotIntensity(s.name, 1.0f);
     }
-    if (m->effectsSet) m->mixer.setBuses(m->file.buses); // the values of the file again
-    m->effectsSet = false;
+    if (!m->effects.empty()) m->mixer.setBuses(m->file.buses); // the values of the file again
+    m->effects.clear();
+    setSpatializer(nullptr); // last: with one, the device is opened again
 }
 
 void Engine::setListener(Vec3 position, Vec3 forward) {
     m->listener = position;
+    m->listeners.clear();
     m->mixer.setListener(toMk(position), toMk(forward));
 }
+
+void Engine::setListeners(const std::vector<ListenerPose>& listeners) {
+    if (listeners.empty()) return;
+    m->listener = listeners[0].position;
+    m->listeners.assign(listeners.begin(), listeners.begin() + static_cast<std::ptrdiff_t>(std::min<size_t>(listeners.size(), m->desc.maxListeners)));
+    if (m->listeners.size() == 1) return setListener(listeners[0].position, listeners[0].forward);
+    m->sendListeners();
+}
+
+void Engine::setSurround(bool on) {
+    const Speakers speakers = on ? Speakers::Device : Speakers::Stereo;
+    if (m->desc.speakers == speakers) return;
+    m->desc.speakers = speakers;
+    m->restart();
+}
+
+bool Engine::surround() const { return m->desc.speakers != Speakers::Stereo; }
+
+void Engine::setHeadphones(bool on) { m->headphones = on; } // update() passes it on
+
+bool Engine::headphones() const { return m->headphones; }
+
+bool Engine::hasSpatializer() const { return m->spatializer != nullptr; }
+
+void Engine::setSpatializer(std::shared_ptr<HeadphoneSpatializer> spatializer) {
+    if (m->spatializer == spatializer) return;
+    m->spatializer = std::move(spatializer);
+    if (!m->inMixer) return; // update() opens the device again when headphones are wanted
+    const std::shared_ptr<HeadphoneSpatializer> old = std::exchange(m->inMixer, nullptr); // alive until no sound uses it
+    m->restart();
+}
+
+u32 Engine::channels() const { return m->mixer.channels(); }
 
 Vec3 Engine::listener() const { return m->listener; }
 
@@ -578,6 +1018,7 @@ void Engine::update(f64 dt) {
     m->pollFile();
     if (!m->preview.session.empty() && (m->preview.secondsLeft -= std::min(dt, kPreviewStep)) <= 0.0) m->loadEvents();
     m->reverbZone();
+    m->updateHeadphones();
     m->mixer.update(dt);
     if (m->recorder && m->time > m->recordUntil) {
         m->mixer.unlisten(m->recorder);
@@ -650,13 +1091,29 @@ bool Engine::peaks(const std::string& file, u32 bins, std::vector<f32>& out, f64
 const EventDef* Engine::event(std::string_view name) const { return m->mixer.event(name); }
 
 void Engine::voices(std::vector<VoiceInfo>& out) const { m->mixer.voices(out); }
-u32 Engine::openStream(std::string_view bus, u32 sampleRate, bool spatial) { return m->mixer.openStream(bus, sampleRate, spatial); }
-void Engine::setStreamPosition(u32 stream, Vec3 position, f32 minDistance, f32 maxDistance) {
-    m->mixer.setStreamPosition(stream, toMk(position), minDistance, maxDistance);
+u32 Engine::openStream(std::string_view bus, u32 sampleRate, bool spatial) {
+    const u32 inMixer = m->mixer.openStream(bus, sampleRate, spatial);
+    if (!inMixer) return 0;
+    m->streams.push_back({m->nextStream++, inMixer, std::string(bus), sampleRate, spatial});
+    return m->streams.back().id;
 }
-u32 Engine::pushStream(u32 stream, const f32* mono, u32 frames) { return m->mixer.pushStream(stream, mono, frames); }
-u32 Engine::streamBuffered(u32 stream) const { return m->mixer.streamBuffered(stream); }
-void Engine::closeStream(u32 stream) { m->mixer.closeStream(stream); }
+void Engine::setStreamPosition(u32 stream, Vec3 position, f32 minDistance, f32 maxDistance) {
+    if (const Impl::Stream* s = m->stream(stream)) m->mixer.setStreamPosition(s->mixerId, toMk(position), minDistance, maxDistance);
+}
+u32 Engine::pushStream(u32 stream, const f32* mono, u32 frames) {
+    const Impl::Stream* s = m->stream(stream);
+    return s ? m->mixer.pushStream(s->mixerId, mono, frames) : 0u;
+}
+u32 Engine::streamBuffered(u32 stream) const {
+    const Impl::Stream* s = m->stream(stream);
+    return s ? m->mixer.streamBuffered(s->mixerId) : 0u;
+}
+void Engine::closeStream(u32 stream) {
+    if (const Impl::Stream* s = m->stream(stream)) {
+        m->mixer.closeStream(s->mixerId);
+        std::erase_if(m->streams, [&](const Impl::Stream& each) { return each.id == stream; });
+    }
+}
 
 std::vector<std::string> Engine::captureDevices() { return mkaudio::Capture::devices(); }
 bool Engine::openCapture(const std::string& device) {
@@ -869,7 +1326,7 @@ live::Response liveMusic(Engine& engine, const std::string& body) {
         const MusicDef* def = track.empty() ? nullptr : engine.musicTrack(track);
         if (!track.empty() && !def) return failed(404, "no music '" + track + "' (saved?)");
         if (!section.empty()) {
-            if (!track.empty() && track != now.track) return failed(400, "music '" + track + "' isn't playing: start it first");
+            if (!track.empty() && track != now.track && track != now.playlist) return failed(400, "music '" + track + "' isn't playing: start it first");
             if (!engine.musicGoTo(section, point)) return failed(404, "no section '" + section + "' in the music that plays (saved?)");
         } else if (point) engine.playMusic(track, *point);
         else engine.playMusic(track); // at its own transition
@@ -1003,6 +1460,8 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
                        (voices[i].virtualVoice ? "true" : "false") + ",\"loop\":" + (voices[i].loop ? "true" : "false") +
                        ",\"audibility\":" + number(voices[i].audibility) + ",\"distance\":" + number(voices[i].distance) +
                        ",\"occlusion\":" + number(voices[i].occlusion);
+                if (engine.hasRooms()) out += ",\"room\":" + live::jsonString(voices[i].room) + ",\"path\":\"" + (voices[i].viaPortal ? "portal" : "direct") + "\"";
+                out += ",\"listener\":" + std::to_string(voices[i].listener) + ",\"blocked\":" + number(voices[i].blocked);
                 if (voices[i].hdr != 0.0f) out += ",\"hdr\":" + number(voices[i].hdr);
                 engine.values(voices[i].handle, values);
                 std::string params;
@@ -1043,7 +1502,13 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
                 out += std::string(i ? "," : "") + "{\"bus\":" + live::jsonString(hdr[i].bus) + ",\"top\":" + number(hdr[i].top) + ",\"window\":" + number(hdr[i].window) + "}";
             const SpatialStats& sp = engine.spatialStats();
             out += "],\"spatial\":{\"rays\":" + std::to_string(sp.rays) + ",\"occluded\":" + std::to_string(sp.occluded) +
-                   ",\"zone\":" + live::jsonString(sp.zone) + ",\"surface\":" + live::jsonString(sp.surface) + ",\"surfaceEvent\":" + live::jsonString(sp.surfaceEvent) + "}";
+                   ",\"zone\":" + live::jsonString(sp.zone) + ",\"surface\":" + live::jsonString(sp.surface) + ",\"surfaceEvent\":" + live::jsonString(sp.surfaceEvent) + ",\"rooms\":" + stringArray(engine.roomNames()) + ",\"portals\":[";
+            std::vector<PortalInfo> portals;
+            engine.portals(portals);
+            for (size_t i = 0; i < portals.size(); ++i)
+                out += std::string(i ? "," : "") + "{\"name\":" + live::jsonString(portals[i].name) + ",\"open\":" + number(portals[i].open) + ",\"a\":" +
+                       live::jsonString(portals[i].a) + ",\"b\":" + live::jsonString(portals[i].b) + "}";
+            out += "],\"spatializer\":" + live::jsonString(engine.spatializerName()) + ",\"channels\":" + std::to_string(engine.channels()) + "}";
             // Dropped sounds: a poller asks for those after the last number it saw
             const std::deque<CullInfo>& drops = engine.culls();
             u64 since = 0, heard = 0;
