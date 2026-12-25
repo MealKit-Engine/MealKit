@@ -1756,7 +1756,7 @@ live::Response liveEncode(Engine& engine, const std::string& body) {
     if (!Engine::clipEncoder()) return failed(400, "this program has no encoder (a development build has one; in the editor press Play once)");
     if (!readTextFile(file, wav)) return failed(404, "cannot read assets/" + clip);
     if (wav.size() > kEncodeSource) return failed(413, "the clip is over " + std::to_string(kEncodeSource >> 20) + " MiB");
-    if (wav.compare(0, 4, "RIFF") != 0 || wav.compare(8, 4, "WAVE") != 0) return failed(400, "assets/" + clip + " is not a WAV file"); // before "none" hands it back
+    if (wav.size() < 12 || wav.compare(0, 4, "RIFF") != 0 || wav.compare(8, 4, "WAVE") != 0) return failed(400, "assets/" + clip + " is not a WAV file"); // before "none" hands it back
     if (!Engine::clipEncoder()(wav, codec, out, error)) return failed(400, error);
     if (out.size() > kEncodeAnswer) return failed(413, "the encoded clip is too long to send");
     live::Response r;
