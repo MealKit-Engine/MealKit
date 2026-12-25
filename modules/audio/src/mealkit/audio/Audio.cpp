@@ -1904,6 +1904,7 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
                        ",\"occlusion\":" + number(voices[i].occlusion);
                 if (engine.hasRooms()) out += ",\"room\":" + live::jsonString(voices[i].room) + ",\"path\":\"" + (voices[i].viaPortal ? "portal" : "direct") + "\"";
                 out += ",\"listener\":" + std::to_string(voices[i].listener) + ",\"blocked\":" + number(voices[i].blocked);
+                if (!voices[i].clip.empty()) out += ",\"clip\":" + live::jsonString(voices[i].clip);
                 if (voices[i].hdr != 0.0f) out += ",\"hdr\":" + number(voices[i].hdr);
                 engine.values(voices[i].handle, values);
                 std::string params;

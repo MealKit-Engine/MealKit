@@ -469,7 +469,7 @@ private:
 //        ?notices=<seq> also "noticeSeq","notices":[{"seq","kind","name","late"}] after that number, with "marker", "section", "bar" and "beat", or "reason" by kind.
 //                       Recorded from the first such request until kRecordSeconds after the last one; nothing listens otherwise
 //        "music" has "section", "nextSection", "nextIn" (seconds), "playlist", "bpm" and "beats" (per bar)
-//        a voice has "listener", "room", "blocked" and "path" ("direct" or "portal"); "spatial" has "rooms", "portals":[{"name","open","a","b","x","y","z","hw","hh","yaw"}],
+//        a voice has "clip" (what it plays now, as named in the events file; "synth:<id>" for a sound without a file), "listener", "room", "blocked" and "path" ("direct" or "portal"); "spatial" has "rooms", "portals":[{"name","open","a","b","x","y","z","hw","hh","yaw"}],
 //        "roomBoxes":[{"room","x","y","z","hx","hy","hz","yaw"}], "listeners":[{"listener","x","y","z","yaw"}],
 //        "spatializer" (its name while it is heard) and "channels"
 //        "cpu":{"load","loadMax","overruns","voicesUs","buses":[...]} only while profiling. A bank that loads in the background has "progress"

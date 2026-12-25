@@ -588,6 +588,66 @@ TEST_CASE(audio, audio_voices) {
     server.stop();
 }
 
+u32 g_warnings = 0; // counted by the sink of audio_synth
+std::string g_firstWarning;
+
+// Sounds without a file: nobody looks for one, a parameter moves them, and the state says what plays
+TEST_CASE(audio, audio_synth) {
+    const AudioProject project("test_audio_synth",
+                               "event wind\nspatial false\nloop true\nparameter storm\nsynth base wind\nbase.seed 1\nbase.gust 0\ncurve storm base.strength 0:0 1:1\n\n"
+                               "event confirm\nspatial false\nbank menu\nsynth a ui\na.length 0.08\n\n"
+                               "event mixed\nspatial false\ngroup any shuffle\nclip one sounds/a.wav\none.in any\nsynth two ui\ntwo.in any\n", 3);
+    log::setSink([](log::Level level, double, const char* message) {
+        if (level == log::Level::Info) return;
+        if (!g_warnings++) g_firstWarning = message;
+    });
+    g_warnings = 0;
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    engine.reloadEvents();
+    engine.setBanks({"menu"}); // a bank without a clip
+    TEST_CHECK(engine.bankLoaded("menu"));
+    const audio::Handle wind = engine.play2D("wind", {{"storm", 0.0f}});
+    std::vector<f32> block(480 * engine.channels());
+    const auto peak = [&](int blocks) {
+        f32 most = 0.0f;
+        for (int i = 0; i < blocks; ++i) {
+            engine.update(0.01);
+            engine.render(block.data(), 480);
+            for (const f32 v : block) most = std::max(most, std::fabs(v));
+        }
+        return most;
+    };
+    peak(20);
+    TEST_CHECK(peak(20) < 0.001f && engine.playing(wind));
+    engine.setParam(wind, "storm", 1.0f);
+    TEST_CHECK(peak(50) > 0.01f);
+    std::vector<audio::VoiceInfo> voices;
+    engine.voices(voices);
+    TEST_CHECK(voices.size() == 1 && voices[0].clip == "synth:base");
+    live::Server server;
+    live::ServerConfig config;
+    config.kind = "game";
+    config.token = "tok";
+    TEST_CHECK(server.start(config));
+    audio::addLiveService(server, [&] { return &engine; });
+    TEST_CHECK(server.handle("GET", "/tok/audio/state", "", "").body.find("\"clip\":\"synth:base\"") != std::string::npos);
+    server.stop();
+    engine.stop(wind);
+    peak(10);
+    const audio::Handle confirm = engine.play2D("confirm");
+    TEST_CHECK(peak(5) > 0.01f);
+    peak(20);
+    TEST_CHECK(!engine.playing(confirm)); // ends by itself
+    engine.play2D("mixed");
+    peak(5);
+    engine.play2D("mixed"); // the other one of the shuffle
+    peak(20);
+    log::setSink(nullptr);
+    TEST_CHECK(g_warnings == 0);
+    if (g_warnings) MEALKIT_WARN("audio_synth: %s", g_firstWarning.c_str());
+}
+
 // audio/state for a poller: every dropped sound once, with its reason; the fields older tools read are still there. audio/play and audio/say
 TEST_CASE(audio, audio_live_service) {
     const AudioProject project("test_audio_live", std::string(kBankEvents) + "\n" + kLineEvents +

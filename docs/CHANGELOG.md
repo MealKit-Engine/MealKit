@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Sounds without files (2026-12-25; not released)
+
+ROADMAP "Audio features" A11. DECISIONS 2026-12-25 "Procedural sounds are three fixed generators".
+
+- **mkaudio 0.18.0** (expected; the engine doesn't compile without it): `synth <id> <kind>` beside `clip`, with the kinds `wind`, `engine` and `ui`. Every container works with them, and curves move their keys. A file without `synth` plays as before.
+- **audio 0.1.14**: `clip` of a voice in `audio/state`, `synth:<id>` for such a sound. Nothing looks for a file, and there is no warning about one.
+- **Co-op sample**: the event `wind`, quiet, stronger while a round is on. It has no file. When a player changes the speakers during a match, the wind is gone until the next one.
+- **Not built or run yet**: nothing of this was compiled. New tests that have never run: `audio_synth`, one more check in `cook_voices`, and `audio state passes a sound without a file through` (bridge). Nobody has heard the sounds, and their CPU cost isn't measured.
+
 ## Audio profiling, background banks, codecs (2026-12-25; not released)
 
 ROADMAP "Audio features" A10. DECISIONS 2026-12-25 "Opus for clips of sound events" and "A recorded audio session".
