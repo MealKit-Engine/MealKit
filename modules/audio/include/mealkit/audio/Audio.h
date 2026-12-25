@@ -3,6 +3,7 @@
 #include "mealkit/core/Math.h"
 
 #include <mkaudio/Mixer.h>
+#include <mkaudio/Session.h>
 #include <mkaudio/Spatializer.h>
 
 #include <deque>

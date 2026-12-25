@@ -826,18 +826,18 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/voice/module.txt)
 endif()
 
 # --- Directions for headphones (opt-in: a game that links mealkit_hrtf grows by about 1 MB, others by nothing). Not there without Steam Audio's source ---
+# The glue file is compiled into the game, as for Opus below: linking `mealkit` here would give a game with a module selection of its own two engines
 if(TARGET mealkit AND TARGET mkaudio_steam AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/audio/src/mealkit/audio/hrtf/Hrtf.cpp)
-    add_library(mealkit_hrtf STATIC EXCLUDE_FROM_ALL ../modules/audio/src/mealkit/audio/hrtf/Hrtf.cpp ../modules/audio/include/mealkit/audio/Hrtf.h)
-    target_link_libraries(mealkit_hrtf PUBLIC mealkit PRIVATE mkaudio_steam)
-    set_target_properties(mealkit_hrtf mkaudio_steam PROPERTIES POSITION_INDEPENDENT_CODE ON)
-    set_target_properties(mkaudio_steam PROPERTIES EXCLUDE_FROM_ALL ON)
+    set_target_properties(mkaudio_steam PROPERTIES POSITION_INDEPENDENT_CODE ON EXCLUDE_FROM_ALL ON)
+    add_library(mealkit_hrtf INTERFACE)
+    target_link_libraries(mealkit_hrtf INTERFACE mkaudio_steam)
+    target_sources(mealkit_hrtf INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/../modules/audio/src/mealkit/audio/hrtf/Hrtf.cpp)
 endif()
 
 # --- Ogg Opus clips (opt-in: a game that links mealkit_audio_opus can ship sound events as Opus, others don't grow) ---
 if(TARGET mealkit AND TARGET mkaudio_opus)
     set_target_properties(mkaudio_opus PROPERTIES POSITION_INDEPENDENT_CODE ON EXCLUDE_FROM_ALL ON)
     add_library(mealkit_audio_opus INTERFACE)
-    target_link_libraries(mealkit_audio_opus INTERFACE mealkit)
     if(NOT MEALKIT_BUILD_KIND STREQUAL "Editor") # the editor unloads the game's library, and hears the WAV files anyway
         target_link_libraries(mealkit_audio_opus INTERFACE mkaudio_opus)
         target_sources(mealkit_audio_opus INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/../modules/audio/src/mealkit/audio/opus/Register.cpp)

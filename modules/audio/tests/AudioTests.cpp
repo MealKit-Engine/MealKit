@@ -647,6 +647,10 @@ TEST_CASE(audio, audio_synth) {
     log::setSink(nullptr);
     TEST_CHECK(g_warnings == 0);
     if (g_warnings) MEALKIT_WARN("audio_synth: %s", g_firstWarning.c_str());
+    project.write("event confirm\nspatial false\nbank menu\nclips sounds/a.wav\n"); // the bank was loaded, so its first clip is too
+    engine.reloadEvents();
+    peak(1);
+    TEST_CHECK(engine.bankLoaded("menu") && engine.stats().clipBytes > 0);
 }
 
 // audio/state for a poller: every dropped sound once, with its reason; the fields older tools read are still there. audio/play and audio/say

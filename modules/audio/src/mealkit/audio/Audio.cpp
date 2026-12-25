@@ -357,14 +357,15 @@ struct Engine::Impl {
             else MEALKIT_INFO("Audio: %s", text.c_str());
         };
         // With a pack mounted (shipping, platform/Pack.h) clips are read from it; otherwise miniaudio opens the loose files (and streams music)
-        if (packsMounted())
+        if (packsMounted()) {
             d.readFile = [](const std::string& path, std::vector<uint8_t>& out) {
                 std::string bytes;
                 if (!readTextFile(path, bytes)) return false;
                 out.assign(bytes.begin(), bytes.end());
                 return true;
             };
-        else d.streamFromMemory = true; // loose files are the ones an audio editor writes over while they play
+            d.readFileThreadSafe = true; // the packs have a lock of their own
+        } else d.streamFromMemory = true; // loose files are the ones an audio editor writes over while they play
         d.decoders = g_decoders;
 #ifndef __EMSCRIPTEN__ // jobs run inline there, so the mixer decodes a slice per update() instead
         if (std::thread::hardware_concurrency() > 1)
@@ -931,7 +932,9 @@ void Engine::setBanks(const std::vector<std::string>& banks) {
     for (const std::string& bank : m->loaded)
         if (std::find(banks.begin(), banks.end(), bank) == banks.end()) old.push_back(bank);
     const size_t kept = m->loaded.size() - old.size();
-    if (old.empty() && std::all_of(banks.begin(), banks.end(), [&](const std::string& b) { return b.empty() || m->mixer.bankLoaded(b); })) return;
+    // The mixer counts a bank without clips as loaded even if nobody loaded it, and it may get some when the file is read again
+    const auto there = [&](const std::string& b) { return b.empty() || (std::find(m->loaded.begin(), m->loaded.end(), b) != m->loaded.end() && m->mixer.bankLoaded(b)); };
+    if (old.empty() && std::all_of(banks.begin(), banks.end(), there)) return;
     MEALKIT_ZONE("Audio banks");
     const f64 start = nowSeconds();
     for (const std::string& bank : banks) m->load(bank); // before the others go: a clip both use stays in memory
