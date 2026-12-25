@@ -3,6 +3,17 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Music with sections, transitions, playlists (2026-12-25; not released)
+
+ROADMAP "Audio features" A7. DECISIONS 2026-12-25 "Music sections, jumps".
+
+- **mkaudio 0.14.0** (expected; the engine doesn't compile without it): in a `music` block sections and jumps with conditions, tempo and meter changes, a table of transitions (`enter`), stems with their own volume, curves and random groups, playlists (`tracks`), and a track that goes down under stingers. A track without these lines plays as before.
+- **audio 0.1.8**: `musicGoTo`, `musicNext`, `musicTrack`, and the notice `MusicSection`. Normally the game only sets a global parameter and the file decides where the music goes.
+- **Live service**: `POST audio/music` (track, section, next, stop); `music` in `audio/state` has the section, the next one and when, the playlist, tempo and meter. **MCP bridge**: `mealkit_audio_music`.
+- **[Sounds]** shows the track, section, bar and what comes next.
+- **Co-op sample**: unchanged. Its track stays format 2 and proves that path in a real game.
+- **Not built or run yet**: nothing of this was compiled, and the tests `audio_music` and `audio music posts a track, a section, next or stop` (bridge) have never run. Nothing has been heard.
+
 ## Audio callbacks, sound names, footsteps by surface (2026-12-25; not released)
 
 ROADMAP "Audio features" A6. DECISIONS 2026-12-25 "Audio callbacks are". Gamepad vibration with a sound still waits for rumble (E2).

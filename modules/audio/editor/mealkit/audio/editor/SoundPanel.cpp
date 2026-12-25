@@ -32,6 +32,7 @@ const char* reasonText(const char* r) {
     if (s == "chance") return tr("chance");
     if (s == "nothing picked") return tr("nothing picked");
     if (s == "missing music") return tr("missing music");
+    if (s == "missing fill") return tr("missing fill");
     if (s == "line waited too long") return tr("line waited too long");
     if (s == "line interrupted") return tr("line interrupted");
     return r;
@@ -213,6 +214,15 @@ void SoundPanel::drawMonitor(audio::Engine& audio) {
                 if (ImGui::Selectable(name.c_str(), name == audio.output())) audio.setOutput(name);
             ImGui::EndCombo();
         }
+    }
+
+    if (const audio::MusicInfo music = audio.music(); !music.track.empty()) {
+        ImGui::SeparatorText(tr("Music"));
+        std::string line = music.playlist.empty() ? music.track : music.playlist + " / " + music.track;
+        if (!music.section.empty()) line += " / " + music.section;
+        ImGui::TextUnformatted(trf("%s  bar %u, beat %u, %.0f BPM", line.c_str(), music.bar + 1, static_cast<u32>(music.beat) + 1, music.bpm).c_str());
+        if (!music.nextSection.empty()) ImGui::TextDisabled("%s", trf("Next section: %s in %.1f s", music.nextSection.c_str(), music.nextIn).c_str());
+        if (!music.next.empty()) ImGui::TextDisabled("%s", trf("Next track: %s", music.next.c_str()).c_str());
     }
 
     // ---- Voices

@@ -837,6 +837,68 @@ TEST_CASE(audio, audio_surfaces) {
     TEST_CHECK(engine.surfaceAt({0.0f, 0.5f, 0.0f}).empty() && played("step", {0.0f, 0.5f, 0.0f}) == 0.0f && engine.spatialStats().surface.empty());
 }
 
+constexpr const char* kMusicEvents = "music plain\nstems sounds/c.wav\nbpm 120\n\n"
+                                     "music battle\nstems sounds/long.wav\nbpm 240\nsection calm 0\nsection loud 2 4\njump calm loud at bar if threat = 1\njump calm calm\n"
+                                     "jump loud loud\nparameter threat\n\n"
+                                     "music radio\ntracks plain battle\n";
+
+// Sections, playlists and audio/music. The jumps themselves are tested in the runtime
+TEST_CASE(audio, audio_music) {
+    const AudioProject project("test_audio_music", kMusicEvents, 3);
+    TEST_CHECK(writeTextFile(project.clip("long"), AudioProject::wav(4 * 48000)));
+    audio::Engine engine;
+    TEST_CHECK(!engine.musicGoTo("calm") && !engine.musicTrack("battle")); // before init
+    engine.musicNext();
+    TEST_CHECK(engine.init(withoutDevice()));
+    live::Server server;
+    live::ServerConfig config;
+    config.kind = "game";
+    config.token = "tok";
+    TEST_CHECK(server.start(config));
+    audio::addLiveService(server, [&] { return &engine; });
+    const auto post = [&](const std::string& body) { return server.handle("POST", "/tok/audio/music", "", body).status; };
+    const auto state = [&](const std::string& query = {}) { return server.handle("GET", "/tok/audio/state" + query, "", "").body; };
+    const auto has = [](const std::string& text, const char* part) { return text.find(part) != std::string::npos; };
+    const auto run = [&](f64 seconds) {
+        for (int i = 0; i < static_cast<int>(seconds * 100.0 + 0.5); ++i) engine.update(0.01);
+    };
+    TEST_CHECK(engine.musicTrack("battle") && engine.musicTrack("battle")->sections.size() == 2 && !engine.musicTrack("gone"));
+    TEST_CHECK(has(state(), "\"music\":{\"track\":\"\",\"next\":\"\",") && has(state(), "\"section\":\"\",\"nextSection\":\"\""));
+    for (const char* bad : {"", "at=bar", "track=battle&stop=1", "next=1&stop=1", "track=battle&at=soon", "stop=1&at=bar", "next=1", "track=battle&section=loud"}) TEST_CHECK(post(bad) == 400);
+    TEST_CHECK(post("track=gone") == 404 && post("section=loud") == 404 && engine.music().track.empty());
+
+    // A condition: the game says what happens, and the section follows at the next bar (1 s here)
+    std::vector<std::string> entered;
+    const audio::Subscription sections = engine.listen(audio::noticeBit(audio::NoticeKind::MusicSection), "battle", [&](const audio::Notice& n) { entered.push_back(n.marker); });
+    state("?notices=0");
+    TEST_CHECK(post("track=battle") == 200);
+    run(0.5);
+    TEST_CHECK(engine.music().section == "calm" && has(state("?notices=0"), "\"kind\":\"musicSection\",\"name\":\"battle\",\"section\":\"calm\""));
+    TEST_CHECK(has(state(), "\"section\":\"calm\"") && has(state(), "\"playlist\":\"\",\"bpm\":240,\"beats\":4}"));
+    engine.setGlobalParam("threat", 1.0f);
+    run(1.0);
+    TEST_CHECK(engine.music().section == "loud" && (entered == std::vector<std::string>{"calm", "loud"}));
+    engine.setGlobalParam("threat", 0.0f);
+
+    // By hand
+    TEST_CHECK(post("section=calm&at=beat") == 200);
+    run(0.6);
+    TEST_CHECK(engine.music().section == "calm" && post("track=battle&section=loud&at=immediate") == 200 && post("section=gone") == 404);
+    run(0.3);
+    TEST_CHECK(engine.music().section == "loud" && !engine.musicGoTo("gone"));
+
+    // A playlist
+    TEST_CHECK(post("track=radio&at=immediate") == 200);
+    run(0.5);
+    TEST_CHECK(engine.music().playlist == "radio" && engine.music().track == "plain" && post("next=1&at=immediate") == 200);
+    run(0.5);
+    TEST_CHECK(engine.music().track == "battle" && has(state(), "\"playlist\":\"radio\""));
+    TEST_CHECK(post("stop=1") == 200);
+    run(1.5);
+    TEST_CHECK(engine.music().track.empty());
+    server.stop();
+}
+
 constexpr const char* kMixEvents = "mixbus master\nlimiter true\neffect late compressor\nlate.on false\nlate.makeup 6\n\n"
                                    "mixbus hall\neffect room reverb\nroom.dry 0\n\n"
                                    "mixbus sfx\nsend hall 0.25\neffect grit distortion\ngrit.drive 6\nhdrWindow 30\n\n"

@@ -8,6 +8,7 @@
 #include <functional>
 #include <initializer_list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,6 +57,7 @@ using Subtitle = mkaudio::Subtitle; // a sound with a subtitle played (same keys
 using Stats = mkaudio::Stats;
 using Quantize = mkaudio::Quantize;   // where a music switch or stinger lands: Immediate, Beat, Bar
 using MusicInfo = mkaudio::MusicInfo;
+using MusicDef = mkaudio::MusicDef;   // a track or playlist of the events file: its sections, jumps, stems
 using SnapshotInfo = mkaudio::SnapshotInfo;
 using EffectInfo = mkaudio::EffectInfo; // an effect of a bus (BusInfo::effects)
 using HdrInfo = mkaudio::HdrInfo;       // a bus with HDR: how loud its loudest sound is
@@ -203,6 +205,12 @@ public:
     void stopMusic(f32 fadeSeconds = 1.0f);
     Handle stinger(std::string_view event, Quantize at = Quantize::Beat, std::initializer_list<Param> params = {}); // 2D, on the music's beat
     MusicInfo music() const;
+    // A track with sections ("section <id> <seconds>" lines) moves through them by itself, by its jump lines and the global parameters they ask for:
+    // say what happens ("threat" is "boss"), not where to go. musicGoTo is for the rest, a cutscene for example. keep: lands on the same bar and beat.
+    // at: Bar if left out. false: the track that plays has no such section. View only: players may hear different sections
+    bool musicGoTo(std::string_view section, std::optional<Quantize> at = {}, bool keep = false);
+    void musicNext(Quantize at = Quantize::Bar); // the next track of the playlist that plays (a "music" block with a "tracks" line)
+    const MusicDef* musicTrack(std::string_view name) const; // of the events file, nullptr if it isn't there
     // Callbacks. Listeners run at the end of update(), so they come after the frame's ticks and never inside play() or stop(); they may play, stop and
     // listen. View only: feeding one into the tick input makes a match differ from its replay. Rules that follow the music count ticks (bpm and
     // tick rate are known). Without an output device no time passes for sounds, so nothing may wait for one.
@@ -304,12 +312,16 @@ private:
 //   POST audio/snapshot body "name=<snapshot>&on=<0|1>&intensity=<0..1>" (one of the two, or both). 404: no such snapshot; 400: bad values, or it is
 //                       an output preset
 //   POST audio/output   body "name=<output preset>", empty = none. 404: no such preset
+//   POST audio/music    body "track=<name>" → playMusic, "section=<id>" → musicGoTo, "next=1" → musicNext, "stop=1" → stopMusic: one of them, or a section
+//                       together with the track that plays. at=<immediate|beat|bar> with the first three. 404: no such track or section; 400: anything
+//                       else, also a section of a track that doesn't play, and next without a playlist
 //   GET  audio/state    {"file","events","stats":{...},"voices":[...],"buses":[...],"music":{...},"output","snapshots":[...],"hdr":[...],"spatial":{...},
 //                        "dropSeq","drops":[{"seq","event","reason","age"}],"lines":[...],"banks":[...]}, and "preview":{"session","seconds"} while there is one
 //        ?since=<seq>   only the drops after that number (oldest first). dropSeq is the newest one: the next poll's since. When it is
 //                       smaller than the poller's, the audio started over; when the first seq isn't since + 1, older ones were missed
-//        ?notices=<seq> also "noticeSeq","notices":[{"seq","kind","name","late"}] after that number, with "marker", "bar" and "beat", or "reason" by kind.
+//        ?notices=<seq> also "noticeSeq","notices":[{"seq","kind","name","late"}] after that number, with "marker", "section", "bar" and "beat", or "reason" by kind.
 //                       Recorded from the first such request until kRecordSeconds after the last one; nothing listens otherwise
+//        "music" has "section", "nextSection", "nextIn" (seconds), "playlist", "bpm" and "beats" (per bar)
 //        "spatial" has "surface" and "surfaceEvent": the last floor material a sound got
 // engine() is called per request and returns the audio currently in use (nullptr if none → 503)
 void addLiveService(live::Server& server, std::function<Engine*()> engine);

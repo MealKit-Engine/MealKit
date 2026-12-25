@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <utility>
 
 // Glue layer: mixing, voice management, and the event file format are the mkaudio runtime (third_party/mkaudio). Here we find and pass files, and wire up asset paths, logging, profiling, and the live connection.
@@ -408,6 +409,15 @@ void Engine::stopMusic(f32 fadeSeconds) { m->mixer.stopMusic(fadeSeconds); }
 Handle Engine::stinger(std::string_view event, Quantize at, std::initializer_list<Param> params) { return m->mixer.stinger(event, at, params); }
 
 MusicInfo Engine::music() const { return m->mixer.music(); }
+
+bool Engine::musicGoTo(std::string_view section, std::optional<Quantize> at, bool keep) { return m->mixer.musicGoTo(section, at, keep); }
+
+void Engine::musicNext(Quantize at) { m->mixer.musicNext(at); }
+
+const MusicDef* Engine::musicTrack(std::string_view name) const {
+    const auto at = std::find_if(m->file.music.begin(), m->file.music.end(), [&](const MusicDef& d) { return d.name == name; });
+    return at == m->file.music.end() ? nullptr : &*at;
+}
 
 Subscription::Subscription(Subscription&& other) noexcept : m_owner(std::move(other.m_owner)), m_id(std::exchange(other.m_id, 0)) {}
 
@@ -833,6 +843,42 @@ live::Response liveOutput(Engine& engine, const std::string& body) {
     return r;
 }
 
+live::Response liveMusic(Engine& engine, const std::string& body) {
+    std::string track, section, at;
+    bool stop = false, next = false;
+    for (const auto& [key, value] : formFields(body)) {
+        if (key == "track") track = value;
+        else if (key == "section") section = value;
+        else if (key == "at") at = value;
+        else if (key == "stop") stop = value == "1";
+        else if (key == "next") next = value == "1";
+    }
+    if ((stop ? 1 : 0) + (next ? 1 : 0) + (!track.empty() || !section.empty() ? 1 : 0) != 1) return failed(400, "give track, section, next=1 or stop=1");
+    std::optional<Quantize> point;
+    if (at == "immediate") point = Quantize::Immediate;
+    else if (at == "beat") point = Quantize::Beat;
+    else if (at == "bar") point = Quantize::Bar;
+    else if (!at.empty()) return failed(400, "at is immediate, beat or bar");
+    if (stop && point) return failed(400, "stop has no at");
+    const MusicInfo now = engine.music();
+    if (stop) engine.stopMusic();
+    else if (next) {
+        if (now.playlist.empty()) return failed(400, "no playlist is playing");
+        engine.musicNext(point.value_or(Quantize::Bar));
+    } else {
+        const MusicDef* def = track.empty() ? nullptr : engine.musicTrack(track);
+        if (!track.empty() && !def) return failed(404, "no music '" + track + "' (saved?)");
+        if (!section.empty()) {
+            if (!track.empty() && track != now.track) return failed(400, "music '" + track + "' isn't playing: start it first");
+            if (!engine.musicGoTo(section, point)) return failed(404, "no section '" + section + "' in the music that plays (saved?)");
+        } else if (point) engine.playMusic(track, *point);
+        else engine.playMusic(track); // at its own transition
+    }
+    live::Response r;
+    r.body = "{\"ok\":true}";
+    return r;
+}
+
 std::string number(f64 v) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%.4g", v);
@@ -846,6 +892,7 @@ const char* noticeName(NoticeKind kind) {
     case NoticeKind::MusicBar: return "musicBar";
     case NoticeKind::MusicBeat: return "musicBeat";
     case NoticeKind::MusicMarker: return "musicMarker";
+    case NoticeKind::MusicSection: return "musicSection";
     case NoticeKind::Started: return "started";
     case NoticeKind::Marker: return "marker";
     case NoticeKind::Ended: return "ended";
@@ -867,6 +914,7 @@ std::string noticeJson(const NoticeInfo& info) {
     const Notice& n = info.notice;
     std::string out = "{\"seq\":" + std::to_string(info.number) + ",\"kind\":\"" + noticeName(n.kind) + "\",\"name\":" + live::jsonString(n.name);
     if (n.kind == NoticeKind::Marker || n.kind == NoticeKind::MusicMarker) out += ",\"marker\":" + live::jsonString(n.marker);
+    if (n.kind == NoticeKind::MusicSection) out += ",\"section\":" + live::jsonString(n.marker);
     if (n.kind == NoticeKind::MusicBar || n.kind == NoticeKind::MusicBeat) out += ",\"bar\":" + std::to_string(n.bar) + ",\"beat\":" + std::to_string(n.beat);
     if (n.kind == NoticeKind::Ended || n.kind == NoticeKind::MusicEnded) out += std::string(",\"reason\":\"") + reasonName(n.reason) + "\"";
     return out + ",\"late\":" + number(n.late) + "}";
@@ -927,6 +975,7 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
         if (req.method == "POST" && req.path == "preview") return livePreview(engine, req.body);
         if (req.method == "POST" && req.path == "snapshot") return liveSnapshot(engine, req.body);
         if (req.method == "POST" && req.path == "output") return liveOutput(engine, req.body);
+        if (req.method == "POST" && req.path == "music") return liveMusic(engine, req.body);
         if (req.method == "POST" && req.path == "reload") {
             std::string clips;
             for (const auto& [key, value] : formFields(req.body))
@@ -978,7 +1027,9 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
             }
             const MusicInfo music = engine.music();
             out += "],\"music\":{\"track\":" + live::jsonString(music.track) + ",\"next\":" + live::jsonString(music.next) +
-                   ",\"bar\":" + std::to_string(music.bar) + ",\"beat\":" + number(music.beat) + "},\"output\":" + live::jsonString(engine.output()) + ",\"snapshots\":[";
+                   ",\"bar\":" + std::to_string(music.bar) + ",\"beat\":" + number(music.beat) + ",\"section\":" + live::jsonString(music.section) +
+                   ",\"nextSection\":" + live::jsonString(music.nextSection) + ",\"nextIn\":" + number(music.nextIn) + ",\"playlist\":" + live::jsonString(music.playlist) +
+                   ",\"bpm\":" + number(music.bpm) + ",\"beats\":" + std::to_string(music.beatsPerBar) + "},\"output\":" + live::jsonString(engine.output()) + ",\"snapshots\":[";
             std::vector<SnapshotInfo> snapshots;
             engine.snapshots(snapshots);
             for (size_t i = 0; i < snapshots.size(); ++i)
