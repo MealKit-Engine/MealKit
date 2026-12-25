@@ -29,6 +29,7 @@ const char* reasonText(const char* r) {
     if (s == "inaudible") return tr("inaudible");
     if (s == "missing event") return tr("missing event");
     if (s == "missing clip") return tr("missing clip");
+    if (s == "chance") return tr("chance");
     if (s == "nothing picked") return tr("nothing picked");
     if (s == "missing music") return tr("missing music");
     if (s == "line waited too long") return tr("line waited too long");
@@ -85,12 +86,10 @@ void SoundPanel::drawParams(audio::Engine& audio, const audio::EventDef& def) {
         ImGui::BeginDisabled(!given);
         ImGui::SetNextItemWidth(220.0f - (measured ? ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x : 0.0f));
         if (!p.states.empty()) {
-            const auto near = std::min_element(p.states.begin(), p.states.end(), [&](const mkaudio::ParamState& a, const mkaudio::ParamState& b) {
-                return std::fabs(a.value - value) < std::fabs(b.value - value);
-            });
-            if (beginCombo(p.name.c_str(), near->name.c_str())) {
+            const auto now = std::find_if(p.states.begin(), p.states.end(), [&](const mkaudio::ParamState& s) { return s.value == value; });
+            if (beginCombo(p.name.c_str(), now == p.states.end() ? "-" : now->name.c_str())) { // "-": a value without a name
                 for (const mkaudio::ParamState& s : p.states)
-                    if (ImGui::Selectable(s.name.c_str(), &s == &*near)) {
+                    if (ImGui::Selectable(s.name.c_str(), now != p.states.end() && &s == &*now)) {
                         value = s.value;
                         changed = true;
                     }
@@ -107,9 +106,11 @@ void SoundPanel::drawParams(audio::Engine& audio, const audio::EventDef& def) {
         ImGui::PopID();
     }
     ImGui::PopID();
-    // What moves by itself: parameters with a speed, modulators
-    m_values.clear();
-    if (m_previewOf == def.name) audio.values(m_preview, m_values);
+}
+
+void SoundPanel::drawInside(audio::Engine& audio, audio::Handle handle) {
+    // Parameters (one with a speed is on its way) and modulators
+    audio.values(handle, m_values);
     std::string now;
     for (const audio::ValueInfo& v : m_values) {
         char text[32];
@@ -117,6 +118,18 @@ void SoundPanel::drawParams(audio::Engine& audio, const audio::EventDef& def) {
         now += (now.empty() ? "" : ", ") + v.name + text;
     }
     if (!now.empty()) ImGui::TextDisabled("%s", trf("Now: %s", now.c_str()).c_str());
+    const audio::Playhead head = audio.playhead(handle);
+    if (head.timeline) {
+        const char* part = head.part == mkaudio::Part::Start ? tr("start") : head.part == mkaudio::Part::End ? tr("end") : "";
+        ImGui::TextDisabled("%s %s", trf("Timeline: %.2f / %.2f s", head.seconds, head.length).c_str(), part);
+    }
+    audio.parts(handle, m_parts);
+    for (const audio::PartInfo& p : m_parts) {
+        std::string name = p.track.empty() ? "" : p.track + " / ";
+        name += p.node.empty() ? p.clip : p.node + ": " + p.clip;
+        if (p.waiting) ImGui::TextDisabled("%s", trf("%s  waits", name.c_str()).c_str());
+        else ImGui::TextDisabled("%s", trf("%s  %.2f / %.2f s", name.c_str(), p.seconds, p.length).c_str());
+    }
 }
 
 void SoundPanel::drawPreview(audio::Engine& audio) {
@@ -148,8 +161,9 @@ void SoundPanel::drawPreview(audio::Engine& audio) {
     }
     ImGui::SameLine();
     if (ImGui::Button(tr("Stop"))) audio.stop(m_preview, 0.2f);
-    if (def) drawParams(audio, *def);
     if (def) {
+        drawParams(audio, *def);
+        if (m_previewOf == def->name) drawInside(audio, m_preview);
         std::string clips;
         mkaudio::forEachClip(*def, [&](const mkaudio::ClipRef& c) { clips += (clips.empty() ? "" : " ") + c.name; });
         ImGui::TextDisabled("%s", trf("%s | bus %s%s", clips.c_str(), def->bus.c_str(), def->loop ? " | loop" : "").c_str());
@@ -199,6 +213,11 @@ void SoundPanel::drawMonitor(audio::Engine& audio) {
             ImGui::TableNextRow();
             ImGui::TableNextColumn();
             ImGui::TextUnformatted(v.event.c_str());
+            if (ImGui::BeginItemTooltip()) { // only for the one under the mouse
+                ImGui::TextUnformatted(v.event.c_str());
+                drawInside(audio, v.handle);
+                ImGui::EndTooltip();
+            }
             ImGui::TableNextColumn();
             if (v.virtualVoice) ImGui::TextDisabled("%s", tr("virtual"));
             else ImGui::TextUnformatted(v.loop ? tr("loop") : tr("one-shot"));

@@ -233,6 +233,10 @@ void Engine::setParam(Handle h, std::string_view name, std::string_view state) {
 
 void Engine::values(Handle h, std::vector<ValueInfo>& out) const { m->mixer.values(h, out); }
 
+void Engine::parts(Handle h, std::vector<PartInfo>& out) const { m->mixer.parts(h, out); }
+
+Playhead Engine::playhead(Handle h) const { return m->mixer.playhead(h); }
+
 void Engine::setPosition(Handle h, Vec3 position) { m->mixer.setPosition(h, toMk(position)); }
 
 void Engine::stop(Handle h, f32 fadeSeconds) { m->mixer.stop(h, fadeSeconds); }
@@ -522,11 +526,18 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
                    ",\"updateMs\":" + number(st.updateMs) + ",\"clipBytes\":" + std::to_string(st.clipBytes) + "},\"voices\":[";
             std::vector<VoiceInfo> voices;
             engine.voices(voices);
-            for (size_t i = 0; i < voices.size(); ++i)
+            std::vector<ValueInfo> values;
+            for (size_t i = 0; i < voices.size(); ++i) {
                 out += std::string(i ? "," : "") + "{\"event\":" + live::jsonString(voices[i].event) + ",\"virtual\":" +
                        (voices[i].virtualVoice ? "true" : "false") + ",\"loop\":" + (voices[i].loop ? "true" : "false") +
                        ",\"audibility\":" + number(voices[i].audibility) + ",\"distance\":" + number(voices[i].distance) +
-                       ",\"occlusion\":" + number(voices[i].occlusion) + "}";
+                       ",\"occlusion\":" + number(voices[i].occlusion);
+                engine.values(voices[i].handle, values);
+                std::string params;
+                for (const ValueInfo& v : values)
+                    if (v.kind == mkaudio::ValueKind::Parameter) params += (params.empty() ? "" : ",") + live::jsonString(v.name) + ":" + number(v.value);
+                out += params.empty() ? "}" : ",\"params\":{" + params + "}}";
+            }
             out += "],\"buses\":[";
             std::vector<BusInfo> buses;
             engine.buses(buses);

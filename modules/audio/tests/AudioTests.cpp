@@ -434,6 +434,14 @@ TEST_CASE(audio, audio_states) {
     engine.setParam(step, "wet", 2.0f);
     engine.update(0.01);
     TEST_CHECK(valueOf(engine, step, "surface") == 0.0f && valueOf(engine, step, "wet") == 2.0f);
+    engine.setParam(step, "surface", "wood");
+    engine.setParam(step, "surface", "lava"); // no such state: it stays wood
+    engine.setParam(step, "wet", "wood");     // nor of a parameter without states
+    const audio::Handle lava = engine.play2D("step", {audio::stateParam("surface", "lava")}); // as if it wasn't given: the default, grass
+    engine.update(0.01);
+    TEST_CHECK(valueOf(engine, step, "surface") == 1.0f && valueOf(engine, step, "wet") == 2.0f && valueOf(engine, lava, "surface") == 0.0f);
+    engine.setParam(step, "surface", "grass");
+    engine.stop(lava);
     engine.setGlobalParam("surface", "wood"); // for sounds that aren't told themselves
     const audio::Handle other = engine.play2D("step");
     engine.update(0.01);
@@ -455,6 +463,51 @@ TEST_CASE(audio, audio_states) {
     TEST_CHECK(valueOf(engine, car, "rpm") == -1.0f);
 }
 
+// Tracks with times, a start and an end part, a clip that is never played by chance
+constexpr const char* kPartEvents = "event boom\ntrack body\ntrack debris\nclip a sounds/a.wav\na.in body\na.to 0.05\ngroup rocks shuffle\n"
+                                    "rocks.in debris\nrocks.at 0.06\nrocks.clips sounds/b.wav sounds/c.wav\nparameter size\nsize.default 0.5\n"
+                                    "curve size volume 0:0.5 1:1\n\n"
+                                    "event machine\nloop true\nclips sounds/a.wav\nclip on sounds/b.wav\non.part start\nclip off sounds/c.wav\noff.part end\n\n"
+                                    "event never\nclips sounds/a.wav\nchance 0\n\n"
+                                    "event birds\nclips sounds/a.wav\nscatterMin 5\nscatterMax 10\n";
+
+TEST_CASE(audio, audio_parts) {
+    const AudioProject project("test_audio_parts", kPartEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    std::vector<audio::PartInfo> parts;
+    const audio::Handle boom = engine.play2D("boom");
+    engine.parts(boom, parts);
+    TEST_CHECK(parts.empty() && !engine.playhead({}).valid);
+    engine.update(0.01);
+    engine.parts(boom, parts);
+    TEST_CHECK(parts.size() == 2 && parts[0].track == "body" && parts[0].node == "a" && parts[0].clip == "sounds/a.wav" && !parts[0].waiting);
+    TEST_CHECK(parts.size() == 2 && parts[1].track == "debris" && parts[1].node == "rocks" && parts[1].waiting && std::fabs(parts[1].start - 0.06) < 0.001);
+    TEST_CHECK(engine.playhead(boom).timeline && std::fabs(engine.playhead(boom).length - 0.16) < 0.001); // the clips are 0.1 s
+
+    const audio::Handle machine = engine.play2D("machine");
+    engine.update(0.01);
+    TEST_CHECK(engine.playhead(machine).part == mkaudio::Part::Start);
+    engine.stop(machine); // the end part plays, so it still counts as playing
+    engine.update(0.01);
+    TEST_CHECK(engine.playing(machine) && engine.playhead(machine).part == mkaudio::Part::End);
+    engine.stop(machine);
+    engine.update(0.1);
+    engine.update(0.1);
+    TEST_CHECK(!engine.playing(machine));
+
+    TEST_CHECK(engine.culls().empty());
+    engine.play2D("never");
+    engine.update(0.01);
+    TEST_CHECK(engine.culls().size() == 1 && std::string(engine.culls()[0].reason) == "chance");
+    engine.play("birds", {0.0f, 0.0f, 0.0f}); // the listener is there: a sound in the ring is 5 to 10 m away
+    engine.update(0.01);
+    std::vector<audio::VoiceInfo> voices;
+    engine.voices(voices);
+    const auto birds = std::find_if(voices.begin(), voices.end(), [](const audio::VoiceInfo& v) { return v.event == "birds"; });
+    TEST_CHECK(birds != voices.end() && birds->distance > 4.99f && birds->distance < 10.01f);
+}
+
 TEST_CASE(audio, audio_live_states) {
     const AudioProject project("test_audio_live_states", kStateEvents, 3);
     audio::Engine engine;
@@ -470,6 +523,7 @@ TEST_CASE(audio, audio_live_states) {
     TEST_CHECK(post("play", "event=step&p.surface=wood&p.wet=3").status == 200);
     engine.update(0.01);
     TEST_CHECK(drops() == 0 && engine.stats().realVoices == 1);
+    TEST_CHECK(server.handle("GET", "/tok/audio/state", "", "").body.find("\"params\":{\"surface\":1,\"wet\":3}}") != std::string::npos);
     TEST_CHECK(post("play", "event=step&p.surface=1").status == 200); // numbers as before
     engine.update(0.01);
     TEST_CHECK(drops() == 0 && engine.stats().realVoices == 2);

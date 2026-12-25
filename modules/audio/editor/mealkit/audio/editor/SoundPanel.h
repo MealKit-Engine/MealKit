@@ -17,6 +17,7 @@ public:
     void drawMonitor(audio::Engine& audio) override; // [Debug] page: buses, voices, dialogue lines, banks, culled plays
 
 private:
+    void drawInside(audio::Engine& audio, audio::Handle handle); // what plays and moves in one sound
     void drawParams(audio::Engine& audio, const audio::EventDef& def); // a row per parameter the game can give the event
 
     std::string m_event;
@@ -25,6 +26,7 @@ private:
     audio::Handle m_preview;
     std::string m_previewOf; // the event m_preview plays (another may be selected by now)
     std::vector<audio::ValueInfo> m_values;
+    std::vector<audio::PartInfo> m_parts;
     std::vector<audio::VoiceInfo> m_voices;
     std::vector<audio::BusInfo> m_buses;
     std::vector<audio::LineInfo> m_lines;

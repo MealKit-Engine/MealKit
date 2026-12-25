@@ -3,6 +3,17 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Audio event structure: tracks, start and end parts, chance, scatter (2026-12-25; not released)
+
+ROADMAP "Audio features" A3. DECISIONS 2026-12-24 "Audio event format 3".
+
+- **mkaudio 0.10.0** plays the rest of format 3: tracks with clips and groups at times (exact to the frame), groups inside groups, a loop region (`loopStart`, `length`), start and end parts (the end plays on `stop`), trim, fades and a loop per clip, `chance` for an event and for a part, `avoid` (no repeat of the last N), the containers `shuffle` and `layer`, and `scatterMin`/`scatterMax`/`scatterHeight` (a random place around the emitter). New drop reason `chance`. An event without any of it runs the same code as before.
+- **audio 0.1.4, for games**: `parts(handle, out)` lists the clips a sound plays now, `playhead(handle)` where it is.
+- **Live service**: a voice in `audio/state` has `params`, the values of its parameters now (left out when it has none).
+- **[Sounds]**: the clips inside the previewed event with their times; in the list of voices the same for the voice under the mouse.
+- **Co-op sample**: a push is the whoosh and, 0.05 s later, one of the three hits from a shuffled group. No new clips.
+- **Checked (Linux)**: `mealkit_tests` (parts, start and end, chance, scatter, states, the live service), replays with the per-tick hashes of before, scenarios and `mp_test`, Release and Editor builds; [Sounds] with a silent device before the runtime was finished (the clip inside the event, the voice under the mouse, a value without a state). **Not checked**: a timeline in [Sounds], a push of the sample in a match, by ear, Windows, macOS, Android, the browser, `tools/check.ps1`.
+
 ## Audio parameters, states, curves and modulators (2026-12-25; not released)
 
 ROADMAP "Audio features" A2. DECISIONS 2026-12-24 "Audio event format 3".
@@ -12,7 +23,7 @@ ROADMAP "Audio features" A2. DECISIONS 2026-12-24 "Audio event format 3".
 - **Live service**: `p.<name>=` of `audio/play` and `audio/say` takes a state as well as a number. A value that is neither for a parameter with states is a 404. `audio/say` passes up to 16 parameters (it was the event's own one).
 - **[Sounds]**: a slider for each parameter and a list for one with states, a measured parameter can be given a value, and the values of the playing sound are shown.
 - **Co-op sample**: a push far away sounds muffled (`curve far lowpass`, by distance).
-- **Checked (Linux)**: `mealkit_tests` (states for one sound and for all, range, speed, distance, the live service); replays and scenarios of both samples with the per-tick hashes of before, and `mp_test`; Release and Editor builds; [Sounds] with a silent device (a state picked, a measured parameter given a value); the push of the sample rendered at four distances. **Not checked**: by ear, Windows, macOS, Android, the browser, `tools/check.ps1`. Values per voice are not in `audio/state`: the runtime's voice list has no handle.
+- **Checked (Linux)**: `mealkit_tests` (states for one sound and for all, range, speed, distance, the live service); replays and scenarios of both samples with the per-tick hashes of before, and `mp_test`; Release and Editor builds; [Sounds] with a silent device (a state picked, a measured parameter given a value); the push of the sample rendered at four distances. **Not checked**: by ear, Windows, macOS, Android, the browser, `tools/check.ps1`.
 
 ## Audio event format 3 and presets (2026-12-24; not released)
 

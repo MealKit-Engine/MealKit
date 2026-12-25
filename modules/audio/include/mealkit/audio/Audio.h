@@ -44,6 +44,8 @@ using Handle = mkaudio::Handle;     // one playing sound. Becomes invalid when i
 using EventDef = mkaudio::EventDef;
 using ParamDef = mkaudio::ParamDef; // a declared parameter of an event: range, states, where the value comes from
 using ValueInfo = mkaudio::ValueInfo; // a parameter or modulator of a playing sound and its value now
+using PartInfo = mkaudio::PartInfo; // a clip that plays inside a sound (one of its tracks, groups, start or end parts)
+using Playhead = mkaudio::Playhead; // where a sound is, in its clip or on its timeline
 using VoiceInfo = mkaudio::VoiceInfo;
 using CullInfo = mkaudio::CullInfo; // reason is an English word from the runtime (the editor [Sound] panel translates it)
 using BusInfo = mkaudio::BusInfo;
@@ -95,9 +97,12 @@ public:
     Handle play(std::string_view event, Vec3 position, std::initializer_list<Param> params = {});
     Handle play2D(std::string_view event, std::initializer_list<Param> params = {}); // no position (UI, background music)
     void setParam(Handle handle, std::string_view name, f32 value);
-    void setParam(Handle handle, std::string_view name, std::string_view state); // by the name of a state: "wood". Ignored by an event without it
+    void setParam(Handle handle, std::string_view name, std::string_view state); // by the name of a state: "wood". One the event's parameter doesn't have is ignored: the value stays
     // What moves in a playing sound now: its parameters (after range and speed) and modulators. Empty before the first update() and once it ended
     void values(Handle handle, std::vector<ValueInfo>& out) const;
+    // The clips it plays now (or is about to: PartInfo::waiting), and where it is. Empty and not valid when it isn't mixed or ended
+    void parts(Handle handle, std::vector<PartInfo>& out) const;
+    Playhead playhead(Handle handle) const;
     void setPosition(Handle handle, Vec3 position);
     void stop(Handle handle, f32 fadeSeconds = 0.0f);
     void stopAll();
