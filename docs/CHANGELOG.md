@@ -7,7 +7,7 @@ When a roadmap item is done, its details move here and it is removed from ROADMA
 
 ROADMAP "Audio features" A4. DECISIONS 2026-12-25 "The tool previews".
 
-- **mkaudio 0.11.0**: mute and solo while listening (`setAudition`), a clip read again without stopping its sounds (`reloadClip`), a loop region per clip (`loopFrom`, `loopTo`), a spectrum, `folder`, `tag` and `color` for the tool's list, markers and loops of WAV files. The tool part is in MkAudio's changelog.
+- **mkaudio 0.11.0**: mute and solo while listening (`setAudition`), a clip read again without stopping its sounds (`reloadClip`), a loop region per clip (`loopFrom`, `loopTo`), a spectrum, `folder`, `tag` and `color` for the tool's list, markers and loops of WAV files. The MkAudio tool: that preview, folders and several events at once, dropped files, a waveform editor, A/B and versions of an event, a soundboard with a top view (its README).
 - **Live service `POST audio/preview`** (audio 0.1.5): MkAudio sends its unsaved events file, and the game or editor plays it at once; playing sounds go on. A text with errors changes nothing. It ends 5 seconds after the tool falls silent, when the file on disk changes, and on `audio/reload`; the engine never writes a file. `audio/reload` with `clips` reads only those clips again. `audio/state` tells whether a preview is on, and [Sounds] says so too.
 - **MCP bridge**: `mealkit_audio_preview`.
 - **Music written over while it plays**: with loose files (not a pack) music and streams play from memory (`streamFromMemory`), since miniaudio crashed when an audio editor rendered over an OGG it was reading. A shipped game streams as before.
