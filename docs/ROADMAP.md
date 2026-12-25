@@ -41,7 +41,7 @@ This table is for Windows. Targets for other platforms are set in a table of the
 | Whole frame (GPU) | 8 ms or less (half left as headroom at 60 fps) | about 2.2 ms (arena, shadows/post on: opaque 1.33, shadow 0.39, post 0.45, 2026-10-27 `--benchmark 20`) |
 | Simulation tick (30 Hz) | 4 ms or less per tick | 0.9~2.5 ms (2,000 bodies) |
 | Draw calls | 200 or fewer | 26 (816 instances, arena) |
-| Network (4 players, host send) | 10 KB/s or less | about 5 KB/s |
+| Network (4 players, host send) | 10 KB/s or less | about 8 to 10 KB/s (sandbox, 2,000 bodies, Linux, 2026-12-25) |
 
 ## Versions
 

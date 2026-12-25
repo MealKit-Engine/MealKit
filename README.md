@@ -6,9 +6,9 @@ A lightweight 3D multiplayer game engine: a light default that runs fast even on
 
 ## Features
 
-- **Deterministic lockstep multiplayer**: only 8 bytes of input per player per tick go over the wire, so bandwidth doesn't depend on object count (about 5 KB/s for a 4-player host with 8,000 physics boxes). Desyncs are caught by per-tick state hashes, and up to 8 players can join over UDP or Steam relay.
+- **Deterministic lockstep multiplayer**: only 8 bytes of input per player per tick go over the wire, so bandwidth doesn't depend on object count (a 4-player host sends about 8 to 10 KB/s with 2,000 physics bodies). Desyncs are caught by per-tick state hashes, and up to 8 players can join over UDP or Steam relay.
 - **Deterministic physics**: Jolt Physics in its cross-platform deterministic build, plus a build-time checker (SimCheck) that rejects non-deterministic code in game simulation.
-- **Fast on integrated graphics**: a forward renderer (DirectX 12, Vulkan, WebGPU) with per-mesh instancing, automatic LODs and Forward+ clustered lighting that switches on by itself when a scene has many point lights runs at about 3,500 fps (2,000 boxes, 4 draw calls) on Intel Core Ultra 5 125U integrated graphics.
+- **Fast on integrated graphics**: a forward renderer (DirectX 12, Vulkan, WebGPU) with per-mesh instancing, automatic LODs and Forward+ clustered lighting that switches on by itself when a scene has many point lights runs at about 350 fps (1280×720, 2,000 moving bodies, 30 draw calls) on Intel Core Ultra 5 125U integrated graphics.
 - **Tiny builds**: a shipped game is a single static exe with no redistributable needed (measured on Linux: the `sandbox` sample about 4.9 MB, `coop` about 8.1 MB; the browser build of `coop` is about 4.7 MB of `.wasm`, `docs/CHANGELOG.md`).
 - **Mods**: DLC and mod packs a player installs, with sandboxed view-side WebAssembly scripts that can't change the simulation.
 - **Godot-style editor**: one general-purpose editor opens many game project folders. Game code is C++ and hot-reloads into the editor as a DLL, and one-click export makes a release folder.
