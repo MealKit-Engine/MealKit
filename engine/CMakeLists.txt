@@ -315,6 +315,7 @@ if(WIN32)
         core/platform/src/mealkit/platform/win32/FileDialog.cpp
         core/platform/src/mealkit/platform/win32/Image.cpp
         core/platform/src/mealkit/platform/win32/Process.cpp
+        core/platform/src/mealkit/platform/win32/Speech.cpp
         core/platform/src/mealkit/platform/win32/Window.cpp)
 else()
     list(APPEND MEALKIT_CORE_SOURCES
@@ -335,6 +336,7 @@ else()
         list(APPEND MEALKIT_FRONT_SOURCES
             core/platform/src/mealkit/platform/web/FileDialog.cpp
             core/platform/src/mealkit/platform/web/Gamepad.cpp
+            core/platform/src/mealkit/platform/web/Speech.cpp
             core/platform/src/mealkit/platform/web/Web.cpp
             core/platform/src/mealkit/platform/web/Window.cpp)
     elseif(ANDROID)
@@ -342,18 +344,21 @@ else()
             core/platform/src/mealkit/platform/android/Activity.cpp
             core/platform/src/mealkit/platform/android/FileDialog.cpp
             core/platform/src/mealkit/platform/android/Gamepad.cpp
+            core/platform/src/mealkit/platform/android/Speech.cpp
             core/platform/src/mealkit/platform/android/Window.cpp
             ${ANDROID_NDK}/sources/android/native_app_glue/android_native_app_glue.c)
     elseif(APPLE)
         list(APPEND MEALKIT_FRONT_SOURCES
             core/platform/src/mealkit/platform/macos/FileDialog.cpp
             core/platform/src/mealkit/platform/macos/Gamepad.mm
+            core/platform/src/mealkit/platform/macos/Speech.mm
             core/platform/src/mealkit/platform/macos/Window.mm)
     elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         list(APPEND MEALKIT_FRONT_SOURCES
             core/platform/src/mealkit/platform/linux/X11Keys.h
             core/platform/src/mealkit/platform/linux/FileDialog.cpp
             core/platform/src/mealkit/platform/linux/Gamepad.cpp
+            core/platform/src/mealkit/platform/linux/Speech.cpp
             core/platform/src/mealkit/platform/linux/Window.cpp)
     endif()
 endif()

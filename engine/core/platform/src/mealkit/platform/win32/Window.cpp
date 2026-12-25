@@ -3,6 +3,7 @@
 #include "mealkit/core/Log.h"
 
 #include <algorithm>
+#include <cstring>
 #include <string>
 #include <windows.h>
 
@@ -325,6 +326,41 @@ std::intptr_t Window::handleMessage(void* hwndPtr, u32 msg, std::uintptr_t wpara
     default: break;
     }
     return DefWindowProcW(hwnd, msg, wparam, lparam);
+}
+
+bool clipboardText(std::string& out) {
+    if (!OpenClipboard(nullptr)) return false;
+    bool text = false;
+    if (const HANDLE handle = GetClipboardData(CF_UNICODETEXT)) {
+        if (const auto* wide = static_cast<const wchar_t*>(GlobalLock(handle))) {
+            const int len = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
+            out.assign(len > 0 ? static_cast<size_t>(len) : 0, '\0');
+            if (len > 0) {
+                WideCharToMultiByte(CP_UTF8, 0, wide, -1, out.data(), len, nullptr, nullptr);
+                out.pop_back(); // the terminator
+            }
+            text = !out.empty();
+            GlobalUnlock(handle);
+        }
+    }
+    CloseClipboard();
+    return text;
+}
+
+void setClipboardText(const std::string& text) {
+    const std::wstring wide = widen(text.c_str());
+    if (!OpenClipboard(nullptr)) return;
+    EmptyClipboard();
+    const size_t bytes = (wide.size() + 1) * sizeof(wchar_t);
+    if (const HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes)) {
+        void* to = GlobalLock(memory);
+        if (to) {
+            memcpy(to, wide.c_str(), bytes);
+            GlobalUnlock(memory);
+        }
+        if (!to || !SetClipboardData(CF_UNICODETEXT, memory)) GlobalFree(memory); // else it belongs to the clipboard now
+    }
+    CloseClipboard();
 }
 
 } // namespace mealkit

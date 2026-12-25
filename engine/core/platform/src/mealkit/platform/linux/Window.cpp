@@ -2,10 +2,12 @@
 // Raw mouse movement comes from XInput2 raw motion, text from the X input method (XIM: ibus/fcitx Korean input).
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <clocale>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <thread>
 
 // X11 headers define macros (Bool, Status, None, Success): standard headers go first
 #include "mealkit/platform/Window.h"
@@ -32,11 +34,39 @@ struct X11State {
     int xiOpcode = -1; // XInput2 extension (raw motion), -1 if missing
     Cursor blankCursor = 0;
     Atom wmDelete = 0, wmProtocols = 0, netWmState = 0, netWmStateFullscreen = 0, netWmStateMaxVert = 0,
-         netWmStateMaxHorz = 0, netWmName = 0, utf8String = 0;
+         netWmStateMaxHorz = 0, netWmName = 0, utf8String = 0, clipboard = 0, targets = 0, clipboardProperty = 0;
+    std::string owned; // the text we serve while CLIPBOARD is ours
     WindowPlacement normal; // the last placement that was neither maximized nor fullscreen (width 0 = none yet)
 };
 
 X11State* state(void* p) { return static_cast<X11State*>(p); }
+
+X11State* g_clipboardWindow = nullptr; // the window made last
+
+// Another program wants the text we put on the clipboard
+void answerSelection(X11State& x, const XSelectionRequestEvent& req) {
+    XEvent reply{};
+    XSelectionEvent& answer = reply.xselection;
+    answer.type = SelectionNotify;
+    answer.display = req.display;
+    answer.requestor = req.requestor;
+    answer.selection = req.selection;
+    answer.target = req.target;
+    answer.time = req.time;
+    answer.property = None;
+    const Atom property = req.property == None ? req.target : req.property; // old programs leave it out
+    if (req.target == x.targets) {
+        const Atom supported[] = {x.targets, x.utf8String, XA_STRING};
+        XChangeProperty(x.display, req.requestor, property, XA_ATOM, 32, PropModeReplace, reinterpret_cast<const unsigned char*>(supported), 3);
+        answer.property = property;
+    } else if (req.target == x.utf8String || req.target == XA_STRING) {
+        XChangeProperty(x.display, req.requestor, property, req.target, 8, PropModeReplace, reinterpret_cast<const unsigned char*>(x.owned.data()),
+                        static_cast<int>(x.owned.size()));
+        answer.property = property;
+    }
+    XSendEvent(x.display, req.requestor, False, 0, &reply);
+    XFlush(x.display);
+}
 
 // _NET_WM_STATE change request through the window manager (add 1, remove 0)
 void sendWmState(X11State& x, bool add, Atom a, Atom b) {
@@ -133,6 +163,7 @@ Window::~Window() {
     setCursorCaptured(false);
     X11State* x = state(m_platform);
     if (!x) return;
+    if (g_clipboardWindow == x) g_clipboardWindow = nullptr;
     if (x->ic) XDestroyIC(x->ic);
     if (x->im) XCloseIM(x->im);
     if (x->blankCursor) XFreeCursor(x->display, x->blankCursor);
@@ -176,6 +207,10 @@ bool Window::create(const WindowDesc& desc) {
     x->netWmStateMaxHorz = XInternAtom(display, "_NET_WM_STATE_MAXIMIZED_HORZ", False);
     x->netWmName = XInternAtom(display, "_NET_WM_NAME", False);
     x->utf8String = XInternAtom(display, "UTF8_STRING", False);
+    x->clipboard = XInternAtom(display, "CLIPBOARD", False);
+    x->targets = XInternAtom(display, "TARGETS", False);
+    x->clipboardProperty = XInternAtom(display, "MEALKIT_CLIPBOARD", False);
+    g_clipboardWindow = x;
     XSetWMProtocols(display, x->window, &x->wmDelete, 1);
 
     // WM_CLASS is the executable name (MealKitEditor, a game's exe): GNOME matches it to the StartupWMClass of the program's
@@ -446,7 +481,8 @@ std::intptr_t Window::handleMessage(void* eventPtr, u32 type, std::uintptr_t wpa
         }
         // Ctrl/Alt shortcuts aren't text (WM_CHAR gives control characters there, which addText drops too)
         if (len > 0 && !(event.xkey.state & (ControlMask | Mod1Mask))) addUtf8(m_input, buffer, len);
-        else if (len > 0 && buffer[0] == 8) m_input.addText(8);
+        // Ctrl+Backspace is a word (Input::presses)
+        else if (len > 0 && buffer[0] == 8 && !(event.xkey.state & ControlMask)) m_input.addText(8);
         break;
     }
     case KeyRelease:
@@ -470,6 +506,8 @@ std::intptr_t Window::handleMessage(void* eventPtr, u32 type, std::uintptr_t wpa
         m_input.setMousePosition(static_cast<f32>(event.xbutton.x), static_cast<f32>(event.xbutton.y));
         break;
     }
+    case SelectionRequest: answerSelection(*x, event.xselectionrequest); break;
+    case SelectionClear: x->owned.clear(); break;
     case MotionNotify:
         m_input.setMousePosition(static_cast<f32>(event.xmotion.x), static_cast<f32>(event.xmotion.y));
         break;
@@ -489,6 +527,45 @@ std::intptr_t Window::handleMessage(void* eventPtr, u32 type, std::uintptr_t wpa
     default: break;
     }
     return 0;
+}
+
+bool clipboardText(std::string& out) {
+    X11State* x = g_clipboardWindow;
+    if (!x) return false;
+    const ::Window owner = XGetSelectionOwner(x->display, x->clipboard);
+    if (owner == None) return false;
+    if (owner == x->window) {
+        out = x->owned;
+        return !out.empty();
+    }
+    XEvent event;
+    while (XCheckTypedWindowEvent(x->display, x->window, SelectionNotify, &event)) {} // an answer that came too late last time
+    XConvertSelection(x->display, x->clipboard, x->utf8String, x->clipboardProperty, x->window, CurrentTime);
+    XFlush(x->display);
+    // Up to 250 ms for the owner's answer (only our SelectionNotify is taken out of the queue)
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
+    bool answered = false;
+    while (!(answered = XCheckTypedWindowEvent(x->display, x->window, SelectionNotify, &event)) && std::chrono::steady_clock::now() < until)
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    if (!answered || event.xselection.property == None) return false;
+    Atom type = 0;
+    int format = 0;
+    unsigned long count = 0, after = 0;
+    unsigned char* data = nullptr;
+    bool text = false;
+    if (XGetWindowProperty(x->display, x->window, x->clipboardProperty, 0, 1 << 24, True, AnyPropertyType, &type, &format, &count, &after, &data) == Success && data) {
+        if (format == 8) out.assign(reinterpret_cast<const char*>(data), count), text = count > 0;
+        XFree(data);
+    }
+    return text;
+}
+
+void setClipboardText(const std::string& text) {
+    X11State* x = g_clipboardWindow;
+    if (!x) return;
+    x->owned = text;
+    XSetSelectionOwner(x->display, x->clipboard, x->window, CurrentTime);
+    XFlush(x->display);
 }
 
 } // namespace mealkit

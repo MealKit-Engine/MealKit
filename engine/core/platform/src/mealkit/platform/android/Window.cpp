@@ -301,6 +301,7 @@ bool Window::pumpMessages() {
         s->dialogOpen = false;
         if (m_textActive) {
             if (answer.ok) { // replace the field: erase what it had, type the answer, confirm
+                m_input.setTextReplaces(); // the caret may be anywhere in it: the backspaces alone would leave what is behind
                 for (size_t i = 0; i < s->shownText.size(); ++i)
                     if ((static_cast<u8>(s->shownText[i]) & 0xC0) != 0x80) m_input.addText(8);
                 for (size_t i = 0; i < answer.text.size();) {
@@ -455,5 +456,17 @@ MicrophonePermission microphonePermission(bool request) {
     }
     return g_micState.load() == 3 ? MicrophonePermission::Denied : MicrophonePermission::Pending;
 }
+
+// The device's clipboard needs the activity's ClipboardManager; text is edited in the system's own dialog, which has it
+namespace {
+std::string g_copied;
+} // namespace
+
+bool clipboardText(std::string& out) {
+    out = g_copied;
+    return !out.empty();
+}
+
+void setClipboardText(const std::string& text) { g_copied = text; }
 
 } // namespace mealkit

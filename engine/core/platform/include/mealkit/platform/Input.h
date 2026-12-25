@@ -3,6 +3,7 @@
 #include "mealkit/core/Types.h"
 
 #include <string>
+#include <vector>
 
 namespace mealkit {
 
@@ -16,10 +17,13 @@ inline constexpr u8 Control = 0x11;
 inline constexpr u8 Alt = 0x12;
 inline constexpr u8 Escape = 0x1B;
 inline constexpr u8 Space = 0x20;
+inline constexpr u8 End = 0x23;
+inline constexpr u8 Home = 0x24;
 inline constexpr u8 Left = 0x25;
 inline constexpr u8 Up = 0x26;
 inline constexpr u8 Right = 0x27;
 inline constexpr u8 Down = 0x28;
+inline constexpr u8 Delete = 0x2E;
 inline constexpr u8 F1 = 0x70;
 inline constexpr u8 F2 = 0x71;
 inline constexpr u8 F3 = 0x72;
@@ -28,6 +32,14 @@ inline constexpr u8 F11 = 0x7A;
 inline constexpr u8 F9 = 0x78;
 inline constexpr u8 F12 = 0x7B;
 } // namespace key
+
+// One press of a key as text editing needs it: in order, key repeat included
+struct KeyPress {
+    u8 vk = 0;
+    bool shift = false;
+    bool command = false; // the key of shortcuts: Ctrl, on macOS Cmd
+    bool word = false;    // with arrows and deleting, a word at a time: Ctrl, on macOS Option
+};
 
 enum class MouseButton : u8 { Left = 0, Right = 1, Middle = 2 };
 
@@ -50,6 +62,10 @@ public:
     // Text typed this frame (UTF-8, including characters finished composing in the Korean IME, no control characters) and backspace count (including key repeat). For text input widgets
     const std::string& text() const { return m_text; }
     u32 backspaces() const { return m_backspaces; }
+    // The text is a whole new value of the field being typed in, not something typed at its caret (Android's text dialog)
+    bool textReplaces() const { return m_textReplaces; }
+    // The keys pressed this frame, repeats included (keyPressed gives a held key once)
+    const std::vector<KeyPress>& presses() const { return m_presses; }
     // The pointer is a finger (Android): UI scroll areas scroll by dragging, and there may be no hardware keyboard
     bool touch() const { return m_touch; }
 
@@ -61,6 +77,8 @@ public:
         m_moved = false;
         m_text.clear();
         m_backspaces = 0;
+        m_textReplaces = false;
+        m_presses.clear();
     }
     void addText(u32 codepoint) { // one character (appended as UTF-8)
         if (codepoint == 8) {
@@ -85,7 +103,16 @@ public:
         }
     }
     void setTouch(bool touch) { m_touch = touch; }
-    void setKey(u8 vk, bool down) { m_keys[vk] = down; }
+    void setTextReplaces() { m_textReplaces = true; }
+    void setKey(u8 vk, bool down) {
+        m_keys[vk] = down;
+        if (!down) return;
+#if defined(__APPLE__)
+        m_presses.push_back({vk, m_keys[key::Shift], m_keys[0x5B], m_keys[key::Alt]}); // 0x5B: Cmd
+#else
+        m_presses.push_back({vk, m_keys[key::Shift], m_keys[key::Control], m_keys[key::Control]});
+#endif
+    }
     void setMouse(MouseButton b, bool down) { m_mouse[static_cast<u8>(b)] = down; }
     void addMouseDelta(f32 dx, f32 dy) {
         m_dx += dx;
@@ -113,6 +140,8 @@ private:
     bool m_touch = false;
     std::string m_text;
     u32 m_backspaces = 0;
+    bool m_textReplaces = false;
+    std::vector<KeyPress> m_presses;
 };
 
 } // namespace mealkit

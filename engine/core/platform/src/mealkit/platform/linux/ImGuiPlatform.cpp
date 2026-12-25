@@ -1,5 +1,5 @@
 // Dear ImGui platform glue for the X11 window (the Linux counterpart of imgui_impl_win32):
-// mouse, keys, text, cursor shapes, focus, the CLIPBOARD selection and the Xft.dpi scale.
+// mouse, keys, text, cursor shapes, focus and the Xft.dpi scale (the clipboard is Window.cpp's).
 #include <algorithm>
 #include <cfloat>
 #include <chrono>
@@ -32,9 +32,7 @@ struct Platform {
     Cursor cursors[ImGuiMouseCursor_COUNT] = {};
     Cursor blank = 0;
     ImGuiMouseCursor shown = ImGuiMouseCursor_COUNT;
-    Atom clipboard = 0, targets = 0, utf8 = 0, property = 0;
-    std::string owned;    // text we serve while owning CLIPBOARD
-    std::string received; // last text read from another program
+    std::string received; // last text read from the clipboard
 };
 
 Platform* g = nullptr;
@@ -110,67 +108,12 @@ void updateModifiers(ImGuiIO& io, unsigned state) {
     io.AddKeyEvent(ImGuiMod_Super, (state & Mod4Mask) != 0);
 }
 
-// Serves CLIPBOARD requests from other programs while we own it
-void answerSelection(const XSelectionRequestEvent& req) {
-    XSelectionEvent reply{};
-    reply.type = SelectionNotify;
-    reply.display = req.display;
-    reply.requestor = req.requestor;
-    reply.selection = req.selection;
-    reply.target = req.target;
-    reply.time = req.time;
-    reply.property = None;
-    if (req.target == g->targets) {
-        const Atom supported[] = {g->targets, g->utf8, XA_STRING};
-        XChangeProperty(g->display, req.requestor, req.property, XA_ATOM, 32, PropModeReplace,
-                        reinterpret_cast<const unsigned char*>(supported), 3);
-        reply.property = req.property;
-    } else if (req.target == g->utf8 || req.target == XA_STRING) {
-        XChangeProperty(g->display, req.requestor, req.property, req.target, 8, PropModeReplace,
-                        reinterpret_cast<const unsigned char*>(g->owned.data()), static_cast<int>(g->owned.size()));
-        reply.property = req.property;
-    }
-    XSendEvent(g->display, req.requestor, False, 0, reinterpret_cast<XEvent*>(&reply));
-    XFlush(g->display);
-}
-
 const char* getClipboard(ImGuiContext*) {
-    if (XGetSelectionOwner(g->display, g->clipboard) == g->xwindow) return g->owned.c_str();
-    g->received.clear();
-    if (XGetSelectionOwner(g->display, g->clipboard) == None) return g->received.c_str();
-    XConvertSelection(g->display, g->clipboard, g->utf8, g->property, g->xwindow, CurrentTime);
-    XFlush(g->display);
-    // Wait up to 250 ms for the owner's answer (only our SelectionNotify is taken out of the queue)
-    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
-    XEvent event;
-    bool answered = false;
-    while (std::chrono::steady_clock::now() < until) {
-        if (XCheckTypedWindowEvent(g->display, g->xwindow, SelectionNotify, &event)) {
-            answered = true;
-            break;
-        }
-        struct timespec ts{0, 2'000'000};
-        nanosleep(&ts, nullptr);
-    }
-    if (!answered || event.xselection.property == None) return g->received.c_str();
-    Atom type = 0;
-    int format = 0;
-    unsigned long count = 0, after = 0;
-    unsigned char* data = nullptr;
-    if (XGetWindowProperty(g->display, g->xwindow, g->property, 0, 1 << 24, True, AnyPropertyType, &type, &format,
-                           &count, &after, &data) == Success &&
-        data) {
-        if (format == 8) g->received.assign(reinterpret_cast<const char*>(data), count);
-        XFree(data);
-    }
+    if (!clipboardText(g->received)) g->received.clear();
     return g->received.c_str();
 }
 
-void setClipboard(ImGuiContext*, const char* text) {
-    g->owned = text ? text : "";
-    XSetSelectionOwner(g->display, g->clipboard, g->xwindow, CurrentTime);
-    XFlush(g->display);
-}
+void setClipboard(ImGuiContext*, const char* text) { setClipboardText(text ? text : ""); }
 
 bool openInShell(ImGuiContext*, const char* path) {
     const std::string command = std::string("xdg-open '") + path + "' >/dev/null 2>&1 &";
@@ -226,8 +169,6 @@ std::intptr_t messageHook(void*, void* eventPtr, u32, std::uintptr_t, std::intpt
     case FocusOut:
         if (event.xfocus.mode != NotifyGrab && event.xfocus.mode != NotifyUngrab) io.AddFocusEvent(false);
         break;
-    case SelectionRequest: answerSelection(event.xselectionrequest); return 1;
-    case SelectionClear: g->owned.clear(); return 1;
     default: break;
     }
     return 0; // the window keeps its own input state too
@@ -255,10 +196,6 @@ bool imguiPlatformInit(Window& window) {
     g->display = static_cast<Display*>(handle->display);
     g->xwindow = static_cast<::Window>(handle->window);
     g->last = std::chrono::steady_clock::now();
-    g->clipboard = XInternAtom(g->display, "CLIPBOARD", False);
-    g->targets = XInternAtom(g->display, "TARGETS", False);
-    g->utf8 = XInternAtom(g->display, "UTF8_STRING", False);
-    g->property = XInternAtom(g->display, "MEALKIT_CLIPBOARD", False);
     const unsigned shapes[ImGuiMouseCursor_COUNT] = {
         XC_left_ptr,           // Arrow
         XC_xterm,              // TextInput
