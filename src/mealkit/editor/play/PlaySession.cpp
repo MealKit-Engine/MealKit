@@ -282,7 +282,7 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
     if (!m_game->started() && session.state() == session::SessionState::Running) {
         if (m_loadingShown) {
             m_game->start(ctx, editor.scene(), m_options);
-            if (m_audio) m_audio->setReverbZones(editor.scene());
+            if (m_audio) game::setSceneSounds(*m_audio, editor.scene(), models);
             MEALKIT_INFO("Play mode: %u player(s), match data %u", session.playerCount(), session.matchData());
         }
         m_loadingShown = !m_loadingShown;
