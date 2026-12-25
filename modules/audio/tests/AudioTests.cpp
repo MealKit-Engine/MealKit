@@ -26,6 +26,7 @@
 #include "mealkit/audio/Audio.h"
 #include "mealkit/live/Server.h"
 #include "mealkit/physics/PhysicsWorld.h"
+#include "mealkit/scene/Scene.h"
 #endif
 #include "mealkit/platform/Input.h"
 #include "mealkit/platform/Pack.h"
@@ -667,6 +668,175 @@ TEST_CASE(audio, audio_preview) {
     TEST_CHECK(g.engine.event("saved") && !g.previewed() && g.preview("one") == 409);
 }
 
+constexpr const char* kNoticeEvents = "event short\nclips sounds/a.wav\nspatial false\nmarker mid 0.05\n\n"
+                                      "event long\nclips sounds/b.wav\nspatial false\nloop true\n\n"
+                                      "music tune\nstems sounds/c.wav\nbpm 240\n";
+
+// Listeners hear what they asked for until their Subscription goes, a match ends or the engine does
+TEST_CASE(audio, audio_listen) {
+    using audio::NoticeKind;
+    const AudioProject project("test_audio_listen", kNoticeEvents, 3);
+    audio::Subscription orphan;
+    TEST_CHECK(!orphan);
+    {
+        audio::Engine engine;
+        TEST_CHECK(engine.init(withoutDevice()));
+        const auto step = [&](int n) {
+            for (int i = 0; i < n; ++i) engine.update(0.01);
+        };
+        std::vector<audio::Notice> heard;
+        const auto hear = [&](const audio::Notice& n) { heard.push_back(n); };
+
+        audio::Subscription first = engine.listen(~0u, "short", hear);
+        TEST_CHECK(first && heard.empty());
+        engine.play2D("long");
+        engine.play2D("short");
+        TEST_CHECK(heard.empty()); // never inside play()
+        step(30);
+        TEST_CHECK(heard.size() == 3 && heard[0].kind == NoticeKind::Started && heard[1].kind == NoticeKind::Marker && heard[1].marker == "mid" &&
+                   heard[2].kind == NoticeKind::Ended && heard[2].reason == audio::EndReason::Finished && heard[2].name == "short");
+
+        audio::Subscription moved = std::move(first);
+        TEST_CHECK(!first && moved);
+        heard.clear();
+        engine.play2D("short");
+        step(30);
+        TEST_CHECK(heard.size() == 3);
+        moved.reset();
+        engine.play2D("short");
+        step(30);
+        TEST_CHECK(!moved && heard.size() == 3);
+
+        // One sound
+        heard.clear();
+        const audio::Handle loop = engine.play2D("long");
+        const audio::Subscription one = engine.listen(loop, audio::noticeBit(NoticeKind::Ended), hear);
+        step(30);
+        TEST_CHECK(heard.empty());
+        engine.stop(loop);
+        step(30);
+        TEST_CHECK(heard.size() == 1 && heard[0].reason == audio::EndReason::Stopped);
+
+        // Beats of the music: the bar comes before its first beat
+        heard.clear();
+        const audio::Subscription beats = engine.listen(audio::noticeBit(NoticeKind::MusicBar) | audio::noticeBit(NoticeKind::MusicBeat), "tune", hear);
+        engine.playMusic("tune", audio::Quantize::Immediate);
+        step(60);
+        TEST_CHECK(heard.size() == 4 && heard[0].kind == NoticeKind::MusicBar && heard[1].kind == NoticeKind::MusicBeat && heard[1].beat == 0 && heard[3].beat == 2);
+
+        // The end of a match: nobody is told, and nobody listens afterwards
+        heard.clear();
+        engine.resetMatch();
+        step(5);
+        engine.playMusic("tune", audio::Quantize::Immediate);
+        step(60);
+        TEST_CHECK(heard.empty() && !beats && !one);
+        orphan = engine.listen(~0u, "", hear);
+        TEST_CHECK(static_cast<bool>(orphan));
+    }
+    TEST_CHECK(!orphan); // the engine went first
+    orphan.reset();
+}
+
+// audio/state?notices= records what happens while somebody asks
+TEST_CASE(audio, audio_notices_live) {
+    const AudioProject project("test_audio_notices", kNoticeEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    live::Server server;
+    live::ServerConfig config;
+    config.kind = "game";
+    config.token = "tok";
+    TEST_CHECK(server.start(config));
+    audio::addLiveService(server, [&] { return &engine; });
+    const auto state = [&](const std::string& query) { return server.handle("GET", "/tok/audio/state" + query, "", "").body; };
+    const auto has = [](const std::string& text, const char* part) { return text.find(part) != std::string::npos; };
+    const auto shot = [&] {
+        engine.play2D("short");
+        for (int i = 0; i < 30; ++i) engine.update(0.01);
+    };
+    shot();
+    TEST_CHECK(!has(state(""), "\"notice") && engine.notices().empty()); // nobody asked
+    TEST_CHECK(has(state("?notices=0"), "\"noticeSeq\":0,\"notices\":[]"));
+    shot();
+    const std::string all = state("?notices=0");
+    TEST_CHECK(has(all, "\"noticeSeq\":3,\"notices\":[{\"seq\":1,\"kind\":\"started\",\"name\":\"short\",\"late\":"));
+    TEST_CHECK(has(all, "{\"seq\":2,\"kind\":\"marker\",\"name\":\"short\",\"marker\":\"mid\",") && has(all, "\"kind\":\"ended\",\"name\":\"short\",\"reason\":\"finished\","));
+    const std::string rest = state("?notices=2");
+    TEST_CHECK(has(rest, "\"noticeSeq\":3") && !has(rest, "\"seq\":2,") && has(rest, "{\"seq\":3,"));
+    engine.resetMatch(); // a tool goes on listening
+    shot();
+    TEST_CHECK(has(state("?notices=3"), "\"noticeSeq\":6"));
+    for (int i = 0; i < 60; ++i) engine.update(0.1); // nobody asks for longer than kRecordSeconds
+    shot();
+    TEST_CHECK(has(state("?notices=0"), "\"noticeSeq\":6,\"notices\":[]"));
+}
+
+constexpr const char* kStepEvents = "event step\ncontainer switch\nparam surface\nclips sounds/a.wav sounds/b.wav\n"
+                                    "parameter surface\nsurface.max 1\nsurface.state dirt 0\nsurface.state wood 1\n\n"
+                                    "event plain\nclips sounds/c.wav\n";
+
+// Floor materials: the field "surface" of scene objects, and the parameter of that name that events get by themselves
+TEST_CASE(audio, audio_surfaces) {
+    const AudioProject project("test_audio_surfaces", kStepEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    scene::Scene scene;
+    const auto add = [&](const char* type, const char* surface, Vec3 position, Vec3 scale) -> scene::Entity& {
+        scene::Entity& e = scene.add(type, "floor");
+        e.position = position;
+        e.scale = scale;
+        if (*surface) e.fields.push_back({"surface", surface});
+        return e;
+    };
+    add(scene::kTypeSolid, "wood", {0.0f, 0.0f, 0.0f}, {10.0f, 1.0f, 10.0f}); // top at 0.5
+    add(scene::kTypeSolid, "", {0.0f, 0.4f, 0.0f}, {10.0f, 1.0f, 10.0f});     // unmarked: not seen
+    add(scene::kTypeSolid, "dirt", {20.0f, 0.0f, 0.0f}, {4.0f, 1.0f, 4.0f}).rotation = quatFromAxisAngle({0.0f, 1.0f, 0.0f}, 0.7853982f);
+    add(scene::kTypeDecoration, "metal", {40.0f, 0.0f, 0.0f}, {2.0f, 2.0f, 2.0f}).model = "crate.glb";
+    add(scene::kTypeSolid, "stone", {60.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}); // buried in the hill
+    add(scene::kTypeTerrain, "grass", {60.0f, 0.0f, 0.0f}, {20.0f, 4.0f, 20.0f});
+    const u32 parent = add(scene::kTypeSolid, "", {100.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}).id;
+    add(scene::kTypeSolid, "ice", {3.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f}).parent = parent;
+    audio::SurfaceShapes shapes;
+    shapes.modelBounds = [](const std::string& model, Vec3& min, Vec3& max) {
+        min = {-1.0f, 0.0f, -1.0f};
+        max = {1.0f, 2.0f, 1.0f};
+        return model == "crate.glb";
+    };
+    shapes.terrainHeight = [](const scene::Entity& terrain, f32 x, f32, f32& y) {
+        y = terrain.position.y + 1.0f;
+        return std::fabs(x - terrain.position.x) < 10.0f;
+    };
+    TEST_CHECK(engine.surfaceAt({0.0f, 0.5f, 0.0f}).empty());
+    engine.setSurfaces(scene, shapes);
+    TEST_CHECK(engine.surfaceAt({0.0f, 0.5f, 0.0f}) == "wood" && engine.surfaceAt({4.9f, 0.5f, -4.9f}) == "wood" && engine.surfaceAt({5.1f, 0.5f, 0.0f}).empty());
+    TEST_CHECK(engine.surfaceAt({0.0f, 3.2f, 0.0f}) == "wood" && engine.surfaceAt({0.0f, 3.5f, 0.0f}).empty()); // 3 m down at most
+    TEST_CHECK(engine.surfaceAt({0.0f, 0.4f, 0.0f}) == "wood" && engine.surfaceAt({0.0f, -1.0f, 0.0f}).empty()); // feet a little in the floor, and below it
+    TEST_CHECK(engine.surfaceAt({22.5f, 0.5f, 0.0f}) == "dirt" && engine.surfaceAt({21.9f, 0.5f, 1.9f}).empty()); // the diamond, not its unrotated box
+    TEST_CHECK(engine.surfaceAt({41.5f, 4.0f, 1.5f}) == "metal" && engine.surfaceAt({42.5f, 4.0f, 0.0f}).empty());
+    TEST_CHECK(engine.surfaceAt({60.0f, 1.0f, 0.0f}) == "grass" && engine.surfaceAt({69.0f, 1.0f, 0.0f}) == "grass" && engine.surfaceAt({71.0f, 1.0f, 0.0f}).empty());
+    TEST_CHECK(engine.surfaceAt({103.0f, 0.5f, 0.0f}) == "ice");
+
+    // What the event plays with
+    const auto played = [&](const char* event, Vec3 at, std::initializer_list<audio::Param> params = {}) {
+        engine.setListener(at, {0.0f, 0.0f, 1.0f});
+        const audio::Handle h = engine.play(event, at, params);
+        engine.update(0.01);
+        std::vector<audio::ValueInfo> values;
+        engine.values(h, values);
+        for (const audio::ValueInfo& v : values)
+            if (v.name == audio::kSurfaceParam) return v.value;
+        return -1.0f;
+    };
+    TEST_CHECK(played("step", {0.0f, 0.5f, 0.0f}) == 1.0f && engine.spatialStats().surface == "wood" && engine.spatialStats().surfaceEvent == "step");
+    TEST_CHECK(played("step", {22.5f, 0.5f, 0.0f}) == 0.0f && engine.spatialStats().surface == "dirt");
+    TEST_CHECK(played("step", {0.0f, 0.5f, 0.0f}, {audio::stateParam("surface", "dirt")}) == 0.0f && engine.spatialStats().surface == "dirt"); // the caller's
+    TEST_CHECK(played("step", {41.5f, 4.0f, 1.5f}) == 0.0f && engine.spatialStats().surface == "metal"); // a word it doesn't have: its default
+    TEST_CHECK(played("plain", {0.0f, 0.5f, 0.0f}) == -1.0f && engine.spatialStats().surface == "metal");
+    engine.resetMatch();
+    TEST_CHECK(engine.surfaceAt({0.0f, 0.5f, 0.0f}).empty() && played("step", {0.0f, 0.5f, 0.0f}) == 0.0f && engine.spatialStats().surface.empty());
+}
+
 constexpr const char* kMixEvents = "mixbus master\nlimiter true\neffect late compressor\nlate.on false\nlate.makeup 6\n\n"
                                    "mixbus hall\neffect room reverb\nroom.dry 0\n\n"
                                    "mixbus sfx\nsend hall 0.25\neffect grit distortion\ngrit.drive 6\nhdrWindow 30\n\n"
@@ -722,6 +892,7 @@ TEST_CASE(audio, audio_mixing) {
     TEST_CHECK(post("snapshot", "name=hurt&intensity=1").status == 200 && engine.snapshot("hurt") && post("snapshot", "name=hurt&on=0").status == 200);
     step();
     TEST_CHECK(!engine.snapshot("hurt") && snapshot("hurt").intensity == 1.0f);
+    engine.setSnapshot("gone", true); // a name the file doesn't have stays unknown
     TEST_CHECK(post("snapshot", "name=gone&on=1").status == 404 && post("snapshot", "on=1").status == 404 && post("snapshot", "name=hurt").status == 400);
     for (const char* bad : {"on=yes", "intensity=2", "intensity=-1", "intensity=x", "intensity=nan"}) TEST_CHECK(post("snapshot", std::string("name=hurt&") + bad).status == 400);
     TEST_CHECK(post("snapshot", "name=night&on=1").status == 400 && !engine.snapshot("hurt"));

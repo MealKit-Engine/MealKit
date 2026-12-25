@@ -463,6 +463,8 @@ constexpr HeaderRule kHeaderRules[] = {
     {"mealkit/game/", Match::Prefix, "SIM009", kMsgViewHeader},
     {"mealkit/ui/", Match::Prefix, "SIM009", kMsgViewHeader},
     {"mealkit/audio/", Match::Prefix, "SIM009", kMsgViewHeader},
+    {"mkaudio/", Match::Prefix, "SIM009", kMsgViewHeader},          // the sound runtime, on every game's include path
+    {"mealkit_sounds.h", Match::Exact, "SIM009", kMsgViewHeader},   // generated names of sounds.events (SoundNames.cpp)
     {"mealkit/settings/", Match::Prefix, "SIM009", kMsgViewHeader},
     {"mealkit/input/", Match::Prefix, "SIM009", kMsgViewHeader},
     {"mealkit/loc/", Match::Prefix, "SIM009", kMsgViewHeader},

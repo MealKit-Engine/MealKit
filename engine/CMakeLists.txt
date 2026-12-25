@@ -771,6 +771,20 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     if(EMSCRIPTEN)
         target_link_options(mealkit_stringcheck PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
     endif()
+
+    # Writes mealkit_sounds.h, the names of the project's assets/sounds.events (before the game build, mealkit_add_game). Only the file reader
+    # and Names.cpp of the static library end up in it
+    add_executable(mealkit_soundnames tools/SoundNames.cpp)
+    target_link_libraries(mealkit_soundnames PRIVATE mkaudio)
+    if(MSVC)
+        target_compile_options(mealkit_soundnames PRIVATE /W4 /permissive- /utf-8)
+    else()
+        target_compile_options(mealkit_soundnames PRIVATE -Wall -Wextra)
+    endif()
+    set_target_properties(mealkit_soundnames PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tools)
+    if(EMSCRIPTEN)
+        target_link_options(mealkit_soundnames PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
+    endif()
 endif()
 
 if(MEALKIT_DEV_BUILD AND TARGET mealkit) # Cook.cpp is in the front end library
@@ -1239,5 +1253,5 @@ PanelList createModulePanels() {
     target_compile_definitions(MealKitEditor PRIVATE MEALKIT_ENGINE_DIR="${MEALKIT_ENGINE_DIR}")
 
     # Included by a game project's editor build: mealkit.dll import library, header paths, compile options, SimCheck
-    export(TARGETS mealkit mealkit_tracy mealkit_simcheck mealkit_stringcheck mealkit_layoutcheck FILE ${CMAKE_BINARY_DIR}/MealKitTargets.cmake)
+    export(TARGETS mealkit mealkit_tracy mealkit_simcheck mealkit_stringcheck mealkit_soundnames mealkit_layoutcheck FILE ${CMAKE_BINARY_DIR}/MealKitTargets.cmake)
 endif()

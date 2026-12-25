@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <utility>
 
 // Glue layer: mixing, voice management, and the event file format are the mkaudio runtime (third_party/mkaudio). Here we find and pass files, and wire up asset paths, logging, profiling, and the live connection.
 namespace mealkit::audio {
@@ -24,7 +25,40 @@ namespace {
 
 constexpr f64 kFileCheckSeconds = 0.25;
 constexpr f64 kPreviewStep = 0.25; // one update counts at most this much of a preview's time, so a loading screen doesn't end it
+constexpr f32 kSurfaceAbove = 0.25f, kSurfaceDown = 3.0f; // surfaceAt starts this far above the position and looks this far down
+constexpr const char* kSurfaceField = "surface"; // scene::kSurfaceField from scene 0.3.22 on; an older one keeps the field's text too
 constexpr f32 kOcclusionNear = 1.5f; // the ray stops this far before the sound: the body making it (a character, a crate) doesn't hide it
+
+// The material of a scene object, empty if it has none
+std::string surfaceField(const scene::Entity& e) {
+    for (const auto& [key, value] : e.fields)
+        if (key == kSurfaceField) return value;
+    return {};
+}
+
+struct Surface {
+    std::string name;
+    Vec3 center, half; // world box
+    Quat inverse;      // of its rotation
+    std::unique_ptr<scene::Entity> terrain; // in world coordinates. Its heights count, not the box
+};
+
+// Distance straight down from `from` to a box, 0 inside it, -1 if it isn't under there
+f32 dropToBox(const Surface& s, Vec3 from) {
+    const Vec3 at = rotate(s.inverse, from - s.center), way = rotate(s.inverse, Vec3{0.0f, -1.0f, 0.0f});
+    const f32 p[3] = {at.x, at.y, at.z}, d[3] = {way.x, way.y, way.z}, half[3] = {s.half.x, s.half.y, s.half.z};
+    f32 enter = 0.0f, leave = kSurfaceDown;
+    for (int i = 0; i < 3; ++i) {
+        if (std::fabs(d[i]) < 1e-6f) {
+            if (std::fabs(p[i]) > half[i]) return -1.0f;
+            continue;
+        }
+        const f32 a = (-half[i] - p[i]) / d[i], b = (half[i] - p[i]) / d[i];
+        enter = std::max(enter, std::min(a, b));
+        leave = std::min(leave, std::max(a, b));
+    }
+    return enter <= leave ? enter : -1.0f;
+}
 
 mkaudio::Vec3 toMk(Vec3 v) { return {v.x, v.y, v.z}; }
 
@@ -68,6 +102,53 @@ struct Engine::Impl {
     PreviewInfo preview;
     Audition audition; // of the preview
     bool effectsSet = false; // setEffect since the buses were set
+    std::shared_ptr<mkaudio::Mixer*> owner = std::make_shared<mkaudio::Mixer*>(&mixer); // what Subscriptions point to
+    std::vector<Surface> surfaces;
+    SurfaceShapes shapes;
+    std::vector<std::string> surfaceEvents; // the ones with a parameter "surface" that has states
+    std::deque<NoticeInfo> notices;
+    u64 noticeNumber = 0;
+    f64 recordUntil = 0.0;
+    u32 recorder = 0; // our own listener
+
+    // Nobody hears anything any more, and Subscriptions still around let go of nothing
+    void dropListeners() {
+        mixer.unlistenAll();
+        owner = std::make_shared<mkaudio::Mixer*>(&mixer);
+        recorder = 0;
+    }
+
+    void startRecorder() {
+        recorder = mixer.listen(~0u, {}, [this](const Notice& n) {
+            notices.push_back({++noticeNumber, n});
+            if (notices.size() > kMaxRecorded) notices.pop_front();
+        });
+    }
+
+    std::string_view surfaceAt(Vec3 position) const {
+        std::string_view best;
+        f32 nearest = kSurfaceDown;
+        const Vec3 from = position + Vec3{0.0f, kSurfaceAbove, 0.0f};
+        for (const Surface& s : surfaces) {
+            f32 distance = -1.0f, y = 0.0f;
+            if (!s.terrain) distance = dropToBox(s, from);
+            else if (shapes.terrainHeight && shapes.terrainHeight(*s.terrain, position.x, position.z, y)) distance = from.y - y;
+            if (distance < 0.0f || distance > nearest || (distance == nearest && !best.empty())) continue;
+            nearest = distance;
+            best = s.name;
+        }
+        return best;
+    }
+
+    void giveSurface(Handle h, std::string_view event, Vec3 position, std::initializer_list<Param> params) {
+        if (!h.valid() || std::find(surfaceEvents.begin(), surfaceEvents.end(), event) == surfaceEvents.end()) return;
+        for (const Param& p : params)
+            if (std::string_view(p.name) == kSurfaceParam) return;
+        const std::string_view surface = surfaceAt(position);
+        spatial.surface = surface;
+        spatial.surfaceEvent = event;
+        if (!surface.empty()) mixer.setParam(h, kSurfaceParam, surface); // before it starts. A word the event doesn't have changes nothing
+    }
 
     bool named(std::string_view bank) const { // by an event of the file
         for (const mkaudio::EventDef& e : file.events)
@@ -184,6 +265,10 @@ struct Engine::Impl {
             }
             return found;
         });
+        surfaceEvents.clear();
+        for (const mkaudio::EventDef& e : file.events)
+            for (const mkaudio::ParamDef& p : e.params)
+                if (p.name == kSurfaceParam && !p.states.empty()) surfaceEvents.push_back(e.name);
         mixer.setBuses(file.buses);
         effectsSet = false;
         mixer.setEvents(file.events);
@@ -234,7 +319,10 @@ bool Engine::init(const EngineDesc& desc) {
 }
 
 void Engine::shutdown() {
+    m->dropListeners();
     m->mixer.shutdown();
+    m->notices.clear();
+    m->surfaceEvents.clear();
     m->file = {};
     m->preview = {};
     m->audition = {};
@@ -245,7 +333,9 @@ void Engine::shutdown() {
 bool Engine::ready() const { return m->mixer.ready(); }
 
 Handle Engine::play(std::string_view event, Vec3 position, std::initializer_list<Param> params) {
-    return m->mixer.play(event, toMk(position), params);
+    const Handle h = m->mixer.play(event, toMk(position), params);
+    if (!m->surfaces.empty()) m->giveSurface(h, event, position, params);
+    return h;
 }
 
 Handle Engine::play2D(std::string_view event, std::initializer_list<Param> params) { return m->mixer.play2D(event, params); }
@@ -319,6 +409,48 @@ Handle Engine::stinger(std::string_view event, Quantize at, std::initializer_lis
 
 MusicInfo Engine::music() const { return m->mixer.music(); }
 
+Subscription::Subscription(Subscription&& other) noexcept : m_owner(std::move(other.m_owner)), m_id(std::exchange(other.m_id, 0)) {}
+
+Subscription& Subscription::operator=(Subscription&& other) noexcept {
+    if (this == &other) return *this;
+    reset();
+    m_owner = std::move(other.m_owner);
+    m_id = std::exchange(other.m_id, 0);
+    return *this;
+}
+
+void Subscription::reset() {
+    if (const std::shared_ptr<mkaudio::Mixer*> owner = m_owner.lock(); owner && m_id) (*owner)->unlisten(m_id);
+    m_owner.reset();
+    m_id = 0;
+}
+
+Subscription Engine::listen(u32 kinds, std::string_view name, Listener f) {
+    Subscription s;
+    s.m_id = m->mixer.listen(kinds, name, std::move(f));
+    s.m_owner = m->owner;
+    return s;
+}
+
+Subscription Engine::listen(Handle handle, u32 kinds, Listener f) {
+    Subscription s;
+    s.m_id = m->mixer.listen(handle, kinds, std::move(f));
+    s.m_owner = m->owner;
+    return s;
+}
+
+u64 Engine::recordNotices() {
+    if (!ready()) return m->noticeNumber;
+    m->recordUntil = m->time + kRecordSeconds;
+    if (!m->recorder) {
+        m->notices.clear(); // from before a gap
+        m->startRecorder();
+    }
+    return m->noticeNumber;
+}
+
+const std::deque<NoticeInfo>& Engine::notices() const { return m->notices; }
+
 void Engine::setSnapshot(std::string_view name, bool on) { m->mixer.setSnapshot(name, on); }
 
 bool Engine::snapshot(std::string_view name) const { return m->mixer.snapshot(name); }
@@ -359,11 +491,47 @@ void Engine::setReverbZones(std::vector<ReverbZone> zones) {
     m->zone = -2; // old indices mean nothing now: decided again next update
 }
 
+void Engine::setSurfaces(const scene::Scene& scene, const SurfaceShapes& shapes) {
+    m->surfaces.clear();
+    m->shapes = shapes;
+    m->spatial.surface.clear();
+    m->spatial.surfaceEvent.clear();
+    for (const scene::Entity& e : scene.entities) {
+        Surface s;
+        s.name = surfaceField(e);
+        if (s.name.empty()) continue;
+        const scene::Transform t = scene::worldTransform(scene, e);
+        const auto half = [](f32 size, f32 scale) { return std::fabs(size * scale) * 0.5f; };
+        s.center = t.position;
+        s.half = {half(1.0f, t.scale.x), half(1.0f, t.scale.y), half(1.0f, t.scale.z)};
+        s.inverse = {-t.rotation.x, -t.rotation.y, -t.rotation.z, t.rotation.w};
+        Vec3 min, max;
+        if (e.is(scene::kTypeTerrain)) {
+            s.terrain = std::make_unique<scene::Entity>(e);
+            s.terrain->parent = 0;
+            s.terrain->position = t.position;
+            s.terrain->rotation = t.rotation;
+            s.terrain->scale = t.scale;
+        } else if (!e.model.empty() && shapes.modelBounds && shapes.modelBounds(e.model, min, max)) {
+            const Vec3 size = max - min, middle = (min + max) * 0.5f;
+            s.center = t.position + rotate(t.rotation, Vec3{middle.x * t.scale.x, middle.y * t.scale.y, middle.z * t.scale.z});
+            s.half = {half(size.x, t.scale.x), half(size.y, t.scale.y), half(size.z, t.scale.z)};
+        }
+        m->surfaces.push_back(std::move(s));
+    }
+}
+
+std::string_view Engine::surfaceAt(Vec3 position) const { return m->surfaceAt(position); }
+
 const SpatialStats& Engine::spatialStats() const { return m->spatial; }
 
 void Engine::resetMatch() {
+    const bool recording = m->recorder != 0;
+    m->dropListeners(); // first: what ends below is told to nobody, and no code of the game's library is held
+    if (recording) m->startRecorder();
     m->world = nullptr;
     setReverbZones(std::vector<ReverbZone>{});
+    setSurfaces(scene::Scene{});
     m->mixer.stopMusic(0.0f);
     stopLines(0.0f);
     setBanks({});
@@ -401,6 +569,10 @@ void Engine::update(f64 dt) {
     if (!m->preview.session.empty() && (m->preview.secondsLeft -= std::min(dt, kPreviewStep)) <= 0.0) m->loadEvents();
     m->reverbZone();
     m->mixer.update(dt);
+    if (m->recorder && m->time > m->recordUntil) {
+        m->mixer.unlisten(m->recorder);
+        m->recorder = 0;
+    }
     m->occlusion();
 }
 
@@ -501,6 +673,10 @@ f64 Engine::time() const { return m->time; }
 void Engine::buses(std::vector<BusInfo>& out) const { m->mixer.buses(out); }
 
 void Engine::snapshots(std::vector<SnapshotInfo>& out) const { m->mixer.snapshots(out); }
+
+bool Engine::hasSnapshot(std::string_view name) const {
+    return std::any_of(m->file.snapshots.begin(), m->file.snapshots.end(), [&](const mkaudio::SnapshotDef& s) { return s.name == name; });
+}
 
 void Engine::hdr(std::vector<HdrInfo>& out) const { m->mixer.hdr(out); }
 
@@ -633,7 +809,7 @@ live::Response liveSnapshot(Engine& engine, const std::string& body) {
     std::vector<SnapshotInfo> all;
     engine.snapshots(all);
     const auto found = std::find_if(all.begin(), all.end(), [&](const SnapshotInfo& s) { return s.name == name; });
-    if (found == all.end()) return failed(404, "no snapshot '" + name + "' (saved?)");
+    if (found == all.end() || !engine.hasSnapshot(name)) return failed(404, "no snapshot '" + name + "' (saved?)");
     if (found->output) return failed(400, "'" + name + "' is an output preset: use audio/output");
     if (on.empty() && intensity.empty()) return failed(400, "give on or intensity");
     if (!intensity.empty()) engine.setSnapshotIntensity(name, amount); // first, so it doesn't start at the old one
@@ -661,6 +837,39 @@ std::string number(f64 v) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%.4g", v);
     return buf;
+}
+
+const char* noticeName(NoticeKind kind) {
+    switch (kind) {
+    case NoticeKind::MusicEnded: return "musicEnded";
+    case NoticeKind::MusicStarted: return "musicStarted";
+    case NoticeKind::MusicBar: return "musicBar";
+    case NoticeKind::MusicBeat: return "musicBeat";
+    case NoticeKind::MusicMarker: return "musicMarker";
+    case NoticeKind::Started: return "started";
+    case NoticeKind::Marker: return "marker";
+    case NoticeKind::Ended: return "ended";
+    }
+    return "";
+}
+
+const char* reasonName(EndReason reason) {
+    switch (reason) {
+    case EndReason::Finished: return "finished";
+    case EndReason::Stopped: return "stopped";
+    case EndReason::Cut: return "cut";
+    case EndReason::Dropped: return "dropped";
+    }
+    return "";
+}
+
+std::string noticeJson(const NoticeInfo& info) {
+    const Notice& n = info.notice;
+    std::string out = "{\"seq\":" + std::to_string(info.number) + ",\"kind\":\"" + noticeName(n.kind) + "\",\"name\":" + live::jsonString(n.name);
+    if (n.kind == NoticeKind::Marker || n.kind == NoticeKind::MusicMarker) out += ",\"marker\":" + live::jsonString(n.marker);
+    if (n.kind == NoticeKind::MusicBar || n.kind == NoticeKind::MusicBeat) out += ",\"bar\":" + std::to_string(n.bar) + ",\"beat\":" + std::to_string(n.beat);
+    if (n.kind == NoticeKind::Ended || n.kind == NoticeKind::MusicEnded) out += std::string(",\"reason\":\"") + reasonName(n.reason) + "\"";
+    return out + ",\"late\":" + number(n.late) + "}";
 }
 
 } // namespace
@@ -783,12 +992,15 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
                 out += std::string(i ? "," : "") + "{\"bus\":" + live::jsonString(hdr[i].bus) + ",\"top\":" + number(hdr[i].top) + ",\"window\":" + number(hdr[i].window) + "}";
             const SpatialStats& sp = engine.spatialStats();
             out += "],\"spatial\":{\"rays\":" + std::to_string(sp.rays) + ",\"occluded\":" + std::to_string(sp.occluded) +
-                   ",\"zone\":" + live::jsonString(sp.zone) + "}";
+                   ",\"zone\":" + live::jsonString(sp.zone) + ",\"surface\":" + live::jsonString(sp.surface) + ",\"surfaceEvent\":" + live::jsonString(sp.surfaceEvent) + "}";
             // Dropped sounds: a poller asks for those after the last number it saw
             const std::deque<CullInfo>& drops = engine.culls();
-            u64 since = 0;
-            for (const auto& [key, value] : formFields(req.query))
+            u64 since = 0, heard = 0;
+            bool listens = false;
+            for (const auto& [key, value] : formFields(req.query)) {
                 if (key == "since") since = std::strtoull(value.c_str(), nullptr, 10);
+                if (key == "notices") heard = std::strtoull(value.c_str(), nullptr, 10), listens = true;
+            }
             out += ",\"dropSeq\":" + std::to_string(drops.empty() ? 0 : drops.back().number) + ",\"drops\":[";
             bool first = true;
             for (const CullInfo& d : drops) {
@@ -814,6 +1026,16 @@ void addLiveService(live::Server& server, std::function<Engine*()> engineOf) {
                        (banks[i].loaded ? "true" : "false") + ",\"events\":" + std::to_string(banks[i].events) +
                        ",\"bytes\":" + std::to_string(banks[i].bytes) + "}";
             out += "]";
+            if (listens) {
+                out += ",\"noticeSeq\":" + std::to_string(engine.recordNotices()) + ",\"notices\":[";
+                bool none = true;
+                for (const NoticeInfo& n : engine.notices()) {
+                    if (n.number <= heard) continue;
+                    out += (none ? "" : ",") + noticeJson(n);
+                    none = false;
+                }
+                out += "]";
+            }
             if (const PreviewInfo& p = engine.preview(); !p.session.empty())
                 out += ",\"preview\":{\"session\":" + live::jsonString(p.session) + ",\"seconds\":" + number(p.secondsLeft) + "}";
             r.body = out + "}";

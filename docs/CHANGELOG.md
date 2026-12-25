@@ -3,6 +3,21 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Audio callbacks, sound names, footsteps by surface (2026-12-25; not released)
+
+ROADMAP "Audio features" A6. DECISIONS 2026-12-25 "Audio callbacks are". Gamepad vibration with a sound still waits for rumble (E2).
+
+- **mkaudio 0.13.0** (expected; the engine doesn't compile without it): `Mixer::listen`, markers in music (`marker ID SECONDS`), `namesHeader`.
+- **audio 0.1.7, callbacks**: `Engine::listen` tells about sounds (started, ended and why, marker reached) and music (started, ended, bar, beat, marker), on the main thread at the end of `update()`. It returns a `Subscription` that ends with the object holding it; `resetMatch` ends all, so no code of an unloaded game DLL stays.
+- **Sound names**: the build tool `mealkit_soundnames` writes `mealkit_sounds.h` from `assets/sounds.events` (`sounds::event::hit`), only when a name changes. `mealkit_add_game` runs it and gives the header to the view code. A cross build needs it in `MEALKIT_HOST_TOOLS`. SimCheck `SIM009` stops it, and now also `mkaudio/`, in `sim/`.
+- **Footsteps by surface**: scene objects with a field `surface` (`Engine::setSurfaces`, `surfaceAt`). An event with a parameter `surface` that has states gets the floor under it by itself. `game::setSceneSounds` (module-game 0.2.73) sets the floors together with the reverb zones, for the game and the editor (module-editor 0.2.79). With the older modules in this repository no floors are set and events play their default.
+- **module-scene 0.3.22** keeps `surface` out of the content hash. The version in this repository hashes it, so scenes must not have the field before the bump.
+- **Export** (module-game 0.2.73): clip names with spaces in `sounds.events` were split at the space, so these files were missing in the exported game.
+- **Live service**: `audio/state?notices=<seq>` (recorded only while a tool asks), `spatial.surface`, `spatial.surfaceEvent`. **MCP bridge**: `notices` in `mealkit_audio_state`.
+- **Co-op sample**: footsteps with a sound for dirt and wood (made by `tools/make_sample_sounds.py`), the goal beam widens on the music's beat, names from `mealkit_sounds.h`. Its floors have no `surface` yet, so every step sounds like dirt.
+- **Fixed on the way**: `POST audio/snapshot` answered 200 for a name that only the game had turned on; a name missing in the file is 404 as the contract says.
+- **Not built or run yet**: the engine, the modules, the sample and the bridge. New tests that have never run: `audio_listen`, `audio_notices_live`, `audio_surfaces`, `cook_event_file_names`, the SimCheck step in `tools/check.ps1`, `mealkit_audio_state` with `notices`. Nothing has been heard.
+
 ## Audio mixing: free effects, sends, HDR, output presets (2026-12-25; not released)
 
 ROADMAP "Audio features" A5. DECISIONS 2026-12-25 "Free effects are".
@@ -13,8 +28,8 @@ ROADMAP "Audio features" A5. DECISIONS 2026-12-25 "Free effects are".
 - **[Sounds]**: the output preset can be chosen, and the effects and sends of a bus show when the mouse is over its slider.
 - **MCP bridge**: `mealkit_audio_mix`.
 - **Co-op sample**: a bus `arena` with a short reverb, which gets a little of all sound effects.
-- **module-settings 0.2.2** (not tagged, so not in the engine yet): `AudioSettings::output`, saved and applied with the volumes. It also builds with an older audio module. The settings screen has no row for it.
-- **Not built or run yet** with the finished mkaudio 0.12.0: nothing of this has been heard, and the tests (`audio_mixing`, `settings_audio_output_applied`) and the replays still have to run with it. While the runtime was only headers and empty functions, the engine (Release tests and Editor) compiled against it on Linux, and `audio_mixing` failed there, as it had to. The bridge's own tests passed.
+- **module-settings 0.2.2** (not tagged, so not in the engine yet): `AudioSettings::output`, saved and applied with the volumes. It also builds with an older audio module. The settings screen has the row **Output preset** when the events file has presets (`settings_audio_output_row`). A change of another setting leaves a preset alone that a tool or the game turned on.
+- **Not built or run yet** with the finished mkaudio 0.12.0: nothing of this has been heard, and the tests (`audio_mixing`, `settings_audio_output_applied`, `settings_audio_output_row`) and the replays still have to run with it. While the runtime was only headers and empty functions, the engine (Release tests and Editor) compiled against it on Linux, and `audio_mixing` failed there, as it had to. The bridge's own tests passed.
 
 ## Audio edits heard in the running game (2026-12-25; not released)
 

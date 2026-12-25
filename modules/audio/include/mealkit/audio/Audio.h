@@ -7,6 +7,7 @@
 #include <deque>
 #include <functional>
 #include <initializer_list>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,6 +30,7 @@ namespace mealkit::physics {
 class PhysicsWorld;
 }
 namespace mealkit::scene {
+struct Entity;
 struct Scene;
 }
 
@@ -60,6 +62,12 @@ using HdrInfo = mkaudio::HdrInfo;       // a bus with HDR: how loud its loudest 
 using LineInfo = mkaudio::LineInfo; // a dialogue line (say): the playing one or a waiting one
 using BankInfo = mkaudio::BankInfo; // clips that are in memory together (event key "bank")
 using ReverbParams = mkaudio::ReverbParams;
+// What Engine::listen tells: a sound started, ended or passed a marker, the music's beats, bars and markers
+using Notice = mkaudio::Notice;
+using NoticeKind = mkaudio::NoticeKind;
+using EndReason = mkaudio::EndReason;
+using Listener = mkaudio::Listener;
+using mkaudio::noticeBit; // the kinds to hear: noticeBit(NoticeKind::MusicBeat) | noticeBit(NoticeKind::MusicBar)
 
 inline constexpr u32 kOcclusionRaysPerFrame = 4; // mixed 3D voices checked per frame (in turn)
 
@@ -76,8 +84,41 @@ struct SpatialStats {
     u32 rays = 0;         // occlusion rays this frame
     u32 occluded = 0;     // mixed 3D voices currently behind something
     std::string zone;     // reverb zone the listener is in (index as text, empty if none)
+    std::string surface, surfaceEvent; // the last floor material a sound got, and the sound. Empty: none yet, or an unmarked floor
 };
 
+inline constexpr const char* kSurfaceParam = "surface"; // an event's parameter of this name gets the floor material (Engine::surfaceAt)
+
+// What setSurfaces asks for the shapes of scene objects, so this module needs no asset module. game::setSceneSounds fills it
+struct SurfaceShapes {
+    std::function<bool(const std::string& model, Vec3& min, Vec3& max)> modelBounds;     // model space. false: not known, the object's own box counts
+    std::function<bool(const scene::Entity& terrain, f32 x, f32 z, f32& y)> terrainHeight; // world height. false: outside
+};
+
+// Holds a listener: it hears nothing more once this is gone. Keep it in the object the callback uses. May outlive the Engine
+class Subscription {
+public:
+    Subscription() = default;
+    ~Subscription() { reset(); }
+    Subscription(Subscription&& other) noexcept;
+    Subscription& operator=(Subscription&& other) noexcept;
+    void reset();
+    explicit operator bool() const { return m_id != 0 && !m_owner.expired(); }
+
+private:
+    friend class Engine;
+    std::weak_ptr<mkaudio::Mixer*> m_owner;
+    u32 m_id = 0;
+};
+
+// A notice in the list tools read (Engine::recordNotices)
+struct NoticeInfo {
+    u64 number = 0; // counts up from 1
+    Notice notice;
+};
+
+inline constexpr f64 kRecordSeconds = 5.0;            // notices are recorded for this long after the last recordNotices()
+inline constexpr size_t kMaxRecorded = 256;
 inline constexpr f64 kPreviewSeconds = 5.0;           // a preview ends when its tool is silent for this long
 inline constexpr size_t kPreviewMaxText = 4u << 20;   // bytes of an events file taken for a preview
 
@@ -106,6 +147,7 @@ public:
     bool ready() const;
 
     // Plays a sound event. The actual start happens in update() (if the same event is played many times in one frame, up to the limit, loudest first).
+    // An event with a parameter "surface" that has states gets the floor under the position (surfaceAt), unless params give one
     Handle play(std::string_view event, Vec3 position, std::initializer_list<Param> params = {});
     Handle play2D(std::string_view event, std::initializer_list<Param> params = {}); // no position (UI, background music)
     void setParam(Handle handle, std::string_view name, f32 value);
@@ -161,6 +203,18 @@ public:
     void stopMusic(f32 fadeSeconds = 1.0f);
     Handle stinger(std::string_view event, Quantize at = Quantize::Beat, std::initializer_list<Param> params = {}); // 2D, on the music's beat
     MusicInfo music() const;
+    // Callbacks. Listeners run at the end of update(), so they come after the frame's ticks and never inside play() or stop(); they may play, stop and
+    // listen. View only: feeding one into the tick input makes a match differ from its replay. Rules that follow the music count ticks (bpm and
+    // tick rate are known). Without an output device no time passes for sounds, so nothing may wait for one.
+    //   m_beat = ctx.audio.listen(noticeBit(NoticeKind::MusicBeat), "", [this](const Notice& n) { m_flash = 1.0f; });
+    // kinds: noticeBit of each, combined with |. name: an event or track, empty = all
+    [[nodiscard]] Subscription listen(u32 kinds, std::string_view name, Listener f);
+    [[nodiscard]] Subscription listen(Handle handle, u32 kinds, Listener f); // of one sound. Over by itself after its Ended
+    // For tools: keeps the last kMaxRecorded notices while this is called at least every kRecordSeconds of update().
+    // Returns the number of the newest one so far
+    u64 recordNotices();
+    const std::deque<NoticeInfo>& notices() const;
+
     // Snapshots ("snapshot <name>": bus volume/lowpass sets, e.g. "pause"), faded in/out
     void setSnapshot(std::string_view name, bool on); // not for output presets: setOutput
     bool snapshot(std::string_view name) const;
@@ -180,9 +234,15 @@ public:
     // Reverb zones from a scene's reverb_zone objects (world boxes). Empty scene = none (reverb fades out)
     void setReverbZones(const scene::Scene& scene);
     void setReverbZones(std::vector<ReverbZone> zones);
+    // Floor materials: scene objects of any kind with a field "surface" ("field surface wood"). Their boxes (a model's bounds, a terrain's heights)
+    // are taken as they are now: something that moves later keeps its place here. View only: the simulation can't read them
+    void setSurfaces(const scene::Scene& scene, const SurfaceShapes& shapes = {});
+    // The material of the highest marked object under the position (from 0.25 m above it, 3 m down). Empty: none. An unmarked floor on top of a
+    // marked one isn't seen
+    std::string_view surfaceAt(Vec3 position) const;
     const SpatialStats& spatialStats() const;
     // After a match (editor play stop): music and dialogue lines stop, snapshots go off and back to full intensity, values of setEffect are gone,
-    // banks are unloaded, no occlusion world or reverb zones. The output preset stays
+    // banks are unloaded, no occlusion world, reverb zones or surfaces, and nobody listens any more (listen). The output preset stays
     void resetMatch();
 
     void setListener(Vec3 position, Vec3 forward); // listener = camera (the engine calls this every frame via FrameParams)
@@ -222,7 +282,8 @@ public:
     const std::deque<CullInfo>& culls() const; // the last 256 sounds that were dropped, and why
     f64 time() const; // seconds of update() so far: the clock of CullInfo::time
     void buses(std::vector<BusInfo>& out) const;
-    void snapshots(std::vector<SnapshotInfo>& out) const;
+    void snapshots(std::vector<SnapshotInfo>& out) const; // also ones the game turned on that the file doesn't have
+    bool hasSnapshot(std::string_view name) const;         // the file has it (output presets too)
     void hdr(std::vector<HdrInfo>& out) const; // empty without a bus that has hdrWindow
     const Stats& stats() const;
 
@@ -247,6 +308,9 @@ private:
 //                        "dropSeq","drops":[{"seq","event","reason","age"}],"lines":[...],"banks":[...]}, and "preview":{"session","seconds"} while there is one
 //        ?since=<seq>   only the drops after that number (oldest first). dropSeq is the newest one: the next poll's since. When it is
 //                       smaller than the poller's, the audio started over; when the first seq isn't since + 1, older ones were missed
+//        ?notices=<seq> also "noticeSeq","notices":[{"seq","kind","name","late"}] after that number, with "marker", "bar" and "beat", or "reason" by kind.
+//                       Recorded from the first such request until kRecordSeconds after the last one; nothing listens otherwise
+//        "spatial" has "surface" and "surfaceEvent": the last floor material a sound got
 // engine() is called per request and returns the audio currently in use (nullptr if none → 503)
 void addLiveService(live::Server& server, std::function<Engine*()> engine);
 

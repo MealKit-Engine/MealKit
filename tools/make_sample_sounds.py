@@ -13,7 +13,7 @@ import wave
 RATE = 22050
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "samples", "sandbox", "assets", "sounds")
 ONLY = sys.argv[2:]  # file names to write (empty: all but the co-op sample's own)
-COOP_ONLY = ["announce.wav"]
+COOP_ONLY = ["announce.wav", "step_dirt_1.wav", "step_dirt_2.wav", "step_wood.wav"]
 if len(sys.argv) > 1:
     if not ONLY:
         sys.exit("usage: make_sample_sounds.py [<folder> <file.wav>...]")
@@ -255,3 +255,18 @@ fade = seconds(0.2)
 for i in range(fade):
     out[n - 1 - i] *= i / fade
 write("announce.wav", out, peak=0.7)
+
+# ---- Footsteps (co-op sample): two soft ones on dirt (a dull thud and a little grit), a harder one on wood (a knock with two short tones)
+for k, (thump, grit) in enumerate([(92, 1500), (80, 1200)], start=1):
+    n = seconds(0.12)
+    crunch = highpass(lowpass(noise(n), grit), 200)
+    thud = sweep(thump * 1.4, thump * 0.7, 0.12)
+    write(f"step_dirt_{k}.wav", [0.8 * thud[i] * env(i, n, 0.003, 0.03) + crunch[i] * env(i, n, 0.004, 0.028) for i in range(n)], peak=0.5)
+n = seconds(0.14)
+tap = lowpass(noise(n), 3200)
+out = []
+for i in range(n):
+    t = i / RATE
+    knock = math.sin(2 * math.pi * 235 * t) * math.exp(-t / 0.03) + 0.5 * math.sin(2 * math.pi * 610 * t) * math.exp(-t / 0.014)
+    out.append((knock * min(1.0, t / 0.001) + 0.9 * tap[i] * env(i, n, 0.001, 0.006)) * (1 - i / n))
+write("step_wood.wav", out, peak=0.55)

@@ -973,6 +973,26 @@ function(mealkit_add_game name)
         endif()
     endif()
 
+    # The names of assets/sounds.events as constants (engine/tools/SoundNames.cpp): #include "mealkit_sounds.h" in view/ and app/. Made by the build, so
+    # it always matches the file and is never committed. sim/ can't use it (SimCheck SIM009). No sounds.events, no header
+    set(sound_names "")
+    set(sound_names_dir "${CMAKE_CURRENT_BINARY_DIR}/${name}_sound_names")
+    if(NOT MEALKIT_HEADLESS_ONLY)
+        file(GLOB sound_events CONFIGURE_DEPENDS "${project_dir}/assets/sounds.events")
+        if(sound_events)
+            set(sound_stamp "${CMAKE_CURRENT_BINARY_DIR}/${name}_soundnames.stamp")
+            # The header itself is a byproduct: it keeps its time when its text stays, so only the stamp says the step ran
+            add_custom_command(OUTPUT "${sound_stamp}"
+                BYPRODUCTS "${sound_names_dir}/mealkit_sounds.h"
+                COMMAND mealkit_soundnames "${sound_stamp}" "${sound_events}" "${sound_names_dir}/mealkit_sounds.h"
+                DEPENDS mealkit_soundnames "${sound_events}"
+                COMMENT "Sound names ${name}: assets/sounds.events"
+                VERBATIM)
+            add_custom_target(${name}_soundnames DEPENDS "${sound_stamp}")
+            set(sound_names ${name}_soundnames)
+        endif()
+    endif()
+
     # Headless (docs/CODING_MODEL.md "How to run the game without a window (headless/CI)"): sim/ + Headless.cpp only, links only the engine core (mealkit_core). No window/renderer/audio.
     # CI also builds this on Linux/macOS to compare per-tick hashes. Headless.cpp also goes into the shipping exe (--headless, GameSession uses the same functions).
     if(NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
@@ -1011,6 +1031,10 @@ function(mealkit_add_game name)
         endif()
         if(string_check)
             add_dependencies(${name}_game ${string_check})
+        endif()
+        if(sound_names)
+            target_include_directories(${name}_game PRIVATE "${sound_names_dir}")
+            add_dependencies(${name}_game ${sound_names})
         endif()
         return()
     endif()
@@ -1102,6 +1126,10 @@ function(mealkit_add_game name)
     endif()
     if(string_check)
         add_dependencies(${name} ${string_check})
+    endif()
+    if(sound_names)
+        target_include_directories(${name} PRIVATE "${sound_names_dir}")
+        add_dependencies(${name} ${sound_names})
     endif()
     if(MEALKIT_STEAM_DLL)
         add_custom_command(TARGET ${name} POST_BUILD
