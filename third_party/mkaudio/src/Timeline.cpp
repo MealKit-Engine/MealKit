@@ -41,6 +41,7 @@ double Mixer::Impl::timelineSeconds(EventInfo& e) {
 }
 
 double Mixer::Impl::playedOf(const EventInfo& e, const Instance::Pick& p) {
+    if (const SynthDef* const synth = e.program->holders[p.holder].children[p.child].synth) return p.loop && synthEndless(synth->kind) ? 0.0 : synthSeconds(*synth);
     const ClipCut cut = cutOf(e.def, *e.program, p);
     const double whole = static_cast<double>(clipFrames(e.program->holders[p.holder].children[p.child].clip)) / ma_engine_get_sample_rate(&engine);
     return std::max((cut.to > 0.0 ? std::min(cut.to, whole) : whole) - cut.from, 0.0);
@@ -164,10 +165,10 @@ void Mixer::Impl::runTimeline(Voice& v) {
     // What is over
     for (size_t i = 0; i < live.mixed; ++i) {
         Instance::Pick& p = live.picks[live.parts[i]->pick];
-        p.done = p.done || (!p.loop && ma_sound_at_end(&live.parts[i]->layer.sound));
+        p.done = p.done || (!p.loop && playedOut(live.parts[i]->layer));
     }
-    for (Instance::Pick& p : live.picks) p.done = p.done || (p.end != kForever && now > p.end) || (!p.open && !p.loop && now > p.start && p.cursor >= p.length);
-    if (t.ending && time >= v.fadeEnd)
+    for (Instance::Pick& p : live.picks) p.done = p.done || (p.end != kForever && now > p.end + (p.open ? behind(v) : 0)) || (!p.open && !p.loop && now > p.start && p.cursor >= p.length);
+    if (t.ending && time >= v.fadeEnd + static_cast<double>(behind(v)) / t.rate)
         for (Instance::Pick& p : live.picks) p.done = p.done || p.part != Part::End;
 
     // The body comes right after the start part, wherever its pitch puts that end
@@ -295,12 +296,13 @@ void Mixer::Impl::schedule(Voice& v, PartVoice& part) {
     const LoopRegion& loop = part.slice.loop;
     const double turn = loop.to < part.slice.length ? static_cast<double>(loop.to) / t.rate : p.length;
     const double turns = turn > 0.0 ? static_cast<double>(lasts) / t.rate * p.speed / turn : 0.0;
-    part.whole = loop.from == 0 && std::fabs(turns - std::round(turns)) * turn * t.rate <= 1.0;
+    part.whole = turn > 0.0 && loop.from == 0 && std::fabs(turns - std::round(turns)) * turn * t.rate <= 1.0;
     ma_sound_set_stop_time_in_pcm_frames(sound, p.end == kForever ? UINT64_MAX : static_cast<ma_uint64>(part.whole ? p.end + 1 : p.end));
 }
 
 // Loops that are cut soon fade out over their last few ms
 void Mixer::Impl::fadeCuts(Voice& v) {
+    if (v.earsAt > 0) return; // it is silent, or soon
     const Timeline& t = *v.live->timeline;
     const auto now = static_cast<int64_t>(engineFrame()), fade = t.frame(kCutFade);
     for (size_t i = 0; i < v.live->mixed; ++i) {
@@ -376,6 +378,7 @@ bool Mixer::Impl::endTimeline(Voice& v) {
     if (!t.placed || v.fading) return false;
     if (now < t.origin || !e.program->rounds) { // what hasn't begun never does. Only a loop goes on coming round while it fades
         t.noBody = true;
+        t.unborn = now < t.origin;
         t.bodyLater = false;
         for (Instance::Pick& p : live.picks) p.done = p.done || p.start > now;
     }

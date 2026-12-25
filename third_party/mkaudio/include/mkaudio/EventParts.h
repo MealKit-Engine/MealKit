@@ -2,7 +2,10 @@
 
 // The parts an event can be made of (event file format 3, mkaudio/Events.h): parameters, modulators, curves, and clips, groups and tracks inside
 // each other. They live in EventDef's vectors in file order and refer to each other by name.
+#include "mkaudio/Synth.h"
+
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -39,7 +42,10 @@ struct CurvePoint {
 };
 struct CurveDef {
     std::string from;   // a parameter, or a modulator (0..1)
-    std::string target; // "volume", "pitch", "lowpass", or of one part: "engine.volume"
+    // "volume", "pitch", "lowpass", or of one part: "engine.volume". "send.<bus>" times the amount of a send. "<effect>.<key>" is the value itself
+    // ("<effect>.on" too, on from 0.5). Of a 3D event: "flat" 0..1, how much of its direction is lost, and "spread" 0..360, how wide it is in degrees; the
+    // highest of several counts
+    std::string target;
     std::vector<CurvePoint> points;
 };
 // Value at x. Before the first and after the last point it stays; 1 without points
@@ -83,7 +89,7 @@ ModulatorDef defaultModulator(ModulatorKind kind);
 // at 1. Random holds a new value each cycle, another row of them for another seed
 float lfoValue(LfoShape shape, double cycles, uint32_t seed = 0);
 
-enum class NodeKind : uint8_t { Clip, Group, Track };
+enum class NodeKind : uint8_t { Clip, Group, Track, Synth }; // appended only
 enum class Part : uint8_t { Body, Start, End };
 // A clip, group or track of an event. Tracks play side by side and their children start at `at`; a group picks from its clips and children by its container
 struct NodeDef {
@@ -91,6 +97,7 @@ struct NodeDef {
     std::string in; // the group or track it is in, empty = the event itself
     NodeKind kind = NodeKind::Clip;
     ClipRef clip;               // Clip
+    SynthDef synth;             // Synth: a sound without a file
     std::vector<ClipRef> clips; // Group: plain clips, before the children
     std::vector<float> weights; // of the plain clips
     Container container = Container::Random;
@@ -114,5 +121,116 @@ struct MarkerDef {
     std::string name;
     float at = 0.0f; // seconds
 };
+
+// ---------------------------------------------------------------- Music with sections ("music" blocks, mkaudio/Events.h)
+// These words stand for themselves in `jump` and `enter` lines: no section or marker of a track can be called so
+//   end bar beat immediate stop start same none
+struct TempoDef { // from `at` on; a new bar starts there. MusicDef::bpm, beatsPerBar and offset are the first part
+    float at = 0.0f; // seconds of the file
+    float bpm = 120.0f;
+    uint32_t beats = 0; // per bar, 0 = as before
+};
+struct SectionDef { // a named part of the file
+    std::string name;
+    float from = 0.0f, to = 0.0f; // seconds. to 0: up to the next section by time, or the end of the file
+};
+enum class Compare : uint8_t { Equal, NotEqual, Less, LessEqual, Greater, GreaterEqual }; // = != < <= > >=
+struct ConditionDef {
+    std::string param;
+    Compare op = Compare::Equal;
+    std::string value; // a number, or a state of the parameter
+};
+// A later subtitle of a long line: from this second of the clip on
+struct Cue {
+    float seconds = 0.0f;
+    std::string key;      // "-" hides the subtitle
+    std::string language; // of the recording. A language with cues of its own uses only those. Empty = for all others
+};
+struct FillDef { // an event that plays over a change: the old part stops, and the new one starts this many beats later
+    std::string event; // empty = none
+    float beats = 0.0f;
+};
+// Where a track goes on. Of the lines that fit at the earliest point, the first in the file wins
+// A line from `*` doesn't count in the section it goes to, unless it is at `end`; one at `immediate` never goes from a section to itself
+struct JumpDef {
+    std::string from = "*"; // a section, or "*" (every one)
+    std::string to;   // a section, or "stop": the track is over there
+    std::string at = "end"; // the end of the section, "bar", "beat", "immediate" or a marker
+    std::vector<ConditionDef> conditions; // all of them
+    float chance = 1.0f; // asked at each point: at every beat with "beat"
+    bool keep = false;   // lands on the same bar and beat of the section, not on its start
+    float fade = 0.005f; // seconds from the old place to the new one
+    FillDef fill;
+};
+enum class LandKind : uint8_t { Start, Same, Section, Marker }; // Same: the bar and beat the other track is at
+// How another track goes over to this one: a row of the table. The most exact `from` counts, not the order
+struct EnterDef {
+    std::string from = "*"; // "track", "track.section", "*" (any track) or "none" (silence)
+    std::string at;   // as in JumpDef, of the track that is left. Empty = MusicDef::transition
+    LandKind land = LandKind::Start;
+    std::string landName; // of the section or marker
+    float out = -1.0f, in = -1.0f; // seconds the fades take, below 0 = MusicDef::crossfade
+    FillDef fill;
+};
+struct StemDef { // a stem with settings of its own
+    std::string name;
+    ClipRef clip;
+    float volume = 1.0f, weight = 1.0f, chance = 1.0f;
+    std::string in;     // the group that picks it, empty = it always plays
+    float fade = -1.0f; // seconds to follow its curves, below 0 = MusicDef::stemFade
+};
+struct StemGroupDef { // picks which of its stems and groups play together
+    std::string name;
+    Container order = Container::Random; // Random, Shuffle, Sequence
+    uint32_t count = 1;     // that many together
+    bool everyPlay = false; // once when the track starts, not at each section ("every play" in the file)
+    uint32_t avoid = 1;     // Random: this many last picks aren't picked again
+    std::string in;         // another group
+    float weight = 1.0f, chance = 1.0f;
+};
+
+// ---------------------------------------------------------------- Effects and sends, of a bus or an event
+// Appended only
+enum class EffectKind : uint8_t {
+    Eq,
+    Compressor,
+    Echo,
+    Reverb,
+    Limiter,
+    Distortion,
+    Chorus,
+    Flanger,
+    Pitch,
+    Tremolo,
+    Radio,
+    Convolution, // the sound of a room or a thing, from a recording of it (EffectDef::ir)
+    Stereo,
+};
+inline constexpr uint32_t kEffectKinds = 13;
+// A value of an effect: "<id>.<name>" in the file. Values outside of min..max play as the nearest one
+struct EffectKey {
+    const char* name;
+    float min, max, initial;
+    bool log;         // even in ratios: a slider, and a snapshot on its way. min may still be 0 (off)
+    const char* unit; // "dB", "Hz", "s", "ms", ":1", "semitones" or ""
+};
+std::span<const EffectKey> effectKeys(EffectKind kind);
+inline constexpr uint32_t kEffectValues = 8; // the most keys a kind has
+struct EffectDef {
+    std::string id;
+    EffectKind kind = EffectKind::Eq;
+    bool on = true;                   // false: bypassed. A snapshot can turn it on
+    float values[kEffectValues] = {}; // in the order of effectKeys; defaultEffect fills them
+    std::string sidechain;            // compressor: the bus it listens to, empty = its own sound
+    ClipRef ir;                       // convolution: the recording ("ir" in the file)
+};
+EffectDef defaultEffect(EffectKind kind);
+struct SendDef { // a copy of the sound to another bus, after effects and volume
+    std::string bus;
+    float amount = 0.0f; // 0..kMaxSend
+};
+inline constexpr float kMaxSend = 4.0f;
+// What plays of a longer list
+inline constexpr uint32_t kMaxBusEffects = 8, kMaxBusSends = 8, kMaxEventEffects = 4, kMaxEventSends = 4;
 
 } // namespace mkaudio

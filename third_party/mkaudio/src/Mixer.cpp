@@ -1,5 +1,7 @@
 #include "MixerImpl.h"
 
+#include "mkaudio/Events.h"
+
 #include <chrono>
 #include <cstring>
 #include <filesystem>
@@ -73,6 +75,9 @@ ma_result vfsInfo(ma_vfs*, ma_vfs_file file, ma_file_info* info) {
     return MA_SUCCESS;
 }
 
+// The bytes a decoder of the engine's files reads, if they are in memory
+FileBytes bytesOpen(const ma_decoder& decoder) { return static_cast<const MemoryFile*>(decoder.data.vfs.file)->bytes; }
+
 GivenParam& given(std::vector<GivenParam>& params, std::string_view name) {
     for (GivenParam& p : params)
         if (p.name == name) return p;
@@ -139,6 +144,12 @@ void Mixer::Impl::log(LogLevel level, const std::string& text) const {
     if (desc.log) desc.log(level, text);
 }
 
+void Mixer::Impl::tell(std::string text) {
+    if (std::find(told.begin(), told.end(), text) != told.end() || told.size() >= 256) return;
+    log(LogLevel::Warn, text);
+    told.push_back(std::move(text));
+}
+
 void Mixer::Impl::cull(const std::string& event, const char* reason) {
     culls.push_back({event, reason, time, ++cullCount});
     if (culls.size() > kCullHistory) culls.pop_front();
@@ -180,8 +191,34 @@ bool Mixer::Impl::readWhole(const std::string& path, std::vector<uint8_t>& out) 
     return !out.empty();
 }
 
+ma_decoder_config Mixer::Impl::decoderConfig(uint32_t rate) {
+    ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 0, rate);
+    config.ppCustomBackendVTables = backends.data();
+    config.customBackendCount = static_cast<ma_uint32>(backends.size());
+    config.pCustomBackendUserData = &decoderFiles;
+    return config;
+}
+
+// ma_engine_config has no place for them, and ma_resource_manager_init fails with any (0.11.25). Nothing is loading yet
+void Mixer::Impl::addBackends() {
+    decoderFiles.bytes = bytesOpen;
+    backends = {&g_vorbisDecoder};
+    if (desc.decoders) { // asked first
+        auto** const more = static_cast<ma_decoding_backend_vtable**>(desc.decoders->backends);
+        backends.insert(backends.begin(), more, more + desc.decoders->count);
+    }
+    ma_resource_manager_config& to = engine.pResourceManager->config;
+    const size_t size = backends.size() * sizeof(backends[0]);
+    auto** const list = static_cast<ma_decoding_backend_vtable**>(ma_malloc(size, &to.allocationCallbacks)); // ma_resource_manager_uninit frees it
+    if (!list) return;
+    std::memcpy(list, backends.data(), size);
+    to.ppCustomDecodingBackendVTables = list;
+    to.customDecodingBackendCount = static_cast<ma_uint32>(backends.size());
+    to.pCustomDecodingBackendUserData = &decoderFiles;
+}
+
 bool Mixer::Impl::opens(const std::string& path) {
-    const ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 0, 0);
+    const ma_decoder_config config = decoderConfig(0);
     ma_decoder decoder;
     if (ma_decoder_init_vfs(&vfs, path.c_str(), &config, &decoder) != MA_SUCCESS) return false;
     ma_uint64 length = 0;
@@ -230,7 +267,7 @@ bool Mixer::Impl::openable(const std::string& path) {
 }
 
 void Mixer::Impl::decode(Clip& c) {
-    if (c.decoded) return;
+    if (c.decoded || takeLoad(c)) return;
     if (tooBig(c.file)) return;
     const bool opened = openable(c.file) && ma_sound_init_from_file(&engine, c.file.c_str(), MA_SOUND_FLAG_DECODE | MA_SOUND_FLAG_NO_SPATIALIZATION, nullptr,
                                                                     nullptr, &c.source) == MA_SUCCESS;
@@ -239,6 +276,20 @@ void Mixer::Impl::decode(Clip& c) {
         log(LogLevel::Warn, "cannot decode " + c.file);
         return;
     }
+    counted(c);
+}
+
+bool Mixer::Impl::noClips(std::string_view bank) const {
+    bool any = false;
+    for (const EventInfo& e : events) {
+        if (e.old || e.def.bank != bank) continue;
+        any = true;
+        if (!e.def.clips.empty() || std::any_of(e.def.nodes.begin(), e.def.nodes.end(), [](const NodeDef& n) { return n.kind == NodeKind::Clip || !n.clips.empty(); })) return false;
+    }
+    return any;
+}
+
+void Mixer::Impl::counted(Clip& c) {
     c.decoded = true;
     c.length = -1;
     ma_uint64 length = 0;
@@ -264,10 +315,15 @@ int64_t Mixer::Impl::clipFrames(uint32_t clip) {
     if (c.decoded) {
         ma_sound_get_length_in_pcm_frames(&c.source, &length);
     } else if (!c.file.empty() && !tooBig(c.file) && openable(c.file)) {
-        const ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 0, ma_engine_get_sample_rate(&engine));
+        const ma_decoder_config config = decoderConfig(ma_engine_get_sample_rate(&engine));
         ma_decoder decoder;
         if (ma_decoder_init_vfs(&vfs, c.file.c_str(), &config, &decoder) == MA_SUCCESS) {
             if (ma_decoder_get_length_in_pcm_frames(&decoder, &length) != MA_SUCCESS) length = 0;
+            if (length == 0) { // an Ogg whose last page is damaged: it is as long as what can be read of it
+                std::vector<float> part(size_t{4096} * decoder.outputChannels);
+                for (ma_uint64 got = 1; got > 0; length += got)
+                    if (got = 0; ma_decoder_read_pcm_frames(&decoder, part.data(), 4096, &got) != MA_SUCCESS && got == 0) break;
+            }
             ma_decoder_uninit(&decoder);
         }
     }
@@ -294,12 +350,14 @@ void Mixer::Impl::giveState(Voice* v, std::string_view name, std::string_view st
     };
     if (v) look(events[v->event].def);
     else for (const EventInfo& e : events) look(e.def);
-    if (declared && !known) {
-        std::string text = (v ? "event " + v->eventName + ": " : std::string()) + "parameter " + std::string(name) + " has no state " + std::string(state);
-        if (std::find(told.begin(), told.end(), text) == told.end() && told.size() < 256) {
-            log(LogLevel::Warn, text);
-            told.push_back(std::move(text));
+    for (const MusicDef& track : music)
+        for (const ParamDef& p : track.params) {
+            if (v || p.name != name) continue;
+            declared = true;
+            known = known || stateValue(p, state, value);
         }
+    if (declared && !known) {
+        tell((v ? "event " + v->eventName + ": " : std::string()) + "parameter " + std::string(name) + " has no state " + std::string(state));
         const std::vector<GivenParam>& params = v ? v->params : globals;
         if (std::any_of(params.begin(), params.end(), [&](const GivenParam& p) { return p.name == name; })) return;
     }
@@ -311,7 +369,7 @@ void Mixer::Impl::giveState(Voice* v, std::string_view name, std::string_view st
 void Mixer::Impl::freeUnused() {
     std::vector<bool> used(clips.size(), false);
     for (const EventInfo& e : events)
-        if (inMemory(e.def))
+        if (inMemory(e.def) || (!e.def.stream && isLoading(e.def.bank)))
             eachClip(e, [&](uint32_t c) { used[c] = true; });
     for (size_t i = 0; i < clips.size(); ++i) {
         Clip& c = *clips[i];
@@ -326,27 +384,50 @@ void Mixer::Impl::freeUnused() {
 
 void Mixer::Impl::loadBank(std::string_view name) {
     if (bankLoaded(name)) return;
+    const bool begun = std::erase_if(loading, [&](const BankLoad& b) { return b.name == name; }) > 0;
     loadedBanks.emplace_back(name);
     for (EventInfo& e : events) {
-        if (e.def.bank != name) continue;
+        if (e.old || e.def.bank != name) continue;
         e.warned = false;
-        if (!e.def.stream) eachClip(e, [&](uint32_t c) { decode(*clips[c]); });
+        if (!e.def.stream) eachClip(e, [&](uint32_t c) { decode(*clips[c]); }); // one that is loading is taken over
     }
+    if (begun) planLoads();
 }
 
+namespace {
+
+bool otherFiles(const EventDef& was, const EventDef& now) {
+    std::unordered_map<std::string_view, std::string_view> files;
+    forEachClip(was, [&](const ClipRef& c) { files.emplace(c.name, c.file); });
+    bool other = false;
+    forEachClip(now, [&](const ClipRef& c) {
+        const auto at = files.find(c.name);
+        other = other || (at != files.end() && !c.file.empty() && !at->second.empty() && at->second != c.file);
+    });
+    return other;
+}
+
+} // namespace
+
 void Mixer::Impl::setEvents(std::vector<EventDef> defs) {
+    watchVoices(); // with the markers they had
     for (auto& c : clips) c->length = -1; // a streamed file may be another one now
     std::vector<EventInfo> next;
     next.reserve(defs.size() + 1);
     std::unordered_map<std::string_view, const EventInfo*> before; // of the same name: the last one
-    for (const EventInfo& e : events) before[e.def.name] = &e;
+    for (const EventInfo& e : events)
+        if (!e.old) before[e.def.name] = &e;
     for (EventDef& d : defs) {
         EventInfo e;
         e.def = std::move(d);
         for (const ClipRef& c : e.def.clips) e.clips.push_back(clip(c.file, !inMemory(e.def)));
         e.bus = bus(e.def.bus.empty() ? "sfx" : e.def.bus);
+        for (const SendDef& s : e.def.sends) e.sendTo.push_back(bus(s.bus));
+        for (const EffectDef& f : e.def.effects)
+            if (f.kind == EffectKind::Convolution) impulse(f.ir.file); // read now, not when it plays
         if (needsProgram(e.def))
             e.program = compile(e.def, e.clips, [&](const ClipRef& c) { return clip(c.file, !inMemory(e.def)); }, [&](const std::string& name) { return bus(name); });
+        e.shaped = e.def.spatial && (e.def.size > 0.0f || e.def.coneInner < 360.0f || (e.program && e.program->space));
         if (const auto at = before.find(e.def.name); at != before.end()) { // cooldowns/last clips carry over even after a reload
             const EventInfo& old = *at->second;
             e.lastPlay = old.lastPlay;
@@ -357,26 +438,57 @@ void Mixer::Impl::setEvents(std::vector<EventDef> defs) {
     }
     for (EventInfo& old : events) // the audition event (playFile) is not part of the definitions
         if (old.def.name == kAuditionEvent) next.push_back(std::move(old));
+    std::vector<bool> ends(kVoiceSlots, false); // it plays, and will be over by itself
+    for (uint32_t i = 0; i < kVoiceSlots; ++i) ends[i] = voices[i].used && !voices[i].pending && !voices[i].waiting && !loops(voices[i]);
     std::swap(events, next); // next: the old ones
+    // The same clips by name with other files are another language: what plays ends as it began, with its old event
+    std::vector<uint32_t> kept(next.size(), kMissing);
+    oldEvents = 0;
+    for (uint32_t i = 0; i < kVoiceSlots; ++i) {
+        if (!ends[i]) continue;
+        const uint32_t was = voices[i].event;
+        const EventInfo* const e = kept[was] == kMissing ? find(voices[i].eventName) : nullptr;
+        ends[i] = kept[was] != kMissing || (e && otherFiles(next[was].def, e->def));
+        if (!ends[i] || kept[was] != kMissing) continue;
+        kept[was] = static_cast<uint32_t>(events.size());
+        events.push_back(std::move(next[was]));
+        events.back().old = true;
+        ++oldEvents;
+    }
+    findDialogues();
+    if (!loading.empty()) {
+        for (BankLoad& b : loading) b.failed.clear(); // the file may be there now
+        planLoads();
+    }
     freeUnused();
     followBuses();
+    findWays();
     // Playing sounds find their new definitions by name (vanished events stop)
     for (uint32_t i = 0; i < kVoiceSlots; ++i) {
         Voice& v = voices[i];
         if (!v.used) continue;
-        const EventInfo& was = next[v.event];
+        if (ends[i]) {
+            v.event = kept[v.event];
+            continue;
+        }
+        const EventInfo& was = kept[v.event] == kMissing ? next[v.event] : events[kept[v.event]];
         if (const EventInfo* e = find(v.eventName)) {
             v.event = static_cast<uint32_t>(e - events.data());
+            if (otherFiles(was.def, e->def)) v.asked = false; // another language: its cues
             rebind(v, was);
+            if (v.used) rewire(v, false);
+            if (v.marks.state == MarkClock::State::Runs) v.marks.state = MarkClock::State::Lost;
         } else {
-            release(v);
+            endVoice(v, EndReason::Stopped, false);
         }
     }
+    resting.clear(); // of the old definitions
+    freeImpulses();
 }
 
 void Mixer::Impl::setAudition(const std::string& file, float volume, bool loop) {
     for (uint32_t i = 0; i < kVoiceSlots; ++i)
-        if (voices[i].used && voices[i].eventName == kAuditionEvent) release(voices[i]);
+        if (voices[i].used && voices[i].eventName == kAuditionEvent) endVoice(voices[i], EndReason::Stopped);
     EventInfo e;
     e.def.name = kAuditionEvent;
     e.def.clips.push_back({file, file});
@@ -389,106 +501,24 @@ void Mixer::Impl::setAudition(const std::string& file, float volume, bool loop) 
     for (EventInfo& old : events)
         if (old.def.name == kAuditionEvent) {
             old = std::move(e);
+            findWays();
             return;
         }
     events.push_back(std::move(e));
+    findWays();
 }
 
 const EventInfo* Mixer::Impl::find(std::string_view name) const {
     for (const EventInfo& e : events)
-        if (e.def.name == name) return &e;
+        if (!e.old && e.def.name == name) return &e;
     return nullptr;
-}
-
-void Mixer::Impl::say(std::string_view name, bool spatial, Vec3 position, std::initializer_list<Param> params) {
-    if (!ready) return;
-    const EventInfo* e = find(name);
-    if (!e) {
-        cull(std::string(name), "missing event");
-        return;
-    }
-    for (const Line& l : lines)
-        if (l.event == name) return; // already waits
-    Line l{std::string(name), spatial, position, {}, e->def.priority, time};
-    for (const Param& p : params) l.params.push_back({p.name, p.value, p.state ? p.state : ""});
-    lines.push_back(std::move(l));
-}
-
-size_t Mixer::Impl::nextLine() const {
-    size_t best = 0;
-    for (size_t i = 1; i < lines.size(); ++i)
-        if (lines[i].priority > lines[best].priority) best = i;
-    return best;
-}
-
-void Mixer::Impl::stopLine(float fadeSeconds) {
-    if (const Voice* v = voiceOf(line)) {
-        const std::string& key = events[v->event].def.subtitle;
-        std::erase_if(subtitles, [&](const Subtitle& s) { return !key.empty() && s.key == key; });
-    }
-    stop(line, fadeSeconds);
-    line = {};
-}
-
-void Mixer::Impl::updateLines() {
-    for (size_t i = 0; i < lines.size();) {
-        const EventInfo* e = find(lines[i].event);
-        if (e && time - lines[i].asked <= static_cast<double>(e->def.lineWait)) {
-            ++i;
-            continue;
-        }
-        cull(lines[i].event, e ? "line waited too long" : "missing event");
-        lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(i));
-    }
-    const Voice* now = voiceOf(line);
-    if (line.valid() && !now) { // ended
-        line = {};
-        lineFree = time + kLineGap;
-    }
-    if (lines.empty()) return;
-    const size_t next = nextLine();
-    if (now) {
-        if (lines[next].priority <= linePriority) return;
-        cull(now->eventName, "line interrupted");
-        stopLine(0.1f);
-    } else if (time < lineFree) {
-        return;
-    }
-    const Line l = std::move(lines[next]);
-    lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(next));
-    std::vector<Param> params;
-    for (const GivenParam& p : l.params) params.push_back({p.name.c_str(), p.value, p.state.empty() ? nullptr : p.state.c_str()});
-    line = request(l.event, l.spatial, l.position, params.data(), params.size());
-    linePriority = l.priority;
-    lineStarted = true;
-}
-
-void Mixer::Impl::timeLineSubtitle() {
-    if (!std::exchange(lineStarted, false)) return;
-    Voice* v = voiceOf(line);
-    if (!v || !v->real || (v->live && !v->live->timeline && v->live->mixed == 0)) return;
-    const EventDef& d = events[v->event].def;
-    float seconds = 0.0f;
-    if (v->live && v->live->timeline) {
-        const Timeline& t = *v->live->timeline;
-        if (d.subtitle.empty() || loops(*v) || t.length <= 0.0) return;
-        seconds = static_cast<float>(static_cast<double>(t.origin - static_cast<int64_t>(engineFrame())) / t.rate + t.length);
-        for (Subtitle& s : subtitles)
-            if (s.key == d.subtitle) s.secondsLeft = seconds;
-        return;
-    }
-    const ma_sound* sound = v->live ? &v->live->parts[0]->layer.sound : &v->layers[0].sound;
-    if (d.subtitle.empty() || loops(*v) || ma_sound_get_length_in_seconds(sound, &seconds) != MA_SUCCESS || seconds <= 0.0f) return;
-    seconds /= std::max(ma_sound_get_pitch(sound), 0.01f);
-    if (const uint64_t frame = engineFrame(); v->startAt > frame) seconds += static_cast<float>(v->startAt - frame) / static_cast<float>(ma_engine_get_sample_rate(&engine));
-    for (Subtitle& s : subtitles)
-        if (s.key == d.subtitle) s.secondsLeft = seconds;
 }
 
 Mixer::Mixer() : m(new Impl()) {}
 
 Mixer::~Mixer() {
     shutdown();
+    unlistenAll(); // also of one that never ran
     delete m;
 }
 
@@ -496,9 +526,13 @@ bool Mixer::init(const Desc& desc) {
     shutdown();
     m->desc = desc;
     m->desc.maxVoices = std::clamp(desc.maxVoices, 1u, kVoiceSlots);
+    m->desc.maxListeners = std::clamp(desc.maxListeners, 1u, kMaxListeners);
     ma_engine_config config = ma_engine_config_init();
-    config.listenerCount = 1;
-    config.channels = 2; // mixed in stereo, miniaudio converts to device channels (7.1 etc.) (mixing cost scales with channel count)
+    config.listenerCount = m->desc.maxListeners;
+    if (config.listenerCount > 1) config.gainSmoothTimeInMilliseconds = 50; // a sound that another listener takes over moves there
+    // Stereo unless asked for more, miniaudio converts to device channels (7.1 etc.) (mixing cost scales with channel count)
+    config.channels = desc.speakers == Speakers::Surround51 ? 6u : desc.speakers == Speakers::Surround71 ? 8u : desc.speakers == Speakers::Device && !desc.noDevice ? 0u : 2u;
+    if (config.channels != 2) config.monoExpansionMode = ma_mono_expansion_mode_stereo_only; // 2D sounds: the front left and right, as those with two channels
     if (desc.noDevice) {
         config.noDevice = MA_TRUE;
         config.sampleRate = desc.sampleRate;
@@ -508,27 +542,61 @@ bool Mixer::init(const Desc& desc) {
     m->vfs.read = m->desc.readFile ? &m->desc.readFile : nullptr;
     m->vfs.maxBytes = m->desc.maxFileBytes;
     config.pResourceManagerVFS = &m->vfs;
-    if (ma_engine_init(&config, &m->engine) != MA_SUCCESS) {
+    config.onProcess = [](void* impl, float* out, ma_uint64 frames) { // after each round
+        Impl& i = *static_cast<Impl*>(impl);
+        i.gate.between();
+        i.output.write(out, static_cast<uint32_t>(frames), ma_engine_get_channels(&i.engine));
+    };
+    config.pProcessUserData = m;
+    config.dataCallback = [](ma_device* device, void* out, const void*, ma_uint32 frames) { // as miniaudio's own, and measured
+        ma_engine* const engine = static_cast<ma_engine*>(device->pUserData);
+        Impl& i = *static_cast<Impl*>(engine->pProcessUserData);
+#ifdef __EMSCRIPTEN__
+        if (engine->pResourceManager && (engine->pResourceManager->config.flags & MA_RESOURCE_MANAGER_FLAG_NO_THREADING)) ma_resource_manager_process_next_job(engine->pResourceManager);
+#endif
+        i.cpu.begin();
+        ma_engine_read_pcm_frames(engine, out, frames, nullptr);
+        i.cpu.end(frames, ma_engine_get_sample_rate(engine));
+    };
+    ma_result opened = ma_engine_init(&config, &m->engine);
+    if (const ma_uint32 has = opened == MA_SUCCESS ? ma_engine_get_channels(&m->engine) : 2; has != 2 && has != 6 && has != 8) { // it took what the device has
+        ma_engine_uninit(&m->engine);
+        config.channels = 2;
+        opened = ma_engine_init(&config, &m->engine);
+    }
+    if (opened != MA_SUCCESS) {
+        m->desc.spatializer.reset();
         m->log(LogLevel::Warn, desc.noDevice ? "cannot start the mixer" : "no output device - running without sound");
         return false;
     }
     m->ready = true;
+    m->addBackends();
+    m->headCount = 1;
+    for (uint32_t i = 1; i < m->desc.maxListeners; ++i) ma_engine_listener_set_enabled(&m->engine, i, MA_FALSE);
     m->voices = std::make_unique<Voice[]>(kVoiceSlots);
+    for (uint32_t i = 0; i < kVoiceSlots; ++i) m->voices[i].generation = m->firstGeneration;
     m->bus("master");
     for (const char* name : {"music", "sfx", "ui", "voice"}) m->bus(name);
-    m->rng.reseed(desc.seed ? desc.seed : static_cast<uint64_t>(now() * 1000.0) | 1u); // cosmetic (unrelated to determinism)
+    const uint64_t seed = desc.seed ? desc.seed : static_cast<uint64_t>(now() * 1000.0) | 1u; // cosmetic (unrelated to determinism)
+    m->rng.reseed(seed);
+    m->musicRng.reseed(seed ^ 0x6d75736963ull);
     setMuted(desc.muted);
+    m->openEars(); // a spatializer may load its data beside the game, for the rate it learns here
     return true;
 }
 
 void Mixer::shutdown() {
     if (!m->ready) return;
+    m->dropLoads();
+    unlistenAll(); // may be called by one of them
     for (uint32_t i = 0; i < kVoiceSlots; ++i)
         if (m->voices[i].used) m->release(m->voices[i]);
     for (auto& t : m->tracks) m->freeTrack(*t);
     m->tracks.clear();
+    m->lists.clear();
     for (auto& st : m->streams) {
         if (st->soundOk) ma_sound_uninit(&st->sound);
+        st->around.reset();
         ma_data_source_uninit(&st->base);
     }
     m->streams.clear();
@@ -548,7 +616,21 @@ void Mixer::shutdown() {
     m->lines.clear();
     m->line = {};
     m->lineFree = 0.0;
-    m->listenerPlaced = false;
+    m->dialogues.clear();
+    m->decks.clear();
+    m->lastSaid.clear();
+    m->oldEvents = 0;
+    m->speaks = false;
+    for (Head& h : m->heads) h.placed = false;
+    for (auto* wires : {&m->tails, &m->resting}) {
+        for (auto& w : *wires) m->gate.stop(w->tap);
+        wires->clear();
+    }
+    for (auto& b : m->buses)
+        if (b->tap) {
+            m->gate.stop(*b->tap);
+            b->tap.reset();
+        }
     for (size_t i = m->buses.size(); i-- > 0;) { // child buses first
         ma_node_uninit(&m->buses[i]->fx.base, nullptr);
         ma_sound_group_uninit(&m->buses[i]->group);
@@ -556,11 +638,20 @@ void Mixer::shutdown() {
     m->buses.clear();
     m->events.clear();
     ma_engine_uninit(&m->engine);
+    m->retired.clear();
+    m->impulses.clear();
+    m->setTargets.clear();
+    for (SnapshotState& s : m->snapshots) s.targets.clear(); // setBuses finds them again
+    m->setsWritten = m->hdrOn = m->hdrMoved = false;
     m->tap.reset(); // nothing reads its bus any more
     m->vfs.held.clear();
     m->vfs.kept = {};
     m->streamed.clear();
+    for (uint32_t i = 0; i < kVoiceSlots; ++i) m->firstGeneration = std::max(m->firstGeneration, m->voices[i].generation);
     m->voices.reset();
+    m->desc.spatializer.reset();
+    m->headphones.store(false, std::memory_order_relaxed);
+    m->earsState = Impl::Ears::Unknown;
     m->ready = false;
 }
 
@@ -580,6 +671,11 @@ uint32_t Mixer::openStream(std::string_view bus, uint32_t sampleRate, bool spati
     s->soundOk = true;
     if (m->auditioning && !m->heard(nullptr, s->bus)) ma_sound_set_volume(&s->sound, s->heard = 0.0f);
     ma_sound_set_doppler_factor(&s->sound, 0.0f); // voices keep their pitch
+    if (spatial && m->surround() && (s->around = openSurround(m->engine, &b.group))) {
+        ma_sound_set_directional_attenuation_factor(&s->sound, 0.0f);
+        ma_node_attach_output_bus(&s->sound, 0, &s->around->base, 0);
+        m->turnStreams();
+    }
     ma_sound_start(&s->sound);
     s->id = m->nextStream++;
     const uint32_t id = s->id;
@@ -611,6 +707,7 @@ uint32_t Mixer::streamBuffered(uint32_t stream) const {
 void Mixer::setStreamPosition(uint32_t stream, Vec3 position, float minDistance, float maxDistance) {
     for (auto& s : m->streams) {
         if (s->id != stream || !s->soundOk) continue;
+        s->position = position;
         ma_sound_set_position(&s->sound, position.x, position.y, -position.z); // left-handed → miniaudio right-handed, as for events
         ma_sound_set_min_distance(&s->sound, std::max(minDistance, 0.01f));
         ma_sound_set_max_distance(&s->sound, std::max(maxDistance, minDistance + 0.01f));
@@ -623,6 +720,7 @@ void Mixer::closeStream(uint32_t stream) {
     for (size_t i = 0; i < m->streams.size(); ++i) {
         if (m->streams[i]->id != stream) continue;
         if (m->streams[i]->soundOk) ma_sound_uninit(&m->streams[i]->sound);
+        m->streams[i]->around.reset();
         ma_data_source_uninit(&m->streams[i]->base);
         m->streams.erase(m->streams.begin() + static_cast<std::ptrdiff_t>(i));
         return;
@@ -662,25 +760,9 @@ void Mixer::stop(Handle h, float fadeSeconds) { m->stop(h, fadeSeconds); }
 void Mixer::stopAll() {
     if (!m->ready) return;
     for (uint32_t i = 0; i < kVoiceSlots; ++i)
-        if (m->voices[i].used) m->release(m->voices[i]);
+        if (m->voices[i].used) m->endVoice(m->voices[i], EndReason::Stopped);
+    for (auto& w : m->tails) m->cutTail(*w);
     m->lines.clear();
-}
-
-void Mixer::say(std::string_view event, Vec3 position, std::initializer_list<Param> params) { m->say(event, true, position, params); }
-
-void Mixer::say2D(std::string_view event, std::initializer_list<Param> params) { m->say(event, false, {}, params); }
-
-void Mixer::stopLines(float fadeSeconds) {
-    m->lines.clear();
-    m->stopLine(fadeSeconds);
-}
-
-void Mixer::lines(std::vector<LineInfo>& out) const {
-    out.clear();
-    if (const Voice* v = m->voiceOf(m->line)) out.push_back({v->eventName, true, m->linePriority, 0.0f});
-    const size_t first = out.size();
-    for (const Line& l : m->lines) out.push_back({l.event, false, l.priority, static_cast<float>(m->time - l.asked)});
-    std::stable_sort(out.begin() + static_cast<std::ptrdiff_t>(first), out.end(), [](const LineInfo& a, const LineInfo& b) { return a.priority > b.priority; });
 }
 
 void Mixer::loadBank(std::string_view bank) {
@@ -688,20 +770,22 @@ void Mixer::loadBank(std::string_view bank) {
 }
 
 void Mixer::unloadBank(std::string_view bank) {
-    if (std::erase(m->loadedBanks, std::string(bank)) && m->ready) m->freeUnused();
+    const bool begun = std::erase_if(m->loading, [&](const BankLoad& b) { return b.name == bank; }) > 0;
+    if (begun) m->planLoads();
+    if ((std::erase(m->loadedBanks, std::string(bank)) > 0 || begun) && m->ready) m->freeUnused();
 }
 
-bool Mixer::bankLoaded(std::string_view bank) const { return m->bankLoaded(bank); }
+bool Mixer::bankLoaded(std::string_view bank) const { return m->bankLoaded(bank) || m->noClips(bank); }
 
 void Mixer::banks(std::vector<BankInfo>& out) const {
     out.clear();
     std::vector<std::vector<uint32_t>> counted; // clips of each bank, once
     for (const EventInfo& e : m->events) {
-        if (e.def.name == kAuditionEvent) continue;
+        if (e.old || e.def.name == kAuditionEvent) continue;
         size_t i = 0;
         while (i < out.size() && out[i].name != e.def.bank) ++i;
         if (i == out.size()) {
-            out.push_back({e.def.bank, m->bankLoaded(e.def.bank), 0, 0});
+            out.push_back({e.def.bank, bankLoaded(e.def.bank), 0, 0});
             counted.emplace_back();
         }
         ++out[i].events;
@@ -727,7 +811,11 @@ bool Mixer::paused(Handle h) const {
 }
 
 void Mixer::seek(Handle h, double seconds) {
-    if (Voice* v = m->voiceOf(h)) m->seek(*v, seconds);
+    Voice* const v = m->voiceOf(h);
+    if (!v) return;
+    if ((m->noticeMask & kVoiceNotices) != 0) m->watch(*v, m->engineFrame());
+    m->seek(*v, seconds);
+    m->moveMarks(*v);
 }
 
 Playhead Mixer::playhead(Handle h) const {
@@ -747,17 +835,6 @@ void Mixer::values(Handle h, std::vector<ValueInfo>& out) const {
 void Mixer::parts(Handle h, std::vector<PartInfo>& out) const {
     out.clear();
     if (const Voice* v = m->voiceOf(h)) m->parts(*v, out);
-}
-
-void Mixer::setListener(Vec3 position, Vec3 forward) {
-    if (!m->ready) return;
-    m->listener = position;
-    m->listenerForward = forward;
-    if (!m->listenerPlaced) m->listenerLast = position; // the first place isn't a movement
-    m->listenerPlaced = true;
-    ma_engine_listener_set_position(&m->engine, 0, position.x, position.y, -position.z); // left-handed coordinates → miniaudio right-handed
-    ma_engine_listener_set_direction(&m->engine, 0, forward.x, forward.y, -forward.z);
-    ma_engine_listener_set_world_up(&m->engine, 0, 0.0f, 1.0f, 0.0f);
 }
 
 void Mixer::setBusVolume(std::string_view name, float volume) {
@@ -782,23 +859,11 @@ bool Mixer::muted() const { return m->muted; }
 
 const std::vector<Subtitle>& Mixer::subtitles() const { return m->subtitles; }
 
-void Mixer::setSnapshots(std::vector<SnapshotDef> snapshots) {
-    std::vector<SnapshotState> next;
-    for (SnapshotDef& d : snapshots) next.push_back({std::move(d), false, 0.0f});
-    for (const SnapshotState& old : m->snapshots) { // on/fade carry over by name (also ones turned on before they were defined)
-        bool found = false;
-        for (SnapshotState& s : next)
-            if (s.def.name == old.def.name) {
-                s.on = old.on;
-                s.weight = old.weight;
-                found = true;
-            }
-        if (!found && old.on) next.push_back({{old.def.name, old.def.fade, {}}, true, old.weight});
-    }
-    m->snapshots = std::move(next);
+void Mixer::setMusic(std::vector<MusicDef> tracks) {
+    if (m->ready) m->watchMusic(); // with the beats and markers they had
+    std::swap(m->music, tracks);
+    if (m->ready) m->changeMusic(tracks);
 }
-
-void Mixer::setMusic(std::vector<MusicDef> tracks) { m->music = std::move(tracks); }
 
 void Mixer::emitters(std::vector<Emitter>& out) const {
     out.clear();
@@ -809,10 +874,6 @@ void Mixer::emitters(std::vector<Emitter>& out) const {
     }
 }
 
-void Mixer::setOcclusion(Handle h, float amount) {
-    if (Voice* v = m->voiceOf(h)) v->occlusionTarget = std::clamp(amount, 0.0f, 1.0f);
-}
-
 void Mixer::setReverb(const ReverbParams& reverb, float seconds) {
     m->reverbFrom = m->reverbNow;
     m->reverbTarget = reverb;
@@ -821,21 +882,6 @@ void Mixer::setReverb(const ReverbParams& reverb, float seconds) {
 }
 
 const ReverbParams& Mixer::reverb() const { return m->reverbTarget; }
-
-void Mixer::setSnapshot(std::string_view name, bool on) {
-    for (SnapshotState& s : m->snapshots)
-        if (s.def.name == name) {
-            s.on = on;
-            return;
-        }
-    if (on) m->snapshots.push_back({{std::string(name), 0.3f, {}}, true, 0.0f}); // not defined (yet): kept by name
-}
-
-bool Mixer::snapshot(std::string_view name) const {
-    for (const SnapshotState& s : m->snapshots)
-        if (s.def.name == name) return s.on;
-    return false;
-}
 
 void Mixer::playMusic(std::string_view track) {
     if (m->ready) m->playMusic(track, nullptr);
@@ -853,10 +899,19 @@ void Mixer::stopMusic(float fadeSeconds) {
     if (m->ready) m->stopMusic(fadeSeconds);
 }
 
+bool Mixer::musicGoTo(std::string_view section, std::optional<Quantize> at, bool keep) {
+    return m->ready && m->musicGoTo(section, at.value_or(Quantize::Bar), keep);
+}
+
+void Mixer::musicNext(Quantize at) {
+    if (m->ready) m->musicNext(at);
+}
+
 Handle Mixer::stinger(std::string_view event, Quantize at, std::initializer_list<Param> params) {
     const Handle h = m->request(event, false, {}, params);
     Voice* v = m->voiceOf(h);
     const MusicTrack* cur = m->current();
+    if (v) v->stinger = true;
     if (v && cur && at != Quantize::Immediate) v->startAt = m->boundary(*cur, at);
     return h;
 }
@@ -865,17 +920,28 @@ MusicInfo Mixer::music() const {
     MusicInfo info;
     if (!m->ready) return info;
     const uint64_t frame = m->engineFrame();
-    const MusicTrack* playing = nullptr;
+    const MusicTrack *playing = nullptr, *next = nullptr;
     for (const auto& t : m->tracks) {
         if (t->start <= frame && frame < t->end) playing = t.get();
-        else if (t->start > frame && t->end == UINT64_MAX) info.next = t->name;
+        else if (t->start > frame && t->end == UINT64_MAX) next = t.get();
     }
+    if (next) info.next = next->name;
     if (!playing) {
         std::swap(info.track, info.next); // only a track about to start
+        if (next) info.playlist = next->playlist;
         return info;
     }
     info.track = playing->name;
-    if (const MusicDef* d = m->findMusic(playing->name)) {
+    info.playlist = playing->playlist;
+    const MusicDef* d = m->findMusic(playing->name);
+    if (d && playing->graph) {
+        MusicInfo known = m->sectionInfo(*playing, *d);
+        known.track = std::move(info.track);
+        known.next = std::move(info.next);
+        known.playlist = std::move(info.playlist);
+        return known;
+    }
+    if (d) {
         info.bpm = d->bpm;
         info.beatsPerBar = std::max(d->beatsPerBar, 1u);
         const double beats = std::max(static_cast<double>(static_cast<int64_t>(frame) - playing->origin) / m->beatFrames(*d), 0.0);
@@ -891,21 +957,37 @@ MusicInfo Mixer::music() const {
 
 void Mixer::update(double dt) {
     if (!m->ready) return;
+    if (m->telling) {
+        m->tell("update() was called by a listener, which does nothing");
+        return;
+    }
     const double begin = now();
+    ++m->updates;
     m->time += dt;
     for (Subtitle& s : m->subtitles) s.secondsLeft -= static_cast<float>(dt);
     std::erase_if(m->subtitles, [](const Subtitle& s) { return s.secondsLeft <= 0.0f; });
     m->stats.playsThisFrame = m->stats.culledThisFrame = 0;
-    follow(m->listenerVelocity, m->listenerLast, m->listener, dt);
-    ma_engine_listener_set_velocity(&m->engine, 0, m->listenerVelocity.x, m->listenerVelocity.y, -m->listenerVelocity.z);
+    for (uint32_t i = 0; i < m->headCount; ++i) {
+        Head& h = m->heads[i];
+        follow(h.velocity, h.last, h.position, dt);
+        ma_engine_listener_set_velocity(&m->engine, i, h.velocity.x, h.velocity.y, -h.velocity.z);
+    }
+    if (!m->rooms.empty())
+        for (uint32_t i = 0; i < m->headCount; ++i) m->rooms.look(m->heads[i].view, m->heads[i].position);
+    if (!m->streams.empty() && m->surround()) m->turnStreams();
     m->listenToBuses();
     if (m->auditioning) m->audition(dt);
+    if (!m->loading.empty() || !m->leaving.empty()) m->runLoads();
     m->updateLines();
     m->startPending();
     m->manageVoices(dt);
+    if (!m->tails.empty()) m->runTails();
     m->timeLineSubtitle();
+    if (m->speaks) m->talk(dt);
+    if (m->oldEvents > 0) m->dropOld();
     m->updateMusic(dt);
     m->updateMix(dt);
+    if (!m->retired.empty()) std::erase_if(m->retired, [&](const auto& r) { return m->gate.passed(r.first); });
     if (!m->vfs.held.empty()) m->vfs.held.clear(); // whoever needed them has them open
     m->stats.clipBytes = m->clipBytes;
     m->stats.streamBytes = 0;
@@ -914,13 +996,18 @@ void Mixer::update(double dt) {
         if (b) m->stats.streamBytes += b->size();
         return !b;
     });
+    m->watchVoices();
     m->stats.updateMs = (now() - begin) * 1000.0;
+    m->tellListeners(); // last: they may do anything, even shut the mixer down
 }
 
 uint64_t Mixer::render(float* out, uint64_t frames) {
     if (!m->ready || !m->desc.noDevice) return 0;
     ma_uint64 read = 0;
+    m->gate.between(); // what update() just started begins with the first frame
+    m->cpu.begin();
     if (ma_engine_read_pcm_frames(&m->engine, out, frames, &read) != MA_SUCCESS) return 0;
+    m->cpu.end(read, ma_engine_get_sample_rate(&m->engine));
     return read;
 }
 
@@ -937,6 +1024,7 @@ bool Mixer::peaks(const std::string& file, uint32_t bins, std::vector<float>& ou
     seconds = 0.0;
     if (bins == 0 || file.empty() || m->tooBig(file)) return false;
     ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 1, 0);
+    useDecoders(config, m->desc.decoders);
     ma_decoder decoder;
     std::vector<uint8_t> bytes;
     if (m->inWhole() && !m->readWhole(file, bytes)) return false;
@@ -983,8 +1071,45 @@ void Mixer::voices(std::vector<VoiceInfo>& out) const {
     for (uint32_t i = 0; i < kVoiceSlots; ++i) {
         const Voice& v = m->voices[i];
         if (!v.used || v.pending) continue;
-        out.push_back({v.eventName, !v.real, m->loops(v), v.audibility, v.distance, m->time - v.startTime, v.occlusion, v.waiting, v.paused, m->handleOf(i)});
+        out.push_back({v.eventName, !v.real, m->loops(v), v.audibility, v.distance, m->time - v.startTime, v.occlusion, v.waiting, v.paused, m->handleOf(i),
+                       v.hdr == 1.0f ? 0.0f : 20.0f * std::log10(std::max(v.hdr, 1e-6f)), v.head, m->rooms.name(v.room), v.occlusion, v.detour.on && v.detour.viaPortal, v.spread,
+                       v.spatial ? placeOf(v) : Vec3{}, m->clipName(v)});
     }
+}
+
+void Mixer::setProfiling(bool on) {
+    if (on == m->cpu.on.load(std::memory_order_relaxed)) return;
+    m->cpu.load = m->cpu.loadMax = m->cpu.voices = 0.0f; // of the last time
+    m->cpu.overruns = 0;
+    for (const auto& b : m->buses)
+        for (std::atomic<float>& us : b->fx.meters.us) us = 0.0f;
+    m->cpu.on.store(on, std::memory_order_relaxed);
+}
+
+CpuInfo Mixer::cpu() const {
+    CpuInfo out;
+    if (!m->ready || !m->cpu.on.load(std::memory_order_relaxed)) return out;
+    out.load = m->cpu.load;
+    out.loadMax = m->cpu.loadMax;
+    out.voicesUs = m->cpu.voices;
+    out.overruns = m->cpu.overruns;
+    for (const auto& b : m->buses) {
+        const auto us = [&](int part) { return b->fx.meters.us[part].load(std::memory_order_relaxed); };
+        out.buses.push_back({b->name, us(BusMeter::Filter), us(BusMeter::Eq), us(BusMeter::Compressor), us(BusMeter::Echo), us(BusMeter::Reverb), us(BusMeter::Limiter),
+                             us(BusMeter::Effects), us(BusMeter::kParts)});
+    }
+    return out;
+}
+
+void Mixer::globalParams(std::vector<std::pair<std::string, float>>& out) const {
+    out.clear();
+    for (const GivenParam& p : m->globals)
+        if (p.state.empty()) out.emplace_back(p.name, p.value);
+}
+
+void Mixer::heard(std::vector<float>& out) const {
+    out.clear();
+    if (m->ready) m->output.read(out);
 }
 
 const std::deque<CullInfo>& Mixer::culls() const { return m->culls; }
@@ -996,7 +1121,13 @@ void Mixer::buses(std::vector<BusInfo>& out) const {
         out.push_back({b.name, b.volume, b.fx.peak.load(std::memory_order_relaxed), b.mix, i ? m->buses[b.parent]->name : std::string(), b.duck,
                        b.snapshot, b.lowpass, b.reverb, b.fx.limiterOn.load(std::memory_order_relaxed),
                        b.fx.limiterGain.load(std::memory_order_relaxed), b.fx.compressorOn.load(std::memory_order_relaxed),
-                       b.fx.compressorGain.load(std::memory_order_relaxed)});
+                       b.fx.compressorGain.load(std::memory_order_relaxed), {}, {}});
+        for (size_t s = 0; s < b.sendOut.size(); ++s)
+            if (b.sendOut[s]) out.back().sends.push_back({b.def.sends[s].bus, b.sendAmount[s]});
+        for (const EffectDef& e : b.def.effects) {
+            const Chain::Slot* const slot = b.chain ? b.chain->find(e.id) : nullptr; // none: more than play, or its recording is missing
+            out.back().effects.push_back({e.id, e.kind, slot && slot->on.load(std::memory_order_relaxed), slot ? slot->gain.load(std::memory_order_relaxed) : 1.0f});
+        }
     }
 }
 
@@ -1018,11 +1149,6 @@ LoudnessInfo Mixer::loudness() const {
     float* const fields[6] = {&i.momentary, &i.shortTerm, &i.integrated, &i.maxMomentary, &i.truePeak, &i.seconds};
     for (int k = 0; k < 6; ++k) *fields[k] = m->buses[0]->fx.loudness[k].load(std::memory_order_relaxed);
     return i;
-}
-
-void Mixer::snapshots(std::vector<SnapshotInfo>& out) const {
-    out.clear();
-    for (const SnapshotState& s : m->snapshots) out.push_back({s.def.name, s.on, s.weight});
 }
 
 const Stats& Mixer::stats() const { return m->stats; }

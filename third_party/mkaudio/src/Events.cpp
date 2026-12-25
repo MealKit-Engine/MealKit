@@ -1,11 +1,15 @@
 #include "mkaudio/Events.h"
 
+#include "EffectDefs.h"
 #include "EventItems.h"
 #include "EventText.h"
+#include "MusicItems.h"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <unordered_map>
 #include <unordered_set>
@@ -15,7 +19,7 @@ namespace mkaudio {
 namespace {
 
 // One event key: file name and EventDef field. Exact: a number of format 3, written so that it reads back the same
-enum class Kind : uint8_t { Float, Exact, Bool, UInt, String, Clips, ContainerKind, StealKind, Weights, FalloffKind, Words, Color };
+enum class Kind : uint8_t { Float, Exact, Bool, UInt, String, Clips, ContainerKind, StealKind, Weights, FalloffKind, Words, Color, Compress };
 struct Key {
     const char* name;
     Kind kind;
@@ -76,6 +80,16 @@ const Key kKeys[] = {
     {"scatterHeight", Kind::Exact, &EventDef::scatterHeight},
     {"length", Kind::Exact, &EventDef::length},
     {"loopStart", Kind::Exact, &EventDef::loopStart},
+    {"loudness", Kind::Exact, &EventDef::loudness},
+    {"size", Kind::Exact, &EventDef::size},
+    {"coneInner", Kind::Exact, &EventDef::coneInner},
+    {"coneOuter", Kind::Exact, &EventDef::coneOuter},
+    {"coneVolume", Kind::Exact, &EventDef::coneVolume},
+    {"coneLowpass", Kind::Exact, &EventDef::coneLowpass},
+    {"dialogue", Kind::String, nullptr, nullptr, nullptr, &EventDef::dialogue},
+    {"speaker", Kind::String, nullptr, nullptr, nullptr, &EventDef::speaker},
+    {"mouth", Kind::Bool, nullptr, &EventDef::mouth},
+    {"compress", Kind::Compress, nullptr, nullptr, nullptr, &EventDef::compress},
     {"folder", Kind::String, nullptr, nullptr, nullptr, &EventDef::folder, true},
     {"tag", Kind::Words, nullptr, nullptr, nullptr, nullptr, true},
     {"color", Kind::Color, nullptr, nullptr, nullptr, nullptr, true},
@@ -96,6 +110,20 @@ const Key* findKey(std::string_view name) {
 bool parseColor(const std::string& text, uint32_t& out) { // RRGGBB
     if (text.size() != 6 || text.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) return false;
     out = static_cast<uint32_t>(std::strtoul(text.c_str(), nullptr, 16));
+    return true;
+}
+
+bool parseCompress(const std::string& value, std::string& out) {
+    const std::vector<std::string> words = splitWords(value);
+    if (words.size() == 1 && (words[0] == "auto" || words[0] == "none")) {
+        out = words[0] == "auto" ? std::string() : words[0];
+        return true;
+    }
+    uint32_t amount = 0;
+    if (words.size() != 2 || !parseUInt(words[1], amount)) return false;
+    const bool vorbis = words[0] == "vorbis";
+    if ((!vorbis && words[0] != "opus") || amount < (vorbis ? 1u : 16u) || amount > (vorbis ? 10u : 256u)) return false;
+    out = words[0] + ' ' + std::to_string(amount);
     return true;
 }
 
@@ -123,6 +151,7 @@ bool setKey(EventDef& e, const Key& k, const std::string& value) {
         else return false;
         return true;
     case Kind::Words: e.tags = splitWords(value); return true;
+    case Kind::Compress: return parseCompress(value, e.compress);
     case Kind::Color: e.hasColor = parseColor(value, e.color); return e.hasColor;
     }
     return false;
@@ -134,7 +163,8 @@ bool sameKey(const EventDef& a, const EventDef& b, const Key& k) {
     case Kind::Exact: return a.*k.f == b.*k.f;
     case Kind::Bool: return a.*k.b == b.*k.b;
     case Kind::UInt: return a.*k.u == b.*k.u;
-    case Kind::String: return a.*k.s == b.*k.s;
+    case Kind::String:
+    case Kind::Compress: return a.*k.s == b.*k.s;
     case Kind::Clips: return std::equal(a.clips.begin(), a.clips.end(), b.clips.begin(), b.clips.end(), [](const ClipRef& x, const ClipRef& y) { return x.name == y.name; });
     case Kind::ContainerKind: return a.container == b.container;
     case Kind::StealKind: return a.steal == b.steal;
@@ -152,7 +182,8 @@ void copyKey(const EventDef& from, EventDef& to, const Key& k) {
     case Kind::Exact: to.*k.f = from.*k.f; break;
     case Kind::Bool: to.*k.b = from.*k.b; break;
     case Kind::UInt: to.*k.u = from.*k.u; break;
-    case Kind::String: to.*k.s = from.*k.s; break;
+    case Kind::String:
+    case Kind::Compress: to.*k.s = from.*k.s; break;
     case Kind::Clips: to.clips = from.clips; break;
     case Kind::ContainerKind: to.container = from.container; break;
     case Kind::StealKind: to.steal = from.steal; break;
@@ -174,6 +205,7 @@ std::string keyText(const EventDef& e, const Key& k, bool exact = false) {
     case Kind::Bool: return e.*k.b ? "true" : "false";
     case Kind::UInt: return std::to_string(e.*k.u);
     case Kind::String: return e.*k.s;
+    case Kind::Compress: return (e.*k.s).empty() ? "auto" : e.*k.s;
     case Kind::Clips: return clipNames(e.clips);
     case Kind::ContainerKind: return containerName(e.container);
     case Kind::StealKind: return stealName(e.steal);
@@ -293,52 +325,71 @@ bool parseQuantize(const std::string& text, Quantize& out) {
     return true;
 }
 
-// Bus effect keys that came with 0.7, in write order
-struct BusFloat {
-    const char* name;
-    float BusDef::*f;
-};
-const BusFloat kBusFloats[] = {
-    {"highpass", &BusDef::highpass},
-    {"eqLow", &BusDef::eqLow},
-    {"eqLowHz", &BusDef::eqLowHz},
-    {"eqMid", &BusDef::eqMid},
-    {"eqMidHz", &BusDef::eqMidHz},
-    {"eqHigh", &BusDef::eqHigh},
-    {"eqHighHz", &BusDef::eqHighHz},
-    {"compThreshold", &BusDef::compThreshold},
-    {"compRatio", &BusDef::compRatio},
-    {"compAttack", &BusDef::compAttack},
-    {"compRelease", &BusDef::compRelease},
-    {"compMakeup", &BusDef::compMakeup},
-    {"echoTime", &BusDef::echoTime},
-    {"echoFeedback", &BusDef::echoFeedback},
-    {"echoMix", &BusDef::echoMix},
-};
-
-// Keys of the other blocks: -1 unknown, 0 bad value, 1 read
+// Keys of the other blocks: -1 unknown, 0 bad value, 1 read. Dotted keys of a bus are read when all its effects are known
 int setBusKey(BusDef& b, const std::string& key, const std::string& value) {
     if (key == "parent") b.parent = value;
     else if (key == "duckBy") b.duckBy = value;
     else if (key == "volume") return parseFloat(value, b.volume);
     else if (key == "reverb") return parseBool(value, b.reverb);
-    else if (key == "duckVolume") return parseFloat(value, b.duckVolume);
-    else if (key == "duckAttack") return parseFloat(value, b.duckAttack);
-    else if (key == "duckRelease") return parseFloat(value, b.duckRelease);
     else if (key == "limiter") return parseBool(value, b.limiter);
-    else if (key == "ceiling") return parseFloat(value, b.ceiling);
     else if (key == "compressor") return parseBool(value, b.compressor);
     else if (key == "sidechain") b.sidechain = value;
-    else {
-        for (const BusFloat& k : kBusFloats)
-            if (key == k.name) return parseFloat(value, b.*k.f);
+    else if (key == "sub") return parseFinite(value, b.sub);
+    else if (key == "send") {
+        if (b.sends.size() >= kMaxItems) return 0;
+        return readSend(b.sends, value);
+    } else if (key == "effect") {
+        const std::vector<std::string> words = splitWords(value);
+        EffectKind kind = EffectKind::Eq;
+        if (words.size() != 2 || !validId(words[0]) || !effectNamed(words[1], kind) || b.effects.size() >= kMaxItems) return 0;
+        for (const EffectDef& e : b.effects)
+            if (e.id == words[0]) return 0;
+        b.effects.push_back(defaultEffect(kind));
+        b.effects.back().id = words[0];
+    } else if (const BusKey* k = busKeyNamed(key)) {
+        return k->value == &BusDef::hdrWindow || k->value == &BusDef::hdrRelease ? parseFinite(value, b.*k->value) : parseFloat(value, b.*k->value);
+    } else {
         return -1;
     }
     return 1;
 }
 
+// "wood volume 0.35 lowpass 1200"
+bool readMaterial(const std::string& value, MaterialDef& out) {
+    const std::vector<std::string> words = splitWords(value);
+    if (words.empty() || words.size() % 2 == 0 || !validName(words[0])) return false;
+    out.name = words[0];
+    for (size_t i = 1; i < words.size(); i += 2)
+        if ((words[i] != "volume" && words[i] != "lowpass") || !parseFinite(words[i + 1], words[i] == "volume" ? out.volume : out.lowpass)) return false;
+    return true;
+}
+
 int setSnapshotKey(SnapshotDef& s, const std::string& key, const std::string& value) {
     if (key == "fade") return parseFloat(value, s.fade);
+    if (key == "output") return parseBool(value, s.output);
+    if (key == "priority") {
+        float v = 0.0f;
+        if (!parseFinite(value, v) || v != std::floor(v) || std::fabs(v) > 1e6f) return 0;
+        s.priority = static_cast<int>(v);
+        return 1;
+    }
+    if (key == "set") { // "<bus> <what> <value>", the last one of a bus and what
+        const std::vector<std::string> words = splitWords(value);
+        float v = 0.0f;
+        bool on = false;
+        if (words.size() != 3 || !validName(words[0]) || !validName(words[1])) return 0;
+        if (!parseFinite(words[2], v)) {
+            if (!parseBool(words[2], on)) return 0;
+            v = on ? 1.0f : 0.0f;
+        }
+        for (SnapshotSet& set : s.sets)
+            if (set.bus == words[0] && set.what == words[1]) {
+                set.value = v;
+                return 1;
+            }
+        s.sets.push_back({words[0], words[1], v});
+        return 1;
+    }
     if (key != "volume" && key != "lowpass") return -1;
     const size_t sp = value.find(' '); // "<bus> <value>"
     if (sp == std::string::npos) return 0;
@@ -400,6 +451,12 @@ bool validName(std::string_view name) {
     return true;
 }
 
+std::string voicePath(std::string_view clip, std::string_view language) {
+    constexpr std::string_view kVoices = "voices/";
+    if (language.empty() || !clip.starts_with(kVoices)) return std::string(clip);
+    return std::string(kVoices) + std::string(language) + '/' + std::string(clip.substr(kVoices.size()));
+}
+
 bool parseEvents(std::string_view text, EventFile& out, std::vector<ParseMessage>* messages) {
     out = {};
     auto note = [&](uint32_t line, bool error, std::string msg) {
@@ -415,6 +472,12 @@ bool parseEvents(std::string_view text, EventFile& out, std::vector<ParseMessage
         std::vector<EventLine> lines;
     };
     std::vector<Lines> blocks;
+    struct BusLine {
+        size_t bus;
+        EventLine line;
+    };
+    std::vector<BusLine> busLines; // "<effect>.<key>"
+    std::map<size_t, std::vector<EventLine>> musicLines; // by track
     std::unordered_set<std::string> names; // "<header> <name>" of every block so far
     bool ours = true; // not a file of another kind
     uint32_t lineNo = 0;
@@ -480,8 +543,22 @@ bool parseEvents(std::string_view text, EventFile& out, std::vector<ParseMessage
             continue;
         }
         const std::string key(parts.key), value(parts.value);
+        if (block == Block::Music && isMusicItem(parts.key)) { // read when all of the block is known
+            musicLines[out.music.size() - 1].push_back(parts);
+            continue;
+        }
+        if (block == Block::None && key == "material") { // no block of its own: an older reader would take the lines in it for the block before
+            MaterialDef m;
+            if (readMaterial(value, m)) out.materials.push_back(std::move(m));
+            else note(lineNo, true, "bad value for material: '" + value + "'");
+            continue;
+        }
         if (block == Block::None) {
             note(lineNo, true, "'" + key + "' before the first event, mixbus, snapshot or music");
+            continue;
+        }
+        if (block == Block::Bus && key.find('.') != std::string::npos) {
+            busLines.push_back({out.buses.size() - 1, parts});
             continue;
         }
         const int r = block == Block::Bus        ? setBusKey(out.buses.back(), key, value)
@@ -492,8 +569,21 @@ bool parseEvents(std::string_view text, EventFile& out, std::vector<ParseMessage
         else if (r == 0) note(lineNo, true, "bad value for " + key + ": '" + value + "'");
     }
 
-    // Presets first, each after the one it is made from
+    for (const BusLine& l : busLines) {
+        std::vector<EffectDef>& effects = out.buses[l.bus].effects;
+        const size_t dot = l.line.key.find('.');
+        const auto at = std::find_if(effects.begin(), effects.end(), [&](const EffectDef& e) { return e.id == l.line.key.substr(0, dot); });
+        const std::string key(l.line.key), value(l.line.value);
+        const int r = at == effects.end() ? -1 : setEffectValue(*at, l.line.key.substr(dot + 1), value);
+        if (at == effects.end()) note(l.line.number, false, "'" + key + "' ignored: this bus has no effect '" + key.substr(0, dot) + "'");
+        else if (r < 0) note(l.line.number, false, "unknown bus key '" + key + "' ignored");
+        else if (r == 0) note(l.line.number, true, "bad value for " + key + ": '" + value + "'");
+    }
+
     const EventNote noted = note;
+    for (const auto& [track, lines] : musicLines) readMusicItems(out.music[track], lines, noted);
+
+    // Presets first, each after the one it is made from
     std::vector<size_t> presetLines(out.presets.size());
     for (size_t i = 0; i < blocks.size(); ++i) {
         const Lines& b = blocks[i];
@@ -515,7 +605,14 @@ bool parseEvents(std::string_view text, EventFile& out, std::vector<ParseMessage
 }
 
 uint32_t eventsFormatOf(const EventFile& file) {
-    if (!file.presets.empty()) return 3;
+    if (!file.presets.empty() || !file.materials.empty()) return 3;
+    const BusDef bus;
+    for (const BusDef& b : file.buses)
+        if (!b.effects.empty() || !b.sends.empty() || b.hdrWindow != bus.hdrWindow || b.hdrRelease != bus.hdrRelease || b.sub != bus.sub) return 3;
+    for (const SnapshotDef& s : file.snapshots)
+        if (s.priority != 0 || s.output || !s.sets.empty()) return 3;
+    for (const MusicDef& m : file.music)
+        if (!m.markers.empty() || hasMusicItems(m)) return 3;
     const Key* const added = findKey("chance"); // the first key of format 3
     for (const EventDef& e : file.events) {
         if (!e.base.empty() || hasItems(e) || e.container == Container::Shuffle || e.container == Container::Layer) return 3;
@@ -531,6 +628,14 @@ std::string writeEvents(const EventFile& file) {
                                   : "# MealKit audio events. Edit them in MkAudio or by hand: \"preset|mixbus|snapshot|music|event <name>\", then \"key value\" lines; "
                                     "\"<id>.<key> value\" sets a part of an event.\n";
     out += std::string("@format ") + kEventsFormatKind + " " + std::to_string(version) + "\n";
+    if (!file.materials.empty()) out += "\n";
+    static const MaterialDef defaultMaterial;
+    for (const MaterialDef& m : file.materials) {
+        out += "material " + m.name;
+        if (m.volume != defaultMaterial.volume) out += " volume " + exactNumber(m.volume);
+        if (m.lowpass != defaultMaterial.lowpass) out += " lowpass " + exactNumber(m.lowpass);
+        out += "\n";
+    }
     const PresetGraph graph(file.presets);
     for (size_t i = 0; i < file.presets.size(); ++i) // first, so an older reader doesn't take their lines for the block before
         out += "\npreset " + file.presets[i].name + "\n" + eventLines(file.presets[i], graph.baseOfPreset(i));
@@ -548,17 +653,28 @@ std::string writeEvents(const EventFile& file) {
         if (b.ceiling != defaultBus.ceiling) out += "ceiling " + number(b.ceiling) + "\n";
         if (b.compressor != defaultBus.compressor) out += std::string("compressor ") + (b.compressor ? "true" : "false") + "\n";
         if (b.sidechain != defaultBus.sidechain) out += "sidechain " + b.sidechain + "\n";
-        for (const BusFloat& k : kBusFloats)
-            if (b.*k.f != defaultBus.*k.f) out += std::string(k.name) + " " + number(b.*k.f) + "\n";
+        for (const BusKey& k : busKeys().first(kBusEffectKeys))
+            if (b.*k.value != defaultBus.*k.value) out += std::string(k.key.name) + " " + number(b.*k.value) + "\n";
+        if (b.hdrWindow != defaultBus.hdrWindow) out += "hdrWindow " + exactNumber(b.hdrWindow) + "\n";
+        if (b.hdrRelease != defaultBus.hdrRelease) out += "hdrRelease " + exactNumber(b.hdrRelease) + "\n";
+        if (b.sub != defaultBus.sub) out += "sub " + exactNumber(b.sub) + "\n";
+        for (const EffectDef& e : b.effects) {
+            out += "effect " + e.id + " " + effectName(e.kind) + "\n";
+            writeEffectValues(out, e, defaultEffect(e.kind));
+        }
+        for (const SendDef& s : b.sends) out += "send " + s.bus + " " + exactNumber(s.amount) + "\n";
     }
     static const SnapshotDef defaultSnapshot;
     for (const SnapshotDef& sn : file.snapshots) {
         out += "\nsnapshot " + sn.name + "\n";
         if (sn.fade != defaultSnapshot.fade) out += "fade " + number(sn.fade) + "\n";
+        if (sn.priority != 0) out += "priority " + std::to_string(sn.priority) + "\n";
+        if (sn.output) out += "output true\n";
         for (const SnapshotBus& sb : sn.buses) {
             if (sb.volume != 1.0f) out += "volume " + sb.bus + " " + number(sb.volume) + "\n";
             if (sb.lowpass != 0.0f) out += "lowpass " + sb.bus + " " + number(sb.lowpass) + "\n";
         }
+        for (const SnapshotSet& set : sn.sets) out += "set " + set.bus + " " + set.what + " " + exactNumber(set.value) + "\n";
     }
     static const MusicDef d;
     for (const MusicDef& mu : file.music) {
@@ -583,6 +699,7 @@ std::string writeEvents(const EventFile& file) {
         if (mu.loop != d.loop) out += std::string("loop ") + (mu.loop ? "true" : "false") + "\n";
         num("loopStart", mu.loopStart, d.loopStart);
         num("loopEnd", mu.loopEnd, d.loopEnd);
+        writeMusicItems(out, mu);
     }
     for (const EventDef& e : file.events) out += "\nevent " + e.name + "\n" + eventLines(e, graph.baseOf(e));
     return out;
@@ -617,10 +734,7 @@ bool saveEventFile(const std::string& path, const EventFile& file) {
 }
 
 void resolveClips(EventFile& file, const std::function<std::string(const std::string&)>& resolve) {
-    for (std::vector<EventDef>* defs : {&file.presets, &file.events})
-        for (EventDef& e : *defs) forEachClip(e, [&](ClipRef& c) { c.file = resolve(c.name); });
-    for (MusicDef& m : file.music)
-        for (ClipRef& c : m.stems) c.file = resolve(c.name);
+    forEachFile(file, [&](ClipRef& c) { c.file = resolve(c.name); });
 }
 
 // ---------------------------------------------------------------- Presets
@@ -639,10 +753,13 @@ void rebase(EventDef& e, const EventDef* base, const std::string& own, const Eve
         if (!c.file.empty()) files.emplace(c.name, c.file);
     };
     forEachClip(std::as_const(e), keep);
+    forEachImpulse(std::as_const(e.effects), keep);
     readEvent(e, base, splitLines(own), note);
-    forEachClip(e, [&](ClipRef& c) {
+    const auto give = [&](ClipRef& c) {
         if (const auto at = files.find(c.name); c.file.empty() && at != files.end()) c.file = at->second;
-    });
+    };
+    forEachClip(e, give);
+    forEachImpulse(e.effects, give);
 }
 
 } // namespace

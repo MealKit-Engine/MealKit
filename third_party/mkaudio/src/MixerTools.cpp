@@ -48,8 +48,9 @@ bool cutOff(const std::vector<uint8_t>& bytes) {
 }
 
 // Reads and decodes all of a file by itself. length: its frames at `rate`. false: it isn't a sound, or a part of it is still missing
-bool decodes(const std::vector<uint8_t>& bytes, uint32_t rate, uint64_t& length) {
-    const ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 0, 0);
+bool decodes(const std::vector<uint8_t>& bytes, uint32_t rate, uint64_t& length, const Decoders* decoders) {
+    ma_decoder_config config = ma_decoder_config_init(ma_format_f32, 0, 0);
+    useDecoders(config, decoders);
     ma_decoder decoder;
     if (bytes.empty() || cutOff(bytes) || ma_decoder_init_memory(bytes.data(), bytes.size(), &config, &decoder) != MA_SUCCESS) return false;
     ma_uint64 said = 0, frames = 0;
@@ -71,18 +72,53 @@ bool decodes(const std::vector<uint8_t>& bytes, uint32_t rate, uint64_t& length)
 } // namespace
 
 // ---------------------------------------------------------------- Mute and solo
-bool Mixer::Impl::heard(const std::string* event, uint32_t bus) const {
-    if (event && *event == kAuditionEvent) return true; // someone wants to hear just this file
-    bool soloed = soloEvents.empty() && soloBuses.empty();
-    if (event) {
-        if (muteEvents.count(*event)) return false;
-        soloed = soloed || soloEvents.count(*event);
+void Mixer::Impl::findWays() {
+    const bool solo = soloing();
+    for (auto& b : buses) b->under = b->leads = b->behind = b->fed = false;
+    for (uint32_t i = 0; solo && i < buses.size(); ++i)
+        for (uint32_t p = i;; p = buses[p]->parent) {
+            buses[i]->under = buses[i]->under || soloBuses.contains(buses[p]->name);
+            if (p == 0) break;
+        }
+    for (auto& b : buses) b->leads = b->behind = b->under;
+    for (const EventInfo& e : events) {
+        const bool own = solo && (e.def.name == kAuditionEvent || soloEvents.contains(e.def.name) || buses[e.bus]->under);
+        if (own) buses[e.bus]->behind = true;
+        for (const uint32_t to : e.sendTo) {
+            buses[to]->fed = true;
+            if (own) buses[to]->behind = true;
+        }
     }
+    for (bool more = true; more;) { // along the parents and sends, which lead in no circle
+        more = false;
+        const auto pass = [&](bool from, bool& to) {
+            if (!from || to) return;
+            to = more = true;
+        };
+        for (auto& b : buses) {
+            const auto way = [&](Bus& to, bool send) {
+                pass(send, to.fed);
+                pass(b->fed, to.fed);
+                pass(to.leads, b->leads);
+                pass(b->behind, to.behind);
+            };
+            if (b != buses[0]) way(*buses[b->parent], false);
+            for (size_t s = 0; s < b->sendOut.size(); ++s)
+                if (b->sendOut[s]) way(*buses[b->sendTo[s]], true);
+        }
+    }
+    for (auto& b : buses) writeSends(*b);
+}
+
+bool Mixer::Impl::heard(const EventInfo* event, uint32_t bus) const {
+    if (event && event->def.name == kAuditionEvent) return true; // someone wants to hear just this file
+    if (event && muteEvents.contains(event->def.name)) return false;
     for (uint32_t b = bus;; b = buses[b]->parent) {
-        if (muteBuses.count(buses[b]->name)) return false;
-        soloed = soloed || soloBuses.count(buses[b]->name);
-        if (b == 0) return soloed;
+        if (muteBuses.contains(buses[b]->name)) return false;
+        if (b == 0) break;
     }
+    if (!soloing() || buses[bus]->leads) return true;
+    return event && (soloEvents.contains(event->def.name) || std::any_of(event->sendTo.begin(), event->sendTo.end(), [&](uint32_t to) { return buses[to]->leads; }));
 }
 
 void Mixer::Impl::audition(double dt) {
@@ -95,7 +131,9 @@ void Mixer::Impl::audition(double dt) {
     for (uint32_t i = 0; i < kVoiceSlots; ++i) {
         Voice& v = voices[i];
         if (!v.used) continue;
-        const bool on = heard(&v.eventName, events[v.event].bus);
+        const EventInfo& e = events[v.event];
+        const bool on = heard(&e, e.bus);
+        v.onlySends = sendsOnly(e);
         if (v.pending) v.heard = on ? 1.0f : 0.0f;
         ease(v.heard, on);
     }
@@ -104,6 +142,7 @@ void Mixer::Impl::audition(double dt) {
         ease(s->heard, heard(nullptr, s->bus));
         ma_sound_set_volume(&s->sound, s->heard);
     }
+    for (auto& b : buses) ease(b->audition, !(b->fed && muteBuses.contains(b->name))); // updateMix sets it
     auditioning = silences() || !all;
 }
 
@@ -114,6 +153,7 @@ void Mixer::setAudition(const Audition& a) {
     m->muteBuses = set(a.muteBuses);
     m->soloBuses = set(a.soloBuses);
     m->auditioning = m->auditioning || m->silences();
+    m->findWays();
 }
 
 // ---------------------------------------------------------------- Spectrum
@@ -204,14 +244,16 @@ bool Mixer::Impl::letGo(Voice& v, uint32_t clip) {
         if (!plays) return false;
     }
     if (v.eventName == kAuditionEvent) {
-        release(v);
+        endVoice(v, EndReason::Stopped);
         return false;
     }
+    if ((noticeMask & kVoiceNotices) != 0) watch(v, engineFrame());
+    if (v.marks.state == MarkClock::State::Runs) v.marks.state = MarkClock::State::Lost;
     const bool real = v.real;
     if (!v.live || !v.live->timeline) {
         if (finished(v)) {
             if (repeats(e.def)) rest(v);
-            else release(v);
+            else endVoice(v, v.fading ? EndReason::Stopped : EndReason::Finished);
             return false;
         }
         if (v.real) {
@@ -228,33 +270,20 @@ bool Mixer::Impl::letGo(Voice& v, uint32_t clip) {
 }
 
 void Mixer::Impl::restartMusic(const std::string& file, uint64_t length) {
+    watchMusic();
     std::vector<MusicTrack*> with;
     for (const auto& t : tracks) {
         const MusicDef* d = findMusic(t->name);
-        if (d && t->end == UINT64_MAX && std::any_of(d->stems.begin(), d->stems.end(), [&](const ClipRef& c) { return c.file == file; })) with.push_back(t.get());
+        if (!d || t->end != UINT64_MAX) continue;
+        if (std::any_of(d->stems.begin(), d->stems.end(), [&](const ClipRef& c) { return c.file == file; }) ||
+            std::any_of(d->stemItems.begin(), d->stemItems.end(), [&](const StemDef& s) { return s.clip.file == file; }))
+            with.push_back(t.get());
     }
     for (MusicTrack* t : with) {
         const MusicDef& d = *findMusic(t->name);
-        const uint64_t frame = engineFrame();
-        const bool begun = t->start <= frame;
-        uint64_t at = t->start, from = t->from;
-        if (begun) { // the old one plays until the new one takes over
-            ma_uint64 was = 0;
-            ma_sound_get_length_in_pcm_frames(&t->stems[0], &was);
-            at = frame + lookahead();
-            from = musicFrame(d, t->from + (at - t->start), was);
-        }
-        from = d.loop ? musicFrame(d, from, length) : std::min(from, length - 1);
-        if (!startTrack(d, at, from, !begun)) continue;
-        MusicTrack& now = *tracks.back();
-        now.origin = t->origin;
-        now.heard = t->heard;
-        if (now.stemCount == t->stemCount) std::copy(t->weights, t->weights + t->stemCount, now.weights);
-        for (uint32_t i = 0; i < now.stemCount; ++i) ma_sound_set_volume(&now.stems[i], d.volume * now.weights[i] * now.heard);
-        if (begun) stopTrack(*t, at, 0);
-        else freeTrack(*t);
+        reopenMusic(*t, d, d, length);
     }
-    std::erase_if(tracks, [](const auto& t) { return t->stemCount == 0; });
+    std::erase_if(tracks, [](const auto& t) { return t->freed; });
 }
 
 bool Mixer::Impl::reload(const std::string& file) {
@@ -265,7 +294,7 @@ bool Mixer::Impl::reload(const std::string& file) {
     std::vector<uint8_t> bytes;
     if ((!desc.readFile && !diskStamp(file, stamp)) || !readWhole(file, bytes)) return false;
     uint64_t length = 0;
-    if (!decodes(bytes, ma_engine_get_sample_rate(&engine), length) || length == 0) return false;
+    if (!decodes(bytes, ma_engine_get_sample_rate(&engine), length, desc.decoders) || length == 0) return false;
     const FileBytes held = std::make_shared<const std::vector<uint8_t>>(std::move(bytes));
     vfs.kept = {file, held};
     const bool good = opens(file);
@@ -281,6 +310,7 @@ bool Mixer::Impl::reload(const std::string& file) {
     if (const auto known = clipOf.find(file); known != clipOf.end()) {
         const uint32_t clip = known->second;
         Clip& c = *clips[clip];
+        forgetLoad(clip);
         const auto uses = [&](const EventInfo& e) {
             bool found = false;
             eachClip(e, [&](uint32_t other) { found = found || other == clip; });
@@ -304,6 +334,7 @@ bool Mixer::Impl::reload(const std::string& file) {
             e.length = -1.0;
         }
         if (memory) decode(c);
+        if (!loading.empty()) planLoads();
         for (uint32_t i = 0; i < kVoiceSlots; ++i) { // their times may be others now
             Voice& v = voices[i];
             if (!v.used || v.pending || !v.live || !v.live->timeline || !uses(events[v.event])) continue;
@@ -317,6 +348,7 @@ bool Mixer::Impl::reload(const std::string& file) {
         }
     }
     vfs.held[file] = held;
+    reloadImpulse(file); // also one that couldn't be read before
     restartMusic(file, length);
     return true;
 }
