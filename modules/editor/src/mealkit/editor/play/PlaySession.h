@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/render/Fwd.h"
@@ -110,7 +110,7 @@ private:
     bool m_bugReport = false;       // playing a bug report zip
 };
 
-// Join window mode: MealKitEditor.exe --player-window --project <folder> [--player-index n] [--view-tuning <file>] + game options.
+// Join window mode: MkEditor.exe --player-window --project <folder> [--player-index n] [--view-tuning <file>] + game options.
 // Apart from the three editor options, the rest is read with the same command line as the shipping exe (game::parseGameArgs) and passed to game::runGame
 int runPlayer(int argc, char** argv);
 

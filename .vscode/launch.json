@@ -7,7 +7,7 @@
             "name": "Editor",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/build/windows/Editor/bin/MealKitEditor.exe",
+            "program": "${workspaceFolder}/build/windows/Editor/bin/MkEditor.exe",
             "args": ["--project", "${workspaceFolder}"],
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
@@ -18,7 +18,7 @@
             "name": "Editor (project manager)",
             "type": "cppvsdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/build/windows/Editor/bin/MealKitEditor.exe",
+            "program": "${workspaceFolder}/build/windows/Editor/bin/MkEditor.exe",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
             "preLaunchTask": "Build Editor"

@@ -1,5 +1,5 @@
 ﻿# Adds, updates, and removes modules in the project's modules/<name>/: source modules (docs/MODULES.md) and engine modules (module.txt "type engine",
-# docs/ENGINE_MODULES.md "Module selection"), the same way. The editor and MealKit Manager call this too.
+# docs/ENGINE_MODULES.md "Module selection"), the same way. The editor and MkManager call this too.
 #   powershell -ExecutionPolicy Bypass -File tools\module.ps1 search [<query>] [-Tag <tag>] [-Project <folder>] [-Tsv]   (-Tsv: lines for the editor/Manager)
 #   powershell -ExecutionPolicy Bypass -File tools\module.ps1 list   -Project <folder>
 #   powershell -ExecutionPolicy Bypass -File tools\module.ps1 add    -Project <folder> <name[@version] | folder | git url[#tag]> [-Name <module>] [-WithRequires]
@@ -354,7 +354,7 @@ function Get-NewerVersion([string]$dir) {
 switch ($Command) {
     "search" {
         if ($Tsv) {
-            # Lines read by the editor [Modules] window and the MealKit Manager [Modules] tab (tab-separated, UTF-8). One call returns both installed modules and the list:
+            # Lines read by the editor [Modules] window and MkManager [Modules] tab (tab-separated, UTF-8). One call returns both installed modules and the list:
             #   installed <name> <version> <modified file count> <.new count> <source> <type> <title> <summary> <tags (space)> <icon>
             #   module <name> <version for this engine or -> <newest version> <engine of that version> <title> <summary> <tags (space)> <author> <repo> <icon>
             # (MealKit-Contract docs/CONTRACT.md "Module list"; engine modules carry "engine" first in their tags)

@@ -53,7 +53,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Listen to sounds without files** (CHANGELOG "Sounds without files"): does the wind sound like wind, the engine at idle, at full load and while the revs rise, are the menu sounds pleasant; on speakers and headphones. In the co-op sample, whether the wind is quiet enough under the music. The arithmetic of a kind may change only until the first release.
 - [ ] **Listen to music with sections** (CHANGELOG "Music with sections"): jumps on the bar and at the end of a section (no gap or click, also with Ogg files and in an exported game, where stems are Ogg quality 5), a fill, `land same` between two versions of a song, a random group over many loops, and whether the music under a stinger comes back naturally. On a slow disk: whether a jump with 8 stems makes a frame late.
 - [ ] **[Debug] > [Cost] page by hand** (CHANGELOG "Technical artist T5"): open it in the editor, run A against B on a project and check the table, colors and the different-GPU warning.
-- [ ] **A screenshot or play GIF for the README** (`MealKitEditor --capture`): the user picks the shot. A **short demo video**: 4 players and 8,000 physics boxes on integrated graphics.
+- [ ] **A screenshot or play GIF for the README** (`MkEditor --capture`): the user picks the shot. A **short demo video**: 4 players and 8,000 physics boxes on integrated graphics.
 
 ## Clean machines
 

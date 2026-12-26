@@ -38,8 +38,8 @@ SHADOW = 0.2
 
 # app -> (body, light): Material colors, the lighter half one step up
 COLORS = {
-    "MealKitEditor": ("#f57c00", "#ff9800"),
-    "MealKitManager": ("#1e88e5", "#42a5f5"),
+    "MkEditor": ("#f57c00", "#ff9800"),
+    "MkManager": ("#1e88e5", "#42a5f5"),
     "MkAudio": ("#43a047", "#66bb6a"),
     "MkUI": ("#8e24aa", "#ab47bc"),
     "MkRender": ("#00acc1", "#26c6da"),
@@ -192,12 +192,12 @@ def fx(b):
     b.mark(b.poly(star(9, -8, 5.5, 1.5)))
 
 
-SYMBOLS = {"MealKitEditor": editor, "MealKitManager": manager, "MkAudio": audio, "MkUI": ui, "MkRender": render, "MkQA": qa,
+SYMBOLS = {"MkEditor": editor, "MkManager": manager, "MkAudio": audio, "MkUI": ui, "MkRender": render, "MkQA": qa,
            "MkFx": fx}
 
 # Tools written by this script (the editor's .ico and .png are written by make_editor_icon.py)
 TOOLS = {
-    "MealKitManager": os.path.join("MealKit-Manager", "res", "MealKitManager.ico"),
+    "MkManager": os.path.join("MkManager", "res", "MkManager.ico"),
     "MkAudio": os.path.join("MkAudio", "tool", "res", "MkAudio.ico"),
     "MkUI": os.path.join("MkUI", "tool", "res", "MkUI.ico"),
     "MkRender": os.path.join("MkRender", "tool", "res", "MkRender.ico"),
@@ -205,7 +205,7 @@ TOOLS = {
     "MkFx": os.path.join("MkFx", "tool", "res", "MkFx.ico"),
 }
 # The PNG beside each .ico (Linux: the window icon and the .desktop entry's Icon=); the Manager's own stays 128 px
-PNG_SIZE = {"MealKitManager": 128}
+PNG_SIZE = {"MkManager": 128}
 
 
 def draw(name, small=False):

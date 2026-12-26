@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <string>
@@ -29,7 +29,7 @@ void initStrings(const std::string& engineDirectory, const std::string& language
 const char* currentLanguage();
 // Changes the language and saves it to user settings. tr() pointers already returned stay valid (kept separately per language).
 void setLanguage(const char* code);
-// Once a second, rereads the language in user settings when the file changed (MealKit Manager or an Mk tool changed the suite language).
+// Once a second, rereads the language in user settings when the file changed (MkManager or an Mk tool changed the suite language).
 // True when the language changed. Does nothing in a --lang run.
 bool followLanguage();
 

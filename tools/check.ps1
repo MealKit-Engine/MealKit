@@ -142,7 +142,7 @@ $editorBin = Join-Path $editorDir "bin"
 $game = Join-Path $release "sandbox$exeExt"
 $headless = Join-Path $release "sandbox_headless$exeExt"
 $coopGame = Join-Path $release "coop$exeExt"
-$editor = Join-Path $editorBin "MealKitEditor$exeExt"
+$editor = Join-Path $editorBin "MkEditor$exeExt"
 $imageCompare = Join-Path (Split-Path -Parent $editorBin) "tools/mealkit_imagecompare$exeExt" # engine/tools/ImageCompare.cpp (Editor build)
 # MkRender (its checkout in the workspace): build/<os>/bin (DX12 on Windows, Vulkan on Linux), the Windows Vulkan build in build/windows-vulkan/bin
 . "$PSScriptRoot/workspace_repo.ps1"
@@ -697,7 +697,7 @@ if (-not $Quick) {
     # Linux has no DX12: the Editor build is already Vulkan, so the validation items run on it and the DX12 comparisons SKIP
     $noDx12 = "SKIP: no DX12 on Linux (the Editor build is Vulkan)"
     $vkEditorBin = if ($onWindows) { Join-Path (Get-NewBuildDir $root "VulkanEditor") "bin" } else { $editorBin }
-    $vkEditor = Join-Path $vkEditorBin "MealKitEditor$exeExt"
+    $vkEditor = Join-Path $vkEditorBin "MkEditor$exeExt"
     $noValidation = if ($onWindows) { "SKIP: Vulkan SDK not installed (validation layer)" } else { "SKIP: Vulkan validation layer not installed (apt install vulkan-validationlayers)" }
     Invoke-Check render "Vulkan editor build" { param($log) if (-not $onWindows) { return $noDx12 }; Build $log "VulkanEditor" }
     Invoke-Check render "Vulkan = DX12 (editor capture)" {

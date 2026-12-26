@@ -1,4 +1,4 @@
-# Moves a game project folder. Run when the folder is edited in MealKit Manager's project list (or the editor's project manager).
+# Moves a game project folder. Run when the folder is edited in MkManager's project list (or the editor's project manager).
 #   powershell -ExecutionPolicy Bypass -File tools\move_project.ps1 -Project <folder> -To <new folder>
 # - To must not exist, or be an empty folder (it is replaced)
 # - deletes build\ first (the CMake cache and outputs hold absolute paths; the game is rebuilt when it opens)

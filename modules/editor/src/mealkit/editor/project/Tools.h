@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -24,9 +24,11 @@ std::vector<ToolInfo> findTools(const std::vector<std::string>& extraFolders = {
 std::string defaultToolsFolder();
 // Opens the tool with the project folder, and a file (asset path such as "ui/menu.ui") for a tool whose manifest opens its extension
 bool launchTool(const ToolInfo& tool, const std::string& projectDirectory, const std::string& file = {});
-// Tools MealKit Manager can install here (mkcontract available_tools.txt) that aren't among the found ones: the [Tools] menu offers them
+// Tools MkManager can install here (mkcontract available_tools.txt) that aren't among the found ones: the [Tools] menu offers them
 std::vector<mkcontract::AvailableTool> notInstalledTools(const std::vector<ToolInfo>& found);
-// Starts the installed MealKit Manager on its Tools page. false when there is none
+// Starts the installed MkManager on its Tools page. false when there is none
 bool openManagerTools();
+// Starts the installed MkManager with these arguments. false when there is none
+bool startManager(const std::string& arguments);
 
 } // namespace mealkit::editor

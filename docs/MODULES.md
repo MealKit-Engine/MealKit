@@ -73,7 +73,7 @@ requires
 | `engine` | The compatible engine MINOR. During 0.x, MINOR is the API boundary |
 | `requires` | Dependency modules as `name minVersion`, space-separated |
 | `title`/`summary`/`tags` | Used for listing and search |
-| `icon` | Optional. One keyword for the picture in the editor [Modules] window and MealKit Manager (below). Without it, the first tag that is a keyword, then the name, then a puzzle piece |
+| `icon` | Optional. One keyword for the picture in the editor [Modules] window and MkManager (below). Without it, the first tag that is a keyword, then the name, then a puzzle piece |
 
 Icon keywords (each program draws its own picture for them; unknown keywords fall back as if absent): `gameplay`, `timer`, `combat`, `health`, `ai`, `map`, `save`, `ui`, `audio`, `render`, `camera`, `physics`, `net`, `online`, `input`, `data`, `asset`, `scene`, `debug`, `tool`, `settings`, `loc`, `feedback`, `live`, `session`, `sim`, `game`, `editor`.
 They include the engine module names, so engine modules get their picture without an `icon` line.
@@ -260,7 +260,7 @@ MEALKIT_MODULE_WINDOW(hfsm_graph, "hfsm", "Graph", "States and transitions as a 
 }
 ```
 
-- They open from the module's page in [Modules], Window > Module Windows, the command palette, and `MealKitEditor --module-window <module>/<title>`. They exist once the game code is built, hot reload with it, and an open one is opened again with the project.
+- They open from the module's page in [Modules], Window > Module Windows, the command palette, and `MkEditor --module-window <module>/<title>`. They exist once the game code is built, hot reload with it, and an open one is opened again with the project.
 - A game has the same in `source/editor/`, under the module name `game`. There it can also hand a module what only the game knows: `hfsm` takes chart sources, so its graph shows charts a game keeps in its own format and the machines running on them.
 - State that must survive a closed window or a reload goes in a file: the project's data in `assets/`, what is only about the view (box positions) in `build/editor/<module>/`.
 - Shared things a binary registers use `MEALKIT_MODULE_LOCAL`, as `moduleWindows()` does: the editor and the game library each have their own copy.
@@ -332,7 +332,7 @@ author KingProtea99
 | Where | What |
 |---|---|
 | Site (`mealkit-engine.github.io/MealKit-Modules`) | Search, tags, engine version filter. A page per module rendering `docs/index.md`, version/build status, repo link, a one-line add command |
-| MealKit Manager [Modules] tab | The same list and search as the site. Adds to the chosen project (calls that project engine's `tools\module.ps1`). The downloaded list is cached in `%LOCALAPPDATA%\MealKit\module-index.json`, and the cache is shown when offline (`module.ps1` uses the same cache. The list URL is `raw.githubusercontent.com/MealKit-Engine/MealKit-Modules/main/index.json`, changed with `-Index`/`MEALKIT_MODULE_INDEX`) |
+| MkManager [Modules] tab | The same list and search as the site. Adds to the chosen project (calls that project engine's `tools\module.ps1`). The downloaded list is cached in `%LOCALAPPDATA%\MealKit\module-index.json`, and the cache is shown when offline (`module.ps1` uses the same cache. The list URL is `raw.githubusercontent.com/MealKit-Engine/MealKit-Modules/main/index.json`, changed with `-Index`/`MEALKIT_MODULE_INDEX`) |
 | Editor [File] > [Modules...] (`editor/ModulesPanel`) | An installed module table (name, version and new version, modified file/`.new` counts, source, [Update]/[Remove]/[Docs]) and the registry list ([Add]). Not changed during play; changes rebuild game code |
 
 The editor and Manager get installed modules (`installed` lines) and the registry (`module` lines, or `error` lines if download fails) with one `module.ps1 search -Tsv -Project <folder>`. The line shape is written by `module.ps1` and read by one parser, `parseModuleList` in MealKit-Contract (`mkcontract/Modules.h`), which the editor's `ModulesPanel.cpp` (`modules/editor/src/mealkit/editor/project/`) and the Manager both use.

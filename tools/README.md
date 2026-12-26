@@ -10,8 +10,8 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `build_project.bat` | Windows entry for `build.ps1` with a project folder |
 | `rebuild_editor.ps1` | Rebuilds the engine library when a running editor holds it |
 | `build_deps.ps1`, `build_dirs.ps1`, `build_lock.ps1` | Dot-sourced: header-dependency safety, build folder layout, one build per tree |
-| `package_engine.ps1` | Engine zip for MealKit Manager |
-| `package_tool.ps1` | Zip of a built suite tool for MealKit Manager |
+| `package_engine.ps1` | Engine zip for MkManager |
+| `package_tool.ps1` | Zip of a built suite tool for MkManager |
 | `release_index.ps1` | Adds an engine package to the release index |
 | `size_report.ps1` | Shipping exe size per library and module (from the linker map) |
 

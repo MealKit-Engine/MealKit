@@ -1,4 +1,4 @@
-# Packs a built MealKit tool (MkAudio, MkRender, MkUI, ...) as a zip MealKit Manager installs (ROADMAP R2, docs/DECISIONS.md "How the Manager installs"):
+# Packs a built MealKit tool (MkAudio, MkRender, MkUI, ...) as a zip MkManager installs (ROADMAP R2, docs/DECISIONS.md "How the Manager installs"):
 #   tools\package_tool.ps1 -Folder <the tool's bin folder, holding mealkit-tool.txt> [-Out <folder>]
 # The folder is zipped as it is (without .pdb/.ilk); mealkit-tool.txt names the tool, its version and its exe.
 # Writes <Out>\mealkit-tool-<name>-<version>-windows-x64.zip (linux-x64 on Linux; PowerShell 7 there, the exe has no .exe) and prints its size and SHA-256.

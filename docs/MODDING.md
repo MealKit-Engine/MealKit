@@ -69,7 +69,7 @@ A model's collision shape is part of the content hash, so a pack with a `.mkmode
 
 ## 3. Install it
 
-MealKit Manager does it for you: in the project's menu choose [Mods...], then [Install Mod...] and pick the `.pak` (the `.pak.info` beside it comes along); the same dialog switches a mod off, deletes it, shows what each mod `needs` (with a warning when a needed mod is off or too old), and [Prepare Models...] runs `mealkit_modcook` of the project's engine build on a mod folder.
+MkManager does it for you: in the project's menu choose [Mods...], then [Install Mod...] and pick the `.pak` (the `.pak.info` beside it comes along); the same dialog switches a mod off, deletes it, shows what each mod `needs` (with a warning when a needed mod is off or too old), and [Prepare Models...] runs `mealkit_modcook` of the project's engine build on a mod folder.
 By hand: copy both files (`.pak` and `.pak.info`) into the game's `mods` folder, and start the game. The log says `Pack: ... (id my-mod ...)`.
 
 | OS | folder |

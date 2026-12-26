@@ -9,7 +9,7 @@
 #   Game    shipping: a single <name>.exe with the engine as a static library (static CRT). build/<os>/Release, Debug, Profile
 #   Editor  for the editor: engine is mealkit.dll (dynamic CRT), game code is <name>_game.dll. build/<os>/Editor
 #   (<os> = MEALKIT_BUILD_OS: windows, linux, macos; tools/build_dirs.ps1, docs/DECISIONS.md 2026-11-24 "Build trees per OS")
-#           The engine repo builds mealkit.dll and MealKitEditor.exe; game projects import them (MealKitTargets.cmake) and build only the game DLL.
+#           The engine repo builds mealkit.dll and MkEditor.exe; game projects import them (MealKitTargets.cmake) and build only the game DLL.
 #
 # Must be included from the top-level CMakeLists.txt: the global settings below (C++20, CRT) must apply to game targets too for linking.
 include_guard(GLOBAL)
@@ -135,7 +135,7 @@ else()
     set(MEALKIT_IS_ENGINE OFF)
 endif()
 
-set(MEALKIT_BUILD_KIND "Game" CACHE STRING "Game: shipping static exe / Editor: mealkit.dll + MealKitEditor + game DLL")
+set(MEALKIT_BUILD_KIND "Game" CACHE STRING "Game: shipping static exe / Editor: mealkit.dll + MkEditor + game DLL")
 set_property(CACHE MEALKIT_BUILD_KIND PROPERTY STRINGS Game Editor)
 if(NOT MEALKIT_BUILD_KIND MATCHES "^(Game|Editor)$")
     message(FATAL_ERROR "MEALKIT_BUILD_KIND must be Game or Editor (got '${MEALKIT_BUILD_KIND}')")
@@ -540,7 +540,7 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor" AND NOT MEALKIT_IS_ENGINE)
     if(NOT EXISTS "${mealkit_editor_sdk}/MealKitTargets.cmake" AND EXISTS "${MEALKIT_ENGINE_DIR}/build/${mealkit_editor_build}/MealKitTargets.cmake")
         set(mealkit_editor_sdk "${MEALKIT_ENGINE_DIR}/build/${mealkit_editor_build}")
     endif()
-    set(MEALKIT_EDITOR_SDK "${mealkit_editor_sdk}" CACHE PATH "Engine editor build folder (mealkit.dll, MealKitEditor.exe)")
+    set(MEALKIT_EDITOR_SDK "${mealkit_editor_sdk}" CACHE PATH "Engine editor build folder (mealkit.dll, MkEditor.exe)")
     if(NOT EXISTS "${MEALKIT_EDITOR_SDK}/MealKitTargets.cmake")
         message(FATAL_ERROR "Engine editor build not found in ${MEALKIT_EDITOR_SDK}. Run ${MEALKIT_ENGINE_DIR}\\build.bat ${mealkit_editor_build} first.")
     endif()
@@ -1068,7 +1068,7 @@ function(mealkit_add_game name)
             COMMENT "Game icon ${name}: ${icon_image}"
             VERBATIM)
     else()
-        set(icon_file "${MEALKIT_ENGINE_DIR}/engine/res/MealKitEditor.ico")
+        set(icon_file "${MEALKIT_ENGINE_DIR}/engine/res/MkEditor.ico")
     endif()
     file(CONFIGURE OUTPUT "${icon_rc}" CONTENT "#pragma code_page(65001)\n1 ICON \"${icon_file}\"\n" @ONLY)
     set_source_files_properties("${icon_rc}" PROPERTIES OBJECT_DEPENDS "${icon_file}")

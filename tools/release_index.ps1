@@ -1,11 +1,11 @@
-﻿# Adds an engine package (tools\package_engine.ps1) to the suite release index MealKit Manager reads (ROADMAP R2, docs/DECISIONS.md "How the Manager installs"):
+﻿# Adds an engine package (tools\package_engine.ps1) to the suite release index MkManager reads (ROADMAP R2, docs/DECISIONS.md "How the Manager installs"):
 #   tools\release_index.ps1 -Index <index.json> -Zip <mealkit-engine-*.zip> -Url <where the zip is downloaded from>
 # The index is created if missing. Every engine patch stays listed (2026-12-15): a game pins an exact engine version, so adding 0.9.5 keeps 0.9.4. Adding a version that is already listed replaces its entry.
 # Platforms: windows-x64 and linux-x64 packages share one index. Every engine and tool entry has a "platform" field; an entry without one (older indexes) is windows-x64.
 # One tool keeps one entry per platform. The Manager package has one entry per platform too: "manager" is one entry (older indexes, one platform) or an array of them.
 # Format (format 1):
 # An editor language pack (mealkit-language-<code>-<version>.txt) sets that code's entry in "languages" (see below).
-# A MealKit Manager package (mealkit-manager-*.zip) sets the one "manager" entry instead; a tool package (mealkit-tool-<name>-*.zip,
+# A MkManager package (mkmanager-*.zip) sets the one "manager" entry instead; a tool package (mealkit-tool-<name>-*.zip,
 # tools\package_tool.ps1, needs -Engines) sets that tool's entry in "tools": { "name", "version", "url", "size", "sha256", "protocol", "engines": ["0.9"], "summary", "icon" } (the last two from its manifest, when it has them).
 #   { "format": 1, "manager": { "version": ..., "url": ..., "size": ..., "sha256": ... }, "engines": [ { "version": "0.9.4", "platform": "windows-x64", "url": "...", "size": 39366595, "sha256": "..." } ], "tools": [] }
 param(
@@ -65,8 +65,8 @@ if ($name -match '^mealkit-language-([A-Za-z][A-Za-z0-9_-]*)-(\d+\.\d+\.\d+)\.tx
     exit 0
 }
 
-# MealKit Manager package (its scripts\package.ps1): one entry per platform, the newest; the Manager's update check reads it
-if ($namePlain -match '^mealkit-manager-(\d+\.\d+\.\d+)-windows-x64\.zip$') {
+# MkManager package (its scripts\package.ps1): one entry per platform, the newest; the Manager's update check reads it
+if ($namePlain -match '^(?:mkmanager|mealkit-manager)-(\d+\.\d+\.\d+)-windows-x64\.zip$') {
     $v = $Matches[1]
     $existing = $managers | Where-Object { (PlatformOf $_) -eq $platform } | Select-Object -First 1
     if ($existing -and [version]$existing.version -gt [version]$v) { Write-Host "[MealKit] $Index already has Manager $($existing.version) for $platform, newer than $v"; exit 1 }

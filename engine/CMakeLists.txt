@@ -1178,12 +1178,14 @@ if(NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
     endforeach()
 endif()
 
-# --- General-purpose editor (Editor build): MealKitEditor.exe = mealkit.dll (+ Dear ImGui + ImGuizmo). Not in the shipping exe ---
+# --- General-purpose editor (Editor build): MkEditor.exe = mealkit.dll (+ Dear ImGui + ImGuizmo). Not in the shipping exe ---
 if(MEALKIT_BUILD_KIND STREQUAL "Editor")
     add_library(mealkit_editor STATIC
         ../modules/editor/include/mealkit/editor/ImGuiLayer.h
         ../modules/editor/src/mealkit/editor/app/Editor.h
         ../modules/editor/src/mealkit/editor/app/Editor.cpp
+        ../modules/editor/src/mealkit/editor/app/StartScreen.h
+        ../modules/editor/src/mealkit/editor/app/StartScreen.cpp
         ../modules/editor/src/mealkit/editor/app/SceneView.cpp
         ../modules/editor/src/mealkit/editor/app/SceneRender.cpp
         ../modules/editor/src/mealkit/editor/app/MenuBar.cpp
@@ -1275,25 +1277,25 @@ PanelList createModulePanels() {
     target_compile_definitions(mealkit_editor PUBLIC MEALKIT_EDITOR=1)
     target_include_directories(mealkit_editor PRIVATE ${MEALKIT_MODULE_SOURCES_DIRS} ${MEALKIT_MODULE_EDITOR_DIRS})
 
-    add_executable(MealKitEditor ../modules/editor/src/mealkit/editor/app/EditorMain.cpp)
+    add_executable(MkEditor ../modules/editor/src/mealkit/editor/app/EditorMain.cpp)
     if(WIN32)
-        target_sources(MealKitEditor PRIVATE res/MealKitEditor.rc)
+        target_sources(MkEditor PRIVATE res/MkEditor.rc)
         # rc.exe reports no dependencies, so a regenerated icon (tools/make_editor_icon.py) wouldn't reach the exe otherwise
-        set_source_files_properties(res/MealKitEditor.rc PROPERTIES OBJECT_DEPENDS
-            "${CMAKE_CURRENT_SOURCE_DIR}/res/MealKitEditor.ico;${CMAKE_CURRENT_SOURCE_DIR}/res/MealKitEditor.png")
+        set_source_files_properties(res/MkEditor.rc PROPERTIES OBJECT_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/res/MkEditor.ico;${CMAKE_CURRENT_SOURCE_DIR}/res/MkEditor.png")
     else()
         # libmealkit.so and the game libraries sit next to the executable
-        set_target_properties(MealKitEditor PROPERTIES BUILD_RPATH "$ORIGIN")
+        set_target_properties(MkEditor PROPERTIES BUILD_RPATH "$ORIGIN")
     endif()
-    target_link_libraries(MealKitEditor PRIVATE mealkit_editor)
-    add_dependencies(MealKitEditor mealkit_layoutcheck) # run when a project opens (Editor::startLayoutCheck)
-    target_include_directories(MealKitEditor PRIVATE ${MEALKIT_MODULE_SOURCES_DIRS} ${MEALKIT_MODULE_EDITOR_DIRS})
+    target_link_libraries(MkEditor PRIVATE mealkit_editor)
+    add_dependencies(MkEditor mealkit_layoutcheck) # run when a project opens (Editor::startLayoutCheck)
+    target_include_directories(MkEditor PRIVATE ${MEALKIT_MODULE_SOURCES_DIRS} ${MEALKIT_MODULE_EDITOR_DIRS})
     # GUI program: no console window behind it (run from a command prompt, attachParentConsole attaches)
     if(MSVC)
-        target_link_options(MealKitEditor PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
+        target_link_options(MkEditor PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
     endif()
     # Engine folder used by the project manager's new project creation (the editor isn't distributed)
-    target_compile_definitions(MealKitEditor PRIVATE MEALKIT_ENGINE_DIR="${MEALKIT_ENGINE_DIR}")
+    target_compile_definitions(MkEditor PRIVATE MEALKIT_ENGINE_DIR="${MEALKIT_ENGINE_DIR}")
 
     # Included by a game project's editor build: mealkit.dll import library, header paths, compile options, SimCheck
     export(TARGETS mealkit mealkit_tracy mealkit_simcheck mealkit_stringcheck mealkit_soundnames mealkit_layoutcheck FILE ${CMAKE_BINARY_DIR}/MealKitTargets.cmake)

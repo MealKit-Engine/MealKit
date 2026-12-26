@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 // Windows and demos that source modules bring along (mealkit/game/ModuleWindow.h, docs/MODULES.md "Module windows"): the editor only
 // gives them a dock window, a place in the menus and the running game. What is inside belongs to the module.
 #include "mealkit/editor/app/Editor.h"

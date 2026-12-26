@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/editor/project/Project.h"
@@ -13,7 +13,7 @@
 
 // Editor [Modules] window (docs/MODULES.md): engine and source modules in the project's modules/ and the registry (MealKit-Modules) list.
 // Add/update/remove/resolve call the engine's tools\module.ps1 without a window (the rules live in that one script). The list comes from one `module.ps1 search -Tsv`,
-// read with mkcontract::parseModuleList (the line shape is MealKit-Contract's, shared with MealKit Manager).
+// read with mkcontract::parseModuleList (the line shape is MealKit-Contract's, shared with MkManager).
 // One list with search, a kind filter and a tag filter on the left (resizable), the picked module's details and actions on the right:
 // requires and required-by as chips that pick that module, .new files left by an update, other versions, and update all.
 // Changing modules requires rebuilding game code, so the editor is notified via takeChanged().

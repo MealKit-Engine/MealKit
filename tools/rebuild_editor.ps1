@@ -18,7 +18,7 @@ $dialogs = -not $onWindows -and [Console]::IsOutputRedirected -and ($env:DISPLAY
 if (-not [Console]::IsOutputRedirected) { $host.UI.RawUI.WindowTitle = "MealKit: rebuilding the editor" }
 
 function Show-Dialog([string]$kind, [string]$text) {
-    if ($dialogs) { & zenity "--$kind" --no-markup "--title=MealKit Editor" "--text=$text" 2>$null }
+    if ($dialogs) { & zenity "--$kind" --no-markup "--title=MkEditor" "--text=$text" 2>$null }
 }
 function Stop-Rebuild([string]$message, [int]$code) {
     Write-Host "[MealKit] $message"
@@ -59,7 +59,7 @@ if ($dialogs) {
     $data = if ($env:XDG_DATA_HOME) { $env:XDG_DATA_HOME } else { Join-Path $HOME ".local/share" }
     $log = Join-Path (Join-Path $data "MealKit") "editor_build.log"
     New-Item -ItemType Directory -Force (Split-Path -Parent $log) | Out-Null
-    $info = New-Object Diagnostics.ProcessStartInfo "zenity", "--progress --auto-close --no-cancel --width=420 `"--title=MealKit Editor`" `"--text=Building the editor...`""
+    $info = New-Object Diagnostics.ProcessStartInfo "zenity", "--progress --auto-close --no-cancel --width=420 `"--title=MkEditor`" `"--text=Building the editor...`""
     $info.UseShellExecute = $false
     $info.RedirectStandardInput = $true
     $progress = [Diagnostics.Process]::Start($info)
@@ -87,7 +87,7 @@ if ($dialogs) {
     if ($LASTEXITCODE -ne 0) { Stop-Rebuild "The engine editor build failed (see above)." $LASTEXITCODE }
 }
 
-$exe = if ($onWindows) { "MealKitEditor.exe" } else { "MealKitEditor" }
+$exe = if ($onWindows) { "MkEditor.exe" } else { "MkEditor" }
 $editor = Join-Path (Join-Path (Get-NewBuildDir $engine "Editor") "bin") $exe
 $only.Dispose()
 Write-Host "[MealKit] Opening $Project"

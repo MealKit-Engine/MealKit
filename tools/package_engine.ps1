@@ -1,8 +1,8 @@
-# Packs this engine as one zip that MealKit Manager installs without building (ROADMAP R2, docs/DECISIONS.md 2026-11-12):
+# Packs this engine as one zip that MkManager installs without building (ROADMAP R2, docs/DECISIONS.md 2026-11-12):
 #   tools\package_engine.ps1 [-Out <folder>] [-Config Editor]      (Windows PowerShell 5.1 or PowerShell 7 on Windows and Linux)
 # Contents: every tracked file except docs/ and .github/ (sources stay so Release/Export builds of a game still compile the engine),
-# plus the ready Editor build: build\<os>\Editor\bin (MealKitEditor.exe, mealkit.dll), engine\mealkit.lib, tools\*.exe and
-# (Linux: bin\MealKitEditor, bin\libmealkit.so [moved from engine\ so the editor's $ORIGIN runpath finds it], tools\mealkit_simcheck, ...) and
+# plus the ready Editor build: build\<os>\Editor\bin (MkEditor.exe, mealkit.dll), engine\mealkit.lib, tools\*.exe and
+# (Linux: bin\MkEditor, bin\libmealkit.so [moved from engine\ so the editor's $ORIGIN runpath finds it], tools\mealkit_simcheck, ...) and
 # MealKitTargets.cmake with its absolute paths turned relative, so the extracted folder works wherever it lands.
 # An INSTALLED file marks the package: tools\build.ps1 then links a game's editor build against it without rebuilding the engine.
 # Writes <Out>\mealkit-engine-<VERSION>-windows-x64.zip (linux-x64 on Linux) and prints its name, size and SHA-256 (for the release index.json).
@@ -25,7 +25,7 @@ $sdk = Get-NewBuildDir $engine $Config
 $targets = Join-Path $sdk "MealKitTargets.cmake"
 # The engine library: mealkit.dll (bin) + mealkit.lib (engine) on Windows, libmealkit.so (engine) on Linux
 $libFiles = if ($onLinux) { @("engine/libmealkit.so") } else { @("bin/mealkit.dll", "engine/mealkit.lib") }
-foreach ($f in @($targets, (Join-Path $sdk "bin/MealKitEditor$exeExt")) + @($libFiles | ForEach-Object { Join-Path $sdk $_ })) {
+foreach ($f in @($targets, (Join-Path $sdk "bin/MkEditor$exeExt")) + @($libFiles | ForEach-Object { Join-Path $sdk $_ })) {
     if (-not (Test-Path $f)) { Write-Host "[MealKit] $f not found. Build $Config first."; exit 1 }
 }
 
@@ -54,13 +54,13 @@ foreach ($rel in ($files -split "`0")) {
 $binOut = Join-Path $stage "$sdkRel/bin"
 New-Item -ItemType Directory -Force $binOut, (Join-Path $stage "$sdkRel/engine"), (Join-Path $stage "$sdkRel/tools") | Out-Null
 if ($onLinux) {
-    Copy-Item (Join-Path $sdk "bin/MealKitEditor") $binOut
+    Copy-Item (Join-Path $sdk "bin/MkEditor") $binOut
     Copy-Item (Join-Path $sdk "engine/libmealkit.so") $binOut # beside the editor: its runpath is $ORIGIN (the build tree's engine/ folder isn't shipped)
     Get-ChildItem (Join-Path $sdk "bin") -Filter *.so* -File | Where-Object { $_.Name -notlike "libmealkit.so*" -and $_.Name -notlike "*_game.so" } |
         ForEach-Object { Copy-Item $_.FullName $binOut } # runtime libraries beside the editor, if any
     Get-ChildItem (Join-Path $sdk "tools") -File | Where-Object { $_.Extension -eq "" } | ForEach-Object { Copy-Item $_.FullName (Join-Path $stage "$sdkRel/tools") }
 } else {
-    foreach ($name in @("MealKitEditor.exe", "mealkit.dll")) { Copy-Item (Join-Path $sdk "bin\$name") $binOut }
+    foreach ($name in @("MkEditor.exe", "mealkit.dll")) { Copy-Item (Join-Path $sdk "bin\$name") $binOut }
     Get-ChildItem (Join-Path $sdk "bin") -Filter *.dll | Where-Object { $_.Name -ne "mealkit.dll" -and $_.Name -notlike "*_game.dll" } |
         ForEach-Object { Copy-Item $_.FullName $binOut } # runtime DLLs beside the editor (SDL, dxcompiler, ...), if any
     Copy-Item (Join-Path $sdk "engine\mealkit.lib") (Join-Path $stage "$sdkRel/engine")

@@ -44,7 +44,7 @@ Profile build... %.0fs = 프로필 빌드 중... %.0f초
 Open Project Folder = 프로젝트 폴더 열기
 Open Another Project... = 다른 프로젝트 열기...
 %s has no mealkit.project = %s에 mealkit.project가 없습니다
-%s: its engine has no built editor on this computer. Open it in MealKit Manager to choose or build one = %s: 이 컴퓨터에 이 프로젝트의 엔진으로 빌드한 에디터가 없습니다. MealKit Manager에서 열어 엔진을 고르거나 빌드하세요
+%s: its engine has no built editor on this computer. Open it in MkManager to choose or build one = %s: 이 컴퓨터에 이 프로젝트의 엔진으로 빌드한 에디터가 없습니다. MkManager에서 열어 엔진을 고르거나 빌드하세요
 Opening %s in a new window = 새 창에서 %s 여는 중
 Could not start the editor for %s = %s 에디터를 시작할 수 없습니다
 Tuning = 튜닝
@@ -1022,8 +1022,14 @@ Total = 합계
 
 # ---- 2026-11-09 에디터 정리
 Hide = 숨기기
-%s (install in MealKit Manager...) = %s (MealKit Manager에서 설치...)
-Could not start MealKit Manager = MealKit Manager를 시작하지 못했습니다
+%s (install in MkManager...) = %s (MkManager에서 설치...)
+Open folder... = 폴더 열기...
+New project... = 새 프로젝트...
+Engines and tools... = 엔진과 도구...
+Quit = 끝내기
+Edit scenes, write game code and play a project. = 씬을 편집하고 게임 코드를 쓰고 프로젝트를 플레이합니다.
+MkManager is not installed. It makes projects and installs engines and tools. = MkManager가 설치되어 있지 않습니다. 프로젝트를 만들고 엔진과 도구를 설치하는 앱입니다.
+Could not start MkManager = MkManager를 시작하지 못했습니다
 The engine changed, but this editor is still using the old engine (mealkit.dll), so the engine can't be rebuilt while it is open. = 엔진이 바뀌었지만 이 에디터는 아직 예전 엔진(mealkit.dll)을 쓰고 있어서, 에디터가 열린 동안에는 엔진을 다시 빌드할 수 없습니다.
 Restart saves your changes, closes the editor, builds the engine in a console window and opens this project again. The game code is built when it opens. = 다시 시작하면 변경을 저장하고 에디터를 닫은 뒤, 콘솔 창에서 엔진을 빌드하고 이 프로젝트를 다시 엽니다. 게임 코드는 열릴 때 빌드됩니다.
 Save, Restart and Rebuild = 저장하고 다시 시작해 빌드

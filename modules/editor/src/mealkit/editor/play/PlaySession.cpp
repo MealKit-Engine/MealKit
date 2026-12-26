@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/play/PlaySession.h"
 
 #include "mealkit/debug/DebugDrawRender.h"
@@ -170,7 +170,7 @@ bool PlaySession::start(const PlayConfig& config, PlayHost& editor, GameModuleHo
             m_match.reset();
             return false;
         }
-        const std::string exe = executableDirectory() + MEALKIT_SEP "MealKitEditor" + exeSuffix();
+        const std::string exe = executableDirectory() + MEALKIT_SEP "MkEditor" + exeSuffix();
         for (u32 i = 2; i <= m_config.players; ++i) {
             std::string args = "--player-window --project \"" + config.projectDir + "\" --player-index " +
                                std::to_string(i) + " --join 127.0.0.1:" + std::to_string(kEditorPlayPort) +

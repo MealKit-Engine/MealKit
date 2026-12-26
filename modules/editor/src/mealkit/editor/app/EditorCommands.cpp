@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 // Editor command table and command palette (Ctrl+P). Menus, shortcuts, palette, and F1 help all use this one table.
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -183,7 +183,7 @@ void Editor::buildCommands() {
     m_commands.find("Maximize Panel")->keysApply = editing; // while playing the keys belong to the game
     tagCommandModules();
     m_commands.loadShortcuts(shortcutsPath(),
-                             "# MealKit editor shortcuts: <command> = <keys>, empty = no shortcut. Edited in [Settings] > Keyboard Shortcuts");
+                             "# MkEditor shortcuts: <command> = <keys>, empty = no shortcut. Edited in [Settings] > Keyboard Shortcuts");
     m_palette.onRecent = [this] {
         if (m_project.directory.empty()) return;
         std::string text;

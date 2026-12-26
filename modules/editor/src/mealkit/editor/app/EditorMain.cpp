@@ -1,10 +1,10 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
-// MealKitEditor: the general-purpose editor. Opens a project folder, loads that project's game DLL, and plays it.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
+// MkEditor: the general-purpose editor. Opens a project folder, loads that project's game DLL, and plays it.
 //
-//   MealKitEditor.exe                         project manager (recent projects, open, new project)
-//   MealKitEditor.exe --project <folder>      open a project (folder with mealkit.project)
-//   MealKitEditor.exe --project <folder> my.scene   open a different scene
-//   MealKitEditor.exe --player-window --project <folder> [--player-index n] [--view-tuning <file>] --join <address:port> ...
+//   MkEditor.exe                             start screen: recent projects, open a folder (StartScreen.h; new projects are made in MkManager)
+//   MkEditor.exe --project <folder>          open a project (folder with mealkit.project)
+//   MkEditor.exe --project <folder> my.scene   open a different scene
+//   MkEditor.exe --player-window --project <folder> [--player-index n] [--view-tuning <file>] --join <address:port> ...
 //                                             join window mode (opened by editor multiplayer play; the rest are the same game options as the shipping exe)
 //
 // Game code: <project>/build/<os>/Editor/bin/<name>_game.dll. When rebuilt, it's swapped in automatically in edit mode (hot reload).
@@ -21,6 +21,8 @@
 #include "mealkit/core/Log.h"
 #include "mealkit/core/Profile.h"
 #include "mealkit/editor/app/Editor.h"
+#include "mealkit/editor/app/Preferences.h"
+#include "mealkit/editor/app/StartScreen.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/FieldEditor.h"
 #include "mealkit/editor/play/GameModuleHost.h"
@@ -171,11 +173,11 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else if (!a.empty() && a[0] != '-') o.scenePath = a;
         else {
             std::printf(
-                "Usage: MealKitEditor [--project <folder>] [scene file] [--bodies n] [--debug]\n"
+                "Usage: MkEditor [--project <folder>] [scene file] [--bodies n] [--debug]\n"
                 "  automation: --frames n --capture png --play [--players n] --replay rec --bot --export --build-game --upgrade\n"
                 "              --project-settings --asset-select <path> --open-asset <path> --tables --sounds --lookdev [--lookdev-model <model>] [--lookdev-material <n>] [--lookdev-pixel x,y] [--pixel x,y] --look-through <id> --cutscene <name> --palette <text> --command <name> --feedback --composition --module-window <module>/<title> --ui --ui-check --ui-render <ui/x.ui> <png>\n"
                 "  tools: --tool-path <folder> (repeatable) --list-tools\n"
-                "  without --project: starts MealKit Manager (%%LOCALAPPDATA%%\\MealKit\\manager), which lists, makes and opens projects\n"
+                "  without --project: the start screen with the recent projects\n"
                 "  player window: --player-window --project <folder> [--player-index n] [--view-tuning <file>]\n"
                 "                 + game options (--join <addr:port> --scene <file> --tuning <file> --bot ...)\n");
             return false;
@@ -187,7 +189,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
     return true;
 }
 
-// Engine folder: the one this exe sits in (<engine>/build/<os>/<config>/bin, or <engine>/build/<config>/bin before that layout), so an engine that MealKit Manager installed
+// Engine folder: the one this exe sits in (<engine>/build/<os>/<config>/bin, or <engine>/build/<config>/bin before that layout), so an engine that MkManager installed
 // (tools\package_engine.ps1, extracted anywhere) finds itself. Otherwise the repo it was built from (CMake path → Windows notation).
 std::string engineDirectory() {
     std::string up = executableDirectory();
@@ -200,17 +202,6 @@ std::string engineDirectory() {
     std::string dir = MEALKIT_ENGINE_DIR;
     dir = nativePath(dir);
     return dir;
-}
-
-
-// Opening without a project launches the hub app MealKit Manager from its separate repo (MealKit-Manager, build.bat install).
-// Passes this engine folder with --engine to add it to Manager's engine list. false if it isn't installed
-bool startManager(const std::string& engineDir) {
-    const std::string exe = editor::editorUserDirectory() + MEALKIT_SEP "manager" MEALKIT_SEP "MealKitManager" + editor::exeSuffix();
-    if (!fileExists(exe)) return false;
-    if (!launchDetached(exe, "--engine \"" + engineDir + "\"", engineDir)) return false;
-    MEALKIT_INFO("Started MealKit Manager: %s", exe.c_str());
-    return true;
 }
 
 } // namespace
@@ -257,25 +248,28 @@ int main(int argc, char** argv) {
         return ui->runCheck(project.directory, language);
     }
 
-    // Without a project the editor hands over to MealKit Manager (the project list lives there, docs/DECISIONS.md 2026-11-12)
-    if (opt.projectDir.empty()) {
-        if (!opt.frames && startManager(engineDir)) return 0;
-        const char* message = "MealKit Manager is not installed. It lists, makes and opens projects:\n"
-                              "install it from its download (or MealKit-Manager build.bat install),\n"
-                              "or open a project directly: MealKitEditor --project <folder>";
-        std::printf("%s\n", message);
-        if (!opt.frames) showErrorDialog("MealKit Editor", message);
-        return 1;
-    }
-
     Window window;
-    if (!window.create({"MealKit Editor", opt.windowWidth, opt.windowHeight, editor::kEditorCaptionColor})) return 1;
-    if (!opt.projectDir.empty() && !opt.frames) window.setPlacement(editor::loadPreferences().window); // automated runs keep a fixed size
+    if (!window.create({"MkEditor", opt.windowWidth, opt.windowHeight, editor::kEditorCaptionColor})) return 1;
+    if (!opt.frames) window.setPlacement(editor::loadPreferences().window); // automated runs keep a fixed size
     render::Renderer renderer;
     bool restoreVsync = false; // multi-player play turns vsync off for its length
     if (!renderer.init({window.nativeHandle(), window.width(), window.height(), true, opt.debugLayer, opt.gpuCapture,
                         userDataDirectory() + "/MealKit Editor/cache"}))
         MEALKIT_FATAL("Renderer initialization failed.\n%s", renderer.initError());
+
+    // Without a project: the start screen in this window, until one is picked (docs/DECISIONS.md 2026-12-26)
+    if (opt.projectDir.empty()) {
+        opt.projectDir = editor::runStartScreen(window, renderer, {engineDir, opt.frames, opt.capturePath});
+        if (opt.projectDir.empty()) {
+            if (!opt.frames) {
+                editor::Preferences prefs = editor::loadPreferences();
+                prefs.window = window.placement();
+                editor::savePreferences(prefs);
+            }
+            renderer.shutdown();
+            return 0;
+        }
+    }
 
     editor::ProjectInfo project;
     std::string error;

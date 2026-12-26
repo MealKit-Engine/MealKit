@@ -1,6 +1,6 @@
 # Tool design rules
 
-How the MealKit editor and the suite tools (MealKit Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) look and behave, so they read as one product.
+How MkEditor and the suite tools (MkManager, MkAudio, MkUI, MkRender, MkQA, MkFx) look and behave, so they read as one product.
 Decisions: `docs/DECISIONS.md` 2026-11-12 "One look for the editor and the tools, icons over words", 2026-11-13 "Suite look follows public design systems" and 2026-11-13 "Adobe Spectrum 2 replaces Fluent 2 and Radix as the token source".
 Sources: Adobe Spectrum 2 (colors, shape, type, spacing: the suite is creative tooling like Spectrum's own apps), GNOME HIG (progressive disclosure), Blender HIG and the IntelliJ Platform UI Guidelines (editor tools), Toss's writing (Korean text), Mozilla Fluent (localization). Research note: `notes/archive/UX_DESIGN_REFERENCES_2026-11-13.md` (workspace).
 
@@ -209,7 +209,7 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
 
 Every suite app is recognisable on the taskbar, in the Start menu and on the desktop, not only once it is open.
 
-- **The exe carries its own icon** as resource `1 ICON` in a `.rc` with `#pragma code_page(65001)`, like the editor's `engine/res/MealKitEditor.rc`. Sizes 16, 20, 24, 32, 40, 48, 64 and 256 px in one `.ico`, made by a script (`tools/make_suite_icons.py` draws every app, the editor's through `tools/make_editor_icon.py`; a new tool adds its function there), never drawn by hand per size.
+- **The exe carries its own icon** as resource `1 ICON` in a `.rc` with `#pragma code_page(65001)`, like the editor's `engine/res/MkEditor.rc`. Sizes 16, 20, 24, 32, 40, 48, 64 and 256 px in one `.ico`, made by a script (`tools/make_suite_icons.py` draws every app, the editor's through `tools/make_editor_icon.py`; a new tool adds its function there), never drawn by hand per size.
 - **The window uses the same icon** (SDL apps: Windows takes the class icon from resource 1, so nothing else is needed; check the taskbar and Alt+Tab).
 - **Shortcuts and the Installed apps entry point at the exe's icon** (`<exe>,0`, Manager `install.ps1`). An exe without an icon resource shows the blank Windows app icon there.
 - **One family, the tile**: every app is the same rounded tile (the top-left half one step lighter) in its own color, with one large white symbol in the middle. The color and the symbol say which app: editor orange (cube), Manager blue (four tiles), MkAudio green (waveform), MkUI purple (window), MkRender cyan (lit sphere), QA red (check), MkFx yellow (sparkles), each a Material color with its lighter half one step up. A new tool picks an unused hue and one literal symbol, and adds its function to `make_suite_icons.py`.
@@ -236,8 +236,8 @@ A tool is on the suite look only when every line holds; until then it is on the 
 
 | App | MkKit | Theme, tokens (3.1) | Icon font, icon buttons | Command table, Ctrl+P, F1 | Notices, search, empty states, undo | Korean text | Title bar | App icon |
 |---|---|---|---|---|---|---|---|---|
-| MealKit Editor (engine 0.9.59) | 0.10.1 | kit | yes | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
-| MealKit Manager 0.7.0 | 0.10.1 (`Screen::Occasional`) | yes | yes, icon + label | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
+| MkEditor (engine 0.9.59) | 0.10.1 | kit | yes | kit table and palette; shortcuts page in Settings | kit notices and undo; its own search fields and empty states | yes | DWM | yes (`make_editor_icon.py`) |
+| MkManager 0.8.0 | 0.10.1 (`Screen::Occasional`) | yes | yes, icon + label | yes | kit search, empty state, job line; its own status strip | yes (follows a language change from a tool) | DWM | yes |
 | MkAudio 0.5.4 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
 | MkUI Designer 0.24.0 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
 | MkRender 0.18.1 | 0.10.1 | yes | yes (panel buttons) | yes | yes | yes (language icon) | DWM | yes |
@@ -246,4 +246,4 @@ A tool is on the suite look only when every line holds; until then it is on the 
 
 What the design refresh built is in CHANGELOG (2026-12-21). The MkKit column is the tag in each `third_party/mkkit/VERSION.txt` (MkKit itself is at 0.10.1). Update this table when a tool moves.
 
-The start screen, project menu, status bar and unsaved-work question of section 4 are in MkFx, MkQA, MkAudio, MkUI and MkRender (MkQA edits nothing, so it has no question), and the shared list rows in all of them but MkRender, whose hierarchy is a tree. The Manager has the shared project icon and row text. The editor has the project menu; it opens with a project, so it has no start screen, and it keeps its own status bar (tasks, notices, fps).
+The start screen, project menu, status bar and unsaved-work question of section 4 are in MkFx, MkQA, MkAudio, MkUI and MkRender (MkQA edits nothing, so it has no question), and the shared list rows in all of them but MkRender, whose hierarchy is a tree. The Manager has the shared project icon and row text. The editor has the project menu; without a project it shows the start screen (engine 0.9.63), and it keeps its own status bar (tasks, notices, fps).

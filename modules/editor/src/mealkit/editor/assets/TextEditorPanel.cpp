@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/assets/TextEditorPanel.h"
 
 #include "mealkit/core/TextFormat.h"

@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## MkEditor and MkManager; the editor starts without a project (2026-12-26; engine 0.9.63, editor 0.2.81, MkManager 0.8.0; not released)
+
+- **Names** (DECISIONS 2026-12-26): the program files are `MkEditor` and `MkManager` (were `MealKitEditor`, `MealKitManager`), and so are the windows, menus, shortcuts and docs. `engine/res/MkEditor.*` are the icon files.
+- **Older and newer together**: MkManager opens engines before 0.9.63 under their old editor name, `templates/project/editor.bat` tries both, and an installed Manager keeps `MealKitManager` as a stand-in for the engines that start it. Updating a Manager before 0.8 (`install.ps1 rename`) replaces the program, the shortcuts and, on Linux, the `.desktop` entries.
+- **Start screen** (`app/StartScreen.h`): `MkEditor` without `--project` lists the recent projects. File > New project and Engines and tools start MkManager. With `--frames n --capture png` it takes a picture of that screen. `editor.sh` lost its own zenity list.
+- **Tools page**: MkEditor is the first card.
+- **Saves**: `mkcontract::writeFile` (0.14.0) writes a temporary file and renames it, and reports a failure; MkFx and MkUI save through it.
+- **Co-edit on a LAN**: asset paths outside `assets/` are refused; the host limits connections, waiting time and the size of the first line; tokens have 12 digits.
+
 ## Audio features: first build and test run (2026-12-26; not released)
 
 The first build of ROADMAP "Audio features" A5 to A11. The "not built or run yet" lines of the entries below were true until this one; its checks replace them for Linux.

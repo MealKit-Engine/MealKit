@@ -1,4 +1,4 @@
-// Entry point of the game DLL loaded by the general-purpose editor (MealKitEditor). Not included in the shipping exe.
+// Entry point of the game DLL loaded by the general-purpose editor (MkEditor). Not included in the shipping exe.
 #include "app/GameSession.h"
 
 MEALKIT_GAME_MODULE(MEALKIT_GAME_NAME,

@@ -29,7 +29,7 @@
 #     Headless  Linux/macOS: headless game + tests in <project>/build/<os>/Headless/bin
 #     Linux: every configuration but Headless builds the X11 front end with the Vulkan backend (Editor = VulkanEditor, Release = the Linux game exe)
 #     Editor    editor build in <project>/build/<os>/Editor/bin:
-#                 engine repository: mealkit.dll + MealKitEditor.exe + sample game DLL
+#                 engine repository: mealkit.dll + MkEditor.exe + sample game DLL
 #                 game project:      <name>_game.dll only (builds the engine editor first if needed)
 # Windows uses MSVC (vcvars64 from vswhere); Linux/macOS use clang/clang++ unless CC/CXX are set. Generator is always Ninja.
 param(
@@ -248,11 +248,11 @@ if ($projectDir -eq $engineDir -and (Test-Path $sampleLock)) {
 }
 
 # A game project's editor build links against the engine editor build (mealkit.dll). Bring it up to date first.
-# An installed engine (MealKit Manager, tools\package_engine.ps1 writes INSTALLED) ships that build ready-made and isn't rebuilt.
+# An installed engine (MkManager, tools\package_engine.ps1 writes INSTALLED) ships that build ready-made and isn't rebuilt.
 $installedEngine = Test-Path (Join-Path $engineDir "INSTALLED")
 if ($isEditor -and $installedEngine -and $Config -ne "Editor") { Fail "An installed engine ships only the Editor build; $Config needs the engine repository." }
 if ($isEditor -and $projectDir -ne $engineDir -and -not $installedEngine) {
-    Invoke-Self $engineDir $Config "Engine editor build failed. If MealKitEditor is running and the engine changed, close it and build again."
+    Invoke-Self $engineDir $Config "Engine editor build failed. If MkEditor is running and the engine changed, close it and build again."
 }
 # Export cooks the assets with the development Release exe (game/Cook.h), so bring that up to date first
 if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) { Invoke-Self $projectDir "Release" "The Release build used for cooking failed." }

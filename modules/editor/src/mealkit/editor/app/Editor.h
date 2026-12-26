@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <mkkit/Commands.h>
@@ -57,7 +57,7 @@ namespace mealkit {
 class Window;
 }
 
-// Scene editing screen of the general-purpose editor (MealKitEditor).
+// Scene editing screen of the general-purpose editor (MkEditor).
 // Handles scene editing (scene tree, inspector, gizmo, undo, save), switching to play mode, and project builds (game code, shipping).
 // Contains no game logic: pressing play makes the app run scene() with the game DLL's GameInstance.
 namespace mealkit::editor {
@@ -777,7 +777,7 @@ private:
     mkcontract::ProjectInfo m_projectCard; // this project as the suite's menus show it
     std::map<std::string, ImTextureData*> m_projectIcons; // by directory; "" is the MealKit logo (null = could not be read)
     std::vector<ToolInfo> m_tools; // [Tools] menu (searched when a project opens and on [Rescan])
-    std::vector<mkcontract::AvailableTool> m_installableTools; // what MealKit Manager could install besides them (shown greyed, opens the Manager)
+    std::vector<mkcontract::AvailableTool> m_installableTools; // what MkManager could install besides them (shown greyed, opens the Manager)
     std::vector<std::string> m_toolPaths;
     bool m_viewTableDirty = false;
     f64 m_viewTableTimer = 0.0;

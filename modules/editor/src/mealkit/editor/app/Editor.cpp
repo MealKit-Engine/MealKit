@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -696,7 +696,7 @@ void Editor::drawState() {
 }
 
 void Editor::updateTitle() {
-    std::string title = std::string("MealKit Editor ") + kEngineVersion + " - ";
+    std::string title = std::string("MkEditor ") + kEngineVersion + " - ";
     if (!m_project.name().empty()) title += m_project.name() + " - ";
     title += m_scenePath.empty() ? std::string(tr("Untitled")) : fileName(m_scenePath);
     if (m_tuningPanel.dirty()) title += std::string("  (") + tr("Tuning") + " *)";

@@ -44,7 +44,7 @@ else { $build = @{ command = "pwsh"; prefix = @("-NoProfile", "-File", '${worksp
 
 # The editor of the engine this project points to (the project's `engine` line is read by editor.bat; the generated path is absolute)
 $editorExe = if ($isEngine) { '${workspaceFolder}' } else { $engineFwd }
-$editorExe = "$editorExe/build/$Os/Editor/bin/MealKitEditor$exe"
+$editorExe = "$editorExe/build/$Os/Editor/bin/MkEditor$exe"
 # The engine repo has no mealkit.project of its own: the editor opens its sample
 $editorArgs = @("--project", $(if ($isEngine) { '${workspaceFolder}/samples/sandbox' } else { '${workspaceFolder}' }))
 
@@ -97,7 +97,7 @@ $launch = @(
     (New-Launch "Game (Debug)" $gameExe @() "Build Debug"),
     (New-Launch "Game Host (Release)" $releaseExe @("--host", "--local") "Build Release"),
     (New-Launch "Game Join 127.0.0.1 (Release)" $releaseExe @("--join", "127.0.0.1") ""),
-    # Attach to a program that is already running, e.g. the editor opened with editor.bat / editor.sh: pick MealKitEditor (the game code is loaded into it)
+    # Attach to a program that is already running, e.g. the editor opened with editor.bat / editor.sh: pick MkEditor (the game code is loaded into it)
     (New-Attach "Attach to Editor or Game")
 )
 $files[".vscode/launch.json"] = [ordered]@{ version = "0.2.0"; configurations = $launch }

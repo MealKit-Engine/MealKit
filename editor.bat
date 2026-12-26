@@ -1,9 +1,9 @@
 @echo off
-rem Opens the MealKit editor. Builds the editor first when it is missing or older than the engine sources.
-rem Usage: editor.bat                 MealKit Manager (the project list; it must be installed)
+rem Opens MkEditor. Builds the editor first when it is missing or older than the engine sources.
+rem Usage: editor.bat                 the start screen: recent projects, open a folder
 rem        editor.bat sample [scene]  the engine's sample project (samples\sandbox), optionally another scene
 setlocal
-set EXE=%~dp0build\windows\Editor\bin\MealKitEditor.exe
+set EXE=%~dp0build\windows\Editor\bin\MkEditor.exe
 rem Rebuild when the editor is missing or any engine source is newer than it (the build itself is incremental); set MEALKIT_NO_REBUILD=1 to skip
 set STALE=
 if not exist "%EXE%" (set STALE=1) else if not defined MEALKIT_NO_REBUILD (

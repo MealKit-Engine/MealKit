@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -221,15 +221,15 @@ void Editor::drawMenuBar() {
                 else ImGui::SetTooltip("%s", t.folder.c_str());
             }
         }
-        // Not installed yet: MealKit Manager installs tools (its Tools page)
+        // Not installed yet: MkManager installs tools (its Tools page)
         if (!m_installableTools.empty()) {
             if (!m_tools.empty()) ImGui::Separator();
             for (const mkcontract::AvailableTool& a : m_installableTools) {
                 ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
-                const bool clicked = ImGui::MenuItem(trf("%s (install in MealKit Manager...)", a.name.c_str()).c_str());
+                const bool clicked = ImGui::MenuItem(trf("%s (install in MkManager...)", a.name.c_str()).c_str());
                 ImGui::PopStyleColor();
                 if (ImGui::IsItemHovered() && !a.summary.empty()) ImGui::SetTooltip("%s", a.summary.c_str());
-                if (clicked && !openManagerTools()) setStatus(tr("Could not start MealKit Manager"), true);
+                if (clicked && !openManagerTools()) setStatus(tr("Could not start MkManager"), true);
             }
         }
         ImGui::EndMenu();
@@ -321,7 +321,7 @@ ImTextureID Editor::projectIcon(const mkcontract::ProjectInfo& project) {
     if (found == m_projectIcons.end()) {
         Image image;
         ImTextureData* texture = nullptr;
-        if (loadImage(own.empty() ? m_engineDirectory + "/engine/res/MealKitEditor.png" : own, 96, image) && image.width > 0)
+        if (loadImage(own.empty() ? m_engineDirectory + "/engine/res/MkEditor.png" : own, 96, image) && image.width > 0)
             texture = m_imgui.createTexture(image.rgba.data(), image.width, image.height);
         found = m_projectIcons.emplace(key, texture).first;
     }
@@ -340,7 +340,7 @@ void Editor::openAnotherProject(const std::string& directory) {
     }
     if (sameProjectDirectory(project.directory, m_project.directory)) return;
     const std::string exe = mkcontract::engineEditor(mkcontract::projectEngine(project));
-    if (exe.empty()) setStatus(trf("%s: its engine has no built editor on this computer. Open it in MealKit Manager to choose or build one", project.name.c_str()), true);
+    if (exe.empty()) setStatus(trf("%s: its engine has no built editor on this computer. Open it in MkManager to choose or build one", project.name.c_str()), true);
     else if (launchDetached(exe, "--project \"" + project.directory + "\"", parentDirectory(exe))) setStatus(trf("Opening %s in a new window", project.name.c_str()));
     else setStatus(trf("Could not start the editor for %s", project.name.c_str()), true);
 }

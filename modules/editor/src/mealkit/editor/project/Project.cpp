@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/project/Project.h"
 #include "mealkit/editor/Strings.h"
 
@@ -139,7 +139,7 @@ std::string editorUserDirectory() {
 
 bool sameProjectDirectory(const std::string& a, const std::string& b) { return mkcontract::sameDirectory(a, b); }
 
-// Lists shared with MealKit Manager (MealKit-Contract docs/CONTRACT.md "User folder")
+// Lists shared with MkManager (MealKit-Contract docs/CONTRACT.md "User folder")
 std::vector<std::string> loadRecentProjects() { return mkcontract::recentProjects(); }
 void addRecentProject(const std::string& directory) { mkcontract::addRecentProject(directory); }
 void removeRecentProject(const std::string& directory) { mkcontract::removeRecentProject(directory); }

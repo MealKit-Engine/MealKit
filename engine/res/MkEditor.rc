@@ -1,5 +1,5 @@
 #pragma code_page(65001)
-// MealKitEditor.exe resources (made with tools/make_editor_icon.py)
+// MkEditor.exe resources (made with tools/make_editor_icon.py)
 // Icon 1: Window uses it as the window icon. RCDATA 2: default icon for projects without one (project manager)
-1 ICON "MealKitEditor.ico"
-2 RCDATA "MealKitEditor.png"
+1 ICON "MkEditor.ico"
+2 RCDATA "MkEditor.png"

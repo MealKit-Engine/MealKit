@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // A co-edit session of the table files (docs: notes/COEDIT_TABLES_SCOPE, MealKit-Contract "Co-edit session"): the host runs the ordering server and
@@ -31,19 +31,18 @@ public:
 
     bool host(uint16_t port, bool lan, std::string token, std::string& error) {
         stop();
-        if (lan && token.empty()) token = randomText(6);
+        if (lan && token.empty()) token = mkcontract::coedit::net::roomToken();
         auto server = std::make_unique<mkcontract::coedit::Server>("@format scene 1\n", kHash, 1000, token);
         if (!server->valid()) {
             error = server->error();
             return false;
         }
-        if (!m_listener.listen(port, error, lan)) return false;
+        if (!m_host.listen(port, error, lan)) return false;
         m_server = std::move(server);
         m_mode = Mode::Host;
-        m_port = m_listener.port();
+        m_port = m_host.port();
         m_lan = lan;
         m_token = token;
-        m_nextPeer = 1;
         route(m_server->receive(0, mkcontract::coedit::helloLine(kHash, "Host", token, "host"))); // the host takes part as transport peer 0
         return true;
     }
@@ -101,8 +100,7 @@ public:
     void stop() {
         if (m_mode == Mode::Join && m_link.open()) m_link.send(mkcontract::coedit::byeLine());
         m_link.close();
-        m_remote.clear();
-        m_listener.close();
+        m_host.close();
         m_server.reset();
         m_events.clear();
         m_confirmed.clear();
@@ -156,19 +154,7 @@ public:
         using namespace mkcontract::coedit;
         const auto now = Clock::now();
         if (m_mode == Mode::Host && m_server) {
-            for (mkcontract::coedit::net::Connection& c : m_listener.accept()) m_remote[m_nextPeer++] = std::move(c);
-            for (auto it = m_remote.begin(); it != m_remote.end();) {
-                const uint32_t peer = it->first;
-                const std::vector<std::string> lines = it->second.poll();
-                const bool open = it->second.open();
-                for (const std::string& line : lines) route(m_server->receive(peer, line));
-                if (!open) {
-                    it = m_remote.erase(it);
-                    route(m_server->disconnect(peer));
-                } else {
-                    ++it;
-                }
-            }
+            m_host.poll(*m_server, [this](const std::string& line) { pushLine(line); });
             m_peers = static_cast<uint32_t>(m_server->participants());
         } else if (m_mode == Mode::Join) {
             if (m_link.open()) {
@@ -231,10 +217,7 @@ private:
     }
 
     void route(const std::vector<mkcontract::coedit::Server::Out>& out) {
-        for (const auto& o : out) {
-            if (o.peer == 0) pushLine(o.line);
-            else if (const auto it = m_remote.find(o.peer); it != m_remote.end()) it->second.send(o.line);
-        }
+        m_host.route(out, [this](const std::string& line) { pushLine(line); });
     }
 
     void sendLine(const std::string& line) {
@@ -331,9 +314,7 @@ private:
     std::deque<mkcontract::coedit::ServerEvent> m_events;
     std::deque<std::string> m_notices;
     std::unique_ptr<mkcontract::coedit::Server> m_server;
-    mkcontract::coedit::net::Listener m_listener;
-    std::map<uint32_t, mkcontract::coedit::net::Connection> m_remote;
-    uint32_t m_nextPeer = 1;
+    mkcontract::coedit::net::Host m_host;
     mkcontract::coedit::net::Connection m_link;
     Clock::time_point m_lastHeard, m_lastPing, m_nextTry, m_lostAt;
     bool m_resuming = false, m_lost = false;

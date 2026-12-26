@@ -33,7 +33,7 @@ Windows with Visual Studio 2022 (or Build Tools) with C++:
 
 ```bat
 build.bat            :: Release: build\windows\Release\bin (sandbox.exe, coop.exe, headless, tests)
-build.bat Editor     :: build\windows\Editor\bin\MealKitEditor.exe
+build.bat Editor     :: build\windows\Editor\bin\MkEditor.exe
 build.bat Export     :: shipping folders in samples\<name>\export\<os>\<name>
 ```
 

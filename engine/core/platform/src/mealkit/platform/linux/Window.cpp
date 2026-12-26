@@ -213,7 +213,7 @@ bool Window::create(const WindowDesc& desc) {
     g_clipboardWindow = x;
     XSetWMProtocols(display, x->window, &x->wmDelete, 1);
 
-    // WM_CLASS is the executable name (MealKitEditor, a game's exe): GNOME matches it to the StartupWMClass of the program's
+    // WM_CLASS is the executable name (MkEditor, a game's exe): GNOME matches it to the StartupWMClass of the program's
     // .desktop entry for the dock icon and grouping. res_name is the same in lower case
     std::string resClass = "MealKit";
     char exe[4096];
