@@ -127,7 +127,7 @@ void World::step(...) {
 
 A module may also describe itself to the engine with `MEALKIT_SYSTEM` (`mealkit/core/SystemRegistry.h`) in a `sim/*System.cpp`: component type, tuning type, event names, action names, and `init`/`step`/`act` functions that see only their own state and the context. Composition data will pick systems by name (`health`, `objects.itemSpawn`; a module's names start with the module name). `health`, `cooldown` and `objects` register today.
 
-Two other sorts, written under the reserved kind `Match` (the match itself; `docs/DECISIONS.md` 2026-12-06): `system.match = true` for a component the whole match has (one, in slot 0, attached by `Runner::setup`; the game lists no kind for it and writes its inputs with `parts.edit<T>("Match", 0, "name")`), and `system.view = true` for settings only (no component and no step, nothing in the hash; view code reads them with `Runner::viewSettings<T>(name)`). `matchflow` is the first, `screens` and `camrig` are the other kind.
+Two other sorts, written under the reserved kind `Match` (the match itself; `docs/DECISIONS.md` 2026-12-06): `system.match = true` for a component the whole match has (one, in slot 0, attached by `Runner::setup`; the game lists no kind for it and writes its inputs with `parts.edit<T>("Match", 0, "name")`), and `system.view = true` for settings only (no component and no step, nothing in the hash; view code reads them with `Runner::viewSettings<T>(name)`). `matchflow` is the first, `screens` and `camrig` are the other kind. The game's own rules and its view read a match system's settings with `Runner::matchSettings<T>(name)` (the same on every peer).
 
 The runner that calls them is described under "Composition".
 
@@ -153,17 +153,28 @@ order
 
 - Comments are whole lines only. A setting is a field of the system's tuning, written as in `.tuning`. Every used system is in `order` once.
 - The game: reads the file in `app/` (`systems::loadComposition`) and passes it to `World::reset`; keeps `systems::ComponentStore parts` as a `WorldState` field and a `systems::Runner` beside it; calls `setup` at reset, `sync(parts, "Kind", pool, tick)` after reset and after each `Pool::endTick`, `step` once per tick, and `act` where game code makes something happen. The view reads components with `parts.find<T>(kind, slot, system)`.
-- A game that needs a rule to run at its own place among the others marks the system with `Runner::stepByGame({"name"})` before `setup` and calls `Runner::stepSystem(parts, tick, "name")` there; `step` skips it. The system sees only its component, so the game writes what it needs to know (role, position, ...) into the component first, and turns the system's events (`events()`) into game events. FuseTag's `sim/Crows.cpp` is the example.
+- A game that needs a rule to run at its own place among the others marks the system with `Runner::stepByGame({"name"})` before `setup` and calls `Runner::stepSystem(parts, tick, "name")` there; `step` skips it. The system sees only its component, so the game writes what it needs to know (role, position, ...) into the component first, and turns the system's events (`events()`) into game events. FuseTag's `sim/Crows.cpp` and the sandbox's `sim/Match.cpp` are the examples.
 - Components are in the state hash, snapshots (rewind, late join) and desync dumps like other state. The editor's [State] panel shows their fields.
 - The file is in the content hash and always cooked into the pack. A peer with a different one is refused (reported as the `Dialogue` content part, which games and the `screens` module name `content.simFiles`: "dialogue or module composition").
 - Mistakes (unknown system, kind or setting, order mismatch) leave nothing attached. The editor does not start Play on them; a game exe or headless run logs them and runs without the systems.
-- A system can limit how it is composed (`Info::kinds`: object kinds it attaches to; `Info::after`: systems that must be earlier in `order` when also composed). Both are checked like other mistakes.- Settings are fixed for the match: editing the file takes effect on the next play, and there is no [Tuning] panel for them yet.
+- A system can limit how it is composed (`Info::kinds`: object kinds it attaches to; `Info::after`: systems that must be earlier in `order` when also composed). Both are checked like other mistakes.
+- Settings are fixed for the match: editing the file takes effect on the next play, and there is no [Tuning] panel for them yet.
 - The editor's [State] panel also lists the last 64 flow actions (`systems::flowTrace`).
 - Events are collected per tick in `Runner::events()`; flow rows act on them (below).
 - A **value wire** feeds one system from another of the same object: under a `use`, `<input> @<system>.<output>` (`maxHealth @effects.maxHealth`). Systems declare `outputs` and `inputs`; the input is set before every step of its system, so put the source earlier in `order`.
+- **Output names**: game rules and view code read an output of an object by its name, whichever system gives it: `parts.value("Pawn", slot, "speed", 1.0f)` (the last number is used when no composed system has it). So the game writes the line once and a designer adds or removes the module without game code. The same name means the same thing in every module; use these before inventing one:
+
+  | Output | Means | Given by |
+  |---|---|---|
+  | `speed` | movement speed multiplier, 1 = normal | `effects` |
+  | `healthRatio` | health, 0 = dead to 1 = full | `health` (0.5.0 on) |
+  | `maxHealth` | points | `effects` |
+  | `damageTaken` | multiplier, 1 = as dealt | `effects` |
+
+  With several systems giving the same output the first in the file counts.
 - `parts[N]` in scenario tests and [State] counts all columns in a row (kinds in file order, their systems in file order), so adding a system to a kind moves the indices after it.
 
-`samples/sandbox` runs the Pawns' push cooldown this way.
+`samples/sandbox` runs the Pawns' push cooldown, their health and effects (the combat kit) and the match itself (`matchflow` under `kind Match`) this way, and loads `tables/flow.table`. Its movement reads `speed`, and its name tags show a health bar when something gives `healthRatio`. Without `matchflow` in `game.compose` its match has no phases: it plays until the players leave.
 
 ### Flow rows: event → action
 
@@ -215,13 +226,16 @@ A kit adds modules already connected: their systems and settings on one object k
 ```bash
 pwsh tools/kit.ps1 list
 pwsh tools/kit.ps1 add combat -Project <folder> -Kind <object kind>
+pwsh tools/kit.ps1 add match -Project <folder>
 ```
+
+In the editor the same is a button under "Kits" on the [Data] > Composition page (it runs the script, reads the composition and the flow table again and builds the game code). It waits for unsaved flow table edits, because the kit writes that file.
 
 - It adds the modules the project lacks, then merges `tools/kits/<kit>/game.compose` and `flow.table` into the project's. A system the kind already uses and a row id already there are left as they are, so running it again changes nothing. `-ModulesFrom <folder>` takes the modules from `module-<name>` checkouts instead of the registry.
 - The game code still has to run the composition for that kind (above) and declare the flow table, then be built.
-- **combat** (`tags`, `stats`, `effects`, `health`): four effects (1 slow, 2 vulnerable, 3 poison, 4 tough) whose changes to max health and damage taken feed `health`; poison ticks damage; death clears effects and respawns after the tuned wait. Something has to apply an effect or damage: add a flow row such as `when objects.trigger.enter` → `run effects.apply`, `amount 3`, `target Other`, or call `runner.act`. Speed is read by the game's movement (`effects::speedOf`).
-- **match** (`matchflow`, `screens`, `camrig`; add it with `-Kind Match`): the match phases and rounds as a match system, the screen flow and camera controls as view systems. The game writes `present`, `alive` and `score` of the `matchflow::Match` component before each step and reads `flow`.
-- A new kit is a folder with `kit.txt` (`title`, `summary`, `modules`), `game.compose` with `kind @`, and `flow.table`.
+- **combat** (`tags`, `stats`, `effects`, `health`): four effects (1 slow, 2 vulnerable, 3 poison, 4 tough) whose changes to max health and damage taken feed `health`; poison ticks damage; death clears effects and respawns after the tuned wait. Something has to apply an effect or damage: add a flow row such as `when objects.trigger.enter` → `run effects.apply`, `amount 3`, `target Other`, or call `runner.act`. The game's movement reads the output `speed`, and its health bar `healthRatio` ("Output names" above); the sandbox and projects from the `arena` template do.
+- **match** (`matchflow`, `screens`, `camrig`; always on `Match`): the match phases and rounds as a match system, the screen flow and camera controls as view systems. The game writes `present`, `alive` and `score` of the `matchflow::Match` component before each step and reads `flow`.
+- A new kit is a folder with `kit.txt` (`title`, `summary`, `modules`, and `kind Match` when it holds match and view systems: other kinds are refused then, and `Match` is refused for the rest), `game.compose` with `kind @`, and `flow.table`.
 
 ## Designer surface
 

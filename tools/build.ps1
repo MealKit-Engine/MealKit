@@ -23,6 +23,7 @@
 #     AndroidExport  Linux: the game for Android arm64 (Vulkan) as an APK, export/android/<name>.apk (same NDK; plus the SDK's
 #                  build-tools and platform beside the NDK and a JDK, cmake/AndroidApk.cmake); install it with adb install -r
 # Environment: MEALKIT_MKRENDER_DIR / MEALKIT_MKAUDIO_DIR build against a local MkRender / MkAudio checkout instead of third_party
+#              MEALKIT_SCCACHE=1  Windows: compile through sccache when it is installed (set it before the build tree is made)
 #     profile:<name>  the configuration (and for an export the output folder) written in <project>/profiles/<name>.profile (docs/DECISIONS.md 2026-11-23 "Build profiles")
 #     Presets   Release plus every engine preset (engine repository: also <sample>_solo.exe without net and <sample>_noaudio.exe without audio, docs/ENGINE_MODULES.md "Presets")
 #     EOS       Release with the EOS online backend (build/<os>/EOS, needs third_party/eos)
@@ -229,6 +230,9 @@ if ($onWindows) {
 foreach ($local in @("MEALKIT_MKRENDER_DIR", "MEALKIT_MKAUDIO_DIR")) {
     $extra += "-D$local=$([Environment]::GetEnvironmentVariable($local))"
 }
+
+# MSVC: compile through sccache (cmake/MealKit.cmake MEALKIT_SCCACHE). An Editor tree is configured once, so set it before the tree is made
+$extra += "-DMEALKIT_SCCACHE=$(if ($env:MEALKIT_SCCACHE -eq '1') { 'ON' } else { 'OFF' })"
 
 # The console's code page must be the one CMake detects msvc_deps_prefix in (Windows only; a UTF-8 console loses every header dependency)
 Set-BuildCodePage

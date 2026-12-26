@@ -144,6 +144,16 @@ const void* ComponentStore::find(const char* kind, u32 slot, const char* system,
     return nullptr;
 }
 
+f32 ComponentStore::value(const char* kind, u32 slot, const char* output, f32 fallback) const {
+    for (const Column& c : m_columns) {
+        if (c.kind != kind || !c.info->output) continue;
+        for (u32 i = 0; i < c.info->outputs.size(); ++i)
+            if (std::strcmp(c.info->outputs[i], output) == 0)
+                return slot < c.capacity() && c.live[slot] ? c.info->output(c.at(slot), i) : fallback;
+    }
+    return fallback;
+}
+
 const reflect::ContainerOps& ComponentStore::reflectOps() {
     static const reflect::ContainerOps ops{
         // capacity: all columns in a row

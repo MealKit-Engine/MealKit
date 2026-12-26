@@ -13,6 +13,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `package_engine.ps1` | Engine zip for MkManager |
 | `package_tool.ps1` | Zip of a built suite tool for MkManager |
 | `release_index.ps1` | Adds an engine package to the release index |
+| `build_times.ps1` | Seconds and compiles of the build after one edited file, for typical files (`-List` shows them) |
 | `size_report.ps1` | Shipping exe size per library and module (from the linker map) |
 
 ## Checks and tests

@@ -11,7 +11,7 @@ The reference samples (`sandbox`: physics party versus, also the `arena` templat
 | `status` | Each folder against the lock: `ok`, `LOCAL` (linked to a checkout), `MISSING`, or `DIFF` (changed, missing or extra files; `build/`, `export/`, `*.autosave` and `CLAUDE.md` don't count). Exit 1 for `MISSING` and `DIFF` |
 | `sync [name ...]` | Rewrite `samples/<name>` from the locked commit (cloned into the per-user cache `MealKit/samples`, or read from the checkout `..\sample-<name>` or `..\samples\sample-<name>`) |
 | `bump <name> [tag]` | Lock the checkout's newest `v*` tag (or the given one) and sync it |
-| `local on\|off [name ...]` | `on`: `samples/<name>` becomes a junction (symbolic link on Linux and macOS) to that checkout; skipped when the folder has changes the lock doesn't have. `off`: remove the link and sync |
+| `local on\|off [name ...]` | `on`: `samples/<name>` becomes a junction (symbolic link on Linux and macOS) to that checkout, and its files get the current time so the next build compiles them; skipped when the folder has changes the lock doesn't have. `off`: remove the link and sync |
 
 ## Where the lock is used
 

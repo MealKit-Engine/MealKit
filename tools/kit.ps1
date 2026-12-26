@@ -1,6 +1,7 @@
 # Adds a module kit to a game project (docs/MODULES.md "Kits"): its modules, its systems and settings on one object kind in
 # assets/game.compose, and its rows in assets/tables/flow.table. What is already there is kept as it is.
 #   pwsh tools/kit.ps1 list
+#   (a kit whose kit.txt names its kind, like match, needs no -Kind)
 #   pwsh tools/kit.ps1 add <kit> -Project <folder> -Kind <object kind> [-ModulesFrom <folder holding module-<name> checkouts>]
 param(
     [Parameter(Mandatory = $true, Position = 0)][ValidateSet("list", "add")][string]$Command,
@@ -20,9 +21,9 @@ $utf8 = New-Object Text.UTF8Encoding $false
 function Read-Kit([string]$name) {
     $dir = Join-Path $kits $name
     if (-not $name -or -not (Test-Path (Join-Path $dir "kit.txt"))) { throw "no kit '$name' (pwsh tools/kit.ps1 list)" }
-    $info = @{ name = $name; dir = $dir; title = $name; summary = ""; modules = @() }
+    $info = @{ name = $name; dir = $dir; title = $name; summary = ""; kind = ""; modules = @() }
     foreach ($line in [IO.File]::ReadAllLines((Join-Path $dir "kit.txt"))) {
-        if ($line -match '^(title|summary)\s+(.+)$') { $info[$Matches[1]] = $Matches[2].Trim() }
+        if ($line -match '^(title|summary|kind)\s+(.+)$') { $info[$Matches[1]] = $Matches[2].Trim() }
         elseif ($line -match '^modules\s+(.+)$') { $info.modules = @($Matches[1].Trim() -split '\s+') }
     }
     return $info
@@ -144,6 +145,10 @@ $info = Read-Kit $Kit
 if (-not $Project) { $Project = (Get-Location).Path }
 $Project = (Resolve-Path $Project).Path
 if (-not (Test-Path (Join-Path $Project "mealkit.project"))) { throw "$Project has no mealkit.project" }
+if ($info.kind) { # a kit of match and view systems only fits the match itself
+    if ($Kind -and $Kind -ne $info.kind) { throw "the kit '$Kit' is for the kind '$($info.kind)', not '$Kind'" }
+    $Kind = $info.kind
+} elseif ($Kind -eq "Match") { throw "the kit '$Kit' is for an object kind, not for 'Match' (the match itself)" }
 if ($Kind -notmatch '^[A-Za-z_]\w*$') { throw "-Kind <object kind> is needed: one the game code syncs or places" }
 
 foreach ($module in $info.modules) {

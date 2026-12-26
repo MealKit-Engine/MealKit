@@ -1,7 +1,6 @@
-// Vendored copy of module-scene v0.3.23; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.24; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
-#include "mealkit/core/SystemRegistry.h"
 #include "mealkit/core/Math.h"
 #include "mealkit/core/Reflect.h"
 
@@ -15,6 +14,10 @@
 // Object kinds (type): engine built-in kinds (solid, decoration, spawn) and kinds the game declared with MEALKIT_OBJECT.
 // Field values of game kinds are held as text, so values in the scene file aren't lost even without game code or when fields change.
 // The game reads them with readObject<T>(entity) when a match starts.
+namespace mealkit::systems {
+struct Info; // core/SystemRegistry.h: only named here, so a change there doesn't rebuild everything that uses scenes
+}
+
 namespace mealkit::scene {
 
 inline constexpr const char* kTypeSolid = "solid";           // visible, colliding box/model

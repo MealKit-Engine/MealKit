@@ -1,0 +1,49 @@
+# Windows build times, started by hand (Actions > Build times > Run workflow). tools/build_times.ps1 times the Editor build after one edited file,
+# with and without sccache as a developer PC would use it (MEALKIT_SCCACHE=1, cmake/MealKit.cmake), then a full rebuild with a warm cache.
+# The runner is slower than a desktop PC: compare the two columns, not the seconds with another machine.
+name: Build times
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows ${{ matrix.name }}
+    runs-on: windows-2022
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: plain
+            sccache: "0"
+          - name: sccache
+            sccache: "1"
+    env:
+      MEALKIT_SCCACHE: ${{ matrix.sccache }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mozilla-actions/sccache-action@v0.0.11
+        if: matrix.sccache == '1'
+      - name: Fetch the locked samples (samples.lock)
+        shell: pwsh
+        run: tools/sample.ps1 sync
+      - name: One edited file at a time
+        shell: powershell
+        run: tools\build_times.ps1 -Out ci-out/times.txt
+      - name: Full rebuild
+        shell: powershell
+        run: |
+          Remove-Item -Recurse -Force build\windows\Editor
+          tools\build_times.ps1 -FirstOnly -Out ci-out/rebuild.txt
+      - name: Summary
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          "### ${{ matrix.name }}", '```' >> $env:GITHUB_STEP_SUMMARY
+          Get-Content ci-out/times.txt, ci-out/rebuild.txt -ErrorAction SilentlyContinue >> $env:GITHUB_STEP_SUMMARY
+          if ($env:MEALKIT_SCCACHE -eq "1") { sccache --show-stats >> $env:GITHUB_STEP_SUMMARY }
+          '```' >> $env:GITHUB_STEP_SUMMARY

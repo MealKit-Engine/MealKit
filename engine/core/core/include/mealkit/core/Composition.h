@@ -109,6 +109,12 @@ public:
         return const_cast<T*>(find<T>(kind, slot, system));
     }
 
+    // A value of the object in `slot` by its output name ("speed", "healthRatio"), whichever system gives it: game rules and the
+    // view read it without knowing the module, so adding or removing the module needs no game code. The first system of the kind
+    // (in game.compose order) with that output counts; fallback when there is none or the object has no component yet.
+    // Outputs with the same name mean the same thing in every module (docs/MODULES.md "Output names").
+    f32 value(const char* kind, u32 slot, const char* output, f32 fallback) const;
+
 private:
     friend class Runner;
     struct Column {
@@ -230,6 +236,16 @@ public:
         for (const auto& [info, tuning] : m_views)
             if (std::strcmp(info->name, system) == 0 && info->tuning == &reflect::typeOf<T>())
                 return static_cast<const T*>(tuning.data());
+        return nullptr;
+    }
+    // The settings a match system was given in game.compose, for the game's own rules and its view (who is on whose side, how
+    // long a round is). The same on every peer: the composition is in the content hash. nullptr if it isn't used or is not of
+    // type T. Inline for the same reason as setup.
+    template <class T>
+    const T* matchSettings(const char* system) const {
+        for (size_t i = 0; i < m_used.size(); ++i) // m_used and m_tuning have one entry per column
+            if (m_used[i]->match && std::strcmp(m_used[i]->name, system) == 0 && m_used[i]->tuning == &reflect::typeOf<T>())
+                return static_cast<const T*>(m_tuning[i].data());
         return nullptr;
     }
     // true if game.compose uses the system (view systems included)

@@ -1,7 +1,7 @@
 # @NAME@
 
 A game project made with the MealKit engine (`@MEALKIT_ROOT@`, 3D multiplayer, Windows + DirectX 12 (reference)/Vulkan, C++20/MSVC/CMake+Ninja).
-Talk with the user in Korean. Code comments, log messages, and scene file keys are written in English; editor UI text is English source text with a Korean translation.
+Talk with the user in English. Code comments, log messages, and scene file keys are written in English; editor UI text is English source text with a Korean translation.
 
 ## Commands
 

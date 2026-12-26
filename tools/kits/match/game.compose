@@ -1,4 +1,4 @@
-# Match kit: "kind @" is the kind it is added to; use -Kind Match (the match itself, docs/MODULES.md "Composition").
+# Match kit: "kind @" is the kind it is added to, always Match here (kit.txt; the match itself, docs/MODULES.md "Composition").
 @format compose 1
 
 kind @

@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.82; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // The parts module demos share (docs/MODULES.md "Demos"): what the module does, a clock to run, pause and step the module's real

@@ -178,12 +178,31 @@ if(MEALKIT_CCACHE AND NOT MSVC AND NOT EMSCRIPTEN AND NOT CMAKE_CXX_COMPILER_LAU
         endif()
     endif()
 endif()
+# MSVC through sccache on a developer PC (build.bat with MEALKIT_SCCACHE=1 in the environment, when the build tree is made): debug info goes
+# into the objects (/Z7), and Jolt gives up its precompiled header so its files are cached. Game view/ and app/ files keep theirs
+# (MEALKIT_GAME_PCH below) and are compiled as before: sccache passes precompiled-header compiles through. OFF until it is measured
+# (.github/workflows/build-times.yml).
+option(MEALKIT_SCCACHE "Compile through sccache when it is installed (MSVC)" OFF)
+set(MEALKIT_SCCACHE_ACTIVE OFF)
+if(MEALKIT_SCCACHE AND MSVC AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
+    find_program(MEALKIT_SCCACHE_PROGRAM sccache)
+    if(MEALKIT_SCCACHE_PROGRAM)
+        set(MEALKIT_SCCACHE_ACTIVE ON)
+        set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
+    else()
+        message(WARNING "MEALKIT_SCCACHE is on but sccache was not found: compiling without a cache")
+    endif()
+endif()
 # MSVC through sccache (set by CI, CMAKE_CXX_COMPILER_LAUNCHER): it caches neither PDB debug info (/Zi) nor precompiled headers,
 # so debug info goes into the objects (/Z7) and Jolt's own /Zi and PCH are turned off.
 if(MSVC AND CMAKE_CXX_COMPILER_LAUNCHER MATCHES "sccache")
     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>")
     set(GENERATE_DEBUG_SYMBOLS OFF CACHE BOOL "Jolt: add /Zi" FORCE)
     set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
+endif()
+if(MEALKIT_SCCACHE_ACTIVE) # after the CI block above, which would turn every precompiled header off
+    set(CMAKE_C_COMPILER_LAUNCHER "${MEALKIT_SCCACHE_PROGRAM}")
+    set(CMAKE_CXX_COMPILER_LAUNCHER "${MEALKIT_SCCACHE_PROGRAM}")
 endif()
 # Linux: link with lld (much faster than GNU ld on libmealkit.so and the editor) when it is installed. Android's NDK already uses lld.
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
@@ -581,6 +600,9 @@ else()
         set(USE_STATIC_MSVC_RUNTIME_LIBRARY ON CACHE BOOL "" FORCE)
     endif()
     add_subdirectory(${MEALKIT_ENGINE_DIR}/third_party/JoltPhysics/Build ${CMAKE_BINARY_DIR}/third_party/jolt EXCLUDE_FROM_ALL)
+    if(MEALKIT_SCCACHE_ACTIVE)
+        set_target_properties(Jolt PROPERTIES DISABLE_PRECOMPILE_HEADERS ON)
+    endif()
     # Jolt's Windows branch doesn't pass -ffp-contract=off to clang-cl (MSVC gets it via /fp:precise).
     if(MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         target_compile_options(Jolt PRIVATE /clang:-ffp-contract=off)

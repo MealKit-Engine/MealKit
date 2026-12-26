@@ -1,4 +1,4 @@
-// Vendored copy of module-editor v0.2.81; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-editor v0.2.82; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/editor/project/Project.h"
 #include "mealkit/editor/Strings.h"
 
@@ -111,13 +111,32 @@ std::string ProjectInfo::startScenePath() const {
 
 std::string ProjectInfo::exportDirectory() const { return directory + "/export/" + buildOsName() + "/" + settings.name; }
 
+namespace {
+// normalizeDirectory follows links, so an engine sample linked to its checkout (engine tools/sample.ps1 local on) would open as the checkout's
+// folder, where nothing builds it. Gives the engine's samples/<name> back when that is the same folder; any other project stays as it is.
+std::string engineSampleDirectory(const std::string& directory) {
+    std::string engine = executableDirectory(); // <engine>/build/<os>/<name>/bin, or <engine>/build/<name>/bin in an old tree
+    for (int up = 0; up < 4 && !engine.empty(); ++up) {
+        engine = parentDirectory(engine);
+        if (!directoryExists(engine + "/engine/core")) continue;
+        const std::string samples = engine + MEALKIT_SEP "samples";
+        for (const std::string& name : listDirectories(samples)) {
+            const std::string sample = samples + MEALKIT_SEP + name;
+            if (mkcontract::sameDirectory(sample, directory)) return sample;
+        }
+        break;
+    }
+    return directory;
+}
+} // namespace
+
 bool isProjectDirectory(const std::string& directory) {
     return !directory.empty() && fileExists(directory + "/" + kProjectFileName);
 }
 
 bool loadProject(const std::string& directory, ProjectInfo& out, std::string* error) {
     out = ProjectInfo{};
-    const std::string normalized = normalizeDirectory(directory);
+    const std::string normalized = engineSampleDirectory(normalizeDirectory(directory));
     if (!game::loadProjectFile(normalized + "/" + kProjectFileName, out)) {
         if (error) *error = std::string(kProjectFileName) + " not found in " + normalized;
         return false;

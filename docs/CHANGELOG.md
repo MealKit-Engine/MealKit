@@ -30,6 +30,39 @@ The first build of ROADMAP "Audio features" A5 to A11. The "not built or run yet
 - **Module tags**: scene 0.3.23, settings 0.2.5, game 0.2.78, editor 0.2.80 and the co-op sample 0.1.14 are in. Korean for six settings; `tools/check_strings.ps1` no longer calls a text with a `;` in it unused (25 or so of those still have no Korean, and it doesn't report them).
 - **Known, also in 0.7.0**: a bus that was idle repeats its last 10 ms or so when the next sound starts (miniaudio).
 
+## Working on the engine as a team: linked checkouts, build times, code owners (2026-12-25; engine tools and CMake; editor and scene modules; not released)
+
+From a review of MealKit as a place for programmers to work.
+
+- **Stale code after `local on`**: `sample.ps1 local on` and `module.ps1 engine local on` give the checkout's files the current time (`Update-SourceTimes` in `tools/lock_repo.ps1`). They were older than the objects built from the synced copy, and Ninja compares only times, so the exe kept the old code.
+- **Linked samples in the editor**: `loadProject` gives a sample's folder in the engine back when the opened folder is the same one through a link (`engineSampleDirectory`, `Project.cpp`). `normalizeDirectory` follows links, so a linked sample opened as `sample-<name>`, where the editor found no build script, no game code and no engine modules.
+- **Build times**: `tools/build_times.ps1` times the build after one edited file, for eight typical files. The `Build times` workflow (started by hand) runs it on Windows with and without a compiler cache.
+- **sccache on a Windows PC**: `MEALKIT_SCCACHE=1` before a build tree is made (`cmake/MealKit.cmake`), off by default until it is measured. Unlike CI's setup it keeps the game's precompiled header, so only those files stay uncached.
+- **Fewer rebuilds**: `scene/Scene.h` only names `systems::Info` instead of including `core/SystemRegistry.h`. An edit to that header: 119 → 91 compiles, 68 → 41 s (Editor, Linux). `Reflect.h` was not split (DECISIONS 2026-12-25).
+- **Code owners**: `.github/CODEOWNERS`, one line per programmer role. The pull request template of the organization (`.github` repo) asks for linked pull requests in other repositories.
+- **Measured on Linux** (Editor, one edited file): game `.cpp` 3 to 4 s, game `World.h` 10 s, `Scene.h` 34 s, `SystemRegistry.h` 39 s, `Reflect.h` 78 s. **Windows, from CI run 51758798580** (full build, 78 % from sccache): Release 428 s, Editor 321 s, clang-cl 154 s.
+- **Checked (Linux)**: a build of the locked sandbox, then `local on` and a build without touching anything: all seven scenarios and the replay pass (the case that failed before); the linked sandbox in the editor loads its game code, shows no composition problem and plays; `mealkit_tests`; Editor, Headless and Release builds; `check_modules`; the sccache block of `MealKit.cmake` with a stand-in `sccache` in a CMake script. **Not checked**: anything on Windows (sccache there, the workflow has not run), `check.ps1`.
+
+## Module composition: values by output name, the sandbox's combat is the kit (2026-12-25; core; health module 0.5.0; sandbox sample; not released)
+
+- **core**: `ComponentStore::value(kind, slot, output, fallback)` reads a system's output by name. Test: `composition_wires`.
+- **health 0.5.0** (its repo, uncommitted): output `healthRatio`.
+- **sandbox**: `Pawn` lost its `health`, `stats` and `effects` fields; `game.compose` has `use effects` and `use health` (the combat kit's settings, effect 1 = the old daze: 40% slower for 1.5 s, and no pushing). Movement and the local prediction read `speed`, the AI and "out at 0 health" read `healthRatio`, name tags have a health bar when something gives `healthRatio`. Tuning lost `maxHealth`, `dazeTime`, `dazeSlow`; `pushDamage` stays. Flow row `combat_poison`.
+- **Behaviour changes in the sandbox**: pushes by several players no longer add up their slowdowns (one daze, restarted); effects step at the end of the tick with the other systems, so a daze can last a tick longer; the local prediction now slows down with a daze (it ignored it).
+- The sandbox's `modules/health` was taken from the local checkout (its `module.files` names a folder): run `module.ps1 update health` again once `v0.5.0` is published, before committing the sample.
+- **Checked (Linux, with the sandbox and editor checkouts linked in)**: Editor, Release and Headless builds; all of `mealkit_tests`; the health and effects module tests with SimCheck; the seven sandbox scenarios; `arena_4p_seed7.rec` recorded again and replayed (`REPLAY ok`) by both exes; `mp_test -Headless` with 4 peers, with lag, jitter and loss, and `-LateJoin`; `SHADOW ok`, `REWIND ok`; the health bar in a capture; `kit.ps1 add combat` on a copy of the sandbox leaves `game.compose` as it is. `current.scenario` and `water.scenario` got new box positions: with `aiPawns 0` old and new builds give the same positions, so the difference comes only from the AI characters' pushes. **Not checked**: Windows, `check.ps1`, pressing a kit button in the editor (the composition check and Play in the editor were checked later: "Working on the engine as a team" above).
+- **Trap found**: `sample.ps1 local on` after a build of the locked copy leaves stale objects (the checkout's files are older than the objects, so ninja skips them). Fixed: "Working on the engine as a team" above.
+
+## Module composition: the sandbox's match is composed, kits in the editor (2026-12-25; core; editor module; sandbox sample; MkRender; not released)
+
+- **core**: `Runner::matchSettings<T>(system)`, the settings of a match system for the game's own rules and its view. Test: `composition_match_and_view`.
+- **sandbox**: `matchflow` runs under `kind Match` in `assets/game.compose`, stepped by the game where `updateMatch` always was (`Runner::stepByGame`), so the order of the rules is the same. `WorldState.flow` is gone (read `matchFlow(state)`; scenarios read `parts[0].flow`), and so are the tuning fields `countdown`, `roundLength`, `roundEndDelay`, `rounds`, `scoreLimit`, `teams`, `minPlayers`: they are settings in `game.compose` now. `lives` stays tuning and no longer turns elimination on by itself (`elimination true`). `tables/flow.table` is declared and loaded, so flow rows and kits work without game code; a row can end the round (`matchflow.finishRound`). The state hash changes: `replays/arena_4p_seed7.rec` has to be recorded again.
+- **sandbox modules** updated to the versions that register systems (`matchflow`, `screens`, `camrig`, `cooldown`, `effects` 0.3.0, `health` 0.4.0, `stats`, `tags` 0.2.0). A kit leaves modules that are already there as they are, so with the old copies it wrote systems the game code did not have.
+- **editor**: "Kits" on the Composition page (`ModulesPanel::addKit`, `Editor::drawKits`).
+- **`tools/kit.ps1`**: `kind` in `kit.txt` names the only kind a kit is for; the match kit needs no `-Kind`, and a wrong kind is refused.
+- **MkRender**: adding a view system (`screens`, `camrig`) no longer puts it in `order`, which made the match refuse the file, and it is no longer marked as missing from the game code.
+- **Checked (Linux)**: with the section above; MkRender's build and its 8 tests; `kit.ps1` on a scratch project (both kits, twice, wrong kinds); the Kits section in an editor capture.
+
 ## Four suite tool fixes: undo, hung tests, painted autosave, MCP start (2026-12-25; not released)
 
 Found while comparing the tools with commercial ones (ROADMAP "Suite tools at commercial level", the FX0, QA0, RD0 and MCP0 lines).

@@ -369,9 +369,11 @@ MEALKIT_STRUCT(ViewTuning) { MEALKIT_FIELD(f32, speed, 2.0f, "speed"); };
 static void stepMatch(systems::Context&, systems::Components<RoundState> all) {
     all.forEach([](RoundState& s, u32) { s.score += 1; });
 }
+MEALKIT_STRUCT(MatchTuning) { MEALKIT_FIELD(u32, rounds, 1, "rounds"); };
 MEALKIT_SYSTEM(testMatch, "test.match") {
     system.match = true;
     system.component<RoundState>();
+    system.tuningType<MatchTuning>();
     system.onStep<RoundState, &stepMatch>();
 }
 MEALKIT_SYSTEM(testView, "test.view") {
@@ -382,7 +384,7 @@ TEST_CASE(core, composition_match_and_view) {
     systems::Composition composition;
     std::vector<std::string> errors;
     TEST_CHECK(systems::parseComposition(
-        "@format compose 1\nkind Match\n  use test.match\n  use test.view\n    speed 7\norder\n  test.match\n", "t", composition,
+        "@format compose 1\nkind Match\n  use test.match\n    rounds 3\n  use test.view\n    speed 7\norder\n  test.match\n", "t", composition,
         errors));
     PartsState state;
     systems::Runner runner;
@@ -395,6 +397,9 @@ TEST_CASE(core, composition_match_and_view) {
     TEST_CHECK(match && match->score == before + 1);
     const ViewTuning* view = runner.viewSettings<ViewTuning>("test.view");
     TEST_CHECK(view && view->speed == 7.0f && runner.uses("test.view") && !runner.viewSettings<ViewTuning>("test.match"));
+    const MatchTuning* settings = runner.matchSettings<MatchTuning>("test.match");
+    TEST_CHECK(settings && settings->rounds == 3 && !runner.matchSettings<ViewTuning>("test.match") &&
+               !runner.matchSettings<ViewTuning>("test.view"));
 
     // Both only fit under Match
     for (const char* name : {"test.match", "test.view"}) {
@@ -431,6 +436,12 @@ TEST_CASE(core, composition_wires) {
     const RoundState* sink = state.parts.find<RoundState>("Thing", 0, "test.sink");
     TEST_CHECK(sink && sink->hits == (start.score + 1) * 10);       // fed before the sink's step
     TEST_CHECK(sink && sink->score == start.score + 6);             // row amount 2 x event value 3
+
+    // By output name, whichever system gives it
+    const RoundState* source = state.parts.find<RoundState>("Thing", 0, "test.source");
+    TEST_CHECK(source && state.parts.value("Thing", 0, "score", -1.0f) == sourceOutput(*source, 0));
+    TEST_CHECK(state.parts.value("Thing", 0, "none", -1.0f) == -1.0f && state.parts.value("Other", 0, "score", -1.0f) == -1.0f);
+    TEST_CHECK(state.parts.value("Thing", 9, "score", -1.0f) == -1.0f); // no object in the slot
 
     for (const char* bad : {"hits @test.source.none", "hits @test.sink.score", "nothing @test.source.score"}) {
         systems::Composition wrong = composition;

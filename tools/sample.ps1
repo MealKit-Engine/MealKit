@@ -126,6 +126,7 @@ switch ($Command) {
                     Remove-Item -Recurse -Force $target
                 }
                 New-DirectoryLink $target $sibling
+                Update-SourceTimes $sibling
                 Write-Host "local $($e.Name) -> $sibling"
             } else {
                 if (-not (Is-Junction $target)) { continue }

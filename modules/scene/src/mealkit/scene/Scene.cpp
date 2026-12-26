@@ -1,8 +1,9 @@
-// Vendored copy of module-scene v0.3.23; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.24; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/scene/Scene.h"
 
 #include "mealkit/core/Hash.h"
 #include "mealkit/core/Log.h"
+#include "mealkit/core/SystemRegistry.h"
 #include "mealkit/core/TextFormat.h"
 #include "mealkit/platform/Paths.h"
 

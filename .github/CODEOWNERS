@@ -1,0 +1,38 @@
+# Who reviews what: GitHub asks the owners of the changed paths for a review (the last matching line wins). One line per programmer role, so a new
+# team member takes over an area by being added to its line. Module, sample and tool repositories are reviewed in their own repository: a folder in
+# modules/ is a copy, and a change there is a version bump.
+*                                       @KingProtea99
+
+# Simulation and determinism (a mistake here desyncs matches)
+/engine/core/                           @KingProtea99
+/modules/sim/                           @KingProtea99
+/modules/physics/                       @KingProtea99
+/modules/game/                          @KingProtea99
+
+# Network and online
+/modules/net/                           @KingProtea99
+/modules/session/                       @KingProtea99
+/modules/online/                        @KingProtea99
+
+# Graphics
+/modules/render/                        @KingProtea99
+/modules/rhi/                           @KingProtea99
+/modules/asset/                         @KingProtea99
+/third_party/mkrender/                  @KingProtea99
+
+# Editor and tools
+/modules/editor/                        @KingProtea99
+
+# Audio and game UI
+/modules/audio/                         @KingProtea99
+/modules/ui/                            @KingProtea99
+
+# Build, checks and CI
+/.github/                               @KingProtea99
+/cmake/                                 @KingProtea99
+/tools/                                 @KingProtea99
+
+# What games start from, and the rules everyone follows
+/templates/                             @KingProtea99
+/docs/CODING_MODEL.md                   @KingProtea99
+/docs/DECISIONS.md                      @KingProtea99

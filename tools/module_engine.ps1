@@ -143,6 +143,7 @@ switch ($Command) {
                 }
                 Remove-Item -Recurse -Force $target
                 try { New-DirectoryLink $target $sibling } catch { throw "$_ (run 'git checkout -- modules/$($e.Name)' to restore it)" }
+                Update-SourceTimes $sibling
                 Write-Host "local $($e.Name) -> $sibling"
             } else {
                 if (-not (Is-Junction $target)) { continue }

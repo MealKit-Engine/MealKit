@@ -95,4 +95,14 @@ function New-DirectoryLink([string]$path, [string]$target) {
     if (-not (Is-Junction $path)) { throw "could not link $path to $target" }
 }
 
+# After a link replaces the synced copy: the checkout's files get the current time. Ninja compares times only, and a checkout file older than the
+# objects built from the copy would count as already built (stale code in the exe). Contents don't change, so git sees no difference.
+function Update-SourceTimes([string]$dir) {
+    $now = Get-Date
+    foreach ($rel in Git-Lines $dir @("-c", "core.quotepath=off", "ls-files", "--cached", "--others", "--exclude-standard")) {
+        $full = Join-Path $dir $rel
+        if ([IO.File]::Exists($full)) { [IO.File]::SetLastWriteTime($full, $now) }
+    }
+}
+
 function Newest-Tag($dir) { return (& git -C $dir tag --list "v*" --sort=-v:refname | Select-Object -First 1) }
