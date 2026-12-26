@@ -10,7 +10,7 @@ module feedback https://github.com/MealKit-Engine/module-feedback v0.6.3 bc58680
 module game https://github.com/MealKit-Engine/module-game v0.2.72 0e7f06607998c5ed3d01bc8626dfaf17ce8a256d .
 module input https://github.com/MealKit-Engine/module-input v0.3.0 2a9aca8f91bb58bea75178a098842a5be2737fcc .
 module live https://github.com/MealKit-Engine/module-live v0.1.4 234d2e6269561cebda10a57678e25e1cd6ef5e03 .
-module loc https://github.com/MealKit-Engine/module-loc v0.2.3 843408b7925a99c334a546a5bac24e054a5e80c3 .
+module loc https://github.com/MealKit-Engine/module-loc v0.2.4 8f88bbbfc5f8d69b382382610cfc3fb37bfa35ad .
 module net https://github.com/MealKit-Engine/module-net v0.1.14 2e3d4364d3a665b6b9e751a17cc026ba44da685d .
 module online https://github.com/MealKit-Engine/module-online v0.3.1 1fbad5515ae8e05b39bf2992816e1eab936dce1f .
 module online-eos https://github.com/MealKit-Engine/module-online v0.3.1 1fbad5515ae8e05b39bf2992816e1eab936dce1f backends/online-eos

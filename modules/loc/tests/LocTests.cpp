@@ -1,8 +1,10 @@
-// Vendored copy of module-loc v0.2.3; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-loc v0.2.4; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the loc module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only loc
 #include <limits>
 #include <atomic>
+#include <chrono>
+#include <filesystem>
 
 #include "mealkit/core/SystemRegistry.h"
 #include "mealkit/core/Composition.h"
@@ -80,6 +82,7 @@ TEST_CASE(loc, strings_table) {
     s.update(1.0);
     TEST_CHECK(s.get("menu.start") == "A");
     TEST_CHECK(writeTextFile(dir + "/mod_a/strings/en.txt", "menu.start = A, saved again\n"));
+    std::filesystem::last_write_time(dir + "/mod_a/strings/en.txt", std::filesystem::file_time_type::clock::now() + std::chrono::seconds(5)); // Windows can give both writes the same time
     s.update(1.0);
     TEST_CHECK(s.get("menu.start") == "A, saved again" && !s.has("mod.only"));
     setAssetOverlays({});
