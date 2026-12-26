@@ -59,6 +59,13 @@ if ($code -ne 0 -or -not $bits) {
         Write-Host "last lines of the output:"
         Get-Content $log -Tail 15 | Write-Host
         Get-Content $errLog -Tail 15 | Write-Host
+        if (-not (Get-Item $log).Length) { # nothing arrived in the file: once more through a pipe
+            Write-Host "no output in the file (exit $code); again through a pipe:"
+            $again = Run-Exe $tests @() "$log.pipe.txt"
+            Write-Host "exit $again"
+            Get-Content "$log.pipe.txt" | Where-Object { $_ -match "FAIL|check failed|assert" } | Select-Object -First 40 | Write-Host
+            Get-Content "$log.pipe.txt" -Tail 15 | Write-Host
+        }
     }
 } else {
     $bits.Matches[0].Groups[1].Value | Out-File -Encoding ascii -NoNewline (Join-Path $Out "detmath-bits.txt")

@@ -16,7 +16,17 @@ file(GLOB phonon_sources CONFIGURE_DEPENDS core/*.cpp)
 add_library(mkaudio_phonon STATIC EXCLUDE_FROM_ALL ${phonon_sources} core/sh/spherical_harmonics.cc ours/Table.cpp)
 target_include_directories(mkaudio_phonon SYSTEM PUBLIC ours/include generated PRIVATE deps/flatbuffers)
 target_link_libraries(mkaudio_phonon PRIVATE mkaudio_phonon_deps)
-target_precompile_headers(mkaudio_phonon PRIVATE ours/Pch.h) # Valve's sources don't include what they use; they count on this
+# Valve's sources don't include what they use; they count on this. CMAKE_DISABLE_PRECOMPILE_HEADERS (sccache on CI) would drop it without a word
+if(CMAKE_DISABLE_PRECOMPILE_HEADERS)
+    if(MSVC)
+        set(phonon_pch "/FI${CMAKE_CURRENT_SOURCE_DIR}/ours/Pch.h")
+    else()
+        set(phonon_pch "SHELL:-include \"${CMAKE_CURRENT_SOURCE_DIR}/ours/Pch.h\"")
+    endif()
+    target_compile_options(mkaudio_phonon PRIVATE "${phonon_pch}")
+else()
+    target_precompile_headers(mkaudio_phonon PRIVATE ours/Pch.h)
+endif()
 set_target_properties(mkaudio_phonon PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON) # 17: with 14 flatbuffers takes absl::string_view where absl is installed, and that needs 17
 set_source_files_properties(ours/Table.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 if(WIN32)

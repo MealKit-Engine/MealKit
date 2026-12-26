@@ -53,7 +53,8 @@ function Fail([string]$message) {
 # Runs a native command and stops on failure (PowerShell 5.1 doesn't stop on native exit codes)
 function Invoke-Native([string]$exe, [string[]]$arguments) {
     & $exe @arguments
-    if ($LASTEXITCODE -ne 0) { Restore-BuildCodePage; exit $LASTEXITCODE }
+    $code = $LASTEXITCODE # Restore-BuildCodePage runs a program too, and a failed build then ended with 0
+    if ($code -ne 0) { Restore-BuildCodePage; exit $code }
 }
 # Runs this script again for another configuration (engine editor build, Release for cooking)
 function Invoke-Self([string]$dir, [string]$config, [string]$failMessage) {

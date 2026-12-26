@@ -3,7 +3,7 @@
 #     -From   the unpacked source of a Steam Audio release (has core/ and LICENSE.md)
 #     -Deps   a folder with pffft/, mysofa/, zlib/ and fb/ (FlatBuffers), each unpacked at the commit core/build/dependencies.json names
 #     -Flatc  flatc built from that same fb/ folder: its output is committed, so a build of the engine runs no code generator
-# Every source file stays as Valve and the libraries published it, except one line of FlatBuffers (below). CMakeLists.txt, README.md, mealkit.txt and ours/ are written by hand and are not touched.
+# Every source file stays as Valve and the libraries published it, except one line of FlatBuffers and one of float4.h (below). CMakeLists.txt, README.md, mealkit.txt and ours/ are written by hand and are not touched.
 # LICENSE is put together from the license files here. Afterwards: update version, README.md and mealkit.txt, then run tools/gen_notices.ps1.
 param(
     [Parameter(Mandatory)][string]$From,
@@ -35,6 +35,13 @@ $names = Get-ChildItem $src -File | Where-Object {
 } | ForEach-Object { $_.Name }
 Copy-Files $src "$to/core" $names
 Copy-Files "$src/sh" "$to/core/sh" @("spherical_harmonics.cc", "spherical_harmonics.h")
+
+# clang-cl has these operators for __m128 built in and refuses them
+$file = "$to/core/float4.h"
+$text = [IO.File]::ReadAllText($file).Replace("`r`n", "`n")
+$old = "#if defined(IPL_OS_WINDOWS)`n"
+if (-not $text.Contains($old)) { throw "float4.h isn't as expected: is the change still needed?" }
+[IO.File]::WriteAllText($file, $text.Replace($old, "#if defined(IPL_OS_WINDOWS) && !defined(__clang__) // MealKit: clang-cl has these operators built in and refuses them`n"), $utf8)
 
 # --- generated: flatc's headers and the version ---
 New-Item -ItemType Directory -Force "$to/generated" | Out-Null

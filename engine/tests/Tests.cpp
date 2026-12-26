@@ -1043,7 +1043,7 @@ TEST_CASE(platform, replaced_asset_file) {
     setProjectRoot(dir);
     setAssetOverlays({dir + "/a"});
     TEST_CHECK(findAssetFile("textures/p.png") == dir + "/a/textures/p.png");
-    TEST_CHECK(replacedAssetFile("textures/p.png").find("/assets/textures/p.png") != std::string::npos);
+    TEST_CHECK(replacedAssetFile("textures/p.png").find("assets/textures/p.png") != std::string::npos); // Windows puts a backslash before it
     TEST_CHECK(replacedAssetFile("textures/q.png").empty() && replacedAssetFile("textures/new.png").empty() && replacedAssetFile("ui.txt").empty());
     setAssetOverlays({dir + "/a", dir + "/b"});
     TEST_CHECK(findAssetFile("textures/new.png") == dir + "/b/textures/new.png" && replacedAssetFile("textures/new.png") == dir + "/a/textures/new.png");
