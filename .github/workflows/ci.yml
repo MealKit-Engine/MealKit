@@ -117,6 +117,10 @@ jobs:
             os: ubuntu-24.04
           - name: macos-arm64-clang
             os: macos-15
+    env: # ccache on macOS (cmake/MealKit.cmake uses it when it is installed)
+      CCACHE_DIR: /Users/runner/.ccache
+      CCACHE_MAXSIZE: 300M
+      CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@v7
       - name: Fetch the locked samples (samples.lock)
@@ -127,10 +131,26 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ninja-build clang
       - name: Install tools (macOS)
         if: runner.os == 'macOS'
-        run: brew install ninja || true
+        run: brew install ninja ccache || true
+      - name: Compiler cache (ccache)
+        if: runner.os == 'macOS'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: ccache-macos-headless-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-macos-headless-
       - name: Build (sample headless exes, mealkit_tests)
         shell: pwsh
         run: ./build.ps1 Headless -Target sandbox_headless, coop_headless, mealkit_tests # the same build script as Windows (tools/build.ps1, clang)
+      - name: Compiler cache statistics
+        if: runner.os == 'macOS'
+        run: ccache -s
+      - name: Save the compiler cache
+        if: runner.os == 'macOS'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ccache-macos-headless-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Test
         shell: pwsh
         run: tools/ci_test.ps1 -Config Headless -Name ${{ matrix.name }} -Out ci-out/${{ matrix.name }}
@@ -193,6 +213,10 @@ jobs:
     # MoltenVK and the DXC the shaders need (Microsoft ships no macOS DXC). The game is started once for a screenshot of the menu.
     name: macOS front end (Cocoa + MoltenVK)
     runs-on: macos-15
+    env: # ccache on macOS (cmake/MealKit.cmake uses it when it is installed)
+      CCACHE_DIR: /Users/runner/.ccache
+      CCACHE_MAXSIZE: 300M
+      CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@v7
       - name: Fetch the locked samples (samples.lock)
@@ -225,16 +249,29 @@ jobs:
         with:
           path: ~/VulkanSDK/macOS
           key: ${{ steps.vulkan-cache.outputs.cache-primary-key }}
-      - name: Install tools (Ninja), Vulkan SDK paths
+      - name: Install tools (Ninja, ccache), Vulkan SDK paths
         run: |
-          brew install ninja || true
+          brew install ninja ccache || true
           echo "VULKAN_SDK=$HOME/VulkanSDK/macOS" >> $GITHUB_ENV
           echo "$HOME/VulkanSDK/macOS/bin" >> $GITHUB_PATH
           echo "DYLD_FALLBACK_LIBRARY_PATH=$HOME/VulkanSDK/macOS/lib:/usr/local/lib:/usr/lib" >> $GITHUB_ENV
           echo "VK_ICD_FILENAMES=$HOME/VulkanSDK/macOS/share/vulkan/icd.d/MoltenVK_icd.json" >> $GITHUB_ENV
+      - name: Compiler cache (ccache)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: ccache-macos-frontend-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-macos-frontend-
       - name: Build (the macOS game exe, headless exes, mealkit_tests)
         shell: pwsh
         run: ./build.ps1 Release -Target sandbox, sandbox_headless, coop_headless, mealkit_tests
+      - name: Compiler cache statistics
+        run: ccache -s
+      - name: Save the compiler cache
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ccache-macos-frontend-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Test (the same replays and hashes as the headless job)
         shell: pwsh
         run: tools/ci_test.ps1 -Config Release -Name macos-arm64-frontend -Out ci-out/macos-arm64-frontend

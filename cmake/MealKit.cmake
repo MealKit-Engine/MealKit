@@ -172,7 +172,7 @@ if(MEALKIT_CCACHE AND NOT MSVC AND NOT EMSCRIPTEN AND NOT CMAKE_CXX_COMPILER_LAU
             set(ccache_launcher "${MEALKIT_CCACHE_PROGRAM}" "sloppiness=pch_defines,time_macros")
             set(CMAKE_C_COMPILER_LAUNCHER ${ccache_launcher})
             set(CMAKE_CXX_COMPILER_LAUNCHER ${ccache_launcher})
-            if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+            if(CMAKE_CXX_COMPILER_ID MATCHES "Clang") # AppleClang too
                 add_compile_options("SHELL:-Xclang -fno-pch-timestamp")
             endif()
         endif()
