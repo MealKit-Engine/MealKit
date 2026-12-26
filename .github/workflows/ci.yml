@@ -1,5 +1,5 @@
 # MealKit CI build matrix (docs/ROADMAP.md stage 1 "CI build matrix", docs repo "Engine development > Testing").
-# On every commit, builds Windows MSVC (Release, Editor) and clang-cl, Linux x64 Clang headless and the Linux X11 + Vulkan front end (no GPU: build, tests and mp_test only), macOS ARM64 Clang headless and the macOS Cocoa + MoltenVK front end,
+# On every commit to main and to a pull request (another branch: start it by hand), builds Windows MSVC (Release, Editor) and clang-cl, Linux x64 Clang headless and the Linux X11 + Vulkan front end (no GPU: build, tests and mp_test only), macOS ARM64 Clang headless and the macOS Cocoa + MoltenVK front end,
 # runs tools/ci_test.ps1 (unit tests, fixed input recording replay, headless mp_test) in each build, then
 # tools/ci_compare.ps1 checks that detmath-bits and per-tick hashes match across all builds. Any difference fails.
 # The Windows MSVC and Linux front end jobs also build the shipping export of both samples, and
@@ -9,6 +9,7 @@ name: CI
 
 on:
   push:
+    branches: [main] # a pull request's commits run once, through pull_request
   pull_request:
   workflow_dispatch:
 
@@ -197,14 +198,36 @@ jobs:
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
-      - name: Install tools (Ninja, Vulkan SDK)
+      - name: Newest Vulkan SDK version (the cache key)
+        id: vulkan
         run: |
-          brew install ninja || true
-          curl -sSL -o sdk.zip https://sdk.lunarg.com/sdk/download/latest/mac/vulkan_sdk.zip
+          version=$(curl -fsSL --retry 3 https://vulkan.lunarg.com/sdk/latest.json | jq -er .mac)
+          echo "version=$version" >> $GITHUB_OUTPUT
+      - name: Vulkan SDK from the cache
+        id: vulkan-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/VulkanSDK/macOS
+          key: vulkan-sdk-${{ runner.os }}-${{ runner.arch }}-${{ steps.vulkan.outputs.version }}
+      - name: Install the Vulkan SDK (not in the cache)
+        if: steps.vulkan-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o sdk.zip "https://sdk.lunarg.com/sdk/download/${{ steps.vulkan.outputs.version }}/mac/vulkan_sdk.zip"
           unzip -q sdk.zip -d sdk
           app=$(find sdk -maxdepth 1 -name '*.app' | head -1)
           exe=$(find "$app/Contents/MacOS" -type f | head -1)
           sudo "$exe" --root "$HOME/VulkanSDK" --accept-licenses --default-answer --confirm-command install
+          sudo chown -R "$(id -u)" "$HOME/VulkanSDK"
+          rm -rf sdk sdk.zip
+      - name: Save the Vulkan SDK to the cache # here, so a failed build or test keeps it
+        if: steps.vulkan-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/VulkanSDK/macOS
+          key: ${{ steps.vulkan-cache.outputs.cache-primary-key }}
+      - name: Install tools (Ninja), Vulkan SDK paths
+        run: |
+          brew install ninja || true
           echo "VULKAN_SDK=$HOME/VulkanSDK/macOS" >> $GITHUB_ENV
           echo "$HOME/VulkanSDK/macOS/bin" >> $GITHUB_PATH
           echo "DYLD_FALLBACK_LIBRARY_PATH=$HOME/VulkanSDK/macOS/lib:/usr/local/lib:/usr/lib" >> $GITHUB_ENV
