@@ -281,8 +281,8 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
     // Match start (after drawing the loading screen once) and end (back to the lobby)
     if (!m_game->started() && session.state() == session::SessionState::Running) {
         if (m_loadingShown) {
+            if (m_audio) game::setSceneSounds(*m_audio, editor.scene(), models); // before start(), as in the game
             m_game->start(ctx, editor.scene(), m_options);
-            if (m_audio) m_audio->setReverbZones(editor.scene());
             MEALKIT_INFO("Play mode: %u player(s), match data %u", session.playerCount(), session.matchData());
         }
         m_loadingShown = !m_loadingShown;
