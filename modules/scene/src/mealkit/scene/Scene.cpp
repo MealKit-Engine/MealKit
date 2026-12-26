@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.21; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.23; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/scene/Scene.h"
 
 #include "mealkit/core/Hash.h"
@@ -152,6 +152,14 @@ const std::vector<const reflect::TypeInfo*>& builtinTypes() {
         t.flags = b.flags;
         return t;
     }();
+    static const reflect::TypeInfo soundPortal = [] {
+        reflect::TypeInfo t = reflect::typeOf<SoundPortalFields>();
+        const reflect::TypeInfo b = makeBuiltin(kTypeSoundPortal, "Sound portal", reflect::kObjectArea | reflect::kObjectCosmetic); // size = box
+        t.name = b.name;
+        t.label = b.label;
+        t.flags = b.flags;
+        return t;
+    }();
     static const reflect::TypeInfo water = [] {
         reflect::TypeInfo t = reflect::typeOf<WaterFields>();
         const reflect::TypeInfo b = makeBuiltin(kTypeWater, "Water volume", reflect::kObjectArea); // size = box; read by the simulation
@@ -161,7 +169,7 @@ const std::vector<const reflect::TypeInfo*>& builtinTypes() {
         return t;
     }();
     static const std::vector<const reflect::TypeInfo*> list{&solid,      &decoration,    &spawn,   &probe,   &pointLight, &water,
-                                                            &reverbZone, &virtualCamera, &terrain, &scatter, &sprite, &tilemap, &path, &joint};
+                                                            &reverbZone, &soundPortal, &virtualCamera, &terrain, &scatter, &sprite, &tilemap, &path, &joint};
     return list;
 }
 
@@ -176,6 +184,14 @@ std::string animField(const Entity& e) {
         if (key == kAnimField) return value;
     return {};
 }
+
+std::string surfaceField(const Entity& e) {
+    for (const auto& [key, value] : e.fields)
+        if (key == kSurfaceField) return value;
+    return {};
+}
+
+bool isCommonField(const std::string& name) { return name == kAnimField || name == kSurfaceField; }
 
 std::string terrainFile(const Entity& terrain) {
     for (const auto& [key, value] : terrain.fields)
@@ -478,6 +494,7 @@ u64 Scene::contentHash(const TypeList* gameTypes) const {
                 const std::string top = path.substr(0, path.find_first_of(".["));
                 const reflect::FieldInfo* f = type->field(top.c_str());
                 if (f && (f->flags & reflect::kFieldView)) continue;
+                if (!f && path == kSurfaceField) continue; // floor material for sound. A kind that declares the name means its own field
             }
             h.bytes(path.data(), path.size() + 1);
             h.bytes(value.data(), value.size() + 1);

@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.21; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.23; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -23,10 +23,12 @@ inline constexpr const char* kTypeSpawn = "spawn";           // player start pos
 inline constexpr const char* kTypeProbe = "reflection_probe"; // reflection probe (view only, size = influence box, invisible in the game, baked by the editor)
 inline constexpr const char* kProbeFileField = "bake";        // a reflection probe's baked file (relative to assets, stored as field text)
 inline constexpr const char* kAnimField = "anim";             // looping view clip of a skinned model "<clip> [seconds offset]" (on any kind, excluded from the content hash)
+inline constexpr const char* kSurfaceField = "surface";      // floor material for footstep sounds, a word of the game's own ("wood"), view only (on any kind, excluded from the content hash unless the object's kind declares its own `surface`)
 inline constexpr const char* kTypePointLight = "point_light"; // point light (view only, only the light is visible in the game, fields are PointLightFields)
 inline constexpr const char* kTypeVirtualCamera = "virtual_camera"; // virtual camera (view only, invisible in the game, fields are VirtualCameraFields, camera/Brain.h)
 inline constexpr const char* kTypeScatter = "scatter"; // scatter brush layer (view only, fields are ScatterFields, asset/Scatter.h; the object's own transform isn't used)
 inline constexpr const char* kTypeReverbZone = "reverb_zone"; // reverb area (view only, size = box, fields are ReverbZoneFields; audio::Engine::setReverbZones)
+inline constexpr const char* kTypeSoundPortal = "sound_portal"; // door or window between two rooms of sound (view only, size = box, SoundPortalFields)
 inline constexpr const char* kTypeTerrain = "terrain"; // heightmap terrain (colliding, fields are TerrainFields, asset/Terrain.h). size = the box the heights fill
 inline constexpr const char* kTypeSprite = "sprite"; // image in the world (view only, fields are SpriteFields, render/Sprites.h). color = tint
 
@@ -53,6 +55,13 @@ MEALKIT_STRUCT(ReverbZoneFields) {
     MEALKIT_FIELD(f32, wet, 0.35f, "Reverb amount (0..1)");
     MEALKIT_FIELD(f32, width, 1.0f, "Stereo width (0..1)");
     MEALKIT_FIELD(f32, fade, 0.8f, "Change time on entering/leaving (s)");
+    MEALKIT_FIELD(std::string, room, {}, "Room of sound (zones with the same name are one room; empty: reverb only)");
+};
+
+// Fields of sound portals: sound of the room in front reaches the room behind through the box, whose thinnest side is the way through.
+// Rooms are reverb zones with a room name; outside them is a room too. Games open and close one by its object name (audio::Engine::setPortalOpen)
+MEALKIT_STRUCT(SoundPortalFields) {
+    MEALKIT_FIELD(f32, open, 1.0f, "Open at start (0 closed .. 1 open)");
 };
 
 // Fields of water volumes (docs/DECISIONS.md 2026-12-21 "Water"): an axis-aligned box whose top face is the flat water surface (rotation
@@ -269,7 +278,7 @@ struct Scene {
     int indexOf(u32 id) const; // -1 if missing
 
     // Hash of data that affects game results: decoration kinds (kObjectCosmetic), view-only fields (kFieldView), and colors are excluded.
-    // gameTypes: kinds declared by the game (if absent, all fields of game kinds are included).
+    // gameTypes: kinds declared by the game (if absent, all fields of game kinds but kAnimField are included).
     u64 contentHash(const TypeList* gameTypes = nullptr) const;
 };
 
@@ -311,6 +320,8 @@ std::string probeFile(const Entity& probe);
 std::string probeFileFor(const std::string& sceneName, const Entity& probe);
 // Looping view clip field (kAnimField, empty string if absent)
 std::string animField(const Entity& e);
+// Floor material field (kSurfaceField, empty string if absent)
+std::string surfaceField(const Entity& e);
 // Heightmap file of a terrain object (TerrainFields::heightmap, empty string if not set) / path the editor gives new terrains: terrain/<scene name>_<object id>.png
 std::string terrainFile(const Entity& terrain);
 std::string scatterFileFor(const std::string& sceneName, const Entity& scatter); // terrain/<scene name>_<object id>.scatter
@@ -371,13 +382,23 @@ u32 pathClosest(const ScenePath& path, Vec3 p);
 // Logs "<file>:<line>: object 'name' (id, kind): <warnings>" once per object and text (readObject may run every frame)
 void warnObject(const Entity& e, const std::string& warnings);
 
+// Whether a field may stand on any kind without its declaration (kAnimField, kSurfaceField)
+bool isCommonField(const std::string& name);
+
 // Reads the fields of a game kind. Fields not in the scene get the declaration's defaults.
 template <class T>
 T readObject(const Entity& e) {
     T value{};
-    std::string warnings;
-    reflect::fromText(reflect::typeOf<T>(), &value, e.fields, &warnings);
-    if (!warnings.empty()) warnObject(e, warnings);
+    const reflect::TypeInfo& type = reflect::typeOf<T>();
+    reflect::TextFields failed;
+    for (const auto& field : e.fields)
+        if (!reflect::setFromText(type, &value, field.first, field.second) && (type.field(field.first.c_str()) || !isCommonField(field.first)))
+            failed.push_back(field);
+    if (!failed.empty()) {
+        std::string warnings;
+        reflect::fromText(type, &value, failed, &warnings); // says why
+        warnObject(e, warnings);
+    }
     return value;
 }
 

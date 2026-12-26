@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.72; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.78; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Reflect.h"
@@ -77,7 +77,7 @@ bool loadMatchData(const GameTypes& types, const MatchDataOptions& options, asse
 // Kind folders whose files the simulation reads as text (source modules parse them, e.g. dialogue): every file in them is in the content hash
 inline constexpr const char* kSimFileFolders[] = {"dialogue"};
 // Folders under assets/ with files of a kind the engine knows (docs/CODING_MODEL.md "Project folder layout")
-inline constexpr const char* kKindFolders[] = {"scenes", "prefabs", "models", "textures", "sounds", "effects", "ui", "fonts", "tables", "animation",
+inline constexpr const char* kKindFolders[] = {"scenes", "prefabs", "models", "textures", "sounds", "voices", "effects", "ui", "fonts", "hrtf", "tables", "animation",
                                                "cutscenes", "dialogue", "strings", "lut", "probes", "shaders", "terrain", "scripts"};
 // Folders under assets/ with files only an installed source module knows: assets/<module>/, e.g. hfsm (docs/MODULES.md "Files of a module's
 // own kind"). Nothing here can tell what they are for, so they are always packed and always in the content hash. Sorted by name.

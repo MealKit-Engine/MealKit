@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.21; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.23; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the scene module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only scene
 #include <limits>
@@ -169,6 +169,24 @@ TEST_CASE(scene, scene_reverb_zone) {
     TEST_CHECK(!scene::visibleInGame(s.entities[1], nullptr));
 }
 
+// Rooms of sound: the room name of a zone and the doors between rooms are view only too
+TEST_CASE(scene, scene_sound_rooms) {
+    scene::Scene s;
+    s.add(scene::kTypeSolid, "floor");
+    const u64 before = s.contentHash();
+    scene::Entity& hall = s.add(scene::kTypeReverbZone, "hall");
+    hall.fields = {{"room", "hall"}, {"wet", "0.5"}};
+    scene::Entity& door = s.add(scene::kTypeSoundPortal, "door");
+    door.scale = {1.0f, 2.0f, 0.1f};
+    TEST_CHECK(scene::readObject<scene::SoundPortalFields>(door).open == 1.0f);
+    door.fields = {{"open", "0.25"}};
+    TEST_CHECK(s.contentHash() == before);
+    const reflect::TypeInfo* type = scene::findType(scene::kTypeSoundPortal, nullptr);
+    TEST_CHECK(type && (type->flags & reflect::kObjectArea) && (type->flags & reflect::kObjectCosmetic));
+    TEST_CHECK(scene::readObject<scene::ReverbZoneFields>(s.entities[1]).room == "hall" && scene::readObject<scene::ReverbZoneFields>(s.entities[1]).wet == 0.5f);
+    TEST_CHECK(scene::readObject<scene::SoundPortalFields>(s.entities[2]).open == 0.25f && !scene::visibleInGame(s.entities[2], nullptr));
+}
+
 // Water volumes are areas the simulation reads: not drawn, fields read back, and in the content hash (peers must agree)
 TEST_CASE(scene, scene_water) {
     scene::Scene s;
@@ -242,6 +260,73 @@ TEST_CASE(scene, scene_folder_outside_hash) {
     scene::Scene b;
     TEST_CHECK(scene::load(b, path));
     TEST_CHECK(b.entities.size() == 1 && b.entities[0].folder == "Props/Boxes");
+}
+
+MEALKIT_STRUCT(IceKind) { MEALKIT_FIELD(std::string, surface, {}, "a game's own field of that name, read by its simulation"); };
+MEALKIT_STRUCT(PaintKind) { MEALKIT_VIEW_FIELD(std::string, surface, {}, "a view-only one"); };
+MEALKIT_STRUCT(PlainKind) { MEALKIT_FIELD(f32, weight, 1.0f, "weight"); };
+
+// The floor material is view only: on any kind, outside the hash (peers may differ), unless the kind itself declares a field of that name
+TEST_CASE(scene, scene_surface) {
+    scene::TypeList types;
+    reflect::TypeInfo ice = reflect::typeOf<IceKind>(), paint = reflect::typeOf<PaintKind>(), plain = reflect::typeOf<PlainKind>();
+    ice.name = "ice", paint.name = "paint", plain.name = "plain";
+    types = {&ice, &paint, &plain};
+    const auto hashes = [&](const char* kind, const scene::TypeList* list) { // without the field, with it, with another value
+        scene::Scene s;
+        scene::Entity& e = s.add(kind, "floor");
+        std::vector<u64> out{s.contentHash(list)};
+        e.fields = {{"surface", "wood"}};
+        out.push_back(s.contentHash(list));
+        e.fields = {{"surface", "dirt"}};
+        out.push_back(s.contentHash(list));
+        return out;
+    };
+    for (const char* kind : {scene::kTypeSolid, scene::kTypeTerrain, scene::kTypeTilemap, "paint", "plain"}) {
+        const std::vector<u64> h = hashes(kind, &types);
+        TEST_CHECK(h[0] == h[1] && h[1] == h[2]);
+    }
+    for (const auto& h : {hashes("ice", &types), hashes("ice", nullptr)}) // declared, or nobody can tell: as before the field existed
+        TEST_CHECK(h[0] != h[1] && h[1] != h[2]);
+    TEST_CHECK(hashes(scene::kTypeSolid, nullptr)[0] == hashes(scene::kTypeSolid, nullptr)[1]);
+
+    // Only the field itself: the ones around it still count
+    scene::Scene s;
+    s.entities.reserve(4);
+    scene::Entity& floor = s.add("plain", "floor");
+    floor.fields = {{"weight", "2"}};
+    const u64 before = s.contentHash(&types);
+    floor.fields = {{"surface", "wood"}, {"weight", "2"}};
+    TEST_CHECK(s.contentHash(&types) == before);
+    floor.fields[0].first = "surfaces";
+    TEST_CHECK(s.contentHash(&types) != before);
+    floor.fields[0].first = "surface";
+
+    // Scene file round trip, and the kind's own fields are read past it
+    const std::string path = executableDirectory() + "/test_surface.scene";
+    TEST_CHECK(scene::save(s, path));
+    scene::Scene loaded;
+    TEST_CHECK(scene::load(loaded, path));
+    TEST_CHECK(loaded.entities.size() == 1 && scene::surfaceField(loaded.entities[0]) == "wood" && loaded.contentHash(&types) == before);
+    TEST_CHECK(scene::readObject<PlainKind>(loaded.entities[0]).weight == 2.0f && scene::readObject<IceKind>(loaded.entities[0]).surface == "wood");
+    TEST_CHECK(log::recentLines().find("unknown field 'surface'") == std::string::npos); // a kind that doesn't declare it says nothing
+    TEST_CHECK(scene::isCommonField("surface") && scene::isCommonField("anim") && !scene::isCommonField("weight"));
+    TEST_CHECK(scene::surfaceField(scene::Entity{}).empty());
+    TEST_CHECK(scene::surfaceField(scene::flattened(loaded).entities[0]) == "wood");
+    removeFile(path);
+
+    // A prefab carries it, a child has only its own
+    scene::Entity& step = s.add(scene::kTypeSolid, "step");
+    step.parent = floor.id;
+    const std::string prefabPath = executableDirectory() + "/test_surface.prefab";
+    TEST_CHECK(scene::savePrefab(s, {floor.id}, prefabPath));
+    scene::Scene prefab;
+    TEST_CHECK(scene::loadPrefab(prefab, prefabPath));
+    removeFile(prefabPath);
+    scene::Scene target;
+    const std::vector<u32> placed = scene::placePrefab(target, prefab, {});
+    TEST_CHECK(placed.size() == 1 && target.entities.size() == 2 && scene::surfaceField(target.entities[0]) == "wood" &&
+               scene::surfaceField(target.entities[1]).empty());
 }
 
 MEALKIT_STRUCT(SceneKind) { MEALKIT_FIELD(f32, weight, 1.0f, "weight"); }; // object kind of the source line test

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.72; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.78; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/GameOptions.h"
 
 #include "mealkit/game/ProjectSettings.h"
@@ -111,6 +111,7 @@ void printGameUsage(const char* name, bool headless) {
                 "  --extract-to <folder>  with --extract-asset: where to write (default ./extracted)\n"
                 "  --cook <out.pak>       cook the assets the game reaches into a pack and exit (development builds; build.bat Export runs it)\n"
                 "  --cook-web             with --cook: cook for the browser (ADPCM audio, webHalfTextures at half size)\n"
+                "  --cook-android         with --cook: cook for Android, with the sound codec of soundCodecAndroid\n"
                 "  --pack <file.pak>      play from this pack instead of the assets folder (default: the .pak next to the exe)\n"
                 "  --headless --help      run without a window (headless options, replay)\n");
 }
@@ -240,6 +241,7 @@ bool parseGameArgs(int argc, char** argv, MatchOptions& o, WindowOptions* window
         else if (a == "--extract-to" && next(v)) w.extractTo = v;
         else if (a == "--cook" && next(v)) w.cookPath = v;
         else if (a == "--cook-web") w.cookWeb = true;
+        else if (a == "--cook-android") w.cookAndroid = true;
         else if (a == "--pack" && next(v)) w.packPath = v;
         else if (a == "--modules") { // engine modules in this build (core/Modules.h), then exit
             logEngineModules();
