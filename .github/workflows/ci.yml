@@ -145,8 +145,8 @@ jobs:
       - name: Compiler cache statistics
         if: runner.os == 'macOS'
         run: ccache -s
-      - name: Save the compiler cache
-        if: runner.os == 'macOS'
+      - name: Save the compiler cache # on main only, pull requests read it: the repository is at GitHub's 10 GB cache limit
+        if: runner.os == 'macOS' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v4
         with:
           path: ~/.ccache
@@ -267,7 +267,8 @@ jobs:
         run: ./build.ps1 Release -Target sandbox, sandbox_headless, coop_headless, mealkit_tests
       - name: Compiler cache statistics
         run: ccache -s
-      - name: Save the compiler cache
+      - name: Save the compiler cache # on main only, pull requests read it
+        if: github.ref == 'refs/heads/main'
         uses: actions/cache/save@v4
         with:
           path: ~/.ccache
