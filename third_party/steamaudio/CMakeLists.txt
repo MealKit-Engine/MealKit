@@ -17,7 +17,7 @@ add_library(mkaudio_phonon STATIC EXCLUDE_FROM_ALL ${phonon_sources} core/sh/sph
 target_include_directories(mkaudio_phonon SYSTEM PUBLIC ours/include generated PRIVATE deps/flatbuffers)
 target_link_libraries(mkaudio_phonon PRIVATE mkaudio_phonon_deps)
 target_precompile_headers(mkaudio_phonon PRIVATE ours/Pch.h) # Valve's sources don't include what they use; they count on this
-set_target_properties(mkaudio_phonon PROPERTIES CXX_STANDARD 14 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
+set_target_properties(mkaudio_phonon PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON) # 17: with 14 flatbuffers takes absl::string_view where absl is installed, and that needs 17
 set_source_files_properties(ours/Table.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 if(WIN32)
     target_compile_definitions(mkaudio_phonon PRIVATE WIN32 WINDOWS UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS WIN32_LEAN_AND_MEAN NOMINMAX _DISABLE_EXTENDED_ALIGNED_STORAGE)

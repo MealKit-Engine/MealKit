@@ -3,6 +3,16 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Audio features: first build and test run (2026-12-26; not released)
+
+The first build of ROADMAP "Audio features" A5 to A11. The "not built or run yet" lines of the entries below were true until this one; its checks replace them for Linux.
+
+- **mkaudio 0.18.0** at `a57a304`: two compile errors, and sound bugs the tests found. A hole of one sample at every jump between music sections; clicks when a wall, a cone or a room began to muffle a sound or changed; a sound at exactly -30 degrees almost silent in 5.1 and 7.1; with headphones, a sound that was over kept its voice for good; decoded music with `loopStart` and no `loopEnd` went back to 0; `musicNext` in the gap of a playlist skipped a track.
+- **audio 0.1.17**: `MusicEnded` was told a second time when the device opened again during a fade out.
+- **Steam Audio** is compiled as C++17. As C++14 its flatbuffers took `absl::string_view` where absl is installed, which doesn't compile.
+- **Checked (Linux)**: `mkaudio_tests` six times in a row, with the address, undefined and thread sanitizers, and files of format 2 against 0.7.0 (the same sample by sample). With the audio branches of module-scene, -settings, -game, -editor and the co-op sample: Release and Editor builds, all of `mealkit_tests`, the replays and scenarios of both samples, `mp_test` headless. **Not checked**: Windows, macOS, Android and the web, `check.ps1`, and nobody has listened to it.
+- **Known, also in 0.7.0**: a bus that was idle repeats its last 10 ms or so when the next sound starts (miniaudio).
+
 ## Four suite tool fixes: undo, hung tests, painted autosave, MCP start (2026-12-25; not released)
 
 Found while comparing the tools with commercial ones (ROADMAP "Suite tools at commercial level", the FX0, QA0, RD0 and MCP0 lines).

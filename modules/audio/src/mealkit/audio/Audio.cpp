@@ -153,6 +153,7 @@ struct Listeners {
         Listener f;
         Handle handle; // ofSound
         std::shared_ptr<bool> ended; // ofSound: it was told Ended, and isn't told again when the device is opened again
+        std::shared_ptr<std::vector<std::string>> musicOver; // the same for MusicEnded: tracks and playlists it was told about, until they start again
     };
     mkaudio::Mixer* mixer = nullptr;
     std::vector<Entry> entries;
@@ -264,6 +265,19 @@ struct Engine::Impl {
         return [resumed = std::move(resumed), f = std::move(f)](const Notice& n) mutable {
             if (!resumed.empty() && n.kind == NoticeKind::MusicStarted && n.name == resumed) return resumed.clear();
             f(n);
+        };
+    }
+
+    // MusicEnded comes when a fade out begins: a restart during the fade must not tell it again
+    static u32 withStarts(u32 kinds) {
+        return kinds & mkaudio::noticeBit(NoticeKind::MusicEnded) ? kinds | mkaudio::noticeBit(NoticeKind::MusicStarted) : kinds;
+    }
+    static Listener noting(u32 kinds, std::shared_ptr<std::vector<std::string>> over, Listener f) {
+        if (!(kinds & mkaudio::noticeBit(NoticeKind::MusicEnded))) return f;
+        return [kinds, over = std::move(over), f = std::move(f)](const Notice& n) {
+            if (n.kind == NoticeKind::MusicStarted || n.kind == NoticeKind::MusicEnded) std::erase(*over, n.name);
+            if (n.kind == NoticeKind::MusicEnded) over->push_back(n.name);
+            if (kinds & mkaudio::noticeBit(n.kind)) f(n);
         };
     }
 
@@ -440,10 +454,12 @@ struct Engine::Impl {
         const bool sameTrack = plays && music.playlist.empty() && music.track == wantedMusic;
         const std::string resumed = sameTrack || (plays && music.playlist == wantedMusic) ? wantedMusic : std::string();
         for (Listeners::Entry& e : listening->entries) {
-            e.mixerId = mixer.listen(e.kinds, e.name, without(resumed, e.f));
+            e.mixerId = mixer.listen(withStarts(e.kinds), e.name, noting(e.kinds, e.musicOver, without(resumed, e.f)));
             if (!(e.kinds & mkaudio::noticeBit(NoticeKind::MusicEnded))) continue;
             for (const std::string* name : {&music.track, &music.playlist}) {
                 if (name->empty() || *name == resumed || (!e.name.empty() && e.name != *name)) continue;
+                if (std::find(e.musicOver->begin(), e.musicOver->end(), *name) != e.musicOver->end()) continue;
+                e.musicOver->push_back(*name);
                 Notice n;
                 n.kind = NoticeKind::MusicEnded;
                 n.reason = EndReason::Stopped;
@@ -1009,11 +1025,12 @@ void Subscription::reset() {
 Subscription Engine::listen(u32 kinds, std::string_view name, Listener f) {
     Subscription s;
     Listeners& all = *m->listening;
-    const u32 inMixer = m->mixer.listen(kinds, name, f);
+    auto over = std::make_shared<std::vector<std::string>>();
+    const u32 inMixer = m->mixer.listen(Impl::withStarts(kinds), name, Impl::noting(kinds, over, f));
     if (!inMixer) return s;
     s.m_id = all.next++;
     s.m_owner = m->listening;
-    all.entries.push_back({s.m_id, inMixer, false, kinds, std::string(name), std::move(f), {}, {}});
+    all.entries.push_back({s.m_id, inMixer, false, kinds, std::string(name), std::move(f), {}, {}, std::move(over)});
     return s;
 }
 
@@ -1031,7 +1048,7 @@ Subscription Engine::listen(Handle handle, u32 kinds, Listener f) {
     std::string event;
     for (const VoiceInfo& v : m->voicesNow())
         if (Impl::same(v.handle, handle)) event = v.event;
-    all.entries.push_back({s.m_id, inMixer, true, kinds, std::move(event), std::move(f), handle, std::move(ended)});
+    all.entries.push_back({s.m_id, inMixer, true, kinds, std::move(event), std::move(f), handle, std::move(ended), {}});
     return s;
 }
 
