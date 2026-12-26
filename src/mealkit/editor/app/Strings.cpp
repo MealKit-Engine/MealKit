@@ -110,7 +110,7 @@ Table& current() {
     return *g_current;
 }
 
-// The language line of user settings (MealKit Manager and the Mk tools write the same file); the default if none
+// The language line of user settings (MkManager and the Mk tools write the same file); the default if none
 std::string savedLanguage() {
     std::string settings;
     if (!readTextFile(settingsPath(), settings)) return kDefaultLanguage;
@@ -138,7 +138,7 @@ void useLanguage(const std::string& code) {
 
 void initStrings(const std::string& engineDirectory, const std::string& language) {
     const std::string directory = engineDirectory + MEALKIT_SEP "engine" MEALKIT_SEP "res" MEALKIT_SEP "strings";
-    // The engine's packs first, then the ones MealKit Manager installed in <user folder>/languages (a code the engine has stays the engine's)
+    // The engine's packs first, then the ones MkManager installed in <user folder>/languages (a code the engine has stays the engine's)
     const std::string installed = editorUserDirectory() + MEALKIT_SEP "languages";
     g_languages.clear();
     for (const std::string& folder : {directory, installed}) {

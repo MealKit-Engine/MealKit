@@ -5,6 +5,7 @@
 #include "mealkit/platform/Paths.h"
 #include "mealkit/platform/Process.h"
 
+#include <mkcontract/Project.h>
 #include <mkcontract/User.h>
 
 namespace mealkit::editor {
@@ -43,9 +44,12 @@ std::vector<mkcontract::AvailableTool> notInstalledTools(const std::vector<ToolI
 }
 
 bool openManagerTools() {
-    const std::string manager = editorUserDirectory() + MEALKIT_SEP "manager" MEALKIT_SEP "MealKitManager" + exeSuffix();
-    if (!fileExists(manager)) return false;
-    return launchDetached(manager, "--tools", editorUserDirectory() + MEALKIT_SEP "manager");
+    return startManager("--tools");
+}
+
+bool startManager(const std::string& arguments) {
+    const std::string exe = mkcontract::installedManager();
+    return !exe.empty() && launchDetached(exe, arguments, parentDirectory(exe));
 }
 
 } // namespace mealkit::editor

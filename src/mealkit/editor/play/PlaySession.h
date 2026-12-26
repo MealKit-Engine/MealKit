@@ -109,7 +109,7 @@ private:
     bool m_bugReport = false;       // playing a bug report zip
 };
 
-// Join window mode: MealKitEditor.exe --player-window --project <folder> [--player-index n] [--view-tuning <file>] + game options.
+// Join window mode: MkEditor.exe --player-window --project <folder> [--player-index n] [--view-tuning <file>] + game options.
 // Apart from the three editor options, the rest is read with the same command line as the shipping exe (game::parseGameArgs) and passed to game::runGame
 int runPlayer(int argc, char** argv);
 

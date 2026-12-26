@@ -182,7 +182,7 @@ void Editor::buildCommands() {
     m_commands.find("Maximize Panel")->keysApply = editing; // while playing the keys belong to the game
     tagCommandModules();
     m_commands.loadShortcuts(shortcutsPath(),
-                             "# MealKit editor shortcuts: <command> = <keys>, empty = no shortcut. Edited in [Settings] > Keyboard Shortcuts");
+                             "# MkEditor shortcuts: <command> = <keys>, empty = no shortcut. Edited in [Settings] > Keyboard Shortcuts");
     m_palette.onRecent = [this] {
         if (m_project.directory.empty()) return;
         std::string text;
