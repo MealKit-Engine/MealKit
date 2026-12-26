@@ -1,6 +1,6 @@
 # Windows x64 from a Linux host (build.ps1 WindowsExport): clang-cl + lld-link with the MSVC CRT and Windows SDK that xwin unpacks.
 #   xwin --accept-license splat --output ~/.local/share/MealKit/tools/xwin/sdk     (or set MEALKIT_XWIN to another folder)
-# Build tools that run during the build (SimCheck, StringCheck, LayoutCheck) come from the Linux Release build of the same project:
+# Build tools that run during the build (SimCheck, StringCheck, SoundNames, LayoutCheck) come from the Linux Release build of the same project:
 # MEALKIT_HOST_TOOLS=<project>/build/linux/Release/tools in the environment at configure time (windows-host-tool.sh).
 set(CMAKE_SYSTEM_NAME Windows)
 set(CMAKE_SYSTEM_PROCESSOR AMD64)

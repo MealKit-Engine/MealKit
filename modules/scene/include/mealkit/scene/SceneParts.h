@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.21; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.3.23; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Composition.h"

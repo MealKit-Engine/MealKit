@@ -1,7 +1,7 @@
 # Android arm64 from a Linux host (build.ps1 AndroidHeadless): the NDK's own toolchain file with MealKit's choices.
 #   NDK: $ANDROID_NDK_HOME, else the newest <sdk>/ndk/<version> under $ANDROID_HOME or ~/.local/share/MealKit/tools/android-sdk
 #   (build.ps1 finds it and passes MEALKIT_ANDROID_NDK; set it yourself when configuring by hand).
-# Build tools that run during the build (SimCheck, StringCheck, LayoutCheck) come from a Linux build of the same project:
+# Build tools that run during the build (SimCheck, StringCheck, SoundNames, LayoutCheck) come from a Linux build of the same project:
 # MEALKIT_HOST_TOOLS=<project>/build/linux/<Release or Headless>/tools in the environment at configure time (windows-host-tool.sh
 # runs the tool of the same name; it only strips an .exe suffix, so it serves Android too).
 if(NOT MEALKIT_ANDROID_NDK AND DEFINED ENV{MEALKIT_ANDROID_NDK})

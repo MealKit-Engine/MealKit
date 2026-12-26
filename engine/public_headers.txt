@@ -72,6 +72,7 @@ render/SceneLights.h
 camera/Brain.h
 input/Actions.h
 audio/Audio.h
+audio/Hrtf.h
 feedback/Feedback.h
 ui/Ui.h
 loc/Strings.h

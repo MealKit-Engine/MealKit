@@ -795,6 +795,11 @@ if (-not $Quick) {
         $psim = & "$releaseDir/tools/mealkit_simcheck$exeExt" "$projects/stamp" "$projects/CheckGame/source/sim/ZzPlatform.cpp" 2>&1
         $output += $psim
         $simOk = $simOk -and ($psim -match "SIM015").Count -ge 2
+        # Sound callbacks and names are view side: the runtime's headers and the generated one are SIM009
+        Set-Content "$projects/CheckGame/source/sim/ZzSound.cpp" "#include <mkaudio/Mixer.h>`r`n#include `"mealkit_sounds.h`"`r`n" -Encoding UTF8
+        $ssim = & "$releaseDir/tools/mealkit_simcheck$exeExt" "$projects/stamp" "$projects/CheckGame/source/sim/ZzSound.cpp" 2>&1
+        $output += $ssim
+        $simOk = $simOk -and ($ssim -match "SIM009").Count -ge 2
         # Source modules: a module's sim/ including game source/ is SIM013, a module not in requires is SIM014 (docs/MODULES.md)
         $mod = "$projects/CheckGame/modules/checkmod"
         New-Item -ItemType Directory -Force "$mod/sim" | Out-Null

@@ -53,7 +53,8 @@ function Fail([string]$message) {
 # Runs a native command and stops on failure (PowerShell 5.1 doesn't stop on native exit codes)
 function Invoke-Native([string]$exe, [string[]]$arguments) {
     & $exe @arguments
-    if ($LASTEXITCODE -ne 0) { Restore-BuildCodePage; exit $LASTEXITCODE }
+    $code = $LASTEXITCODE # Restore-BuildCodePage runs a program too, and a failed build then ended with 0
+    if ($code -ne 0) { Restore-BuildCodePage; exit $code }
 }
 # Runs this script again for another configuration (engine editor build, Release for cooking)
 function Invoke-Self([string]$dir, [string]$config, [string]$failMessage) {
@@ -189,7 +190,7 @@ if ($onWindows) {
         if (-not (Test-Path $toolchain)) { Fail "no Emscripten at $emsdk (git clone https://github.com/emscripten-core/emsdk there, then ./emsdk install latest and ./emsdk activate latest)" }
         if (-not $env:EM_CONFIG -and (Test-Path (Join-Path $emsdk ".emscripten"))) { $env:EM_CONFIG = Join-Path $emsdk ".emscripten" }
         $extra += "-DCMAKE_TOOLCHAIN_FILE=$toolchain"
-        # Build tools (SimCheck, StringCheck) are wasm too and run under node: emsdk's own when none is on PATH
+        # Build tools (SimCheck, StringCheck, SoundNames) are wasm too and run under node: emsdk's own when none is on PATH
         $node = Get-ChildItem (Join-Path $emsdk "node/*/bin/node") -ErrorAction SilentlyContinue | Select-Object -Last 1
         if (-not (Get-Command node -ErrorAction SilentlyContinue) -and $node) { $extra += "-DCMAKE_CROSSCOMPILING_EMULATOR=$($node.FullName)" }
     } elseif ($Config -eq "WindowsExport") {

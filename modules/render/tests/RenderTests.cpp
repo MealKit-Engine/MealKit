@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.18.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.18.2; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the render module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only render
 #include <limits>
@@ -87,7 +87,7 @@ TEST_CASE(render, compressed_sprites) {
     render::setTexture(s, texture);
     TEST_CHECK(s.texture == 7 && s.u0 == 0.25f && s.u1 == 0.5f && s.v0 == 0.0f && s.v1 == 0.75f);
 
-#if MEALKIT_TEST_FRONT
+#if MEALKIT_TEST_FRONT && MEALKIT_DEBUG_UI // only builds with the debug UI compress sprites (macOS has none yet)
     std::string made, error;
     TEST_CHECK(!render::compressedSpriteBytes("not a picture", made, error) && error.empty()); // stays as it is
     if (!mkrender::hasTextureCompression()) return;

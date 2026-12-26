@@ -973,6 +973,26 @@ function(mealkit_add_game name)
         endif()
     endif()
 
+    # The names of assets/sounds.events as constants (engine/tools/SoundNames.cpp): #include "mealkit_sounds.h" in view/ and app/. Made by the build, so
+    # it always matches the file and is never committed. sim/ can't use it (SimCheck SIM009). No sounds.events, no header
+    set(sound_names "")
+    set(sound_names_dir "${CMAKE_CURRENT_BINARY_DIR}/${name}_sound_names")
+    if(NOT MEALKIT_HEADLESS_ONLY)
+        file(GLOB sound_events CONFIGURE_DEPENDS "${project_dir}/assets/sounds.events")
+        if(sound_events)
+            set(sound_stamp "${CMAKE_CURRENT_BINARY_DIR}/${name}_soundnames.stamp")
+            # The header itself is a byproduct: it keeps its time when its text stays, so only the stamp says the step ran
+            add_custom_command(OUTPUT "${sound_stamp}"
+                BYPRODUCTS "${sound_names_dir}/mealkit_sounds.h"
+                COMMAND mealkit_soundnames "${sound_stamp}" "${sound_events}" "${sound_names_dir}/mealkit_sounds.h"
+                DEPENDS mealkit_soundnames "${sound_events}"
+                COMMENT "Sound names ${name}: assets/sounds.events"
+                VERBATIM)
+            add_custom_target(${name}_soundnames DEPENDS "${sound_stamp}")
+            set(sound_names ${name}_soundnames)
+        endif()
+    endif()
+
     # Headless (docs/CODING_MODEL.md "How to run the game without a window (headless/CI)"): sim/ + Headless.cpp only, links only the engine core (mealkit_core). No window/renderer/audio.
     # CI also builds this on Linux/macOS to compare per-tick hashes. Headless.cpp also goes into the shipping exe (--headless, GameSession uses the same functions).
     if(NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
@@ -1011,6 +1031,10 @@ function(mealkit_add_game name)
         endif()
         if(string_check)
             add_dependencies(${name}_game ${string_check})
+        endif()
+        if(sound_names)
+            target_include_directories(${name}_game PRIVATE "${sound_names_dir}")
+            add_dependencies(${name}_game ${sound_names})
         endif()
         return()
     endif()
@@ -1103,6 +1127,10 @@ function(mealkit_add_game name)
     if(string_check)
         add_dependencies(${name} ${string_check})
     endif()
+    if(sound_names)
+        target_include_directories(${name} PRIVATE "${sound_names_dir}")
+        add_dependencies(${name} ${sound_names})
+    endif()
     if(MEALKIT_STEAM_DLL)
         add_custom_command(TARGET ${name} POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${MEALKIT_STEAM_DLL} $<TARGET_FILE_DIR:${name}>)
@@ -1134,8 +1162,9 @@ function(mealkit_add_game name)
         set(export_os windows) # also when cross-compiled from Linux, whose build trees stay in build/linux
     endif()
     set(export_dir "${project_dir}/export/${export_os}/${name}")
+    set(export_android_sound FALSE)
     if(EXISTS "${project_file}")
-        file(STRINGS "${project_file}" export_lines REGEX "^[ \t]*(version|exportVersionFolder)([ \t=]|$)" ENCODING UTF-8)
+        file(STRINGS "${project_file}" export_lines REGEX "^[ \t]*(version|exportVersionFolder|soundCodecAndroid)([ \t=]|$)" ENCODING UTF-8)
         set(export_version "")
         set(export_with_version FALSE)
         foreach(line IN LISTS export_lines)
@@ -1143,6 +1172,8 @@ function(mealkit_add_game name)
                 string(STRIP "${CMAKE_MATCH_1}" export_version)
             elseif(line MATCHES "^[ \t]*exportVersionFolder[ \t]*=?[ \t]*(true|1)")
                 set(export_with_version TRUE)
+            elseif(line MATCHES "^[ \t]*soundCodecAndroid[ \t]*=?[ \t]*[^ \t=]")
+                set(export_android_sound TRUE)
             endif()
         endforeach()
         if(export_with_version AND export_version)
@@ -1166,6 +1197,10 @@ function(mealkit_add_game name)
         # The browser downloads the pack before the game starts: a pack of its own, cooked smaller (game/Cook.h --cook-web)
         set(export_pack "${build_root}/cook-web/${name}.pak")
         set(export_cook_args --cook-web)
+    elseif(ANDROID AND export_android_sound)
+        # Phones share the desktop's pack unless the project has a sound codec for them (soundCodecAndroid)
+        set(export_pack "${build_root}/cook-android/${name}.pak")
+        set(export_cook_args --cook-android)
     endif()
     add_custom_target(${name}_export
         COMMAND mealkit_layoutcheck --engine "${MEALKIT_ENGINE_DIR}" --project "${project_dir}"

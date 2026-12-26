@@ -45,8 +45,10 @@ std::string findAsset(const std::string& relative) {
         return pack::isFile(candidate) || pack::isDirectory(candidate) ? candidate : std::string();
     }
     if (!projectRoot().empty()) {
-        const fs::path candidate = fromUtf8(projectRoot()) / rel;
-        return fs::exists(candidate, ec) ? toUtf8(candidate) : std::string();
+        // Joined with a slash as for packs: fs::path would put a backslash there on Windows, and callers compare and search these paths
+        const std::string& root = projectRoot();
+        const std::string candidate = root + (root.ends_with('/') || root.ends_with('\\') ? "" : "/") + relative;
+        return fs::exists(fromUtf8(candidate), ec) ? candidate : std::string();
     }
     fs::path dir = fromUtf8(executableDirectory());
     for (int depth = 0; depth < 6 && !dir.empty(); ++depth) {

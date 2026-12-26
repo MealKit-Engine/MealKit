@@ -31,6 +31,7 @@ function Key-Of([string]$s) {
 
 $keys = [ordered]@{}   # key → first place it appeared
 $problems = @()
+$withSemicolon = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
 function Add-Key([string]$key, [string]$where) {
     if ($key -ne "" -and -not $keys.Contains($key)) { $keys[$key] = $where }
 }
@@ -93,6 +94,13 @@ foreach ($file in Get-ChildItem $engineDirs -File -Include *.cpp, *.h -Recurse) 
             }
         }
     }
+    # The pattern above stops at a ; inside a text. Those texts count as used, but a missing translation isn't reported yet: some hold " = ", which the tables can't
+    foreach ($m in [regex]::Matches($text, '(?m)^\s*MEALKIT_(?:VIEW_)?FIELD(?:_FLAGS)?\((?:' + $literal + '|[^;"])*\);')) {
+        $strings = [regex]::Matches($m.Value, $literal)
+        if ($strings.Count -gt 0) {
+            foreach ($part in (Unescape-C $strings[$strings.Count - 1].Groups[1].Value) -split '\|') { if ($part.Contains(";")) { $withSemicolon[$part] = $true } }
+        }
+    }
     foreach ($m in [regex]::Matches($text, 'makeBuiltin\(\w+,\s*' + $literal)) { Add-Key (Unescape-C $m.Groups[1].Value) $file.Name }
 }
 
@@ -110,6 +118,7 @@ foreach ($table in Get-ChildItem $stringsDir -Filter *.txt) {
         $value = Unescape-C $line.Substring($eq + 3)
         if ($entries.ContainsKey($key)) { $problems += "$($table.Name):${lineNo}: duplicate `"$key`"" }
         $entries[$key] = $value
+        if (-not $keys.Contains($key) -and $withSemicolon.ContainsKey($key)) { continue }
         if (-not $keys.Contains($key)) { $problems += "$($table.Name):${lineNo}: unused `"$key`"" }
         elseif ((Format-Specs $key) -ne (Format-Specs $value)) { $problems += "$($table.Name):${lineNo}: format differs from the original: `"$key`"" }
     }

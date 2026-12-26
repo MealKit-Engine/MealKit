@@ -3,6 +3,18 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Audio features: first build and test run (2026-12-26; not released)
+
+The first build of ROADMAP "Audio features" A5 to A11. The "not built or run yet" lines of the entries below were true until this one; its checks replace them for Linux.
+
+- **mkaudio 0.18.0** (tag `v0.18.0`): two compile errors, and sound bugs the tests found. A hole of one sample at every jump between music sections; clicks when a wall, a cone or a room began to muffle a sound or changed; a sound at exactly -30 degrees almost silent in 5.1 and 7.1; with headphones, a sound that was over kept its voice for good; decoded music with `loopStart` and no `loopEnd` went back to 0; `musicNext` in the gap of a playlist skipped a track.
+- **audio 0.1.17**: `MusicEnded` was told a second time when the device opened again during a fade out.
+- **Steam Audio** is compiled as C++17. As C++14 its flatbuffers took `absl::string_view` where absl is installed, which doesn't compile.
+- **Checked (Linux)**: `mkaudio_tests` six times in a row, with the address, undefined and thread sanitizers, and files of format 2 against 0.7.0 (the same sample by sample). With the audio branches of module-scene, -settings, -game, -editor and the co-op sample: Release and Editor builds, all of `mealkit_tests`, the replays and scenarios of both samples, `mp_test` headless. On Windows and macOS the unit tests run on CI. **Not checked**: Android and the web, `check.ps1`, and nobody has listened to it.
+- **Windows** (first build there on CI): Steam Audio didn't link with MSVC when precompiled headers are off, nor compile with clang-cl; the editor didn't link `mkaudio`; a sound that was streaming couldn't be saved over. A failed native command in `tools/build.ps1` ended with 0, so CI reported such builds as done. `findAsset` joins with a slash there too. **loc** 0.2.4: a test that saved a file twice within a clock tick.
+- **Module tags**: scene 0.3.23, settings 0.2.5, game 0.2.78, editor 0.2.80 and the co-op sample 0.1.14 are in. Korean for six settings; `tools/check_strings.ps1` no longer calls a text with a `;` in it unused (25 or so of those still have no Korean, and it doesn't report them).
+- **Known, also in 0.7.0**: a bus that was idle repeats its last 10 ms or so when the next sound starts (miniaudio).
+
 ## Four suite tool fixes: undo, hung tests, painted autosave, MCP start (2026-12-25; not released)
 
 Found while comparing the tools with commercial ones (ROADMAP "Suite tools at commercial level", the FX0, QA0, RD0 and MCP0 lines).
@@ -26,6 +38,150 @@ Found while comparing the tools with commercial ones (ROADMAP "Suite tools at co
 - Input method composition is still shown by the input method's own window, not at the caret.
 - Tests `ui/ui_text_keys`, `settings/settings_accessibility`.
 - **Checked (Linux)**: MkRender goldens (61 shots), `mealkit_tests --only ui,settings,input,platform`, the clipboard between two programs, 17 screens of RngUnlimited before and after (the same apart from random content), WebExport builds, and the changed Windows sources compile (the engine's WindowsExport itself stops at WAMR's assembler, which isn't installed here). **Not checked**: anything running on Windows, macOS, Android or in a browser, the sound of the voice, `check.ps1`.
+
+## Sounds without files (2026-12-25; not released)
+
+ROADMAP "Audio features" A11. DECISIONS 2026-12-25 "Procedural sounds are three fixed generators".
+
+- **mkaudio 0.18.0** (in `third_party/mkaudio` with everything from 0.12.0 on, imported from a commit without a tag): `synth <id> <kind>` beside `clip`, with the kinds `wind`, `engine` and `ui`. Every container works with them, and curves move their keys. A file without `synth` plays as before.
+- **audio 0.1.14**: `clip` of a voice in `audio/state`, `synth:<id>` for such a sound. Nothing looks for a file, and there is no warning about one.
+- **Co-op sample**: the event `wind`, quiet, stronger while a round is on. It has no file. It starts again after a player changed the speakers during a match.
+- **Read against the final runtime** (audio 0.1.16): `Audio.h` missed an include and would not have compiled, and `Audio.cpp` would not have with module-scene 0.3.22 (two functions `surfaceField`); banks of a shipped game are read by the job workers and no longer on the main thread, one clip per frame; `setBanks` left out a bank whose events had no clips yet; `mealkit_hrtf` and `mealkit_audio_opus` no longer bring a second engine library into a game with a module selection of its own.
+- **Not built or run yet**: nothing of this was compiled. New tests that have never run: `audio_synth`, one more check in `cook_voices`, and `audio state passes a sound without a file through` (bridge). Nobody has heard the sounds, and their CPU cost isn't measured.
+
+## Audio profiling, background banks, codecs (2026-12-25; not released)
+
+ROADMAP "Audio features" A10. DECISIONS 2026-12-25 "Opus for clips of sound events" and "A recorded audio session".
+
+- **mkaudio 0.17.0**: `loadBankAsync`, `SessionRecorder`, `setProfiling`, an Ogg Opus reader as the library `mkaudio_opus`, the event key `compress` (which only the cook step reads), and the checks for names nobody defined and events nothing plays.
+- **audio 0.1.13**: `loadBankAsync`, `bankProgress`; `startRecording`, `stopRecording`, `saveRecording`; `setProfiling`, `cpu`. Decoding runs on the engine's job pool, which is held only while something loads. Off, a recording costs one test per frame and profiling nothing in the glue.
+- **Codecs** (module-game 0.2.78): `soundCodecDesktop`, `soundCodecAndroid` and `soundCodecWeb` in the project settings, and `compress` per event or preset. Without them an export should have the same bytes as before (Vorbis at `shippedSoundQuality`, ADPCM for browsers); this was not compared. The export lists files and sizes per codec and the ten largest sounds. Android cooks a pack of its own only with `soundCodecAndroid` (`--cook-android`).
+- **Opus**: `mealkit_audio_opus`, a library a game links. The cook step encodes with `third_party/opus` (20 ms frames, exact length for loops) and refuses `opus` in a game without the library. Music never becomes Opus.
+- **Live service**: `audio/record`, `audio/record/data`, `audio/profile`, `audio/encode`; `cpu` and `progress` of banks in `audio/state`. **MCP bridge**: `mealkit_audio_record`, `cpu` in `mealkit_audio_state`, `problems` and `strict` in `mealkit_check_audio`.
+- Limits: in the editor `audio/encode` works after Play was pressed once.
+- **Not built or run yet**: nothing of this was compiled. New tests that have never run: `audio_bank_async`, `audio_recording`, `cook_sound_codecs`, `cook_encode_sound`, and on the bridge `audio state measures CPU time on request`, `audio record starts, stops and saves a file` and `check audio lists the problems of the events file`. No game was exported, no Opus clip was heard, and no number (size, load, loading time) was measured.
+
+## Dialogue and languages (2026-12-25; not released)
+
+ROADMAP "Audio features" A9. DECISIONS 2026-12-25 "A dialogue is a group".
+
+- **mkaudio 0.16.0**: lines of a `dialogue` picked by `speaker` and `if` conditions, subtitles that change during a line (`cue`), a value for the mouth (`mouth true`). The CSV table, the list of recordings and placeholder voices are in the tool. A file without the new lines plays as before.
+- **audio 0.1.10**: a clip `voices/a.wav` comes from `assets/voices/<language>/`, then from the project's language, then as written. `setLanguage`, `voiceLanguages`, `dialogue`, `mouth`, `mouthOf`. Changing the language works while the game runs; the line that plays ends in the old one.
+- **module-game 0.2.75**: the cook step packs the voices of every language, or of the project setting `voiceLanguages`; without it a shipped game has no voices. It also warns about clips a sound event names that aren't there, with the name of the event. Subtitles start with the speaker's name when the strings have `speaker.<name>`. `assets/voices/` is a kind folder.
+- **module-settings 0.2.4**: tells the audio engine the player's language, and has a setting for the voices of its own (`gameplay.voiceLanguage`, empty follows the text). Its row is there when the project has voices in two languages or more.
+- **Live service**: `POST audio/language`, dialogue names in `audio/say`; `language`, `voiceLanguages`, `subtitles`, and `dialogue`, `speaker`, `mouth` of a line in `audio/state`. **MCP bridge**: `mealkit_audio_recordings`.
+- **Review fixes** (audio 0.1.12, module-game 0.2.77, module-settings 0.2.5): changing the language over the live connection keeps the one before as the fallback; subtitle times are those of the recording that is heard, clip by clip (`Desc::languageOf`); a clip that exists only in another language is heard in that one; `voices\a.wav` and `assets/voices/a.wav` are read as in the cook step, which now also reports a voice that is only in a language the project doesn't ship; a saved language of voices whose folder is gone means "like the text".
+- **Co-op sample**: only the words of the setting. It has no voices, and real recordings are for people to make.
+- **Not built or run yet**: nothing of this was compiled. New tests that have never run: `audio_voices`, `cook_voices`, `settings_voice_language`, and on the bridge `audio state passes the language, the speaker and the mouth through` and `audio recordings asks MkAudio`. No game was exported and nothing has been heard.
+
+## Rooms, walls, surround and headphones (2026-12-25; not released)
+
+ROADMAP "Audio features" A8. DECISIONS 2026-12-25 "HRTF is an opt-in library".
+
+- **mkaudio 0.15.0**: size and cones of a source, curves over distance for low-pass, sends, direction and spread, materials, rooms and portals, up to four listeners, 5.1 and 7.1, `sub`, and the interface `Spatializer`. A file without the new lines plays as before.
+- **audio 0.1.9**: `setOcclusionRays(5)` (how much of a sound is hidden, 8 rays per frame), walls followed by their `material` lines (three at most), `setRooms`, `setPortalOpen`, `setDirection`, `setListeners`, `setSurround`, `setHeadphones`. Defaults are as before: one ray, stereo, no headphones.
+- **Rooms in scenes**: `reverb_zone` has a field `room`, and the new kind `sound_portal` is a door or window (module-scene 0.3.23). Both are view only and outside the content hash. **[Sounds]** lists them; a portal with the same room on both sides is red.
+- **Surround changes while the game runs**: the device opens again, and volumes, snapshots, banks, listeners, voice chat streams and the music are put back. Playing sounds end.
+- **Headphones (HRTF)**: `mealkit_hrtf`, a library a game links, with the ears as an asset (`assets/hrtf/`, packed by module-game 0.2.74). Steam Audio 4.8.1 is in `third_party/steamaudio`, trimmed to its C++ core with PFFFT, libmysofa, zlib's unpacking and FlatBuffers headers (7 MB with the measured ears; its README says what was left out, `tools/update_steamaudio.ps1` makes it again). Games that don't link `mealkit_hrtf` neither compile nor ship it, only `mealkit_tests` does. Valve's own build of these files worked on Linux; **the CMake file here has not been built on any system**.
+- **Settings** (module-settings 0.2.3): `audio.surround` and `audio.headphones`, both off. The co-op sample has the words for them.
+- **Live service**: `listener`, `blocked`, `room`, `path` per voice; `rooms`, `portals`, `spatializer`, `channels` under `spatial`.
+- **Fixed in A6** (review): floors of tilemaps are their solid cells; standing inside the bounds of a marked model no longer hides the floor below; `Engine::render` lets the callback tests run without a device, where the clock stood still; the manual says to `reset()` a `Subscription` in `stop()`.
+- **Review fixes** (audio 0.1.11, module-game 0.2.76, module-editor 0.2.80): music that was stopped no longer comes back when the device opens again, and who listens doesn't hear a second start; who listens to a sound that the device ended gets `Ended`; headphones given in `start()` no longer end what `start()` played; a device that didn't open is tried again; rooms and doors a game sets in `start()` are kept (scene sounds are set before it); `setWallMaterials` for materials by body, apart from the world that is set every frame; the material is that of the smallest box, also when only the edge of a sound is hidden. `spatial` in `audio/state` has places for a map: `roomBoxes`, `listeners`, and `x`, `y`, `z`, `hw`, `hh`, `yaw` of portals. New test, never run: `audio_restart_music`.
+- **Second review** (audio 0.1.15): `mealkit_hrtf` refused every file it found, so headphones never worked; a sound that had ended was told `Ended` again when the speakers changed; music asked for by an unknown name no longer replaces the track that comes back; banks that were loading in the background go on doing so; `audio/encode` with `none` answers 400 for a file that isn't a WAV. `audio_headphones` now reads the CIPIC file.
+- Limits: a scene with rooms needs the modules above; split screen itself isn't in the engine; two walls in one collision body count once; the headphone row appears after the first match has started, since games give the spatializer in `start`.
+- **Not built or run yet**: nothing of this was compiled. New tests that have never run: `audio_walls`, `audio_rooms`, `audio_surround`, `audio_headphones`, `scene_sound_rooms`, `settings_audio_speakers`, `settings_audio_speakers_applied`, and `audio state passes rooms and portals through` (bridge). Nothing has been heard.
+
+## Music with sections, transitions, playlists (2026-12-25; not released)
+
+ROADMAP "Audio features" A7. DECISIONS 2026-12-25 "Music sections, jumps".
+
+- **mkaudio 0.14.0**: in a `music` block sections and jumps with conditions, tempo and meter changes, a table of transitions (`enter`), stems with their own volume, curves and random groups, playlists (`tracks`), and a track that goes down under stingers. A track without these lines plays as before.
+- **audio 0.1.8**: `musicGoTo`, `musicNext`, `musicTrack`, and the notice `MusicSection`. Normally the game only sets a global parameter and the file decides where the music goes.
+- **Live service**: `POST audio/music` (track, section, next, stop); `music` in `audio/state` has the section, the next one and when, the playlist, tempo and meter. **MCP bridge**: `mealkit_audio_music`.
+- **[Sounds]** shows the track, section, bar and what comes next.
+- **Co-op sample**: unchanged. Its track stays format 2 and proves that path in a real game.
+- **Not built or run yet**: nothing of this was compiled, and the tests `audio_music` and `audio music posts a track, a section, next or stop` (bridge) have never run. Nothing has been heard.
+
+## Audio callbacks, sound names, footsteps by surface (2026-12-25; not released)
+
+ROADMAP "Audio features" A6. DECISIONS 2026-12-25 "Audio callbacks are". Gamepad vibration with a sound still waits for rumble (E2).
+
+- **mkaudio 0.13.0**: `Mixer::listen`, markers in music (`marker ID SECONDS`), `namesHeader`.
+- **audio 0.1.7, callbacks**: `Engine::listen` tells about sounds (started, ended and why, marker reached) and music (started, ended, bar, beat, marker), on the main thread at the end of `update()`. It returns a `Subscription` that ends with the object holding it; `resetMatch` ends all, so no code of an unloaded game DLL stays.
+- **Sound names**: the build tool `mealkit_soundnames` writes `mealkit_sounds.h` from `assets/sounds.events` (`sounds::event::hit`), only when a name changes. `mealkit_add_game` runs it and gives the header to the view code. A cross build needs it in `MEALKIT_HOST_TOOLS`. SimCheck `SIM009` stops it, and now also `mkaudio/`, in `sim/`.
+- **Footsteps by surface**: scene objects with a field `surface` (`Engine::setSurfaces`, `surfaceAt`). An event with a parameter `surface` that has states gets the floor under it by itself. `game::setSceneSounds` (module-game 0.2.73) sets the floors together with the reverb zones, for the game and the editor (module-editor 0.2.79). With the older modules in this repository no floors are set and events play their default.
+- **module-scene 0.3.22** keeps `surface` out of the content hash. The version in this repository hashes it, so scenes must not have the field before the bump.
+- **Export** (module-game 0.2.73): clip names with spaces in `sounds.events` were split at the space, so these files were missing in the exported game.
+- **Live service**: `audio/state?notices=<seq>` (recorded only while a tool asks), `spatial.surface`, `spatial.surfaceEvent`. **MCP bridge**: `notices` in `mealkit_audio_state`.
+- **Co-op sample**: footsteps with a sound for dirt and wood (made by `tools/make_sample_sounds.py`), the goal beam widens on the music's beat, names from `mealkit_sounds.h`. Its floors have no `surface` yet, so every step sounds like dirt.
+- **Fixed on the way**: `POST audio/snapshot` answered 200 for a name that only the game had turned on; a name missing in the file is 404 as the contract says.
+- **Not built or run yet**: the engine, the modules, the sample and the bridge. New tests that have never run: `audio_listen`, `audio_notices_live`, `audio_surfaces`, `cook_event_file_names`, the SimCheck step in `tools/check.ps1`, `mealkit_audio_state` with `notices`. Nothing has been heard.
+
+## Audio mixing: free effects, sends, HDR, output presets (2026-12-25; not released)
+
+ROADMAP "Audio features" A5. DECISIONS 2026-12-25 "Free effects are".
+
+- **mkaudio 0.12.0**: `effect` lines on a bus, event or preset, played in their order (eq, compressor, echo, reverb, limiter, distortion, chorus, flanger, pitch, tremolo, radio, convolution with a recording, stereo width); `send` to other buses, so many sounds share one reverb; HDR (`hdrWindow`, `loudness`); snapshots with `set`, `priority` and an intensity; output presets (`output true`). A file without these lines runs the same code as before. The tool's mixer view is in MkAudio's changelog.
+- **audio 0.1.6, for games**: `setSnapshotIntensity`, `setOutput`, `output`, `outputs` (the names for an options menu), `setEffect`, `hdr`. `resetMatch` also sets intensities back to 1 and drops the values of `setEffect`; the output preset stays, it is the player's.
+- **Live service**: `POST audio/snapshot` and `POST audio/output`. `audio/state` has `output`, `hdr`, the intensity and priority of snapshots, and the sends and effects of buses.
+- **[Sounds]**: the output preset can be chosen, and the effects and sends of a bus show when the mouse is over its slider.
+- **MCP bridge**: `mealkit_audio_mix`.
+- **Co-op sample**: a bus `arena` with a short reverb, which gets a little of all sound effects.
+- **module-settings 0.2.5** (first written as 0.2.2, a number that `main` used for the accessibility settings; not tagged, so not in the engine yet): `AudioSettings::output`, saved and applied with the volumes. It also builds with an older audio module. The settings screen has the row **Output preset** when the events file has presets (`settings_audio_output_row`). A change of another setting leaves a preset alone that a tool or the game turned on.
+- **Not built or run yet** with the finished mkaudio 0.12.0: nothing of this has been heard, and the tests (`audio_mixing`, `settings_audio_output_applied`, `settings_audio_output_row`) and the replays still have to run with it. While the runtime was only headers and empty functions, the engine (Release tests and Editor) compiled against it on Linux, and `audio_mixing` failed there, as it had to. The bridge's own tests passed.
+
+## Audio edits heard in the running game (2026-12-25; not released)
+
+ROADMAP "Audio features" A4. DECISIONS 2026-12-25 "The tool previews".
+
+- **mkaudio 0.11.0**: mute and solo while listening (`setAudition`), a clip read again without stopping its sounds (`reloadClip`), a loop region per clip (`loopFrom`, `loopTo`), a spectrum, `folder`, `tag` and `color` for the tool's list, markers and loops of WAV files. The MkAudio tool: that preview, folders and several events at once, dropped files, a waveform editor, A/B and versions of an event, a soundboard with a top view (its README).
+- **Live service `POST audio/preview`** (audio 0.1.5): MkAudio sends its unsaved events file, and the game or editor plays it at once; playing sounds go on. A text with errors changes nothing. It ends 5 seconds after the tool falls silent, when the file on disk changes, and on `audio/reload`; the engine never writes a file. `audio/reload` with `clips` reads only those clips again. `audio/state` tells whether a preview is on, and [Sounds] says so too.
+- **MCP bridge**: `mealkit_audio_preview`.
+- **Music written over while it plays**: with loose files (not a pack) music and streams play from memory (`streamFromMemory`), since miniaudio crashed when an audio editor rendered over an OGG it was reading. A shipped game streams as before.
+- **Checked (Linux)**: `mealkit_tests` (`audio_preview`: heard, refused, too long, the lease and a 10 s frame, the file on disk wins, two tools, mute and solo, a clip read again, no file touched; `audio_preview_simulation`: the same physics hashes with and without previews), replays with the per-tick hashes of before, scenarios and `mp_test`, Release and Editor builds. A two-player co-op match with 12 previews in one of the two games: 1,800 ticks with the same hash in both, the project's files unchanged, and the saved sounds back after the tool was killed. The bridge's own tests. MkAudio itself against a running co-op game: a dragged volume, mute and solo, two tools at once, saving, quitting, a clip rendered again, the soundboard in the game. **Not checked**: the line in [Sounds], by ear, Windows, macOS, Android, the browser, `tools/check.ps1`.
+
+## Audio event structure: tracks, start and end parts, chance, scatter (2026-12-25; not released)
+
+ROADMAP "Audio features" A3. DECISIONS 2026-12-24 "Audio event format 3".
+
+- **mkaudio 0.10.0** plays the rest of format 3: tracks with clips and groups at times (exact to the frame), groups inside groups, a loop region (`loopStart`, `length`), start and end parts (the end plays on `stop`), trim, fades and a loop per clip, `chance` for an event and for a part, `avoid` (no repeat of the last N), the containers `shuffle` and `layer`, and `scatterMin`/`scatterMax`/`scatterHeight` (a random place around the emitter). New drop reason `chance`. An event without any of it runs the same code as before.
+- **audio 0.1.4, for games**: `parts(handle, out)` lists the clips a sound plays now, `playhead(handle)` where it is.
+- **Live service**: a voice in `audio/state` has `params`, the values of its parameters now (left out when it has none).
+- **[Sounds]**: the clips inside the previewed event with their times; in the list of voices the same for the voice under the mouse.
+- **Co-op sample**: a push is the whoosh and, 0.05 s later, one of the three hits from a shuffled group. No new clips.
+- **Checked (Linux)**: `mealkit_tests` (parts, start and end, chance, scatter, states, the live service), replays with the per-tick hashes of before, scenarios and `mp_test`, Release and Editor builds; [Sounds] with a silent device before the runtime was finished (the clip inside the event, the voice under the mouse, a value without a state). **Not checked**: a timeline in [Sounds], a push of the sample in a match, by ear, Windows, macOS, Android, the browser, `tools/check.ps1`.
+
+## Audio parameters, states, curves and modulators (2026-12-25; not released)
+
+ROADMAP "Audio features" A2. DECISIONS 2026-12-24 "Audio event format 3".
+
+- **mkaudio 0.9.0** plays what format 3 declares: any number of parameters (range, default, a speed they move at), measured ones (`.source distance`, `angle`, `speed`), states (`surface.state wood 1`), curves with any number of points and a shape per segment on the volume, pitch and low-pass of the event or of one part, modulators (LFO, ADSR, follower of a bus's level), and groups and clips with their own volume and pitch. A switch without a match drops the sound with the new reason `nothing picked`. An event without parameters or parts runs the same code as before.
+- **audio 0.1.3, for games**: `audio::stateParam("surface", "wood")` in `play` and `say`, `setParam` and `setGlobalParam` with the name of a state, `values(handle, out)` for the parameters and modulators of a playing sound now.
+- **Live service**: `p.<name>=` of `audio/play` and `audio/say` takes a state as well as a number. A value that is neither for a parameter with states is a 404. `audio/say` passes up to 16 parameters (it was the event's own one).
+- **[Sounds]**: a slider for each parameter and a list for one with states, a measured parameter can be given a value, and the values of the playing sound are shown.
+- **Co-op sample**: a push far away sounds muffled (`curve far lowpass`, by distance).
+- **Checked (Linux)**: `mealkit_tests` (states for one sound and for all, range, speed, distance, the live service); replays and scenarios of both samples with the per-tick hashes of before, and `mp_test`; Release and Editor builds; [Sounds] with a silent device (a state picked, a measured parameter given a value); the push of the sample rendered at four distances. **Not checked**: by ear, Windows, macOS, Android, the browser, `tools/check.ps1`.
+
+## Audio event format 3 and presets (2026-12-24; not released)
+
+DECISIONS 2026-12-24 "Audio event format 3".
+
+- **MkAudio** 0.8.0, `sounds.events`: an event can declare parameters (range, default, speed, states), modulators, curves with any number of points, groups, tracks, clips and markers, each with a header line and dotted keys (`wood.volume 0.8`), and be made from a `preset`. This part reads, writes and checks them; the mixer plays them from the next items on. A file that uses none of it is written as format 2, the same bytes as before.
+- **Presets**: `base <preset>` on an event or a preset. Only what differs is written, so a change in the preset reaches everything made from it. When an event and its preset use the same part name, the event's own part wins and a message says so.
+- **MkAudio tool**: a Presets section in the Events panel, a Preset row in the editor, values that differ from the preset in bold with "Back to the preset", "Make a preset from this event". Events made of parts are shown and kept as they are.
+- **Library**: `mkaudio/EventParts.h`; `changePreset`, `setBase`, `eventsFormatOf`, `forEachClip`, `expandClips`, `compactClips` in `mkaudio/Events.h`; `--check` knows unknown presets, presets in a circle, unknown parents and empty groups. `Mixer.cpp` was split by subject (voices, buses, music).
+- **Checked (Linux)**: a script of format 2 features renders the same samples as 0.7.0; round trips of 40,000 random files; damaged files under the address and undefined behaviour sanitizers; the tool with the example file. **Not checked**: Windows and macOS by hand.
+
+## MkAudio 0.7 in the engine: dialogue lines, banks, dropped sounds seen from outside (2026-12-24; not released)
+
+ROADMAP "Audio features" A0. DECISIONS 2026-12-24 "Game code names the sound banks".
+
+- **`third_party/mkaudio` 0.7.1** (was 0.5.1): the limiter, bus effects, dialogue lines, banks and new event keys of "Bus effects, dialogue lines, banks and a profiler in MkAudio" below now work in games. 0.7.1 adds `CullInfo::number` (1, 2, 3 ... in the order sounds were dropped) and keeps the last 256 drops instead of 64. Files of format 2 read and sound as before.
+- **audio 0.1.2, for games**: `say`, `say2D`, `stopLines`, `lines`; `setBanks({"match"})` loads exactly these banks (new ones first, then the others go, so a clip both use is not decoded twice), `loadBank`, `unloadBank`, `bankLoaded`, `banks`. Loading blocks: call it in `GameInstance::start`, behind the loading screen. `resetMatch` (editor play stop) also stops lines and unloads banks; in a shipped game banks stay until the next `setBanks`. `EngineDesc::noDevice` mixes without a device, for tests.
+- **Live service**: `GET audio/state` also has `dropSeq`, `drops` (number, event, reason, age), `lines`, `banks` and `stats.clipBytes`; `?since=<number>` gives only the drops after it, so a tool that polls neither repeats nor misses one. `POST audio/say` plays a dialogue line. Only fields and paths were added, so the protocol number stays.
+- **[Sound Monitor]**: dialogue lines, banks and the three new reasons.
+- **Co-op sample**: its match sounds are the bank `match`, and a bell with a subtitle (`line_go`) is said when the round starts. `tools/make_sample_sounds.py <folder> <file.wav>...` writes single files into another folder.
+- **Checked (Linux)**: `mealkit_tests` (banks, lines and the live service without a device); replays and scenarios of both samples, with the replays' per-tick hashes of before, and `mp_test`; Release and Editor builds; the co-op sample played by a bot with software Vulkan and a null sound device, polled through `audio/state` (the bell, its subtitle, no drop repeated or missed); [Sound Monitor] with a line playing and a bank not loaded. **Not checked**: by ear, [Sound Monitor] while a match plays, Windows, macOS, Android, the browser, `tools/check.ps1`.
 
 ## UI that inverts what is behind it (2026-12-25; not released)
 

@@ -574,6 +574,16 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     endif()
     set(MKAUDIO_MINIAUDIO_DIR ${MEALKIT_THIRD_PARTY}/miniaudio)
     set(MKAUDIO_STB_DIR ${MEALKIT_THIRD_PARTY}/stb)
+    # Directions for headphones (HRTF): MkAudio builds mkaudio_steam from Steam Audio's source when it is there; mealkit_hrtf below wraps it
+    option(MEALKIT_HRTF "Build the opt-in library mealkit_hrtf when the source of Steam Audio is there" ON)
+    set(MEALKIT_STEAMAUDIO_DIR ${MEALKIT_THIRD_PARTY}/steamaudio CACHE PATH "Steam Audio source for mealkit_hrtf")
+    set(MKAUDIO_STEAMAUDIO_DIR "")
+    if(MEALKIT_HRTF AND EXISTS ${MEALKIT_STEAMAUDIO_DIR}/core)
+        set(MKAUDIO_STEAMAUDIO_DIR ${MEALKIT_STEAMAUDIO_DIR})
+    endif()
+    # Opus for clips: MkAudio builds mkaudio_opus (its own small Ogg reader) when it knows an Opus library; mealkit_audio_opus below wraps it
+    set(MKAUDIO_OPUS_DIR ${MEALKIT_THIRD_PARTY}/opus)
+    set(MKAUDIO_OPUS_TARGET mealkit_opus) # links this one instead of compiling the folder: a game with voice chat has it already
     set(MKAUDIO_BUILD_TESTS OFF)
     set(MKAUDIO_BUILD_TOOL OFF) # the authoring tool is built in the MkAudio repo
     add_subdirectory(${mealkit_mkaudio_dir} ${CMAKE_CURRENT_BINARY_DIR}/mkaudio)
@@ -776,10 +786,25 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     if(EMSCRIPTEN)
         target_link_options(mealkit_stringcheck PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
     endif()
+
+    # Writes mealkit_sounds.h, the names of the project's assets/sounds.events (before the game build, mealkit_add_game). Only the file reader
+    # and Names.cpp of the static library end up in it
+    add_executable(mealkit_soundnames tools/SoundNames.cpp)
+    target_link_libraries(mealkit_soundnames PRIVATE mkaudio)
+    if(MSVC)
+        target_compile_options(mealkit_soundnames PRIVATE /W4 /permissive- /utf-8)
+    else()
+        target_compile_options(mealkit_soundnames PRIVATE -Wall -Wextra)
+    endif()
+    set_target_properties(mealkit_soundnames PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tools)
+    if(EMSCRIPTEN)
+        target_link_options(mealkit_soundnames PRIVATE -sNODERAWFS=1 -sENVIRONMENT=node -sALLOW_MEMORY_GROWTH=1 -sEXIT_RUNTIME=1)
+    endif()
 endif()
 
 if(MEALKIT_DEV_BUILD AND TARGET mealkit) # Cook.cpp is in the front end library
-    target_link_libraries(mealkit PRIVATE mealkit_vorbisenc)
+    target_link_libraries(mealkit PRIVATE mealkit_vorbisenc mealkit_opus) # Opus: only its encoder is called here
+    target_compile_definitions(mealkit PRIVATE MEALKIT_COOK_OPUS=1)
 endif()
 
 # --- ModCook: converts a mod folder's glTF/HDR files into cooked files for --make-mod (docs/MODDING.md). Development builds only: they hold the glTF reader ---
@@ -802,6 +827,25 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/voice/module.txt)
     if(TARGET mealkit) # the microphone and speaker glue needs the front end (audio engine, mkaudio)
         target_sources(mealkit_voice PRIVATE ../modules/voice/src/mealkit/voice/Device.cpp ../modules/voice/include/mealkit/voice/Device.h ../modules/voice/src/mealkit/voice/Service.cpp ../modules/voice/include/mealkit/voice/Service.h)
         target_link_libraries(mealkit_voice PUBLIC mealkit)
+    endif()
+endif()
+
+# --- Directions for headphones (opt-in: a game that links mealkit_hrtf grows by about 1 MB, others by nothing). Not there without Steam Audio's source ---
+# The glue file is compiled into the game, as for Opus below: linking `mealkit` here would give a game with a module selection of its own two engines
+if(TARGET mealkit AND TARGET mkaudio_steam AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/audio/src/mealkit/audio/hrtf/Hrtf.cpp)
+    set_target_properties(mkaudio_steam PROPERTIES POSITION_INDEPENDENT_CODE ON EXCLUDE_FROM_ALL ON)
+    add_library(mealkit_hrtf INTERFACE)
+    target_link_libraries(mealkit_hrtf INTERFACE mkaudio_steam)
+    target_sources(mealkit_hrtf INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/../modules/audio/src/mealkit/audio/hrtf/Hrtf.cpp)
+endif()
+
+# --- Ogg Opus clips (opt-in: a game that links mealkit_audio_opus can ship sound events as Opus, others don't grow) ---
+if(TARGET mealkit AND TARGET mkaudio_opus)
+    set_target_properties(mkaudio_opus PROPERTIES POSITION_INDEPENDENT_CODE ON EXCLUDE_FROM_ALL ON)
+    add_library(mealkit_audio_opus INTERFACE)
+    if(NOT MEALKIT_BUILD_KIND STREQUAL "Editor") # the editor unloads the game's library, and hears the WAV files anyway
+        target_link_libraries(mealkit_audio_opus INTERFACE mkaudio_opus)
+        target_sources(mealkit_audio_opus INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/../modules/audio/src/mealkit/audio/opus/Register.cpp)
     endif()
 endif()
 
@@ -833,6 +877,14 @@ if(MEALKIT_IS_ENGINE)
     if(TARGET mealkit_voice)
         target_link_libraries(mealkit_tests PRIVATE mealkit_voice)
         target_compile_definitions(mealkit_tests PRIVATE MEALKIT_TEST_VOICE=1)
+    endif()
+    if(TARGET mealkit_hrtf)
+        target_link_libraries(mealkit_tests PRIVATE mealkit_hrtf)
+        target_compile_definitions(mealkit_tests PRIVATE MEALKIT_TEST_HRTF=1)
+    endif()
+    if(TARGET mealkit_audio_opus AND NOT MEALKIT_HEADLESS_ONLY AND NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
+        target_link_libraries(mealkit_tests PRIVATE mealkit_audio_opus)
+        target_compile_definitions(mealkit_tests PRIVATE MEALKIT_TEST_OPUS=1)
     endif()
     mealkit_device_path(mealkit_tests_engine_dir "${MEALKIT_ENGINE_DIR}" engine)
     target_compile_definitions(mealkit_tests PRIVATE MEALKIT_ENGINE_DIR="${mealkit_tests_engine_dir}") # Penpot plugin expected files
@@ -1219,7 +1271,7 @@ PanelList createModulePanels() {
 } // namespace mealkit::editor
 ]=])
     target_sources(mealkit_editor PRIVATE ${mealkit_panel_sources} ${mealkit_panels_cpp})
-    target_link_libraries(mealkit_editor PUBLIC mealkit PRIVATE mkcontract mkcontract_client mkui) # mealkit.dll exports only its own objects, not mkcontract's or mkui's (UI editing: mkui/Source.h)
+    target_link_libraries(mealkit_editor PUBLIC mealkit PRIVATE mkcontract mkcontract_client mkui mkaudio) # mealkit.dll exports only its own objects, not mkcontract's, mkui's (UI editing: mkui/Source.h) or mkaudio's (SoundPanel)
     target_compile_definitions(mealkit_editor PUBLIC MEALKIT_EDITOR=1)
     target_include_directories(mealkit_editor PRIVATE ${MEALKIT_MODULE_SOURCES_DIRS} ${MEALKIT_MODULE_EDITOR_DIRS})
 
@@ -1244,5 +1296,5 @@ PanelList createModulePanels() {
     target_compile_definitions(MealKitEditor PRIVATE MEALKIT_ENGINE_DIR="${MEALKIT_ENGINE_DIR}")
 
     # Included by a game project's editor build: mealkit.dll import library, header paths, compile options, SimCheck
-    export(TARGETS mealkit mealkit_tracy mealkit_simcheck mealkit_stringcheck mealkit_layoutcheck FILE ${CMAKE_BINARY_DIR}/MealKitTargets.cmake)
+    export(TARGETS mealkit mealkit_tracy mealkit_simcheck mealkit_stringcheck mealkit_soundnames mealkit_layoutcheck FILE ${CMAKE_BINARY_DIR}/MealKitTargets.cmake)
 endif()

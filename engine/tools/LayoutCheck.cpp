@@ -43,9 +43,11 @@ const std::vector<Kind> kKinds = {
     {"models", {".glb", ".gltf", ".bin"}},
     {"textures", {".png", ".jpg", ".jpeg", ".hdr", ".dds", ".ktx2"}},
     {"sounds", {".wav", ".ogg"}},
+    {"voices", {".wav", ".ogg", ".txt"}}, // <language>/...; placeholders.txt is MkAudio's list
     {"effects", {".efkefc", ".efk", ".fx", ".png"}},
     {"ui", {".ui", ".png"}},
     {"fonts", {".ttf", ".otf", ".txt"}},
+    {"hrtf", {".sofa", ".txt"}},
     {"tables", {".table"}},
     {"animation", {".anim"}},
     {"cutscenes", {".cutscene"}},

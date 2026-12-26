@@ -1,4 +1,4 @@
-// Vendored copy of module-loc v0.2.3; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-loc v0.2.4; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
