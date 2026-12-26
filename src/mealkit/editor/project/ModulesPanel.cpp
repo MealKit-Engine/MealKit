@@ -216,9 +216,43 @@ const char* moduleGlyph(const std::string& icon, const std::string& tags, const 
     return kPuzzle;
 }
 
-void ModulesPanel::run(const std::string& label, const std::string& arguments, Job job) {
+std::vector<ModuleKit> readKits(const std::string& engineDirectory) {
+    std::vector<ModuleKit> kits;
+    const std::string folder = engineDirectory + MEALKIT_SEP "tools" MEALKIT_SEP "kits";
+    for (const std::string& name : listDirectories(folder)) {
+        std::string text;
+        if (!readTextFile(folder + MEALKIT_SEP + name + MEALKIT_SEP "kit.txt", text)) continue;
+        ModuleKit kit;
+        kit.name = kit.title = name;
+        for (const std::string& line : splitLines(text)) {
+            const size_t space = line.find(' ');
+            if (line.empty() || line[0] == '#' || space == std::string::npos) continue;
+            const std::string key = line.substr(0, space), value = line.substr(space + 1);
+            if (key == "title") kit.title = value;
+            else if (key == "summary") kit.summary = value;
+            else if (key == "modules") kit.modules = value;
+            else if (key == "kind") kit.kind = value;
+        }
+        kits.push_back(std::move(kit));
+    }
+    return kits;
+}
+
+void ModulesPanel::addKit(const ModuleKit& kit, const std::string& kind, const std::string& projectDirectory, const std::string& engineDirectory) {
     if (m_process.running()) return;
-    const std::string script = m_engineDir + MEALKIT_SEP "tools" MEALKIT_SEP "module.ps1";
+    if (m_projectDir != projectDirectory) { // the window may never have been opened for this project
+        m_projectDir = projectDirectory;
+        m_needList = true;
+    }
+    m_engineDir = engineDirectory;
+    run(trf("Add %s", kit.title.c_str()), "add " + kit.name + " -Kind " + kind, Job::Change, "kit.ps1");
+    m_addingKit = m_process.running();
+}
+
+void ModulesPanel::run(const std::string& label, const std::string& arguments, Job job, const char* tool) {
+    if (m_process.running()) return;
+    m_addingKit = false;
+    const std::string script = m_engineDir + MEALKIT_SEP "tools" MEALKIT_SEP + tool;
     if (!fileExists(script)) {
         m_status = trf("Module tool not found: %s", script.c_str());
         return;
@@ -284,6 +318,7 @@ void ModulesPanel::poll() {
                    : error.empty() ? trf("%s: failed - see the Modules window", m_label.c_str())
                                    : trf("%s: %s", m_label.c_str(), error.c_str());
         if (ok) m_changed = true;
+        if (ok && m_addingKit) m_kitAdded = true;
         m_needList = true; // recheck the current state whether it succeeded or not
         m_versionsFor.clear();
         return;

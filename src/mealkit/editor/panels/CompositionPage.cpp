@@ -40,6 +40,7 @@ void Editor::readComposition() {
     state.froms.clear();
     state.data = {};
     state.dirty = false;
+    if (state.kits.empty()) state.kits = readKits(m_engineDirectory);
     state.present = !root.empty() && readTextFile(state.path, state.source);
     if (!state.present) return;
     if (!systems::parseComposition(state.source, "game.compose", state.data, state.errors)) return;
@@ -61,6 +62,46 @@ void Editor::readComposition() {
     systems::Runner::check(*m_systems, state.data, rows, table.ids, state.errors);
     if (!state.errors.empty() && !hasCompiler())
         state.errors.push_back(tr("This game code may be older than the project: ask a programmer to publish a new one."));
+}
+
+int Editor::flowTableDoc() const {
+    for (int i = 0; m_tables && i < m_tables->docCount(); ++i)
+        if (m_tables->docName(i) == kFlowTable) return i;
+    return -1;
+}
+
+void Editor::compositionFilesChanged() {
+    m_composition.dirty = true;
+    // The open table would write its old rows over the kit's at the next save (drawKits asks to save it first)
+    if (const int doc = flowTableDoc(); doc >= 0) m_tables->revertDoc(doc);
+}
+
+// Ready-made sets of modules (docs/MODULES.md "Kits"): the button adds the modules, their settings, wires and flow rows, and
+// the game code is built again
+void Editor::drawKits(bool editing) {
+    const CompositionState& state = m_composition;
+    if (state.kits.empty()) return;
+    ImGui::SeparatorText(tr("Kits"));
+    const int flow = flowTableDoc();
+    const bool unsaved = flow >= 0 && m_tables->docDirty(flow);
+    ImGui::BeginDisabled(!editing || unsaved || m_modulesPanel.busy() || m_buildPanel.running());
+    for (const ModuleKit& kit : state.kits) {
+        ImGui::PushID(kit.name.c_str());
+        const bool clicked = ImGui::SmallButton(trf("Add %s", kit.title.c_str()).c_str());
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            ImGui::SetTooltip("%s\n%s", kit.summary.c_str(), unsaved ? tr("Save the flow table first: a kit adds rows to it.") : kit.modules.c_str());
+        if (clicked && !kit.kind.empty()) m_modulesPanel.addKit(kit, kit.kind, m_project.directory, m_engineDirectory);
+        else if (clicked) ImGui::OpenPopup("##kinds");
+        if (ImGui::BeginPopup("##kinds")) {
+            ImGui::TextDisabled("%s", tr("Add to which kind?"));
+            for (const systems::Composition::Kind& kind : state.data.kinds)
+                if (kind.name != systems::kMatchKind && ImGui::MenuItem(kind.name.c_str()))
+                    m_modulesPanel.addKit(kit, kind.name, m_project.directory, m_engineDirectory);
+            ImGui::EndPopup();
+        }
+        ImGui::PopID();
+    }
+    ImGui::EndDisabled();
 }
 
 std::vector<std::string> Editor::pickList(const std::string& name) const {
@@ -123,6 +164,8 @@ void Editor::drawCompositionPage(bool editing) {
         ImGui::Bullet(); // wraps: the [Data] window is often narrow
         ImGui::TextWrapped("%s: %s", kind.name.c_str(), uses.c_str());
     }
+
+    drawKits(editing);
 
     ImGui::SeparatorText(tr("Step order"));
     std::vector<std::string> order = state.data.order;

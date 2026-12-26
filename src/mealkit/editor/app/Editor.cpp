@@ -298,6 +298,7 @@ void Editor::update(f64 dt) {
     if (const std::string key = m_modulesPanel.takeOpenWindow(); !key.empty()) openModuleWindow(key);
     drawModuleWindows(dt);
     // Module sim/ and view/ are game code: adding or changing them rebuilds the game DLL
+    if (m_modulesPanel.takeKitAdded()) compositionFilesChanged();
     if (m_modulesPanel.takeChanged()) {
         readProjectModules(); // menus and pages follow the new selection
         startBuild(BuildKind::GameCode);

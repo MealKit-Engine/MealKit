@@ -29,6 +29,13 @@ const char* moduleGlyph(const std::string& icon, const std::string& tags, const 
 // "hfsm/Graph": how a module's window (mealkit/game/ModuleWindow.h) is named in saved panel state and --module-window
 std::string moduleWindowKey(const game::ModuleWindow& window);
 
+// One kit of the engine's tools/kits/<name>/kit.txt
+struct ModuleKit {
+    std::string name, title, summary, modules;
+    std::string kind; // the only kind it is for ("Match"), empty: the user picks one
+};
+std::vector<ModuleKit> readKits(const std::string& engineDirectory);
+
 class ModulesPanel {
 public:
     // Windows and demos of the modules in the loaded game code, on each module's page (nullptr: no game code)
@@ -43,6 +50,10 @@ public:
         m_changed = false;
         return changed;
     }
+    // Adds a kit of connected modules (tools\kit.ps1, docs/MODULES.md "Kits") to an object kind of the project. It changes
+    // modules/, assets/game.compose and assets/tables/flow.table; takeChanged and takeKitAdded report it.
+    void addKit(const ModuleKit& kit, const std::string& kind, const std::string& projectDirectory, const std::string& engineDirectory);
+    bool takeKitAdded() { return std::exchange(m_kitAdded, false); }
     std::string takeStatus() { return std::move(m_status); }
     bool busy() const { return m_process.running(); }
     const std::string& label() const { return m_label; }
@@ -81,7 +92,7 @@ private:
         bool fits = true;
     };
 
-    void run(const std::string& label, const std::string& arguments, Job job);
+    void run(const std::string& label, const std::string& arguments, Job job, const char* tool = "module.ps1");
     void poll();
     void rebuildItems();
     void readDetails(const std::string& name);
@@ -124,6 +135,7 @@ private:
     RemoveCheck m_removeCheck;
     bool m_confirmUpdateAll = false;
     bool m_changed = false;
+    bool m_addingKit = false, m_kitAdded = false;
     const std::vector<game::ModuleWindow>* m_windows = nullptr;
     std::string m_openWindow;
     std::string m_status;

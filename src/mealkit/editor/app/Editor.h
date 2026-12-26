@@ -625,8 +625,12 @@ private:
         std::string path, source;
         systems::Composition data;
         std::vector<std::string> errors, froms;
+        std::vector<ModuleKit> kits; // the engine's kits (tools/kits)
     };
     void readComposition();
+    int flowTableDoc() const;        // the document of tables/flow.table, -1 = none
+    void compositionFilesChanged();  // a kit wrote game.compose and flow.table: read both again
+    void drawKits(bool editing);
     void drawCompositionPage(bool editing);
     const std::vector<systems::Info>* m_systems = nullptr;
     // panels/ModuleWindows.cpp
