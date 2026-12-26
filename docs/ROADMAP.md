@@ -163,11 +163,11 @@ Items, in suggested order:
   - [ ] **MUI3. Motion**: a timeline over several nodes that also edits `delay`, `event`, `onEnd` and `path` (now kept but not shown), animations shared between screens.
   - [ ] **MUI4. Sound on widgets** (engine): a sound event on press, focus and open written in the `.ui`, a default in the theme. Haptics wait for rumble (E2, `docs/ROADMAP_HUMAN.md`).
   - [ ] **MUI5. Languages**: pseudo-localization in the Designer (only the engine's `ui` module has it), a font order per language, text shaping (planned #18).
-  - [ ] **MUI6. Designer workflow**: autosave and recovery (KIT1), find and replace across screens, copy and paste of a style, own guides and rulers, hide and lock in the tree, forward and back, an asset browser with thumbnails, unsaved edits shown in the running game (CON3).
+  - [ ] **MUI6. Designer workflow**: find and replace across screens, copy and paste of a style, own guides and rulers, hide and lock in the tree, forward and back, an asset browser with thumbnails, unsaved edits shown in the running game (CON3).
   - [ ] **MUI7. Tests and cost**: clicks recorded and replayed as a test, layout time and real draw calls in [Runtime], a diff and merge that understand `.ui` nodes, tests that drive the Designer itself.
 - [ ] **MkKit features** (shared by every tool; taking MkAudio's own version of a part into the kit waits until its current work is done).
   - [ ] **KIT0. Background jobs**: one job type with progress, output, cancel and a queue (Manager and MkQA each have their own, without cancel).
-  - [ ] **KIT1. Nothing lost**: autosave and recovery after a crash in every editor (only MkRender autosaves), a crash report of the tool itself that MkQA can open (no tool writes one), an undo history panel.
+  - [ ] **KIT1. Nothing lost**: a crash report of the tool itself that MkQA can open (no tool writes one), an undo history panel.
   - [ ] **KIT2. Shared editors**: curve, gradient, timeline and node graph (MkFx, MkUI and MkRender each have a part of their own), a property grid that edits several objects and resets to the default.
   - [ ] **KIT3. Assets**: a picker with thumbnails, file dialogs, large tables and trees that draw only what is visible, assets dragged from one tool to another.
   - [ ] **KIT4. Look and access** (row first: the suite has one dark theme): a UI scale setting and a scale per monitor (now read once at start), text size, light and high contrast themes, named panel layouts, native Wayland windows.

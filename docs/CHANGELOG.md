@@ -3,6 +3,12 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Unsaved work survives a crash in MkFx, MkUI and MkAudio (2026-12-26; ROADMAP KIT1; MkKit 0.14.0; not released)
+
+- **MkKit `Recovery`** keeps the text of unsaved documents every 10 s, only when it changed, in `<user folder of the app>/recovery/`. New texts are written first and the index last, each with a hash, so a power cut leaves the last complete state. A clean end deletes the folder. `MEALKIT_RECOVERY_DIR` replaces the folder, also with `--frames`.
+- **After a crash** the tool asks at the next start with that project: Recover, Delete or Ask later. A file that changed since is marked. Recovered work is unsaved and one undo step in MkFx and MkAudio; in MkUI the screen and the theme are a step each.
+- **Checked (Linux)**: MkKit tests; each tool with an unsaved edit ended with `kill -9`, recovered and saved: the file is the edited text. **Not checked**: by hand on Windows and macOS. **Left**: MkRender's autosave is still a menu item (RD0), tool crash reports, the undo history panel.
+
 ## MkEditor and MkManager; the editor starts without a project (2026-12-26; engine 0.9.63, editor 0.2.81, MkManager 0.8.0; not released)
 
 - **Names** (DECISIONS 2026-12-26): the program files are `MkEditor` and `MkManager` (were `MealKitEditor`, `MealKitManager`), and so are the windows, menus, shortcuts and docs. `engine/res/MkEditor.*` are the icon files.
