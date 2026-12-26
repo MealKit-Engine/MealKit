@@ -17,7 +17,7 @@ $files = @(
     @("game sim .cpp", "samples/sandbox/sim/Pawns.cpp"),
     @("game view .cpp", "samples/sandbox/view/Hud.cpp"),
     @("game header", "samples/sandbox/sim/World.h"),
-    @("editor .cpp", "modules/editor/src/mealkit/editor/panels/CompositionPage.cpp"),
+    @("editor .cpp", "editor/src/mealkit/editor/panels/CompositionPage.cpp"),
     @("engine module .cpp", "modules/scene/src/mealkit/scene/Scene.cpp"),
     @("engine module header", "modules/scene/include/mealkit/scene/Scene.h"),
     @("core header", "engine/core/core/include/mealkit/core/SystemRegistry.h"),

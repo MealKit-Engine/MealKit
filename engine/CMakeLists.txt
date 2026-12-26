@@ -424,9 +424,9 @@ elseif(MEALKIT_BUILD_KIND STREQUAL "Editor")
 endif()
 
 # The PUBLIC settings below live on the core target (the Game build's mealkit inherits them by linking the core PUBLIC)
-# Engine modules (docs/ENGINE_MODULES.md): the kernel in engine/core/<name>/, the rest in modules/<name>/, each with a module.txt (type engine).
+# Engine modules (docs/ENGINE_MODULES.md): the kernel in engine/core/<name>/, the rest in modules/<name>/, the editor in editor/, each with a module.txt (type engine).
 # include/ holds the headers other modules and games may include (still "mealkit/<module>/X.h"), src/ the module's own files and private headers.
-file(GLOB mealkit_module_manifests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/core/*/module.txt ${CMAKE_CURRENT_SOURCE_DIR}/../modules/*/module.txt)
+file(GLOB mealkit_module_manifests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/core/*/module.txt ${CMAKE_CURRENT_SOURCE_DIR}/../modules/*/module.txt ${CMAKE_CURRENT_SOURCE_DIR}/../editor/module.txt)
 set(MEALKIT_MODULE_INCLUDES "")
 set(MEALKIT_MODULE_SOURCES_DIRS "")
 set(MEALKIT_MODULE_EDITOR_DIRS "")
@@ -866,7 +866,7 @@ endif()
 # --- Engine unit tests: engine repo build only (tools\check.ps1 runs them in Release and Editor builds). Uses only the core, no front end ---
 # The kernel's tests are tests/Tests.cpp (with main); every module keeps its own in modules/<name>/tests/*.cpp (docs/ENGINE_MODULES.md "Tests")
 if(MEALKIT_IS_ENGINE)
-    file(GLOB mealkit_module_tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/*/tests/*.cpp)
+    file(GLOB mealkit_module_tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/*/tests/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../editor/tests/*.cpp)
     add_executable(mealkit_tests tests/Tests.cpp tests/TestRegistry.h ${mealkit_module_tests})
     target_include_directories(mealkit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests) # TestRegistry.h for the module test files
     target_link_libraries(mealkit_tests PRIVATE ${mealkit_core_target} mealkit_opus)
@@ -1178,124 +1178,9 @@ if(NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
     endforeach()
 endif()
 
-# --- General-purpose editor (Editor build): MkEditor.exe = mealkit.dll (+ Dear ImGui + ImGuizmo). Not in the shipping exe ---
+# --- MkEditor (Editor build): ../editor/CMakeLists.txt. Not in the shipping exe ---
 if(MEALKIT_BUILD_KIND STREQUAL "Editor")
-    add_library(mealkit_editor STATIC
-        ../modules/editor/include/mealkit/editor/ImGuiLayer.h
-        ../modules/editor/src/mealkit/editor/app/Editor.h
-        ../modules/editor/src/mealkit/editor/app/Editor.cpp
-        ../modules/editor/src/mealkit/editor/app/StartScreen.h
-        ../modules/editor/src/mealkit/editor/app/StartScreen.cpp
-        ../modules/editor/src/mealkit/editor/app/SceneView.cpp
-        ../modules/editor/src/mealkit/editor/app/SceneRender.cpp
-        ../modules/editor/src/mealkit/editor/app/MenuBar.cpp
-        ../modules/editor/src/mealkit/editor/project/SceneFiles.cpp
-        ../modules/editor/src/mealkit/editor/builds/EditorBuild.cpp
-        ../modules/editor/src/mealkit/editor/panels/Hubs.cpp
-        ../modules/editor/src/mealkit/editor/panels/CompositionPage.cpp
-        ../modules/editor/src/mealkit/editor/panels/ModuleWindows.cpp
-        ../modules/editor/include/mealkit/editor/ModuleDemo.h
-        ../modules/editor/src/mealkit/editor/panels/DebugPages.cpp
-        ../modules/editor/src/mealkit/editor/app/TestInput.cpp
-        ../modules/editor/src/mealkit/editor/app/EditorShared.h
-        ../modules/editor/src/mealkit/editor/panels/TestsPanel.cpp
-        ../modules/editor/src/mealkit/editor/panels/BalancePanel.cpp
-        ../modules/editor/src/mealkit/editor/panels/CostPanel.cpp
-        ../modules/editor/src/mealkit/editor/builds/SharedBuild.cpp
-        ../modules/editor/src/mealkit/editor/assets/AssetThumbnails.cpp
-        ../modules/editor/src/mealkit/editor/project/Project.h
-        ../modules/editor/src/mealkit/editor/project/Project.cpp
-        ../modules/editor/src/mealkit/editor/play/GameModuleHost.h
-        ../modules/editor/src/mealkit/editor/play/GameModuleHost.cpp
-        ../modules/editor/include/mealkit/editor/FieldEditor.h
-        ../modules/editor/src/mealkit/editor/widgets/FieldEditor.cpp
-        ../modules/editor/src/mealkit/editor/play/PlayHost.h
-        ../modules/editor/src/mealkit/editor/play/PlaySession.h
-        ../modules/editor/src/mealkit/editor/play/PlaySession.cpp
-        ../modules/editor/src/mealkit/editor/project/Tools.h
-        ../modules/editor/src/mealkit/editor/project/Tools.cpp
-        ../modules/editor/src/mealkit/editor/panels/TuningPanel.h
-        ../modules/editor/src/mealkit/editor/panels/TuningPanel.cpp
-        ../modules/editor/src/mealkit/editor/project/ProjectSettingsPanel.h
-        ../modules/editor/src/mealkit/editor/project/ProjectSettingsPanel.cpp
-        ../modules/editor/src/mealkit/editor/builds/BuildPanel.h
-        ../modules/editor/src/mealkit/editor/builds/BuildPanel.cpp
-        ../modules/editor/src/mealkit/editor/builds/BuildProfile.h
-        ../modules/editor/src/mealkit/editor/builds/BuildProfile.cpp
-        ../modules/editor/src/mealkit/editor/project/ModulesPanel.cpp
-        ../modules/editor/src/mealkit/editor/panels/LogPanel.h
-        ../modules/editor/src/mealkit/editor/panels/LogPanel.cpp
-        ../modules/editor/src/mealkit/editor/app/EditorCommands.cpp
-        ../modules/editor/src/mealkit/editor/assets/AssetBrowser.cpp
-        ../modules/editor/src/mealkit/editor/assets/TextEditorPanel.cpp
-        ../modules/editor/src/mealkit/editor/play/EditorLink.cpp
-        ../modules/editor/src/mealkit/editor/play/AgentLink.cpp
-        ../modules/editor/src/mealkit/editor/app/Preferences.h
-        ../modules/editor/src/mealkit/editor/app/Preferences.cpp
-        ../modules/editor/src/mealkit/editor/panels/PerfPanel.h
-        ../modules/editor/src/mealkit/editor/panels/PerfPanel.cpp
-        ../modules/editor/src/mealkit/editor/play/CodeLink.h
-        ../modules/editor/src/mealkit/editor/play/CodeLink.cpp
-        ../modules/editor/include/mealkit/editor/Strings.h
-        ../modules/editor/src/mealkit/editor/app/Strings.cpp)
-    # Other modules' panels: every file in their editor/ folders (docs/ENGINE_MODULES.md "Module layout"). A module with
-    # editor/mealkit/<module>/editor/Register.cpp defines register<Module>Panels(); createModulePanels() (editor Panel.h) is
-    # generated here to call them, so a module that isn't there leaves no reference behind (static initializers would be
-    # dropped from the static library)
-    set(mealkit_panel_sources "")
-    set(mealkit_panel_declarations "")
-    set(mealkit_panel_calls "")
-    foreach(editor_dir ${MEALKIT_MODULE_EDITOR_DIRS})
-        file(GLOB_RECURSE panel_files CONFIGURE_DEPENDS ${editor_dir}/*.h ${editor_dir}/*.cpp)
-        list(APPEND mealkit_panel_sources ${panel_files})
-        get_filename_component(module_dir ${editor_dir} DIRECTORY)
-        get_filename_component(module ${module_dir} NAME)
-        if(EXISTS ${editor_dir}/mealkit/${module}/editor/Register.cpp)
-            string(SUBSTRING ${module} 0 1 first)
-            string(TOUPPER ${first} first)
-            string(SUBSTRING ${module} 1 -1 rest)
-            string(APPEND mealkit_panel_declarations "void register${first}${rest}Panels(PanelList& panels);\n")
-            string(APPEND mealkit_panel_calls "    register${first}${rest}Panels(panels);\n")
-        endif()
-    endforeach()
-    set(mealkit_panels_cpp ${CMAKE_CURRENT_BINARY_DIR}/generated/ModulePanels.cpp)
-    file(CONFIGURE OUTPUT ${mealkit_panels_cpp} @ONLY CONTENT [=[// Generated by engine/CMakeLists.txt from the modules' editor/ folders
-#include "mealkit/editor/Panel.h"
-
-namespace mealkit::editor {
-
-@mealkit_panel_declarations@
-PanelList createModulePanels() {
-    PanelList panels;
-@mealkit_panel_calls@    return panels;
-}
-
-} // namespace mealkit::editor
-]=])
-    target_sources(mealkit_editor PRIVATE ${mealkit_panel_sources} ${mealkit_panels_cpp})
-    target_link_libraries(mealkit_editor PUBLIC mealkit PRIVATE mkcontract mkcontract_client mkui mkaudio) # mealkit.dll exports only its own objects, not mkcontract's, mkui's (UI editing: mkui/Source.h) or mkaudio's (SoundPanel)
-    target_compile_definitions(mealkit_editor PUBLIC MEALKIT_EDITOR=1)
-    target_include_directories(mealkit_editor PRIVATE ${MEALKIT_MODULE_SOURCES_DIRS} ${MEALKIT_MODULE_EDITOR_DIRS})
-
-    add_executable(MkEditor ../modules/editor/src/mealkit/editor/app/EditorMain.cpp)
-    if(WIN32)
-        target_sources(MkEditor PRIVATE res/MkEditor.rc)
-        # rc.exe reports no dependencies, so a regenerated icon (tools/make_editor_icon.py) wouldn't reach the exe otherwise
-        set_source_files_properties(res/MkEditor.rc PROPERTIES OBJECT_DEPENDS
-            "${CMAKE_CURRENT_SOURCE_DIR}/res/MkEditor.ico;${CMAKE_CURRENT_SOURCE_DIR}/res/MkEditor.png")
-    else()
-        # libmealkit.so and the game libraries sit next to the executable
-        set_target_properties(MkEditor PROPERTIES BUILD_RPATH "$ORIGIN")
-    endif()
-    target_link_libraries(MkEditor PRIVATE mealkit_editor)
-    add_dependencies(MkEditor mealkit_layoutcheck) # run when a project opens (Editor::startLayoutCheck)
-    target_include_directories(MkEditor PRIVATE ${MEALKIT_MODULE_SOURCES_DIRS} ${MEALKIT_MODULE_EDITOR_DIRS})
-    # GUI program: no console window behind it (run from a command prompt, attachParentConsole attaches)
-    if(MSVC)
-        target_link_options(MkEditor PRIVATE /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup)
-    endif()
-    # Engine folder used by the project manager's new project creation (the editor isn't distributed)
-    target_compile_definitions(MkEditor PRIVATE MEALKIT_ENGINE_DIR="${MEALKIT_ENGINE_DIR}")
+    add_subdirectory(${MEALKIT_ENGINE_DIR}/editor ${CMAKE_BINARY_DIR}/editor)
 
     # Included by a game project's editor build: mealkit.dll import library, header paths, compile options, SimCheck
     export(TARGETS mealkit mealkit_tracy mealkit_simcheck mealkit_stringcheck mealkit_soundnames mealkit_layoutcheck FILE ${CMAKE_BINARY_DIR}/MealKitTargets.cmake)

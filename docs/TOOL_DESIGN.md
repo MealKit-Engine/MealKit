@@ -27,7 +27,7 @@ Two kinds of screens:
 
 ## 2. Glyphs
 
-The editor: Fluent UI System Icons (`third_party/fluent-icons`, MIT, 20 px regular faces) on every OS, merged into the UI font (docs/DECISIONS.md 2026-11-22). Glyphs are UTF-8 escapes with the Fluent icon name in a comment, for example `"\xEF\x84\x89" // add` (names from upstream `fonts/FluentSystemIcons-Regular.json`, `ic_fluent_<name>_20_regular`); `modules/editor/include/mealkit/editor/ImGuiLayer.h` `icon::` maps each action below to its Fluent glyph.
+The editor: Fluent UI System Icons (`third_party/fluent-icons`, MIT, 20 px regular faces) on every OS, merged into the UI font (docs/DECISIONS.md 2026-11-22). Glyphs are UTF-8 escapes with the Fluent icon name in a comment, for example `"\xEF\x84\x89" // add` (names from upstream `fonts/FluentSystemIcons-Regular.json`, `ic_fluent_<name>_20_regular`); `editor/include/mealkit/editor/ImGuiLayer.h` `icon::` maps each action below to its Fluent glyph.
 The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font from their own `third_party/fluent-icons`, copied next to the executable, and Pretendard from `third_party/pretendard` the same way. The code point column below is the old Segoe one, kept as the key of each glyph; each tool's icon constants carry the Fluent code point with the Fluent name in a comment.
 
 | Action | Glyph | Code point |
@@ -104,7 +104,7 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Bug, crash and replay reports | (editor `icon::kDebug`) | U+EBE8 | MkQA |
 | Tests | (editor `icon::kTests`) | U+E9D5 | editor, MkQA |
 
-Kind icons (module keywords, scene object kinds) are listed with their code: `mkcontract::moduleIconKeyword` and module-editor `ImGuiLayer.h` `icon::`.
+Kind icons (module keywords, scene object kinds) are listed with their code: `mkcontract::moduleIconKeyword` and the editor's `ImGuiLayer.h` `icon::`.
 
 ## 3. Look
 
@@ -209,7 +209,7 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
 
 Every suite app is recognisable on the taskbar, in the Start menu and on the desktop, not only once it is open.
 
-- **The exe carries its own icon** as resource `1 ICON` in a `.rc` with `#pragma code_page(65001)`, like the editor's `engine/res/MkEditor.rc`. Sizes 16, 20, 24, 32, 40, 48, 64 and 256 px in one `.ico`, made by a script (`tools/make_suite_icons.py` draws every app, the editor's through `tools/make_editor_icon.py`; a new tool adds its function there), never drawn by hand per size.
+- **The exe carries its own icon** as resource `1 ICON` in a `.rc` with `#pragma code_page(65001)`, like the editor's `editor/res/MkEditor.rc`. Sizes 16, 20, 24, 32, 40, 48, 64 and 256 px in one `.ico`, made by a script (`tools/make_suite_icons.py` draws every app, the editor's through `tools/make_editor_icon.py`; a new tool adds its function there), never drawn by hand per size.
 - **The window uses the same icon** (SDL apps: Windows takes the class icon from resource 1, so nothing else is needed; check the taskbar and Alt+Tab).
 - **Shortcuts and the Installed apps entry point at the exe's icon** (`<exe>,0`, Manager `install.ps1`). An exe without an icon resource shows the blank Windows app icon there.
 - **One family, the tile**: every app is the same rounded tile (the top-left half one step lighter) in its own color, with one large white symbol in the middle. The color and the symbol say which app: editor orange (cube), Manager blue (four tiles), MkAudio green (waveform), MkUI purple (window), MkRender cyan (lit sphere), QA red (check), MkFx yellow (sparkles), each a Material color with its lighter half one step up. A new tool picks an unused hue and one literal symbol, and adds its function to `make_suite_icons.py`.

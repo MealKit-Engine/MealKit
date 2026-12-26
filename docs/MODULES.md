@@ -349,7 +349,7 @@ author KingProtea99
 | MkManager [Modules] tab | The same list and search as the site. Adds to the chosen project (calls that project engine's `tools\module.ps1`). The downloaded list is cached in `%LOCALAPPDATA%\MealKit\module-index.json`, and the cache is shown when offline (`module.ps1` uses the same cache. The list URL is `raw.githubusercontent.com/MealKit-Engine/MealKit-Modules/main/index.json`, changed with `-Index`/`MEALKIT_MODULE_INDEX`) |
 | Editor [File] > [Modules...] (`editor/ModulesPanel`) | An installed module table (name, version and new version, modified file/`.new` counts, source, [Update]/[Remove]/[Docs]) and the registry list ([Add]). Not changed during play; changes rebuild game code |
 
-The editor and Manager get installed modules (`installed` lines) and the registry (`module` lines, or `error` lines if download fails) with one `module.ps1 search -Tsv -Project <folder>`. The line shape is written by `module.ps1` and read by one parser, `parseModuleList` in MealKit-Contract (`mkcontract/Modules.h`), which the editor's `ModulesPanel.cpp` (`modules/editor/src/mealkit/editor/project/`) and the Manager both use.
+The editor and Manager get installed modules (`installed` lines) and the registry (`module` lines, or `error` lines if download fails) with one `module.ps1 search -Tsv -Project <folder>`. The line shape is written by `module.ps1` and read by one parser, `parseModuleList` in MealKit-Contract (`mkcontract/Modules.h`), which the editor's `ModulesPanel.cpp` (`editor/src/mealkit/editor/project/`) and the Manager both use.
 
 When adding a registry module for the first time, it warns once (the same for any module). "This code runs inside the editor and the game. Registry CI only checks the build and doesn't review the code."
 

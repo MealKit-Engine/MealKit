@@ -21,7 +21,7 @@
 /third_party/mkrender/                  @KingProtea99
 
 # Editor and tools
-/modules/editor/                        @KingProtea99
+/editor/                                @KingProtea99
 
 # Audio and game UI
 /modules/audio/                         @KingProtea99

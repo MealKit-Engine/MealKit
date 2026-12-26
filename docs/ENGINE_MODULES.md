@@ -179,7 +179,7 @@ Generated from each `modules/<name>/module.txt` (2026-12-07); `tools\check_modul
 | `script` | view | feedback | `script/` view-side WebAssembly scripts (WAMR interpreter in a sandbox, never in the simulation; `docs/MODDING.md` "Scripts") |
 | `debug` | tool | render rhi | debug UI, ImGui |
 | `game` | view | asset data debug feedback input live loc physics render rhi scene session settings ui | `game/` GameMain, Simulation, GameData, Loadout, InputRecord, Headless, MatchService, Frontend, Cook |
-| `editor` | tool | `game` and the modules it draws with; other modules' panels come through `mealkit/editor/Panel.h` | `editor/` |
+| `editor` | tool | `game` and the modules it draws with; other modules' panels come through `mealkit/editor/Panel.h` | `editor/` at the top of the engine repo; not in `modules.lock` |
 
 Every module also requires `core`, which isn't written.
 
@@ -225,14 +225,13 @@ The docs say **engine module** (`type engine`: built into the engine libraries, 
 
 | Repo | Contents |
 |---|---|
-| `MealKit` | kernel (`engine/core/`), `cmake/` (`mealkit_add_game`, `mealkit_add_engine_module`), `tools/` (build, check, project and module tools), `templates/`, `samples.lock` (the samples are fetched from `sample-<name>` repos into `samples/`), `modules.lock`, vendored modules in `modules/`, the integration CI, and the shared module workflow |
+| `MealKit` | kernel (`engine/core/`), MkEditor (`editor/`, no repo of its own: DECISIONS 2026-12-26), `cmake/` (`mealkit_add_game`, `mealkit_add_engine_module`), `tools/` (build, check, project and module tools), `templates/`, `samples.lock` (the samples are fetched from `sample-<name>` repos into `samples/`), `modules.lock`, vendored modules in `modules/`, the integration CI, and the shared module workflow |
 | `module-<name>` | one engine module each, from the table above (`module-render`, `module-physics`, `module-net`, ...) |
 | `module-rhi` | `rhi`, the glue to MkRender's `mkrhi`. The DX12, Vulkan and WebGPU backends are in MkRender (`third_party/mkrender/src/mkrhi/<api>/`), not engine modules: there are no `rhi-dx12`/`rhi-vulkan` modules |
 | `module-online` | `online` with `online-steam` and `online-eos` (one folder each under `backends/`, each its own module and manifest; SDKs stay outside the repo, stub approach) |
 | `MkAudio` | the engine-free `mkaudio` runtime and tool (pinned in `third_party/mkaudio`). The `audio` glue module is not in this repo yet: it is `modules/audio` in the engine repo, with no `module-audio` repo and no `modules.lock` line (`docs/ROADMAP.md` "Small leftovers") |
 | `MkUI` | the engine-free `mkui` runtime, MkUI Designer and the Penpot plugin (pinned in `third_party/mkui`) |
 | `module-ui` | the `ui` glue module |
-| `module-editor` | the `editor` module (the general-purpose editor app) |
 
 The view-side libraries are engine-free middleware products with glue modules ("Middleware" below).
 

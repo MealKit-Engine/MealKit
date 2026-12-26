@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """API index for agents (docs/ROADMAP.md A3): one short text file per engine module and per kernel folder.
 
-  python tools/gen_api_index.py                  write API.txt for each kernel folder (engine/core/*); a vendored modules/<name> only if it has one
+  python tools/gen_api_index.py                  write API.txt for each kernel folder (engine/core/*) and editor/; a vendored modules/<name> only if it has one
                                                  (those come from the module repo: python tools/gen_api_index.py --module ../module-<name>)
   python tools/gen_api_index.py --module <dir>   one module folder (a module repo checkout works too)
   python tools/gen_api_index.py --check          write nothing; exit 1 when an API.txt is missing or out of date
@@ -404,6 +404,7 @@ def all_modules():
             if base.endswith("modules") and not os.path.exists(os.path.join(full, OUT_NAME)):
                 continue
             mods.append(full)
+    mods.append(os.path.join(ENGINE, "editor"))
     return mods
 
 

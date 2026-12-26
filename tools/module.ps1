@@ -371,7 +371,7 @@ switch ($Command) {
             }
             # The engine's own modules (type engine): one line each, like registry modules, with "engine" first in the tags
             foreach ($d in Get-ChildItem (Join-Path $engineRoot "modules") -Directory | Sort-Object Name) {
-                if (-not (Find-EngineModule $d.Name) -or $d.Name -eq "editor") { continue }
+                if (-not (Find-EngineModule $d.Name)) { continue }
                 $ei = Read-ModuleInfo $d.FullName
                 $lock = Get-EngineLock $d.Name
                 $repo = if ($lock) { $lock.url } else { "-" }
@@ -388,7 +388,7 @@ switch ($Command) {
         }
         $words = @("$Target".ToLowerInvariant() -split '\s+' | Where-Object { $_ })
         foreach ($d in Get-ChildItem (Join-Path $engineRoot "modules") -Directory | Sort-Object Name) {
-            if (-not (Find-EngineModule $d.Name) -or $d.Name -eq "editor") { continue }
+            if (-not (Find-EngineModule $d.Name)) { continue }
             $ei = Read-ModuleInfo $d.FullName
             $text = "$($ei.name) $($ei.summary) engine $($ei.tags)".ToLowerInvariant()
             if (($Tag -and "engine $($ei.tags)" -notmatch "\b$([regex]::Escape($Tag))\b") -or ($words | Where-Object { -not $text.Contains($_) })) { continue }
@@ -426,10 +426,10 @@ switch ($Command) {
 
     "add" {
         if ($Preset) {
-            # Every engine module of a preset (cmake/MealKit.cmake MEALKIT_PRESETS): all but editor; solo also without net and online*
+            # Every engine module of a preset (cmake/MealKit.cmake MEALKIT_PRESETS): all of them; solo also without net and online*
             if ($Preset -notin @("standard", "solo")) { Write-Error "no preset '$Preset' (standard, solo)"; exit 1 }
             $names = @(Get-ChildItem (Join-Path $engineRoot "modules") -Directory | Sort-Object Name | ForEach-Object { $_.Name } |
-                Where-Object { (Find-EngineModule $_) -and $_ -ne "editor" })
+                Where-Object { Find-EngineModule $_ })
             if ($Preset -eq "solo") { $names = @($names | Where-Object { $_ -ne "net" -and $_ -ne "online" -and $_ -notlike "online-*" }) }
             $env:MEALKIT_MODULE_BATCH = "1" # requires are checked once at the end, not while half the preset is in
             foreach ($n in $names) {
@@ -442,6 +442,7 @@ switch ($Command) {
             break
         }
         if (-not $Target) { Write-Error "add needs a module name, a folder or a git address"; exit 1 }
+        if ($Target -match '^editor(@|$)') { Write-Error "the editor isn't part of a game (it is in the engine: editor/)"; exit 1 }
         $src = Get-ModuleSource $Target $Name
         try {
             $info = Read-ModuleInfo $src.dir

@@ -320,7 +320,7 @@ ImTextureID Editor::projectIcon(const mkcontract::ProjectInfo& project) {
     if (found == m_projectIcons.end()) {
         Image image;
         ImTextureData* texture = nullptr;
-        if (loadImage(own.empty() ? m_engineDirectory + "/engine/res/MkEditor.png" : own, 96, image) && image.width > 0)
+        if (loadImage(own.empty() ? m_engineDirectory + "/editor/res/MkEditor.png" : own, 96, image) && image.width > 0)
             texture = m_imgui.createTexture(image.rgba.data(), image.width, image.height);
         found = m_projectIcons.emplace(key, texture).first;
     }

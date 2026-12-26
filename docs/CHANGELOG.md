@@ -3,6 +3,13 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## MkEditor moves into the engine repository (2026-12-26; not released)
+
+- `editor/` is the whole app: `CMakeLists.txt` (was in `engine/CMakeLists.txt`), `res/` (was `engine/res/MkEditor.*`), the code and tests of `module-editor` 0.2.82 with their history, a README. `modules/editor` and its `modules.lock` line are gone.
+- The scripts that listed `modules/*` also read `editor/`: `check_modules`, `check_strings`, `gen_api_index`, `check.ps1` and both CMake module lists. Their counts are the same before and after (28 modules, 340 files, 789 includes, 1337 texts). `module.ps1 add editor` still refuses.
+- Include paths (`mealkit/editor/...`) and games are unchanged.
+- **Old names**: nothing looks for `MealKitEditor` or `MealKitManager` any more (mkcontract, MkManager, `templates/project/editor.bat`).
+
 ## Unsaved work survives a crash in MkFx, MkUI and MkAudio (2026-12-26; ROADMAP KIT1; MkKit 0.14.0; not released)
 
 - **MkKit `Recovery`** keeps the text of unsaved documents every 10 s, only when it changed, in `<user folder of the app>/recovery/`. New texts are written first and the index last, each with a hash, so a power cut leaves the last complete state. A clean end deletes the folder. `MEALKIT_RECOVERY_DIR` replaces the folder, also with `--frames`.

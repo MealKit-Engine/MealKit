@@ -6,7 +6,7 @@
 #                                    also include its home module: the editor reaches panels only through editor/Panel.h, so it
 #                                    doesn't require a module just for the panel
 #   Resolve-EngineHeader $root "core/Types.h" -> full path of include/mealkit/core/Types.h, or $null
-# Kernel modules are engine/core/<name>/; the rest are modules/<name>/ (vendored copies of the module repos after step 9).
+# Kernel modules are engine/core/<name>/; the rest are modules/<name>/ (vendored copies of the module repos) and editor/ (MkEditor).
 function Get-EngineModules([string]$root) {
     $out = @()
     foreach ($base in @((Join-Path $root "engine\core"), (Join-Path $root "modules"))) {
@@ -16,6 +16,8 @@ function Get-EngineModules([string]$root) {
             $out += [pscustomobject]@{ Name = $d.Name; Dir = $d.FullName; Kernel = ($base -like "*engine\core") }
         }
     }
+    $editor = Join-Path $root "editor" # MkEditor: checked like a module, but it has no repository of its own
+    if (Test-Path (Join-Path $editor "module.txt")) { $out += [pscustomobject]@{ Name = "editor"; Dir = (Get-Item $editor).FullName; Kernel = $false } }
     return $out
 }
 

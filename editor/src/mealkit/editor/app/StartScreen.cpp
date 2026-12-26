@@ -117,7 +117,7 @@ private:
         if (found == m_icons.end()) {
             Image image;
             ImTextureData* texture = nullptr;
-            if (loadImage(own.empty() ? m_options.engineDirectory + "/engine/res/MkEditor.png" : own, 96, image) && image.width > 0)
+            if (loadImage(own.empty() ? m_options.engineDirectory + "/editor/res/MkEditor.png" : own, 96, image) && image.width > 0)
                 texture = m_imgui.createTexture(image.rgba.data(), image.width, image.height);
             found = m_icons.emplace(own, texture).first;
         }

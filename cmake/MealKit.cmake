@@ -313,7 +313,7 @@ endmacro()
 
 # Every vendored engine module once: MEALKIT_ENGINE_MODULE_NAMES, MEALKIT_EM_<name>_{DIR,VERSION,KIND,REQUIRES,OPTIONAL}
 set(MEALKIT_ENGINE_MODULE_NAMES "")
-file(GLOB mealkit_vendored_manifests "${MEALKIT_ENGINE_DIR}/modules/*/module.txt")
+file(GLOB mealkit_vendored_manifests "${MEALKIT_ENGINE_DIR}/modules/*/module.txt" "${MEALKIT_ENGINE_DIR}/editor/module.txt")
 foreach(manifest ${mealkit_vendored_manifests})
     mealkit_read_manifest("${manifest}" mk_m)
     if(NOT mk_m_type STREQUAL "engine")
@@ -1090,7 +1090,7 @@ function(mealkit_add_game name)
             COMMENT "Game icon ${name}: ${icon_image}"
             VERBATIM)
     else()
-        set(icon_file "${MEALKIT_ENGINE_DIR}/engine/res/MkEditor.ico")
+        set(icon_file "${MEALKIT_ENGINE_DIR}/editor/res/MkEditor.ico")
     endif()
     file(CONFIGURE OUTPUT "${icon_rc}" CONTENT "#pragma code_page(65001)\n1 ICON \"${icon_file}\"\n" @ONLY)
     set_source_files_properties("${icon_rc}" PROPERTIES OBJECT_DEPENDS "${icon_file}")

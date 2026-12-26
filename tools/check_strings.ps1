@@ -11,10 +11,10 @@ param(
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $utf8 = New-Object System.Text.UTF8Encoding $false
-# Editor code: the editor module and every module's editor/ folder (docs/ENGINE_MODULES.md); data text: the kernel and the other module code
-$editorDirs = @((Join-Path $root "modules/editor/src"), (Join-Path $root "modules/editor/include")) +
+# Editor code: editor/ and every module's editor/ folder (docs/ENGINE_MODULES.md); data text: the kernel and the other module code
+$editorDirs = @((Join-Path $root "editor/src"), (Join-Path $root "editor/include")) +
     @(Get-ChildItem (Join-Path $root "modules") -Directory | ForEach-Object { Join-Path $_.FullName "editor" } | Where-Object { Test-Path $_ })
-$engineDirs = @((Join-Path $root "engine"), (Join-Path $root "modules"))
+$engineDirs = @((Join-Path $root "engine"), (Join-Path $root "modules"), (Join-Path $root "editor"))
 function In-EditorDir([string]$path) { foreach ($d in $editorDirs) { if (($path.StartsWith($d + "\") -or $path.StartsWith($d + "/"))) { return $true } }; return $false }
 $stringsDir = Join-Path $root "engine/res/strings"
 

@@ -122,7 +122,7 @@ Items, in suggested order:
   - [x] Stage 1: op format and rules (`mkcontract/Coedit.h`), ordering server (`CoeditSession.h`), TCP transport (`CoeditNet.h`), MkRender host and join (`--coedit-host`, `--coedit-join`, File menu "Host co-edit..." / "Join co-edit...", `tool/CoeditLink.*`, `tool/CoeditApp.cpp`).
   - [x] Stage 2: reconnect with the missed ops, room token, LAN listening (`--coedit-lan`), `move` and prefab placement in a session.
   - [x] Stage 3: other editors' selections, `elem` ops (tile cells, path points), brush strokes as `asset` ops (terrain, splat, scatter), the server without an editor (`mkcoedit_server`).
-  - [x] Tables and tuning (Contract v0.12.0 `table` op and `TableDoc`; module-data `TableCoedit.h`; module-editor `TableCoeditHub.h`, Edit > Table Co-edit, `TuningPanel`).
+  - [x] Tables and tuning (Contract v0.12.0 `table` op and `TableDoc`; module-data `TableCoedit.h`; the editor's `TableCoeditHub.h`, Edit > Table Co-edit, `TuningPanel`).
   - [ ] Stage 4: host migration (nothing in the code), play beyond a LAN address (no relay).
   - [ ] Table co-edit leftovers: a hub test inside `mealkit_tests` (the hub was only tested by a throw-away program), showing other editors' rows (tables have no presence), CSV import as one `r` op (now it goes as cell and row ops).
   - [ ] The end-to-end scripts `tools/MkRender/tests/coedit_e2e*.py` are run by hand; they are not in CTest or CI. Checks that need a person (two editor windows side by side, Windows and macOS builds, engine CI) are not recorded in `docs/ROADMAP_HUMAN.md` yet.
