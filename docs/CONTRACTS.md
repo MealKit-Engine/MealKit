@@ -49,6 +49,8 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 
 **Particle shaders** (`assets/shaders/<name>.particle.hlsl`, 0.9.65): one function, `surfParticle(inout ParticleSurface s)`. The fields of `ParticleSurface` (`ParticleSurface.hlsli` in `third_party/mkrender/shaders`) are only added to.
 
+**Crash stacks** (0.9.66): in the `crash.txt` of a crash report, `module = <file name>` and `build = <id>`, then after `stack:` one `<module>+0x<offset>` per line, innermost first; the offsets of callers lie inside their call. `build/symbols/<id>/` in the build root has the symbols of an Export. MkQA reads both; new lines may be added before `stack:`.
+
 **Effects of a tool in a running dev build** (0.9.65; the live server of `module-live`, not in Export builds): `POST /<token>/effects/preview?name=<effect>` with the text of a `.fx` file as the body shows it instead of the file for 5 seconds (empty body: back to the file), `POST /<token>/effects/play?name=<effect>` plays it in front of the camera. The answer is `{"ok":true}` or `{"ok":false,"error":"..."}`.
 
 ## Engine modules

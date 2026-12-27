@@ -20,7 +20,9 @@ void showErrorDialog(const char* title, const char* message);
 bool askDialog(const char* title, const char* message);
 
 // Crash handler (game/CrashReport.h): on an unhandled exception (Windows) or a fatal signal (POSIX), writes into folder
-// crash.txt (exception code, address) and, on Windows, crash.dmp (minidump), then calls hook (folder exists, files only), then exits.
+// crash.txt (exception code or signal, address, the program's name and build id) and, on Windows, crash.dmp (minidump), calls hook (folder
+// exists, files only), adds the call stack to crash.txt ("stack:", then "<module>+0x<offset>" lines, innermost first), then exits. MkQA
+// turns the offsets into functions and lines with the symbols of that build (cmake/MealKitExport.cmake). No stack in the browser.
 // One handler per process; calling again replaces it. Not installed while a debugger is attached (it should stop there instead).
 using CrashHook = void (*)();
 void installCrashHandler(const std::string& folder, CrashHook hook);

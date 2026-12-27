@@ -133,14 +133,9 @@ Items, in suggested order:
   - [ ] **A8 leftover**: one listener per view, when the engine has split screen.
 - [ ] **Suite tools at commercial level** (proposed 2026-12-25 from a read of each tool's code against what commercial tools of its kind offer; **only the lines marked "decided" are decided**: pick the others before work starts). MkAudio has its own list ("Audio features" above). MkRender's list (RD0-RD13) is in `tools/MkRender/docs/ROADMAP.md` section 6. "Row first" marks an item whose scope needs a `docs/DECISIONS.md` row decided with the user; "engine" marks lines that also need a change in the engine or a module.
   - **For every line**: a headless library and CLI first, then the UI (`docs/DECISIONS.md` 2026-12-19); older files are read and give the same result; a feature that is off costs nothing; a test covers it, a golden picture where it draws; graphics on DX12 and Vulkan together; new tool text has its Korean; `--check` knows its mistakes; the README and the manual describe it. Judging by eye goes to `docs/ROADMAP_HUMAN.md`.
-  - **Suggested order**: MkQA QA1-QA5 → MkRender RD1-RD4 → MkUI → Manager, Contract and MCP → the rest.
+  - **Suggested order**: MkRender RD1-RD4 → MkUI → Manager, Contract and MCP → the rest.
   - **Left out because it is decided** (`docs/DECISIONS.md`): a general sequencer, visual scripting, binary plugins, asset GUIDs, crash report libraries and a collection server, the deferred co-edit steps (host migration, internet relay).
 - [ ] **MkQA features** (the Backtrace / TestRail / Gauntlet list).
-  - [ ] **QA1. Call stacks** (engine): the crash handler writes the stack (now code, address and thread only), symbols kept per build, MkQA shows function and line, groups the same crash by stack and across builds, opens the dump in a debugger.
-  - [ ] **QA2. Triage**: status, note, owner and "fixed in" per report, reports of several PCs from a shared folder, a GitHub issue made or linked from a report (now the clipboard), files and a short video attached to a report, delete to the trash.
-  - [ ] **QA3. Writing tests**: scenario steps and assertions edited in the window (now read-only), parameters, suites and tags, manual checklists with who checked what in which build.
-  - [ ] **QA4. Runs**: several at once, retry and a flaky mark, repeat and soak runs, random input, a matrix of player count and lag, jitter and loss (`tools/mp_test.ps1` takes them, MkQA does not pass them); nightly runs through the CLI and CI, no scheduler of our own.
-  - [ ] **QA5. History**: results kept per build in text (now lost when the project changes), what broke since the last build, trends, an HTML report.
   - [ ] **QA6. Performance tests**: budgets for frame time, tick time, memory and load time on top of `--benchmark`, a chart over builds, a failure on a regression.
   - [ ] **QA7. Picture tests**: a game's own shots against approved ones with a difference view and tolerance (together with T10).
   - [ ] **QA8. Desyncs**: desync dumps in the list, the first tick and field that differ (`tools/desync_diff.ps1`), the replay opened at a chosen tick.

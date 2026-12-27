@@ -1,6 +1,6 @@
 # Build the shipping folder (run by the game_export target via cmake -P).
 # Input: WEB_WORKLET (browser build with the AudioWorklet: more scripts and a _headers file), WEB (browser: GAME_EXE is <name>.html with .js and .wasm beside it), ANDROID (GAME_EXE is lib<name>.so; the folder is then
-# packed into export/android/<name>.apk by AndroidApk.cmake with GAME_NAME, ANDROID_SDK, ANDROID_JDK, ANDROID_MIN_SDK, ENGINE_DIR), GAME_EXE, PACK (cooked by <game>.exe --cook, game/Cook.h), PROJECT_FILE, ENGINE_VERSION, OUT_DIR, STEAM_DLL/EOS_DLL (empty if absent), STEAM_APP_ID, NOTICES (merged notices)
+# packed into export/android/<name>.apk by AndroidApk.cmake with GAME_NAME, ANDROID_SDK, ANDROID_JDK, ANDROID_MIN_SDK, ENGINE_DIR), GAME_EXE, PACK (cooked by <game>.exe --cook, game/Cook.h), PROJECT_FILE, ENGINE_VERSION, OUT_DIR, SYMBOLS_DIR (empty: keep no symbols), STEAM_DLL/EOS_DLL (empty if absent), STEAM_APP_ID, NOTICES (merged notices)
 foreach(var GAME_EXE PACK PROJECT_FILE OUT_DIR NOTICES)
     if(NOT ${var})
         message(FATAL_ERROR "MealKitExport: ${var} is not set")
@@ -80,6 +80,57 @@ commit ${commit}
 content ${content}
 built ${built}
 ")
+
+# Symbols of this build, kept outside the shipping folder under its build id, which crash reports name (platform/System.h): MkQA finds the
+# functions and lines of a player's call stack with them, also after later builds. Nothing deletes them; a build can go when nobody plays it
+if(SYMBOLS_DIR)
+    get_filename_component(symbols_exe "${GAME_EXE}" NAME)
+    get_filename_component(exe_extension "${GAME_EXE}" LAST_EXT)
+    set(build_id "")
+    set(symbol_files "")
+    if(exe_extension STREQUAL ".exe")
+        file(READ "${GAME_EXE}" bytes HEX) # the debug record: "RSDS", GUID, age, "<name>.pdb" (/PDBALTPATH in MealKit.cmake)
+        string(TOLOWER "${bytes}" bytes)
+        string(HEX "${game_stem}.pdb" pdb_name)
+        if(bytes MATCHES "52534453(................................)(........)${pdb_name}00")
+            set(guid "${CMAKE_MATCH_1}")
+            set(age "${CMAKE_MATCH_2}")
+            foreach(at 6 4 2 0 10 8 14 12) # the GUID's numbers are little endian, its last 8 bytes aren't
+                string(SUBSTRING "${guid}" ${at} 2 byte)
+                string(APPEND build_id "${byte}")
+            endforeach()
+            string(SUBSTRING "${guid}" 16 16 rest)
+            string(REGEX REPLACE "^(..)(..)(..)(..)$" "0x\\4\\3\\2\\1" age "${age}")
+            math(EXPR age "${age}" OUTPUT_FORMAT HEXADECIMAL)
+            string(SUBSTRING "${age}" 2 -1 age)
+            string(APPEND build_id "${rest}${age}")
+        endif()
+        set(symbol_files "${GAME_EXE}" "${game_dir}/${game_stem}.pdb") # a dump opened in a debugger needs the exe too
+    else()
+        file(READ "${GAME_EXE}" bytes LIMIT 65536 HEX)
+        if(bytes MATCHES "040000001400000003000000474e5500(........................................)") # ELF note "GNU", 20 bytes
+            set(build_id "${CMAKE_MATCH_1}")
+        elseif(bytes MATCHES "^cffaedfe.*1b00000018000000(................................)") # Mach-O LC_UUID
+            set(build_id "${CMAKE_MATCH_1}")
+        endif()
+        set(symbol_files "${GAME_EXE}.debug")
+        if(EXISTS "${GAME_EXE}.dSYM")
+            set(symbol_files "${GAME_EXE}.dSYM")
+        endif()
+    endif()
+    set(missing "")
+    foreach(f IN LISTS symbol_files)
+        if(NOT EXISTS "${f}")
+            list(APPEND missing "${f}")
+        endif()
+    endforeach()
+    if(build_id AND NOT missing)
+        file(COPY ${symbol_files} "${OUT_DIR}/build.txt" DESTINATION "${SYMBOLS_DIR}/${build_id}")
+        message(STATUS "Symbols of ${symbols_exe} kept in ${SYMBOLS_DIR}/${build_id}")
+    else()
+        message(WARNING "No symbols kept for ${symbols_exe} (build id '${build_id}', missing: ${missing}): its crash reports will show offsets only")
+    endif()
+endif()
 
 if(EOS_DLL)
     file(COPY "${EOS_DLL}" DESTINATION "${OUT_DIR}")

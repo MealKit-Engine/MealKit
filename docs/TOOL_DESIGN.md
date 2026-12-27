@@ -69,6 +69,7 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Folder, import a folder, add a folder | Folder | U+E8B7 |
 | Open a file (scene, document) | OpenFile | U+E8E5 |
 | Show in Explorer | FolderOpen | U+E838 |
+| Send to a shared folder / attach a file | Fluent `share` / `attach` | U+F6AF / U+F1A9 |
 | Install, download | Download | U+E896 |
 | Update to a newer version | Sync | U+E895 |
 | Build | Repair | U+E90F |
@@ -89,11 +90,12 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Environment (sky, light, post) | Brightness | U+E706 | MkRender |
 | Stats, performance | (editor `icon::kPerformance`) | U+E9D9 | editor, MkRender (Stats), MkAudio (Loudness) |
 | Library, prefabs | Library | U+E8F1 | MkUI |
+| Build History (results per build) | Fluent `history` | U+F47E | MkQA |
 | Theme (colors, sizes, styles) | Fluent `paint_brush` | U+F592 | MkUI |
 | Timeline (keys of an animation), Profiler | Fluent `timeline` | U+ED83 | MkUI, MkAudio (Profiler) |
 | Source text | Code | U+E943 | MkUI |
 | Problems | Warning | U+E7BA | MkUI, MkAudio |
-| Checks (what a file fails, before and after) | Fluent `clipboard_task_list_ltr` | U+E361 | MkUI |
+| Checks (what a file fails, before and after), Checklists | Fluent `clipboard_task_list_ltr` | U+E361 | MkUI, MkQA |
 | Log, output | (editor `icon::kLog`) | U+EA37 | editor |
 | Settings | Setting | U+E713 | editor |
 | Sound events (list) | Audio | U+E8D6 | MkAudio |
