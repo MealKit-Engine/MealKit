@@ -202,7 +202,7 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
 - **Lists** (MkKit `listRow`: picture, name, second line, state): click selects, double-click or Enter opens, Delete removes, the arrow keys move the selection. A right-click menu has the row's actions. Column headers sort where order matters. A truncated path shows in full in its tooltip.
 - **Empty states**: one sentence that says what is missing, and the button that fixes it, in the middle of the space (MkKit `emptyState`). No empty tables.
 - **Search** (MkKit `searchField`): Ctrl+F focuses it, Esc clears it, it shows `matches / total` while filtering, and a line says when nothing matches (`noMatches`).
-- **Long jobs**: show a turning arc with the job name and the seconds so far (MkKit `jobLine`). A failed job leaves a short status line and an output button with Copy.
+- **Long jobs**: show a turning arc with the job name and the seconds so far (MkKit `jobLine`), with the bytes and a bar when the job says how far it is, and a Stop button when it can be stopped. A stopped or failed job that can be done again offers that in the same line. A failed job leaves a short status line and an output button with Copy.
 - **Destructive actions** ask first in a small dialog that says what stays (`the folder is kept`, `undo with version control`). Taking a row off a list doesn't ask.
 
 ## 5. App identity
