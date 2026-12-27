@@ -3,6 +3,17 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Co-edit without lost work, MealKit-MCP in the Manager (2026-12-27; ROADMAP CON0, MCP0; MealKit-Contract 0.16.0, MkRender 0.23.1, MkManager 0.10.0, MealKit-MCP 0.2.0; not released)
+
+- **Late joiners**: the host keeps the painted files as they are after every stroke (`mkcontract/CoeditPaint.h`: 64x64 tiles of heightmaps and splat maps, whole scatter layers) and sends those instead of all strokes, so a long session no longer turns newcomers away. Only a scatter layer whose file the host couldn't read still counts strokes (limit 100,000).
+- **`mkcoedit_server`** saves the painted files and the tables too, into the `assets` folder of the saved scene (else `<save>.assets`). `--assets <folder>` says where the originals are. A file name a guest sends must be a `.scatter`, `.table` or `.tuning` inside that folder. It exits with 1 when the last save failed.
+- **Wrong room tokens**: 5 from one address shut it out for 60 s. (Replacing files without deleting them and the 12-digit token came with mkcontract 0.14.)
+- **MealKit-MCP is a package**: `mealkit-tool.txt` with the new keys `kind mcp` and `runtime node`, and `scripts/stage.mjs`; `package_tool.ps1` and the release workflow of MealKit-Releases pack it. It finds the tools the Manager installed. CI (Linux and Windows) was there already.
+- **MkManager**: MealKit-MCP is on the Tools page; its button copies the command that adds it to Claude Code for the picked project. The editor's and the tools' menus leave out tools without a window.
+- MkRender's scripts `coedit_e2e4.py` and `coedit_e2e5.py` passed absolute asset paths, which a session refuses since mkcontract 0.14; they use a project now.
+- **Checked (Linux)**: `mkcontract_tests` (co-edit also with ASan and UBSan); all five `coedit_e2e*.py` (Vulkan on the processor), with the server's files equal to the windows' to the byte; tests of MkRender (without the golden pictures), MkManager and MealKit-MCP; package, index, install and start of MealKit-MCP through the Manager; the editor build and all of `mealkit_tests` with the new contract. The checks on GitHub pass on Windows (with the golden pictures of MkRender on DX12) and macOS too.
+- **Not checked**: anything by hand on Windows and macOS, two real PCs, the release workflow on GitHub (it needs MealKit and MealKit-MCP merged first).
+
 ## MkQA fixes: files from anywhere, repacked reports, reading in the background, old builds, results from the window (2026-12-27; ROADMAP QA0; MkQA 0.5.0; not released)
 
 - **`--file <file>`** shows one `.rec` or report `.zip`, as the manifest's `opens .rec` promises: relative to `assets/` (the tool contract) or to the project, or a full path. It is the first row of the list unless it is one of the game's own. `--list --file` prints it, and `--make-scenario` takes a file too.

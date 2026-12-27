@@ -133,7 +133,7 @@ Items, in suggested order:
   - [ ] **A8 leftover**: one listener per view, when the engine has split screen.
 - [ ] **Suite tools at commercial level** (proposed 2026-12-25 from a read of each tool's code against what commercial tools of its kind offer; **only the lines marked "decided" are decided**: pick the others before work starts). MkAudio has its own list ("Audio features" above). MkRender's list (RD0-RD13) is in `tools/MkRender/docs/ROADMAP.md` section 6. "Row first" marks an item whose scope needs a `docs/DECISIONS.md` row decided with the user; "engine" marks lines that also need a change in the engine or a module.
   - **For every line**: a headless library and CLI first, then the UI (`docs/DECISIONS.md` 2026-12-19); older files are read and give the same result; a feature that is off costs nothing; a test covers it, a golden picture where it draws; graphics on DX12 and Vulkan together; new tool text has its Korean; `--check` knows its mistakes; the README and the manual describe it. Judging by eye goes to `docs/ROADMAP_HUMAN.md`.
-  - **Suggested order**: the fixes (MUI0, RD0, HUB0, MCP0, CON0) → KIT0-KIT2, which the other tools build on → MkQA QA1-QA5 → MkRender RD1-RD4 → MkUI → Manager, Contract and MCP → the rest.
+  - **Suggested order**: the fixes (MUI0, RD0, HUB0) → KIT0-KIT2, which the other tools build on → MkQA QA1-QA5 → MkRender RD1-RD4 → MkUI → Manager, Contract and MCP → the rest.
   - **Left out because it is decided** (`docs/DECISIONS.md`): a general sequencer, visual scripting, binary plugins, asset GUIDs, crash report libraries and a collection server, the deferred co-edit steps (host migration, internet relay).
 - [ ] **MkQA features** (the Backtrace / TestRail / Gauntlet list).
   - [ ] **QA1. Call stacks** (engine): the crash handler writes the stack (now code, address and thread only), symbols kept per build, MkQA shows function and line, groups the same crash by stack and across builds, opens the dump in a debugger.
@@ -171,11 +171,9 @@ Items, in suggested order:
   - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
   - [ ] **HUB6. Support**: a diagnostics zip, settings export and import, a proxy setting, a page with samples, news and tutorials, tests of the install script.
 - [ ] **Contract and MCP features**.
-  - [ ] **CON0. Fixes**: `mkcoedit_server` replaces its file without deleting it first (a crash in between leaves only the `.tmp`) and saves painted files and tables too (now the scene only); a periodic snapshot, so a long session doesn't turn newcomers away (at 100,000 painting ops now; decided: `docs/DECISIONS.md` 2026-12-25); a longer room token and a limit on wrong tries for LAN sessions.
   - [ ] **CON1. Formats written down**: `.fx`, `.ui`, `.scenario`, `.rec`, sound events, tables and the report zips in the contract, one `check` command for all of them, fuzzing of every parser.
   - [ ] **CON2. References**: find every use of an asset and rename it across scenes, tables, screens, effects and sounds, by path, as one library call every tool uses.
   - [ ] **CON3. Live link**: reconnecting, a client for the event stream, and one way to send unsaved edits to a running game (MkUI; engine; MkFx has its own since `effects/preview`).
-  - [ ] **MCP0. Packaging**: a manifest so the Manager installs it, CI.
   - [ ] **MCP1. Protocol**: pictures returned as images, read-only and destructive marks, required fields, progress and cancel, the manual and `API.txt` as searchable resources.
   - [ ] **MCP2. Writing** (decided: `docs/DECISIONS.md` 2026-12-25; now reading, running and tuning in memory only): scenes, screens, tables, effects and sound events edited only through each tool's CLI and its checks, with a dry run and undo.
   - [ ] **MCP3. QA**: scenarios written and run, reports and replays opened, `mp_test` with network conditions.
