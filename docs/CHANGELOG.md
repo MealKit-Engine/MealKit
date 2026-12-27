@@ -27,6 +27,16 @@ When a roadmap item is done, its details move here and it is removed from ROADMA
 - `check_strings.ps1` reads the names of the effect fields from `third_party/mkfx`.
 - **Checked (Linux)**: `mkfx_tests`, `mkfx_strings_test`, `mealkit_tests --only feedback` (new `effect_format2`), `check_strings.ps1`; both converters on the 14 effects of the games and samples; MkFx and the [Effects] page in captures. **Not checked**: Windows and macOS, `check.ps1`.
 
+## Manager: jobs that show bytes, stop and go on (2026-12-27; ROADMAP HUB0; MkKit 0.15.0, MkManager 0.11.0; not released)
+
+- **Background jobs in MkKit** (`mkkit/Jobs.h`, library `mkkit_jobs`, no window): one job at a time with progress in bytes, stopping, a queue and the last 20 finished jobs with their output. A program that runs as a job prints `MKJOB` lines and watches the file named in `MKKIT_JOB`. That is KIT0 as far as the Manager needs it; MkQA still has its own jobs.
+- **Installs** (engine, tool, language, the Manager itself): `install.ps1` downloads into `.downloads/<sha256>.part`, stops at a safe point and asks the server only for the rest the next time. The whole file is still checked against its SHA-256 before anything installed is touched. A zip entry that points outside its folder is refused.
+- **Get Game** no longer uses `git clone`, which throws everything away when it ends early: newest version, files, big files (Git LFS), then history, and each step stays. **Sync** can be stopped too: my changes are committed, and received code that wasn't built yet is kept as a merge (`refs/mealkit/stopped-merge`) that the next sync takes up with the choices made in it.
+- **In the window**: [Stop], then [Resume] or [Try Again]; installs wait for each other; [Jobs] in the header; projects dragged in; [Remove from List] on an engine no listed project uses; Settings > General has the size of text and buttons (75 to 200 %, MkManager only). Command line: `--import`, `--remove-engine`, `--jobs`.
+- **Linux package**: the AUR package needs `powershell-bin` and is at 0.9.0, the published version. `scripts/update_aur.ps1` writes it from the release index after a release; pushing it to the AUR stays by hand.
+- **Can't be stopped**: the compiler and git installed by winget (Windows has its own window for that), uninstalling, renaming, moving and upgrading a project.
+- **Checked (Linux)**: `mkkit_job_tests`; `mkmanager_tests` (Get Game and Sync stopped at each step and gone on with, real git and LFS repositories); `tests/install_test.ps1` against a server on the PC; the window with a slow server: install, stop, resume, queue, jobs, engine menu, scale, both languages. The package's `prepare` and `package` steps on the published zip. **Not checked**: `makepkg` itself; a real drag; the window on Windows and macOS (`docs/ROADMAP_HUMAN.md`).
+
 ## MkFx fixes: rename follows into the reactions, values out of range, one particle test for both copies (2026-12-27; ROADMAP FX0; MkFx 0.4.4, feedback 0.6.4; not released)
 
 - **Rename** changes the `.feedback` lines that use the effect (every file under `assets/`, only the name in the line), in the window and with `MkFx --rename <effect> <new name> --project <folder>`. All or nothing: when a file can't be written, what was changed before it is put back. Names in game code stay as they are.

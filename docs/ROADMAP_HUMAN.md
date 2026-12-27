@@ -60,6 +60,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 
 ## Clean machines
 
+- [ ] **Manager jobs by hand on Windows** (HUB0): drag a project folder and a `mealkit.project` file into the window; stop and resume an engine install, a [Get Game...] with big files and a [Sync]; look at the window at 75 % and 200 %. On Arch Linux: `makepkg -si` in `packaging/aur/mealkit-manager-bin`, then push it to the AUR.
 - [ ] **First-run check on a clean Windows PC and a clean Linux PC**: build from source, new project, run, export. Includes a run of the Manager with a real engine package on a clean Linux machine and the clean machine's libraries.
 - [ ] **D1 on a real PC without Visual Studio, and on a network share** (designer independence); the engine and editor binaries are still copied by hand until R2.
 
