@@ -3,6 +3,14 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## MkFx fixes: rename follows into the reactions, values out of range, one particle test for both copies (2026-12-27; ROADMAP FX0; MkFx 0.4.4, feedback 0.6.4; not released)
+
+- **Rename** changes the `.feedback` lines that use the effect (every file under `assets/`, only the name in the line), in the window and with `MkFx --rename <effect> <new name> --project <folder>`. All or nothing: when a file can't be written, what was changed before it is put back. Names in game code stay as they are.
+- **The editor's [Feedback] panel** rereads `game.feedback` and the selected effect when another program changes them. Before, its next autosave wrote back the text it had read at the start, with the old name. An effect that was renamed or deleted is no longer selected.
+- **`MkFx --check`** also reports values the game clamps, caps or can't draw (count 1 to 16384, lifetime from 0.01, random parts, spread and softness 0 to 1, sizes and radius from 0, `softDepth` to 65.5, numbers that aren't finite). The sliders' ranges are not limits, and speed, gravity, drag and spin may be below 0.
+- **Same particles**: `tests/data/particles.golden` is recorded by the engine (`mealkit_tests --only feedback`, `particles_golden`, with `MEALKIT_RECORD_PARTICLES=1`) and is the same file in module-feedback and MkFx. Both tests play its five cases and compare particles and the effect's fields, order and defaults; in a workspace `mkfx_tests` also fails when the two files differ. `softDepth` is only in the field list: the preview has no surfaces.
+- **Checked (Linux)**: `mkfx_tests`, `mkfx_strings_test`, `mealkit_tests --only feedback`; a changed update and a changed default in MkFx each fail the test; `--rename` on a copy of FuseTag (6 lines, nothing else changed); the rename dialog and the editor's Effects page in captures. **Not checked**: the reread reactions by eye, Windows and macOS, `check.ps1`.
+
 ## MkEditor moves into the engine repository (2026-12-26; not released)
 
 - `editor/` is the whole app: `CMakeLists.txt` (was in `engine/CMakeLists.txt`), `res/` (was `engine/res/MkEditor.*`), the code and tests of `module-editor` 0.2.82 with their history, a README. `modules/editor` and its `modules.lock` line are gone.
