@@ -35,6 +35,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 
 - [ ] **Windows: Stop and the time limit in MkQA, and starting MealKit-MCP** (CHANGELOG "Four suite tool fixes"): [Stop] during mp_test ends every game window (`taskkill /T`), and the MCP server answers from a folder with a space in its path. The code was only compiled or read on Linux.
 - [ ] **Drag a `gizmo=radius` handle by hand** in MkRender.
+- [ ] **MkRender after a crash and clicking, by hand on Windows** (RD0): end it in the Task Manager with unsaved edits and painted terrain, start it again and recover; click through a doorway and on an animated character.
 - [ ] **MkRender next to the editor at the same DPI** (TOOL_DESIGN section 6 item 7): compare the look of both windows, then the MkRender row of section 7.
 - [ ] **MkRender hand editing checks and the Manager installing it** on Linux.
 - [ ] **DX12 pixel inspector in the editor, by hand** (technical artist T2, `docs/CHANGELOG.md` "Pixel inspector in the editor"): click pixels in the editor on Windows and read the values. MkRender's own DX12 readback and shots pass (CHANGELOG "MkRender DX12 and Vulkan run on Windows").
