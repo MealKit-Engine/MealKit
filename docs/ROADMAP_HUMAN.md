@@ -34,7 +34,9 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 ## A person looking at or clicking something
 
 - [ ] **Windows: Stop and the time limit in MkQA, and starting MealKit-MCP** (CHANGELOG "Four suite tool fixes"): [Stop] during mp_test ends every game window (`taskkill /T`), and the MCP server answers from a folder with a space in its path. The code was only compiled or read on Linux.
+- [ ] **Windows: MealKit-MCP from the Manager, and a co-edit session on two PCs** (CHANGELOG "Co-edit without lost work, MealKit-MCP in the Manager"; the first after the next tool release): install it on the [Tools] page, [Copy Command], paste it in a terminal and ask Claude Code for the project. Host in MkRender on the LAN, paint, join late from the other PC and see the same ground; five wrong tokens shut that PC out for a minute.
 - [ ] **Drag a `gizmo=radius` handle by hand** in MkRender.
+- [ ] **MkRender after a crash and clicking, by hand on Windows** (RD0): end it in the Task Manager with unsaved edits and painted terrain, start it again and recover; click through a doorway and on an animated character.
 - [ ] **MkRender next to the editor at the same DPI** (TOOL_DESIGN section 6 item 7): compare the look of both windows, then the MkRender row of section 7.
 - [ ] **MkRender hand editing checks and the Manager installing it** on Linux.
 - [ ] **DX12 pixel inspector in the editor, by hand** (technical artist T2, `docs/CHANGELOG.md` "Pixel inspector in the editor"): click pixels in the editor on Windows and read the values. MkRender's own DX12 readback and shots pass (CHANGELOG "MkRender DX12 and Vulkan run on Windows").
@@ -61,6 +63,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 
 ## Clean machines
 
+- [ ] **Manager jobs by hand on Windows** (HUB0): drag a project folder and a `mealkit.project` file into the window; stop and resume an engine install, a [Get Game...] with big files and a [Sync]; look at the window at 75 % and 200 %. On Arch Linux: `makepkg -si` in `packaging/aur/mealkit-manager-bin`, then push it to the AUR.
 - [ ] **First-run check on a clean Windows PC and a clean Linux PC**: build from source, new project, run, export. Includes a run of the Manager with a real engine package on a clean Linux machine and the clean machine's libraries.
 - [ ] **D1 on a real PC without Visual Studio, and on a network share** (designer independence); the engine and editor binaries are still copied by hand until R2.
 

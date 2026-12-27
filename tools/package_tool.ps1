@@ -1,6 +1,7 @@
 # Packs a built MealKit tool (MkAudio, MkRender, MkUI, ...) as a zip MkManager installs (ROADMAP R2, docs/DECISIONS.md "How the Manager installs"):
 #   tools\package_tool.ps1 -Folder <the tool's bin folder, holding mealkit-tool.txt> [-Out <folder>]
-# The folder is zipped as it is (without .pdb/.ilk); mealkit-tool.txt names the tool, its version and its exe.
+# The folder is zipped as it is (without .pdb/.ilk); mealkit-tool.txt names the tool, its version and its exe. MealKit-MCP has no build: its
+# scripts/stage.mjs makes the folder.
 # Writes <Out>\mealkit-tool-<name>-<version>-windows-x64.zip (linux-x64 on Linux; PowerShell 7 there, the exe has no .exe) and prints its size and SHA-256.
 # Publish it with tools\release_index.ps1 -Zip <zip> -Url <address> -Engines <MINORs it works with>.
 param(
@@ -17,13 +18,14 @@ $manifest = Join-Path $Folder "mealkit-tool.txt"
 if (-not (Test-Path $manifest)) { Write-Host "[MealKit] no mealkit-tool.txt in $Folder"; exit 1 }
 $keys = @{}
 foreach ($line in Get-Content $manifest -Encoding UTF8) {
-    if ($line -match '^\s*(name|version|exe|protocol)\s+(.+?)\s*$') { $keys[$Matches[1]] = $Matches[2] }
+    if ($line -match '^\s*(name|version|exe|protocol|runtime)\s+(.+?)\s*$') { $keys[$Matches[1]] = $Matches[2] }
 }
 foreach ($k in @("name", "version", "exe", "protocol")) { if (-not $keys[$k]) { Write-Host "[MealKit] mealkit-tool.txt has no $k line"; exit 1 } }
 if ($keys.version -notmatch '^\d+\.\d+\.\d+$') { Write-Host "[MealKit] version '$($keys.version)' isn't x.y.z (a manifest from the source tree, not the build?)"; exit 1 }
 if ($keys.name -notmatch '^[A-Za-z][A-Za-z0-9_-]*$') { Write-Host "[MealKit] tool name '$($keys.name)' can't be a file name"; exit 1 }
 $exe = $keys.exe
-if ($onLinux) { $exe = $exe -replace '\.exe$', "" } elseif (-not $exe.EndsWith(".exe")) { $exe += ".exe" }
+if ($keys.runtime) { } # a script (MealKit-MCP: node runs server.mjs): its name is the same everywhere
+elseif ($onLinux) { $exe = $exe -replace '\.exe$', "" } elseif (-not $exe.EndsWith(".exe")) { $exe += ".exe" }
 if (-not (Test-Path (Join-Path $Folder $exe))) { Write-Host "[MealKit] $exe not found in $Folder"; exit 1 }
 
 $base = "mealkit-tool-$($keys.name)-$($keys.version)-$platform"
