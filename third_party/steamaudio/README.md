@@ -36,4 +36,4 @@ pwsh -NoProfile -File tools/gen_notices.ps1
 
 ## What was tried
 
-The same files were built on Linux (x64, clang) with Valve's own CMake, and a small program played a voice through them: 0.97 MB exe, a few hundred ms to read the table. **This folder's `CMakeLists.txt` has not been built yet, and nothing was tried on Windows, macOS, Android or the web.**
+MkAudio's CI (`.github/workflows/ci.yml`, job "Opus and Steam Audio") builds this folder on Windows, Linux, macOS, Android arm64 and the web, and plays a sound through it on all of them except Android. It prints how much a program grows; the numbers of 2026-12-27 are in `docs/CHANGELOG.md`. Reading the table takes a few hundred ms.
