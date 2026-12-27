@@ -11,8 +11,26 @@ When a roadmap item is done, its details move here and it is removed from ROADMA
 - **MealKit-MCP is a package**: `mealkit-tool.txt` with the new keys `kind mcp` and `runtime node`, and `scripts/stage.mjs`; `package_tool.ps1` and the release workflow of MealKit-Releases pack it. It finds the tools the Manager installed. CI (Linux and Windows) was there already.
 - **MkManager**: MealKit-MCP is on the Tools page; its button copies the command that adds it to Claude Code for the picked project. The editor's and the tools' menus leave out tools without a window.
 - MkRender's scripts `coedit_e2e4.py` and `coedit_e2e5.py` passed absolute asset paths, which a session refuses since mkcontract 0.14; they use a project now.
-- **Checked (Linux)**: `mkcontract_tests` (co-edit also with ASan and UBSan); all five `coedit_e2e*.py` (Vulkan on the processor), with the server's files equal to the windows' to the byte; tests of MkRender (without the golden pictures), MkManager and MealKit-MCP; package, index, install and start of MealKit-MCP through the Manager; the editor build and all of `mealkit_tests` with the new contract
-- **Not checked**: Windows and macOS, golden pictures, two real PCs, the release workflow on GitHub (it needs MealKit and MealKit-MCP merged first).
+- **Checked (Linux)**: `mkcontract_tests` (co-edit also with ASan and UBSan); all five `coedit_e2e*.py` (Vulkan on the processor), with the server's files equal to the windows' to the byte; tests of MkRender (without the golden pictures), MkManager and MealKit-MCP; package, index, install and start of MealKit-MCP through the Manager; the editor build and all of `mealkit_tests` with the new contract. The checks on GitHub pass on Windows (with the golden pictures of MkRender on DX12) and macOS too.
+- **Not checked**: anything by hand on Windows and macOS, two real PCs, the release workflow on GitHub (it needs MealKit and MealKit-MCP merged first).
+
+## MkQA fixes: files from anywhere, repacked reports, reading in the background, old builds, results from the window (2026-12-27; ROADMAP QA0; MkQA 0.5.0; not released)
+
+- **`--file <file>`** shows one `.rec` or report `.zip`, as the manifest's `opens .rec` promises: relative to `assets/` (the tool contract) or to the project, or a full path. It is the first row of the list unless it is one of the game's own. `--list --file` prints it, and `--make-scenario` takes a file too.
+- **Repacked reports**: deflated zips and zips with the files inside a folder are read (stb_image's deflate reader, `third_party/stb`). The engine still reads only stored zips, so [Open in Editor] gives the editor a stored copy from the temp folder.
+- **Reading** is on a worker thread (`tool/Loader`): the picked report comes first and brings its decoded screenshot. Before, the list took up to 8 ms of every frame and a picked report held the window until it was read.
+- **Old builds**: the Tests page and the command line warn when code of the game or its engine is newer than the build tree's `.ninja_log`, and name a changed file. MkQA does not build by itself. A build that failed counts as a build.
+- **Export Results...** (Tests page, menu, palette) writes the JUnit file `--junit` writes; a test that didn't run is marked skipped.
+- **Checked (Linux)**: `mkqa_tests` (also with the address and undefined behavior sanitizers), `mkqa_loader_test` (new; also with the thread sanitizer), `mkqa_runner_test`; a made-up project in captures; the export through a stand-in for the save dialog; the engine's own zip reader reads the copy for the editor. **Not checked**: a recording played in a real editor, Windows and macOS by hand.
+
+## Audio features: what the first build left open (2026-12-27; ROADMAP "Audio features", #19; mkaudio 0.18.2, co-op sample 0.1.15; not released)
+
+- **Opus**: after a seek, and so at the seam of a loop, an Opus clip was about 1 dB off for some 100 ms. The decoder starts 160 ms ahead now, not 80. MkAudio's `OpusTests` checks it, but had never run with Opus on.
+- **MkAudio's CI** builds and tests Opus and Steam Audio on Windows, Linux, macOS and the web, and builds them for Android.
+- **Steam Audio, size**: what `mkaudio_probe_steam` has over `mkaudio_probe` (one sound on headphones, stripped): Linux x64 0.93 MB, Android arm64 1.08 MB, web 0.68 MB of wasm (0.22 MB with gzip). On the web without C++ exceptions, as games are built, a broken table still ends the program.
+- **Packs before and after A10**: engine `b9f5e5e` with the cook step of module-game 0.2.77 and of 0.2.78. Both samples, desktop and web: the same bytes, so the same content hash.
+- **Co-op sample**: footsteps were never heard, because every character is an active ragdoll and only skinned ones had steps, and because a step ended at 18 m with the camera 18 m away. They come from the ragdoll's gait and reach 35 m. The hills are `surface dirt`, a deck of planks at the goal is `wood`. View only: the replay's hash is the same.
+- **Checked (Linux)**: `mkaudio_tests` with Opus and Steam Audio, natively and as wasm in Node; all of `mealkit_tests`, with every test the entries of A5 to A11 list as never run; the 33 tests of the MCP bridge; the co-op scenarios and replay; `audio/state` of a running match (dirt on the hills, wood on the deck). **Not checked**: Steam Audio running on an Android phone or in a browser, `check.ps1`, and nobody has listened to it.
 
 ## Effects of the MkFx list: emission over time, effects a game holds, looks, GPU particles, the game's renderer in the preview (2026-12-27; ROADMAP FX2 to FX7; engine 0.9.65, MkFx 0.6.0, MkRender 0.23.0, render 0.19.0, feedback 0.8.0, game 0.2.79; not released)
 
