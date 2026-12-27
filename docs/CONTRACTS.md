@@ -29,7 +29,7 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 | `assets/dialogue/*.dialogue` | `dialogue` | 1 (read by the `dialogue` source module) |
 | `*.scene` | `scene` | 4 at the review (reads 1~3 and old `version N` lines); now 5 (`kSceneFormatVersion` in MkRender `tool/SceneFile.h`; the samples hold scenes of versions 2~5) |
 | `assets/prefabs/*.prefab` | `prefab` | 1 |
-| `*.ui`, `theme.ui` | `ui` | 1 |
+| `*.ui`, `theme.ui` | `ui` | 1 (a next version comes with a step in `mkui/Format.h`: older files are then rewritten in memory when read, and in place by `MkUI --convert --project <folder>`) |
 | `assets/strings/<language>.txt` | `strings` | 1 |
 | `assets/effects/*.fx` | `effect` | 2 (0.9.64; reads 1; more fields in 0.9.65; `mkfx/Effect.h` in `third_party/mkfx`) |
 | `assets/terrain/*.scatter` | `scatter` | 1 |
