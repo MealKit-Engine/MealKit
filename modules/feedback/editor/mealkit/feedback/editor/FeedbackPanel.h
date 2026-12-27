@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.6.4; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.7.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/editor/Panel.h"
@@ -6,6 +6,8 @@
 #include "mealkit/data/Tables.h"
 #include "mealkit/editor/UndoStack.h"
 #include "mealkit/feedback/Feedback.h"
+
+#include "mkfx/Effect.h"
 
 #include <string>
 
@@ -35,6 +37,7 @@ private:
     void save();
     void loadEffect(const std::string& name);
     void saveEffect();
+    bool drawEmitter(mkfx::Emitter& emitter); // its fields; emitters, parameters and curves are edited in MkFx
     void pollFiles(); // rereads what another tool changed (MkFx renames an effect in game.feedback too): the next autosave would undo it
 
     std::string m_path;
@@ -51,9 +54,10 @@ private:
     // Particle effect editing (assets/effects)
     std::string m_effectsDir;
     std::string m_effectName; // selected effect (empty = none)
-    feedback::Effect m_effect;
+    mkfx::Effect m_effect;
+    int m_emitter = 0;     // whose fields are shown
     bool m_effectDirty = false;
-    UndoStack<reflect::TextFields> m_effectUndo;
+    UndoStack<std::string> m_effectUndo; // the file text
     char m_newEffect[48] = "spark";
 };
 

@@ -356,12 +356,16 @@ bool drawRowRef(const char* label, const ValueInfo& v, void* data, const FieldCo
 
 std::string g_fieldFilter; // lower case
 
+} // namespace
+
 bool matchesFieldFilter(const char* label) {
     if (g_fieldFilter.empty()) return true;
     std::string s(label, ImGui::FindRenderedTextEnd(label));
     std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return s.find(g_fieldFilter) != std::string::npos;
 }
+
+namespace {
 
 bool drawValue(const char* label, const char* name, const ValueInfo& v, void* data, const FieldContext* context,
                const char* tooltip = nullptr, const FieldLabel* attributes = nullptr) {

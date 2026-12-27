@@ -172,7 +172,7 @@ Generated from each `modules/<name>/module.txt` (2026-12-07); `tools\check_modul
 | `settings` | view | feedback input loc render ui | `settings/` |
 | `audio` | view | live physics scene | `audio/` glue + `mkaudio`; vendored in the engine repo, no module repo yet (ROADMAP "Small leftovers") |
 | `ui` | view | input live loc render | `ui/` glue + `third_party/mkui` (MkUI repo) |
-| `feedback` | view | render | `feedback/` |
+| `feedback` | view | render | `feedback/` glue + `third_party/mkfx` (MkFx repo) |
 | `camera` | view | asset render scene | `camera/` |
 | `online` | view | net | `online/` interface; `online-steam`, `online-eos` (same repo) as `provides online-backend` |
 | `voice` | view | net settings | `voice/` Opus voice chat (`docs/CHANGELOG.md` "Voice chat V1") |
@@ -263,7 +263,7 @@ Each module repo has one workflow line calling `MealKit-Engine/MealKit/.github/w
 | presets as targets | the `kernel` and `headless` builds fail if a view header leaks in |
 | public headers | per-module `public` lines, gathered by the script; CONTRACTS paths stay `mealkit/<module>/<header>` |
 | `check_platform.ps1` | OS APIs in `core/src/platform/<os>/` and `window`, graphics APIs in `rhi-<api>` |
-| `check_libs.ps1` | engine-free libraries (mkaudio, mkui) include no MealKit header |
+| `check_libs.ps1` | engine-free libraries (mkaudio, mkui, mkfx) include no MealKit header |
 | CI | `.github/workflows/ci.yml`: Windows MSVC, clang-cl and Editor builds with the checks above, a Presets job (`sandbox_solo`, `sandbox_noaudio`), Linux and macOS headless builds, and the Linux X11 + Vulkan front end; exe size reported per library and module. Each module repo runs the shared workflow |
 
 ## Decisions (2026-11-08, with the user)
@@ -286,6 +286,7 @@ Some engine modules are **engine-free middleware libraries** that other engines 
 | MkRender | (MealKit's own renderer and visual tools) | `mkrender` + `mkrhi` | `render`, `rhi` |
 | MkUI | NoesisGUI | `mkui` | `ui` |
 | MkAudio | FMOD | `mkaudio` | `audio` |
+| MkFx | (effect editor and particle update) | `mkfx` | `feedback` |
 | MkAnim | Spine | `mkanim` (planned) | `anim2d` (planned) |
 | MealKit (engine) | — | kernel + simulation stack | lifecycle and module management |
 

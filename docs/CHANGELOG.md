@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## Effect format 2: several emitters, curves, parameters (2026-12-27; ROADMAP FX1; engine 0.9.64, MkFx 0.5.0, feedback 0.7.0; not released)
+
+- **Format 2** (`mkfx/Effect.h` describes it; DECISIONS 2026-12-27): several `emitter` blocks, each with its own delay and blending; gravity, drag, size, color and spin may change over the particle's life through free points, each with how it goes on to the next (linear, smooth, in, out, hold); `a | b` gives every particle its own value between two; `param` lines are named numbers and colors that fields multiply by. Setting them from a game comes with FX3. Comments in a file stay when a tool saves it.
+- **One update**: `third_party/mkfx` (`update_tool.ps1 mkfx`, `-DMEALKIT_MKFX_DIR`) is the library of MkFx; module-feedback plays effects with `mkfx::Simulation` and has no particle code of its own. An effect is drawn emitter by emitter, the later one in front, also when an earlier one starts late.
+- **Format 1** gives the same particles: `particles.golden` (recorded before the change) passes in both repositories, in MkFx also after a conversion. `upgrade_project.ps1` (`convert_formats.ps1`) and `MkFx --convert` write files again as format 2; the engine's samples keep format 1.
+- **MkFx**: emitter list, parameters, curve and color editors with easing and two curves; the explosion preset has smoke, fire and sparks. **Editor**: the [Effects] page picks an emitter and shows curves as text; the field search works there.
+- `check_strings.ps1` reads the names of the effect fields from `third_party/mkfx`.
+- **Checked (Linux)**: `mkfx_tests`, `mkfx_strings_test`, `mealkit_tests --only feedback` (new `effect_format2`), `check_strings.ps1`; both converters on the 14 effects of the games and samples; MkFx and the [Effects] page in captures. **Not checked**: Windows and macOS, `check.ps1`.
+
 ## MkFx fixes: rename follows into the reactions, values out of range, one particle test for both copies (2026-12-27; ROADMAP FX0; MkFx 0.4.4, feedback 0.6.4; not released)
 
 - **Rename** changes the `.feedback` lines that use the effect (every file under `assets/`, only the name in the line), in the window and with `MkFx --rename <effect> <new name> --project <folder>`. All or nothing: when a file can't be written, what was changed before it is put back. Names in game code stay as they are.

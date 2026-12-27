@@ -1,6 +1,6 @@
 # Pulls a suite library from its own repo into the engine's third_party/<name>/ (docs/CODING_MODEL.md "Placing external libraries").
 #   pwsh -NoProfile -File tools/update_tool.ps1 <name> [-From <checkout>] [-Ref <tag or commit>]
-#     name: mkaudio (MkAudio), mkcontract (MealKit-Contract), mkkit (MkKit), mkrender (MkRender), mkui (MkUI)
+#     name: mkaudio (MkAudio), mkcontract (MealKit-Contract), mkfx (MkFx), mkkit (MkKit), mkrender (MkRender), mkui (MkUI)
 # - -From defaults to the checkout in the workspace (tools/<repo> or beside the engine); -Ref defaults to HEAD.
 # - Extracts -Ref with git archive, so files being edited in the checkout don't come in. What's pulled: CMakeLists.txt, include/, src/,
 #   LICENSE, and for mkrender shaders/ and cmake/ when present (tests, CI, docs and the repo's own third_party stay there).
@@ -10,7 +10,7 @@
 # (e.g. -DMEALKIT_MKAUDIO_DIR=<workspace>/tools/MkAudio); when done, tag the library repo and pull it with this script.
 # The old update_<name>.ps1 scripts call this one.
 param(
-    [Parameter(Mandatory = $true, Position = 0)][ValidateSet("mkaudio", "mkcontract", "mkkit", "mkrender", "mkui")][string]$Name,
+    [Parameter(Mandatory = $true, Position = 0)][ValidateSet("mkaudio", "mkcontract", "mkfx", "mkkit", "mkrender", "mkui")][string]$Name,
     [string]$From = "",
     [string]$Ref = "HEAD"
 )
@@ -18,7 +18,7 @@ $ErrorActionPreference = "Stop"
 $onWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
 $engine = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot "workspace_repo.ps1")
-$repoName = @{ mkaudio = "MkAudio"; mkcontract = "MealKit-Contract"; mkkit = "MkKit"; mkrender = "MkRender"; mkui = "MkUI" }[$Name]
+$repoName = @{ mkaudio = "MkAudio"; mkcontract = "MealKit-Contract"; mkfx = "MkFx"; mkkit = "MkKit"; mkrender = "MkRender"; mkui = "MkUI" }[$Name]
 if (-not $From) { $From = Get-WorkspaceRepo (Split-Path -Parent $engine) $repoName }
 if (-not (Test-Path (Join-Path $From ".git"))) { throw "no $repoName checkout at $From (pass -From)" }
 $From = (Resolve-Path $From).Path

@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.6.4; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.7.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the feedback module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only feedback
 #include <limits>
@@ -222,6 +222,30 @@ TEST_CASE(feedback, particles_golden) { // MkFx's copy of the particle update gi
     const std::string different = firstDifference(got, expected);
     if (!different.empty()) std::printf("  particles.golden %s\n", different.c_str());
     TEST_CHECK(different.empty());
+}
+
+TEST_CASE(feedback, effect_format2) { // several emitters, a delay, blending per emitter; the file read again while the game runs
+    const std::string oldRoot = projectRoot();
+    const std::string dir = executableDirectory() + "/test_feedback";
+    createDirectories(dir + "/assets/effects");
+    setProjectRoot(dir);
+    const std::string path = dir + "/assets/effects/two.fx";
+    TEST_CHECK(writeTextFile(path, "@format effect 2\nparam power 2\n\nemitter smoke\n  count 3 * power\n  delay 0.1\n  lifetime 5\n  blend alpha\n  softDepth 0.5\n\nemitter sparks\n  count 4\n  lifetime 5\n"));
+    feedback::Player player;
+    player.playEffect("two", {1.0f, 2.0f, 3.0f});
+    TEST_CHECK(player.particleCount() == 4); // the smoke waits
+    for (int i = 0; i < 12; ++i) player.update(1.0 / 60.0);
+    TEST_CHECK(player.particleCount() == 10);
+    render::DrawList list;
+    player.addParticles(list);
+    size_t glowing = 0;
+    for (const render::Particle& p : list.particles()) glowing += (p.flags & render::kParticleAdditive) != 0;
+    TEST_CHECK(list.particles().size() == 10 && glowing == 4);
+    TEST_CHECK(!(list.particles()[0].flags & render::kParticleAdditive) && (list.particles()[0].flags & ~render::kParticleAdditive) == render::particleSoftFlags(0.5f)); // in the file's order
+    player.clear();
+    player.playEffect("missing", {});
+    TEST_CHECK(player.particleCount() == 0);
+    setProjectRoot(oldRoot);
 }
 #endif
 

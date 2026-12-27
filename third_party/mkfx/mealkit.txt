@@ -1,0 +1,12 @@
+# MealKit third-party metadata ("key value" lines). tools\gen_notices.ps1 builds third_party/VERSIONS.txt and
+# THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "Placing external libraries".
+# Update with tools\update_tool.ps1 mkfx [-From <MkFx checkout>]; work on both with -DMEALKIT_MKFX_DIR=<checkout>.
+name mkfx (MkFx effect library)
+version v0.5.0+9b15d11 (9b15d11)
+license MIT
+licenseFile LICENSE
+source https://github.com/MealKit-Engine/MkFx
+usedIn engine (feedback)
+inGame yes
+kept CMakeLists.txt, include/, src/ (the editor in tool/, tests and its own third_party are left out)
+why the .fx effect format and the particle update, shared with the effect editor MkFx so that its preview and the game are the same code (docs/DECISIONS.md 2026-12-27).

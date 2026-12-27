@@ -29,7 +29,7 @@ function Key-Of([string]$s) {
     return $s
 }
 
-$keys = [ordered]@{}   # key → first place it appeared
+$keys = [ordered]@{}   # key → first place it appeared (count with get_Count(): "Count" is a key too)
 $problems = @()
 $withSemicolon = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
 function Add-Key([string]$key, [string]$where) {
@@ -103,6 +103,11 @@ foreach ($file in Get-ChildItem $engineDirs -File -Include *.cpp, *.h -Recurse) 
     }
     foreach ($m in [regex]::Matches($text, 'makeBuiltin\(\w+,\s*' + $literal)) { Add-Key (Unescape-C $m.Groups[1].Value) $file.Name }
 }
+# The fields of a particle emitter ([Effects] page): name, description, group of each MKFX_FIELD / MKFX_CHOICE line
+$fx = Join-Path $root "third_party/mkfx/src/Effect.cpp"
+foreach ($m in [regex]::Matches([IO.File]::ReadAllText($fx, $utf8), '(?m)^\s+MKFX_(?:FIELD|CHOICE)\(.*$')) {
+    foreach ($s in @([regex]::Matches($m.Value, $literal))[0..2]) { Add-Key (Unescape-C $s.Groups[1].Value) "mkfx Effect.cpp" }
+}
 
 # 3) Language tables
 function Format-Specs([string]$s) { return ([regex]::Matches($s, '%[-+ #0]*\d*(?:\.\d+)?[hlzjt]*[diuxXfFeEgGcsp%]') | ForEach-Object { $_.Value }) -join " " }
@@ -132,7 +137,7 @@ foreach ($table in Get-ChildItem $stringsDir -Filter *.txt) {
 if ($List) { exit 0 }
 if ($problems.Count -gt 0) {
     $problems | ForEach-Object { Write-Output $_ }
-    Write-Output "FAIL editor strings: $($problems.Count) problem(s), $($keys.Count) keys"
+    Write-Output "FAIL editor strings: $($problems.Count) problem(s), $($keys.get_Count()) keys"
     exit 1
 }
-Write-Output "OK editor strings: $($keys.Count) keys"
+Write-Output "OK editor strings: $($keys.get_Count()) keys"

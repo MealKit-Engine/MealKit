@@ -31,7 +31,7 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 | `assets/prefabs/*.prefab` | `prefab` | 1 |
 | `*.ui`, `theme.ui` | `ui` | 1 |
 | `assets/strings/<language>.txt` | `strings` | 1 |
-| `assets/effects/*.fx` | `effect` | 1 |
+| `assets/effects/*.fx` | `effect` | 2 (0.9.64; reads 1; `mkfx/Effect.h` in `third_party/mkfx`) |
 | `assets/terrain/*.scatter` | `scatter` | 1 |
 | `tests/*.scenario` | none (version 1) | 1 |
 | `mealkit-tool.txt` (tool manifest) | `tool` | 1 |

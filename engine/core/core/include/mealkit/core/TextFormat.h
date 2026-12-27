@@ -27,7 +27,7 @@ inline constexpr Format kTable{"table", 1};       // *.table (rows of the same s
 inline constexpr Format kScene{"scene", 5};       // *.scene (version 2: parent-relative values, 3: sky HDRI line, 4: post line, 5: folder line. Old "version N" lines are also read)
 inline constexpr Format kPrefab{"prefab", 1};   // assets/prefabs/*.prefab (scene entity blocks only, scene/Scene.h savePrefab)
 inline constexpr Format kScatter{"scatter", 1}; // assets/terrain/*.scatter (scatter brush instances, asset/Scatter.h)
-inline constexpr Format kEffect{"effect", 1};     // assets/effects/*.fx (particle effects)
+inline constexpr Format kEffect{"effect", 2};     // assets/effects/*.fx (particle effects; read and written by mkfx, third_party/mkfx mkfx/Effect.h)
 inline constexpr Format kUi{"ui", 1};             // *.ui, theme.ui
 inline constexpr Format kStrings{"strings", 1};   // strings/<language>.txt
 inline constexpr Format kTool{"tool", 1};         // tool manifest mealkit-tool.txt

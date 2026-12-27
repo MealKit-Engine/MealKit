@@ -6,6 +6,8 @@
 #   assets/feedback.table          row <reaction> + fields     → assets/game.feedback: "reaction <name>" + indented fields
 #   assets/tables/animation.table  row <set>.<state> + fields  → assets/animation/<set>.anim: "state", "clip"/"blend", "-> ...", "event ..."
 #   assets/tables/cutscenes.table  row <name> + fields         → assets/cutscenes/<name>.cutscene: fields + "event <seconds> <reaction>"
+#   assets/effects/*.fx            format 1 (one emitter)     → format 2: "emitter main" + the fields that differ from the defaults (0.9.64,
+#                                  DECISIONS 2026-12-27); sizeStart/sizeKeys/sizeEnd → size, colorStart/colorKeys/colorEnd → color, additive → blend
 # Source modules' assets (modules/<name>/assets/...) are converted the same way. Old files go to -Backup (when given) and are removed.
 # Values aren't interpreted beyond splitting the packed strings (clip/transitions/events), so a converted file means the same as the table.
 param(
@@ -171,6 +173,71 @@ function Convert-Assets([string]$assets) {
         }
         Done $assets $cut $files
     }
+
+    # ---- effects/<name>.fx, format 1 → 2 (the reading side is mkfx, third_party/mkfx/src/Effect.cpp; MkFx --convert writes the same)
+    $effects = Join-Path $assets "effects"
+    if (Test-Path $effects) {
+        foreach ($f in Get-ChildItem $effects -Filter *.fx -File) { if (Is-OldEffect $f.FullName) { Convert-Effect $assets $f.FullName } }
+    }
+}
+
+function Is-OldEffect([string]$path) {
+    foreach ($line in [IO.File]::ReadAllLines($path, $MealKitUtf8)) {
+        $t = $line.Trim()
+        if ($t -eq "" -or $t.StartsWith("#")) { continue }
+        return ($t -match '^@format\s+effect\s+1\s*$') -or -not $t.StartsWith("@format")
+    }
+    return $false
+}
+
+# "<start>", "<at> <value> <at> <value> ...", "<end>" → "0 <start>, <at> <value>, ..., 1 <end>"; one value when nothing changes
+function Join-Keys([string]$start, [string]$keys, [string]$end) {
+    $k = @(Words $keys)
+    if ($k.Count -eq 0 -and $start -eq $end) { return $start }
+    $points = @("0 $start")
+    for ($i = 0; $i + 1 -lt $k.Count; $i += 2) { $points += "$($k[$i]) $($k[$i + 1])" }
+    return (($points + "1 $end") -join ", ")
+}
+
+$script:effectDefaults = @{ count = "24"; lifetime = "0.6"; lifetimeRandom = "0.3"; radius = "0.1"; direction = "0 1 0"; spread = "0.6"; speed = "4"; speedRandom = "0.5"
+    gravity = "6"; drag = "2"; softness = "0.6"; softDepth = "0"; spin = "0" }
+
+function Convert-Effect([string]$assets, [string]$path) {
+    $fields = [Collections.Generic.List[object]]::new()
+    $look = @{ sizeStart = "0.25"; sizeKeys = ""; sizeEnd = "0.05"; colorStart = "#FFDC8C"; colorKeys = ""; colorEnd = "#FF501400"; additive = "true" }
+    $comments = [Collections.Generic.List[string]]::new()
+    foreach ($line in [IO.File]::ReadAllLines($path, $MealKitUtf8)) {
+        $t = $line.Trim()
+        if ($t.StartsWith("#")) { if (-not $t.StartsWith("# MealKit particle effect")) { $comments.Add($t) }; continue }
+        if ($t -eq "" -or $t.StartsWith("@")) { continue }
+        $w = @($t -split '\s+', 2)
+        $value = if ($w.Count -gt 1) { $w[1] } else { "" }
+        if ($look.ContainsKey($w[0])) { $look[$w[0]] = $value }
+        elseif ($script:effectDefaults[$w[0]] -ne $value) { $fields.Add("  $($w[0]) $value") }
+    }
+    foreach ($k in "colorStart", "colorKeys", "colorEnd") { $look[$k] = $look[$k] -replace '(?i)(#[0-9A-F]{6})FF\b', '$1' } # opaque: written without the FF
+    $size = Join-Keys $look.sizeStart $look.sizeKeys $look.sizeEnd
+    $color = Join-Keys $look.colorStart $look.colorKeys $look.colorEnd
+    $out = [Collections.Generic.List[string]]::new()
+    $out.Add("# MealKit particle effect. Edit it in MkFx or the editor's [Feedback] panel.")
+    foreach ($c in $comments) { $out.Add($c) }
+    $out.Add("@format effect 2")
+    $out.Add("")
+    $out.Add("emitter main")
+    $inserted = $false
+    foreach ($f in $fields) {
+        if (-not $inserted -and $f -match '^  (softness|softDepth|spin) ') { $inserted = $true; Add-Look $out $size $color }
+        $out.Add($f)
+    }
+    if (-not $inserted) { Add-Look $out $size $color }
+    if ($look.additive -ne "true" -and $look.additive -ne "1") { $out.Add("  blend alpha") }
+    Write-Out $path $out
+    Done $assets $path @($path)
+}
+
+function Add-Look($out, [string]$size, [string]$color) {
+    if ($size -ne "0 0.25, 1 0.05") { $out.Add("  size $size") }
+    if ($color -ne "0 #FFDC8C, 1 #FF501400") { $out.Add("  color $color") }
 }
 
 $roots = @(Join-Path $Project "assets")

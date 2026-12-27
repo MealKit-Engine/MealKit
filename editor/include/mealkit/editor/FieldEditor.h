@@ -86,6 +86,7 @@ std::string propertyRow(const char* label, const char* tooltip = nullptr);
 // While set, value rows (reflected fields) whose name does not contain this text (any case) are not drawn; nullptr or "" shows all.
 // Set it around the page that should be filtered and clear it after, so other windows are untouched
 void setFieldFilter(const char* text);
+bool matchesFieldFilter(const char* label); // for rows drawn with propertyRow: whether the filter shows this name
 // After propertyRow: the next widget at most this many font heights wide (numbers), or the column when it is narrower
 void limitNextWidth(f32 fontHeights);
 
