@@ -133,7 +133,7 @@ Items, in suggested order:
   - [ ] **A8 leftover**: one listener per view, when the engine has split screen.
 - [ ] **Suite tools at commercial level** (proposed 2026-12-25 from a read of each tool's code against what commercial tools of its kind offer; **only the lines marked "decided" are decided**: pick the others before work starts). MkAudio has its own list ("Audio features" above). MkRender's list (RD0-RD13) is in `tools/MkRender/docs/ROADMAP.md` section 6. "Row first" marks an item whose scope needs a `docs/DECISIONS.md` row decided with the user; "engine" marks lines that also need a change in the engine or a module.
   - **For every line**: a headless library and CLI first, then the UI (`docs/DECISIONS.md` 2026-12-19); older files are read and give the same result; a feature that is off costs nothing; a test covers it, a golden picture where it draws; graphics on DX12 and Vulkan together; new tool text has its Korean; `--check` knows its mistakes; the README and the manual describe it. Judging by eye goes to `docs/ROADMAP_HUMAN.md`.
-  - **Suggested order**: KIT0-KIT2, which the other tools build on → MkQA QA1-QA5 → MkRender RD1-RD4 → MkUI → Manager, Contract and MCP → the rest.
+  - **Suggested order**: MkQA QA1-QA5 → MkRender RD1-RD4 → MkUI → Manager, Contract and MCP → the rest.
   - **Left out because it is decided** (`docs/DECISIONS.md`): a general sequencer, visual scripting, binary plugins, asset GUIDs, crash report libraries and a collection server, the deferred co-edit steps (host migration, internet relay).
 - [ ] **MkQA features** (the Backtrace / TestRail / Gauntlet list).
   - [ ] **QA1. Call stacks** (engine): the crash handler writes the stack (now code, address and thread only), symbols kept per build, MkQA shows function and line, groups the same crash by stack and across builds, opens the dump in a debugger.
@@ -154,9 +154,7 @@ Items, in suggested order:
   - [ ] **MUI6. Designer workflow**: find and replace across screens, copy and paste of a style, own guides and rulers, hide and lock in the tree, forward and back, an asset browser with thumbnails, unsaved edits shown in the running game (CON3).
   - [ ] **MUI7. Tests and cost**: clicks recorded and replayed as a test, layout time and real draw calls in [Runtime], a diff and merge that understand `.ui` nodes, tests that drive the Designer itself.
 - [ ] **MkKit features** (shared by every tool; taking MkAudio's own version of a part into the kit waits until its current work is done).
-  - [ ] **KIT0. Background jobs**: the job type is there (`mkkit/Jobs.h`: progress, output, cancel, queue, history; the Manager uses it, CHANGELOG "Manager: jobs that show bytes"). Left: MkQA moves onto it (it has its own, without cancel).
-  - [ ] **KIT1. Nothing lost**: a crash report of the tool itself that MkQA can open (no tool writes one), an undo history panel.
-  - [ ] **KIT2. Shared editors**: curve, gradient, timeline and node graph (MkFx, MkUI and MkRender each have a part of their own), a property grid that edits several objects and resets to the default.
+  - [ ] **KIT2 leftovers**: MkAudio's curve editor moves onto `mkkit/Curve.h` (it waits until MkAudio's current work is done), and MkManager writes a crash report of itself (`mkkit/Crash.h`; it has no notices to show one).
   - [ ] **KIT3. Assets**: a picker with thumbnails, file dialogs, large tables and trees that draw only what is visible, assets dragged from one tool to another.
   - [ ] **KIT4. Look and access** (row first: the suite has one dark theme): a UI scale setting in every tool (the kit has `hooks.uiScale` and `--ui-scale`, only the Manager has the setting) and a scale per monitor (now read once at start), text size, light and high contrast themes, named panel layouts, native Wayland windows.
   - [ ] **KIT5. Languages** (decided: `docs/DECISIONS.md` 2026-12-25): language files loaded at start (now two languages compiled in), the system's language at first start.
