@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.7.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.8.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/feedback/Feedback.h"
 
 #if MEALKIT_HAS_AUDIO
@@ -16,6 +16,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
+#include <set>
+#include <utility>
 
 namespace mealkit::feedback {
 namespace {
@@ -96,11 +99,83 @@ struct LoadedEffect {
     std::string name, path;
     unsigned long long time = 0;
     u32 index = 0;
+    std::vector<std::pair<std::string, unsigned long long>> bases; // files it starts from (`base`) and their times
+    f64 previewUntil = 0.0; // a tool shows its unsaved text until then (0: no)
 };
 
 static_assert(mkfx::kMaxParticles == render::kMaxParticlesPerFrame);
+static_assert(mkfx::kMaxGpuCount == render::kMaxGpuParticles);
 
 mkfx::Vec3 toFx(Vec3 v) { return {v.x, v.y, v.z}; }
+mkfx::Quat toFx(Quat q) { return {q.x, q.y, q.z, q.w}; }
+Vec3 fromFx(mkfx::Vec3 v) { return {v.x, v.y, v.z}; }
+Quat fromFx(mkfx::Quat q) { return {q.x, q.y, q.z, q.w}; }
+mkfx::Handle toFx(EffectHandle h) { return {h.index, h.id}; }
+constexpr f64 kDropReportSeconds = 5.0;
+
+// What stays the same for all particles of an emitter
+struct Look {
+    u32 flags = 0, texture = ~0u, shader = 0;
+};
+
+u32 lookFlags(const mkfx::Emitter& e) {
+    return (e.blend == mkfx::Blend::Add ? render::kLookAdditive : e.blend == mkfx::Blend::Multiply ? render::kLookMultiply : 0u) |
+           (e.lit == mkfx::YesNo::Yes ? render::kLookLit : 0u) | render::particleSoftFlags(e.softDepth);
+}
+
+render::ParticleLook toLook(const mkfx::Drawn& d, const Look& look) {
+    render::ParticleLook p;
+    p.position = fromFx(d.position), p.axis = fromFx(d.axis);
+    p.size = d.size, p.sizeEnd = d.sizeEnd;
+    p.color = d.color.value, p.colorEnd = d.colorEnd.value;
+    p.softness = d.softness;
+    p.flags = look.flags | (d.segment ? render::kLookSegment : 0u);
+    p.texture = look.texture;
+    p.rotation = d.segment ? render::packDirection(fromFx(d.startWay)) : render::particleBits(d.rotation);
+    p.frameMix = d.segment ? render::packDirection(fromFx(d.endWay)) : render::particleBits(d.cellMix);
+    p.life = render::particleLife(d.life, d.random);
+    std::copy(d.cell, d.cell + 4, p.uv0);
+    std::copy(d.next, d.next + 4, p.uv1);
+    return p;
+}
+
+// An emitter for the graphics card (render::GpuParticles says what the numbers are)
+render::GpuParticles toGpu(const mkfx::GpuEmitter& g) {
+    const mkfx::Emitter& e = *g.emitter;
+    const bool local = e.space == mkfx::Space::Local;
+    render::GpuParticles p;
+    p.position = fromFx(g.position), p.before = fromFx(g.before);
+    p.rotation[0] = g.rotation.x, p.rotation[1] = g.rotation.y, p.rotation[2] = g.rotation.z, p.rotation[3] = g.rotation.w;
+    p.dt = g.dt, p.time = g.time;
+    p.births = g.births, p.firstBirth = g.firstBirth;
+    p.seed = static_cast<u32>(g.key >> 32) * 0x9E3779B9u ^ static_cast<u32>(g.key);
+    p.inheritedVelocity = fromFx(g.velocity);
+    p.shape = static_cast<f32>(e.shape), p.radius = e.radius, p.spread = e.spread;
+    p.shapeSize = fromFx(e.shapeSize);
+    p.speed = e.speed, p.speedRandom = e.speedRandom, p.lifetime = e.lifetime, p.lifetimeRandom = e.lifetimeRandom;
+    mkfx::Vec3 direction, u, v;
+    mkfx::shapeAxes(e, direction, u, v);
+    p.direction = fromFx(direction), p.u = fromFx(u), p.v = fromFx(v);
+    p.wind = fromFx(e.wind);
+    p.vortex = e.vortex, p.attract = e.attract, p.noise = e.noise, p.noiseSize = e.noiseSize, p.noiseSpeed = e.noiseSpeed;
+    p.attractTo = fromFx(local ? e.attractTo : mkfx::rotate(g.rotation, e.attractTo)) + (local ? Vec3{} : p.position);
+    p.bounce = e.bounce, p.friction = e.friction, p.hitLoss = e.hitLoss, p.floorHeight = g.position.y + e.floor;
+    p.stretch = e.draw == mkfx::Draw::Stretched ? std::max(e.stretch, 1e-6f) : 0.0f; // const-ok: 0 would be a square
+    p.softness = e.softness;
+    const u32 columns = std::clamp(e.columns, 1u, 64u), rows = std::clamp(e.rows, 1u, 64u); // const-ok: as mkfx has it
+    if (!e.texture.empty()) p.cells = static_cast<f32>(columns * rows), p.cellRate = e.fps, p.grid = columns | rows << 16;
+    p.state = (local ? render::kGpuParticlesLocal : 0u) | (e.collide == mkfx::Collide::Floor ? render::kGpuParticlesFloor : 0u) |
+              (e.collide == mkfx::Collide::World ? render::kGpuParticlesDepth : 0u) | (e.frameBlend == mkfx::YesNo::Yes ? render::kGpuParticlesCellBlend : 0u) |
+              (e.frameStart == mkfx::FrameStart::Random ? render::kGpuParticlesCellRandom : 0u);
+    for (u32 i = 0; i < 16; ++i) {
+        const f32 at = static_cast<f32>(i) / 15.0f;
+        const auto both = [at](const mkfx::Curve& curve, f32* to) { to[0] = mkfx::sample(curve, at, 0.0f), to[1] = mkfx::sample(curve, at, 1.0f); };
+        both(e.size, p.sizeGravity[i]), both(e.gravity, p.sizeGravity[i] + 2);
+        both(e.drag, p.dragSpin[i]), both(e.spin, p.dragSpin[i] + 2);
+        p.color[i][0] = mkfx::sample(e.color, at, 0.0f).value, p.color[i][1] = mkfx::sample(e.color, at, 1.0f).value;
+    }
+    return p;
+}
 
 u32 mixColor(Color a, Color b, f32 t) {
     auto ch = [&](u32 shift) {
@@ -249,8 +324,106 @@ struct Player::Impl {
     mkfx::Simulation particles; // every live particle, with its own random numbers (not mixed with the simulation's)
     std::vector<mkfx::Drawn> drawnScratch; // addParticles: reused each frame instead of a new allocation
     std::vector<render::Particle> particleScratch;
+    std::vector<mkfx::Light> lightScratch;
+    std::vector<mkfx::GpuEmitter> gpuScratch;
+    render::Renderer* renderer = nullptr;
+    Player::EffectModel drawModel;
+    struct GpuBuffer {
+        u64 key = 0; // mkfx::GpuEmitter::key of the emitter that has it
+        u32 id = 0, capacity = 0;
+        bool used = false, fresh = true; // fresh: another emitter had it
+    };
+    std::vector<GpuBuffer> gpuBuffers;
+    bool gpuFull = false; // said
     Pcg32 rng{0x6d65616c6b6974ull}; // decal turns (not mixed with simulation random numbers)
     f64 effectCheck = 0.0;
+    Player::EffectMesh findMesh;
+    std::map<std::string, mkfx::Mesh> meshes; // of `shape mesh`, by file; without triangles: there is none
+    std::set<std::string, std::less<>> warnedParams;
+    mkfx::Dropped reported;
+    f64 dropReport = 0.0;
+
+    const mkfx::Mesh* mesh(const std::string& file) {
+        auto it = meshes.find(file);
+        if (it == meshes.end()) {
+            it = meshes.emplace(file, mkfx::Mesh{}).first;
+            std::vector<Vec3> corners;
+            if (findMesh && findMesh(file, corners)) {
+                for (const Vec3 corner : corners) {
+                    it->second.indices.push_back(static_cast<u32>(it->second.positions.size()));
+                    it->second.positions.push_back(toFx(corner));
+                }
+            } else MEALKIT_WARN("Effect shape: no model '%s'", file.c_str());
+        }
+        return it->second.indices.empty() ? nullptr : &it->second;
+    }
+    Look lookOf(const mkfx::Emitter& e) {
+        Look look;
+        look.flags = lookFlags(e);
+        if (!e.texture.empty() && resolveTexture) look.texture = resolveTexture(e.texture);
+        if (!e.shader.empty() && renderer && mkfx::validName(e.shader)) {
+            const std::string file = std::string("assets/shaders/") + e.shader + mkfx::kShaderSuffix, found = findAsset(file);
+            look.shader = renderer->particleShader(found.empty() ? file : found);
+        }
+        return look;
+    }
+    // A buffer for each emitter that the graphics card moves; one that is over gives its to the next
+    void addGpu(render::DrawList& out) {
+        constexpr size_t kMost = 64; // const-ok: buffers; the renderer has room for 255 of all kinds
+        gpuScratch.clear();
+        particles.takeGpu(gpuScratch);
+        for (GpuBuffer& b : gpuBuffers) b.used = false;
+        for (const mkfx::GpuEmitter& g : gpuScratch)
+            for (GpuBuffer& b : gpuBuffers) b.used |= b.key == g.key;
+        for (const mkfx::GpuEmitter& g : gpuScratch) {
+            auto b = std::find_if(gpuBuffers.begin(), gpuBuffers.end(), [&](const GpuBuffer& x) { return x.key == g.key && x.capacity >= g.capacity; });
+            if (b == gpuBuffers.end()) b = std::find_if(gpuBuffers.begin(), gpuBuffers.end(), [&](const GpuBuffer& x) { return !x.used && x.capacity >= g.capacity; });
+            if (b == gpuBuffers.end() && gpuBuffers.size() >= kMost) { // a free one that is too small goes
+                b = std::find_if(gpuBuffers.begin(), gpuBuffers.end(), [](const GpuBuffer& x) { return !x.used; });
+                if (b == gpuBuffers.end()) {
+                    if (!std::exchange(gpuFull, true)) MEALKIT_WARN("Effects: more than %u emitters on the graphics card at once, the rest is left out", static_cast<u32>(kMost));
+                    continue;
+                }
+                renderer->destroyGpuParticles(b->id);
+                gpuBuffers.erase(b), b = gpuBuffers.end();
+            }
+            if (b == gpuBuffers.end()) {
+                GpuBuffer made;
+                made.capacity = g.capacity;
+                made.id = renderer->createGpuParticles(g.capacity);
+                if (!made.id) continue;
+                b = gpuBuffers.insert(gpuBuffers.end(), made);
+            }
+            b->fresh |= b->key != g.key;
+            b->key = g.key, b->used = true;
+            const Look look = lookOf(*g.emitter);
+            render::GpuParticlesDraw draw;
+            draw.buffer = b->id;
+            draw.shader = look.shader;
+            draw.emitter = toGpu(g);
+            draw.emitter.look = look.flags, draw.emitter.texture = look.texture;
+            if (std::exchange(b->fresh, false)) draw.emitter.state |= render::kGpuParticlesReset;
+            out.addGpuParticles(draw);
+        }
+    }
+    void freeGpu() {
+        if (renderer)
+            for (const GpuBuffer& b : gpuBuffers) renderer->destroyGpuParticles(b.id);
+        gpuBuffers.clear();
+    }
+    // Said, not silent: what didn't fit
+    void reportDropped() {
+        const mkfx::Dropped& now = particles.dropped();
+        if (now.full == reported.full || time < dropReport) return;
+        dropReport = time + kDropReportSeconds;
+        MEALKIT_WARN("Effects: %llu particle(s) left out, %u are alive at most. Lower counts, or give effects a cap, a reach or a priority",
+                     static_cast<unsigned long long>(now.full - reported.full), mkfx::kMaxParticles);
+        reported = now;
+    }
+    bool warnParam(bool ok, bool alive, std::string_view param) {
+        if (!ok && alive && warnedParams.emplace(param).second) MEALKIT_WARN("setEffectParam: the effect has no such parameter '%.*s'", static_cast<int>(param.size()), param.data());
+        return ok;
+    }
 
     // Effect by name (read the first time). Missing files warn and become an empty effect (pollEffects reads the file when it appears)
     u32 effectIndex(const std::string& name) {
@@ -263,15 +436,27 @@ struct Player::Impl {
         loadEffect(effects.back());
         return effects.back().index;
     }
+    static std::string effectFile(const std::string& name) { return findAsset(std::string("assets/") + kEffectFolder + "/" + name + ".fx"); }
+    static unsigned long long timeOf(const std::string& path) { return path.empty() ? 0 : fileWriteTime(path); }
+    // For mkfx::parse: reads the effects a `base` line names and notes them, so that a change of theirs is seen
+    static mkfx::FindBase baseFinder(LoadedEffect& e) {
+        e.bases.clear();
+        return [&e](const std::string& name, std::string& text) {
+            const std::string path = effectFile(name);
+            e.bases.emplace_back(name, timeOf(path));
+            return !path.empty() && readTextFile(path, text);
+        };
+    }
     void loadEffect(LoadedEffect& e) {
-        e.path = findAsset(std::string("assets/") + kEffectFolder + "/" + e.name + ".fx");
-        e.time = e.path.empty() ? 0 : fileWriteTime(e.path);
+        e.previewUntil = 0.0;
+        e.path = effectFile(e.name);
+        e.time = timeOf(e.path);
         mkfx::Effect value;
         std::vector<mkfx::Problem> problems;
         std::string source;
         const bool read = !e.path.empty() && readTextFile(e.path, source);
         if (!read) MEALKIT_WARN("Effect '%s': %s", e.name.c_str(), e.path.empty() ? "no assets/effects file" : "cannot read the file");
-        if (!read || !mkfx::parse(source, value, &problems)) value.emitters.clear(); // draws nothing
+        if (!read || !mkfx::parse(source, value, &problems, nullptr, baseFinder(e))) value.emitters.clear(); // draws nothing
         for (const mkfx::Problem& p : problems) MEALKIT_WARN("Effect '%s' line %d: %s", e.name.c_str(), p.line, p.message.c_str());
         particles.set(e.index, value);
     }
@@ -279,8 +464,9 @@ struct Player::Impl {
         if (time < effectCheck) return;
         effectCheck = time + kTableCheckSeconds;
         for (LoadedEffect& e : effects) {
-            const std::string path = findAsset(std::string("assets/") + kEffectFolder + "/" + e.name + ".fx");
-            if (path != e.path || (path.empty() ? 0 : fileWriteTime(path)) != e.time) loadEffect(e);
+            const std::string path = effectFile(e.name);
+            const bool based = std::any_of(e.bases.begin(), e.bases.end(), [](const auto& base) { return timeOf(effectFile(base.first)) != base.second; });
+            if (path != e.path || timeOf(path) != e.time || based || (e.previewUntil > 0.0 && time >= e.previewUntil)) loadEffect(e);
         }
     }
 
@@ -293,7 +479,9 @@ struct Player::Impl {
         std::erase_if(squashes, [](const ObjectSquash& q) { return std::abs(q.value) < kSquashRest && std::abs(q.velocity) < kSquashRest; });
     }
 
-    explicit Impl(audio::Engine* a) : audio(a) {}
+    explicit Impl(audio::Engine* a) : audio(a) {
+        particles.meshes = [this](const std::string& file) { return mesh(file); };
+    }
 
     void load() {
         tablePath = findAsset(std::string("assets/") + kFeedbackFile);
@@ -389,7 +577,10 @@ struct Player::Impl {
 Player::Player(audio::Engine& audio) : m(new Impl(&audio)) { m->load(); }
 Player::Player() : m(new Impl(nullptr)) { m->load(); }
 
-Player::~Player() { delete m; }
+Player::~Player() {
+    m->freeGpu();
+    delete m;
+}
 
 // A row whose id is the kind name or "kind.something" is feedback for that kind (multiple rows per kind: "Fall", "Fall.local")
 void Player::trigger(reflect::View event, u8 localPlayer) {
@@ -446,19 +637,112 @@ void Player::update(f64 dt) {
     m->pollEffects();
     if (!hitStop()) m->stepSquash(static_cast<f32>(std::min(dt, 0.1))); // squash springs also stop during hitstop
     if (!hitStop()) m->particles.step(static_cast<f32>(std::min(dt, 0.1))); // particles also stop during hitstop
+    m->reportDropped();
 }
 
 void Player::playEffect(const std::string& name, Vec3 position, f32 strength) {
     if (!name.empty()) m->particles.spawn(m->effectIndex(name), toFx(position), strength);
 }
 
-void Player::addParticles(render::DrawList& out) const {
+EffectHandle Player::startEffect(const std::string& name, Vec3 position, Quat rotation, f32 strength) {
+    if (name.empty()) return {};
+    const mkfx::Handle h = m->particles.play(m->effectIndex(name), toFx(position), toFx(rotation), strength);
+    return {h.index, h.id};
+}
+void Player::moveEffect(EffectHandle effect, Vec3 position) { m->particles.move(toFx(effect), toFx(position)); }
+void Player::moveEffect(EffectHandle effect, Vec3 position, Quat rotation) { m->particles.move(toFx(effect), toFx(position), toFx(rotation)); }
+void Player::placeEffect(EffectHandle effect, Vec3 position, Quat rotation) { m->particles.place(toFx(effect), toFx(position), toFx(rotation)); }
+void Player::setEffectStrength(EffectHandle effect, f32 strength) { m->particles.setStrength(toFx(effect), strength); }
+bool Player::setEffectParam(EffectHandle effect, std::string_view param, f32 value) {
+    return m->warnParam(m->particles.setParam(toFx(effect), param, value), effectAlive(effect), param);
+}
+bool Player::setEffectParam(EffectHandle effect, std::string_view param, Color value) {
+    return m->warnParam(m->particles.setParam(toFx(effect), param, mkfx::Color{value.value}), effectAlive(effect), param);
+}
+void Player::aimEffect(EffectHandle effect, Vec3 target) { m->particles.aim(toFx(effect), toFx(target)); }
+void Player::stopEffect(EffectHandle effect) { m->particles.stop(toFx(effect)); }
+void Player::removeEffect(EffectHandle effect) { m->particles.remove(toFx(effect)); }
+bool Player::effectAlive(EffectHandle effect) const { return m->particles.alive(toFx(effect)); }
+
+void Player::setEffectWorld(EffectRay ray) {
+    if (!ray) m->particles.collider = nullptr;
+    else
+        m->particles.collider = [ray = std::move(ray)](mkfx::Vec3 from, mkfx::Vec3 to, mkfx::Hit& hit) {
+            Vec3 position, normal;
+            if (!ray(fromFx(from), fromFx(to), position, normal)) return false;
+            hit = {toFx(position), toFx(normal)};
+            return true;
+        };
+}
+void Player::setEffectMeshes(EffectMesh find) {
+    m->findMesh = std::move(find);
+    m->meshes.clear();
+}
+void Player::setEffectModels(EffectModel draw) { m->drawModel = std::move(draw); }
+void Player::setEffectRenderer(render::Renderer* renderer) {
+    if (renderer == m->renderer) return;
+    m->freeGpu();
+    m->renderer = renderer;
+    m->particles.gpu = renderer && renderer->gpuParticlesSupported();
+}
+void Player::setEffectView(Vec3 eye, f32 share) {
+    m->particles.setViewer(toFx(eye));
+    m->particles.setQuality(share);
+}
+bool Player::previewEffect(const std::string& name, const std::string& text, std::string& error) {
+    if (!mkfx::validEffectName(name)) {
+        error = "'" + name + "' can't name an effect";
+        return false;
+    }
+    const u32 index = m->effectIndex(name);
+    LoadedEffect& e = *std::find_if(m->effects.begin(), m->effects.end(), [&](const LoadedEffect& x) { return x.index == index; });
+    if (text.empty()) {
+        if (e.previewUntil > 0.0) m->loadEffect(e);
+        return true;
+    }
+    mkfx::Effect value;
+    std::vector<mkfx::Problem> problems;
+    if (!mkfx::parse(text, value, &problems, nullptr, Impl::baseFinder(e))) {
+        error = problems.empty() ? "not an effect" : problems[0].message;
+        return false;
+    }
+    if (!(m->particles.effect(index) == value)) m->particles.set(index, value);
+    e.previewUntil = m->time + kEffectPreviewSeconds;
+    return true;
+}
+u64 Player::droppedParticles() const { return m->particles.dropped().full; }
+
+void Player::addParticles(render::DrawList& out, const std::function<bool(Vec3, f32)>& visible) const {
+    if (m->particles.gpu) m->addGpu(out);
     if (m->particles.particles().empty()) return;
     m->drawnScratch.clear(); // Impl is behind a pointer, so writable from a const member
-    m->particles.draw(m->drawnScratch);
+    if (visible) m->particles.draw(m->drawnScratch, [&](mkfx::Vec3 center, f32 radius) { return visible(fromFx(center), radius); });
+    else m->particles.draw(m->drawnScratch);
+    // Plain ones are cheaper by themselves, but then all of them are drawn behind the others. So one that needs a look makes looks of them all
+    const bool looks = std::any_of(m->drawnScratch.begin(), m->drawnScratch.end(), [](const mkfx::Drawn& d) { return d.look && d.look->draw <= mkfx::Draw::Beam; });
     std::vector<render::Particle>& particles = m->particleScratch;
     particles.clear();
+    const mkfx::Emitter* last = nullptr;
+    Look look;
     for (const mkfx::Drawn& d : m->drawnScratch) {
+        if (d.look && d.look->draw == mkfx::Draw::Mesh) {
+            if (m->drawModel && !d.look->model.empty()) m->drawModel(out, d.look->model, fromFx(d.position), fromFx(d.turn), d.size, Color{d.color.value});
+            continue;
+        }
+        if (d.look && d.look->draw == mkfx::Draw::Distortion) {
+            render::Distortion bend;
+            bend.position = fromFx(d.position);
+            bend.radius = d.size * 0.5f;
+            bend.strength = d.look->distort * static_cast<f32>(d.color.a()) / 255.0f * m->shakeScale;
+            bend.thickness = d.look->distortRing, bend.wobble = d.look->distortWobble;
+            if (bend.strength != 0.0f && bend.radius > 0.0f) out.addDistortion(bend);
+            continue;
+        }
+        if (d.look) {
+            if (d.look != last) look = m->lookOf(*d.look), last = d.look;
+            out.addParticleLook(toLook(d, look), look.shader);
+            continue;
+        }
         render::Particle p;
         p.position = {d.position.x, d.position.y, d.position.z};
         p.size = d.size;
@@ -466,7 +750,8 @@ void Player::addParticles(render::DrawList& out) const {
         p.rotation = d.rotation;
         p.flags = (d.blend == mkfx::Blend::Add ? render::kParticleAdditive : 0u) | render::particleSoftFlags(d.softDepth);
         p.softness = d.softness;
-        particles.push_back(p);
+        if (looks) out.addParticleLook(render::particleLook(p));
+        else particles.push_back(p);
     }
     out.addParticles(particles.data(), particles.size());
 }
@@ -552,6 +837,15 @@ void Player::addLights(std::vector<render::PointLight>& out) const {
         light.position = l.position;
         light.range = l.range;
         light.color = l.color * (left * left * m->flashScale);
+        out.push_back(light);
+    }
+    m->lightScratch.clear();
+    m->particles.lights(m->lightScratch, kMaxParticleLights);
+    for (const mkfx::Light& l : m->lightScratch) {
+        render::PointLight light;
+        light.position = fromFx(l.position);
+        light.range = l.range;
+        light.color = linearColor(Color{l.color.value}) * (l.strength * m->flashScale);
         out.push_back(light);
     }
 }

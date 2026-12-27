@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.78; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.79; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Cook.h"
 
 #include "mealkit/game/ModPack.h"
@@ -1173,6 +1173,15 @@ bool cookGame(const std::string& outPack, CookTarget target) {
     if (!web) {
         const std::string shaders = projectDir + "/assets/shaders";
         for (const std::string& f : listFiles(shaders)) {
+            if (endsWith(f, render::kParticleShaderSuffix)) { // named in effects
+                std::string cooked;
+                if (!render::cookParticleShader(shaders + "/" + f, cooked, error)) {
+                    MEALKIT_WARN("Cook: assets/shaders/%s: %s", f.c_str(), error.c_str());
+                    return false;
+                }
+                pack.add("assets/shaders/" + f + render::kCookedParticleSuffix, cooked);
+                continue;
+            }
             if (!endsWith(f, ".surface.hlsl")) continue;
             std::string cooked;
             if (!render::cookSurfaceShader(shaders + "/" + f, cooked, error)) {

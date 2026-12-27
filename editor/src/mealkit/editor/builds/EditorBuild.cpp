@@ -9,6 +9,7 @@
 #include "mealkit/editor/FieldEditor.h"
 #include "mealkit/editor/ImGuiLayer.h"
 #include "mealkit/editor/Strings.h"
+#include "mealkit/game/EffectWorld.h"
 #include "mealkit/game/InputRecord.h"
 #include "mealkit/game/Scenario.h"
 #include "mealkit/platform/FileDialog.h"
@@ -100,6 +101,7 @@ void Editor::setProject(const ProjectInfo& project) {
     m_live.addTopic("stats"); // performance numbers in the editor status bar (game::FrameStats::json)
     audio::addLiveService(m_live, [this] { return m_audio; }); // MkAudio: playback in the editor, reload, status
     if (m_uiPanel) m_uiPanel->addLiveService(m_live, [this] { return m_gameUi; }); // MkUI Designer: the play session's screens and view-model values
+    if (m_feedback) game::addEffectService(m_live, *m_feedback, [this] { return previewPoint(); }); // MkFx: an effect that isn't saved yet
     addSceneLink(); // MkRender: play/stop/look through the saved scene
     addAgentLink(); // MCP bridge: read state and run the game (read + run only)
     m_tools = findTools(m_toolPaths);

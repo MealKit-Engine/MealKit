@@ -31,6 +31,7 @@
 #include "mealkit/editor/Strings.h"
 #include "mealkit/editor/project/Tools.h"
 #include "mealkit/editor/Panel.h"
+#include "mealkit/game/EffectWorld.h"
 #include "mealkit/game/GameInstance.h"
 #include "mealkit/session/Session.h"
 #include "mealkit/platform/Paths.h"
@@ -303,6 +304,8 @@ int main(int argc, char** argv) {
         if (pick == "sound") audio.play2D(value);
         else if (pick.rfind("effects", 0) == 0) feedback.playEffect(value, editor.previewPoint());
     });
+    game::setEffectAssets(feedback, models);
+    feedback.setEffectRenderer(&renderer);
     editor.setFeedback(&feedback);
     // engine tables shown in the [Tables] panel: IK chains (bindings, animation, cutscenes are text files). A 2D project has no skeletons to put them on
     if (!project.settings.view2d) editor.setEngineTables(asset::engineTables());
@@ -506,7 +509,7 @@ int main(int argc, char** argv) {
             editor.buildSceneView(frameParams, drawList);
             feedback.screenTint(frameParams.tintColor, frameParams.tintAmount); // flash from the preview while editing
         }
-        feedback.addParticles(drawList); // particles from feedback during play and the [Feedback] panel preview
+        game::addEffects(feedback, renderer, frameParams, drawList); // particles from feedback during play and the [Feedback] panel preview
         frameParams.time = static_cast<f32>(std::fmod(now, 4096.0)); // wind sway (moves while editing too)
 
         // Automated tests: --frames doesn't count while waiting for a build (so the build result can be checked on screen)

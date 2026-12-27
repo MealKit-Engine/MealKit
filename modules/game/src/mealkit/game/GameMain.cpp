@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.78; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.79; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -13,6 +13,7 @@
 #include "mealkit/game/GameMain.h"
 
 #include "mealkit/asset/ModelCache.h"
+#include "mealkit/game/EffectWorld.h"
 #include "mealkit/render/ModelDraw.h"
 #if MEALKIT_DEBUG_UI
 #include "mealkit/debug/DebugDrawRender.h"
@@ -618,6 +619,12 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
     feedback::Player feedback; // built without the audio module: no sound
     const audio::Engine* audioStats = nullptr;
 #endif
+    setEffectAssets(feedback, models);
+    feedback.setEffectRenderer(&renderer);
+#if MEALKIT_LIVE
+    Vec3 aheadOfCamera; // of the last frame
+    addEffectService(liveServer, feedback, [&aheadOfCamera] { return aheadOfCamera; }); // MkFx: an effect that isn't saved yet
+#endif
     render::SpriteTextures decalTextures(renderer); // feedback decal images (premultiplied alpha PNGs, same loader as sprites)
     feedback.setDecalTextures([&decalTextures](const std::string& image) { return decalTextures.get(image).index; });
 
@@ -966,6 +973,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
         audio.setMuted(win.mute || (front.settings().values().audio.muteUnfocused && !window.focused()));
         audio.update(dt);
 #endif
+        setEffectWorld(feedback, game->started() ? game->physics() : nullptr);
         feedback.update(dt);
         if (game->captureDue()) renderer.requestCapture(win.capturePath.c_str());
         ++frameCount;
@@ -985,7 +993,10 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
             render::FrameParams frame;
             drawList.clear();
             game->buildFrame(ctx, now, frame, drawList);
-            feedback.addParticles(drawList); // effects from the feedback table (drawn after opaque 3D)
+            addEffects(feedback, renderer, frame, drawList); // effects from the feedback table (drawn after opaque 3D)
+#if MEALKIT_LIVE
+            aheadOfCamera = aheadOf(frame);
+#endif
             feedback.addDistortions(drawList); // rings from `shockwave` rows: only while one is alive
             if (project.settings.decals) feedback.addDecals(drawList); // pictures left by `decal` rows (needs Renderer::setDecals, applyRenderStyle)
             front.afterBuildFrame(frame);
