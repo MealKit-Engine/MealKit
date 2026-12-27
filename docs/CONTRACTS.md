@@ -31,7 +31,7 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 | `assets/prefabs/*.prefab` | `prefab` | 1 |
 | `*.ui`, `theme.ui` | `ui` | 1 |
 | `assets/strings/<language>.txt` | `strings` | 1 |
-| `assets/effects/*.fx` | `effect` | 2 (0.9.64; reads 1; `mkfx/Effect.h` in `third_party/mkfx`) |
+| `assets/effects/*.fx` | `effect` | 2 (0.9.64; reads 1; more fields in 0.9.65; `mkfx/Effect.h` in `third_party/mkfx`) |
 | `assets/terrain/*.scatter` | `scatter` | 1 |
 | `tests/*.scenario` | none (version 1) | 1 |
 | `mealkit-tool.txt` (tool manifest) | `tool` | 1 |
@@ -46,6 +46,10 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 | `saves/<name>.save` | the game's own save version (first line `# MealKit save <N>`, `game::readSave` migrate) |
 | `settings.ini` | `settings` 1 |
 | `input.bindings` (keys the player changed) | `bindings` 1 (files written before 0.9.28 as `table` 1 are still read) |
+
+**Particle shaders** (`assets/shaders/<name>.particle.hlsl`, 0.9.65): one function, `surfParticle(inout ParticleSurface s)`. The fields of `ParticleSurface` (`ParticleSurface.hlsli` in `third_party/mkrender/shaders`) are only added to.
+
+**Effects of a tool in a running dev build** (0.9.65; the live server of `module-live`, not in Export builds): `POST /<token>/effects/preview?name=<effect>` with the text of a `.fx` file as the body shows it instead of the file for 5 seconds (empty body: back to the file), `POST /<token>/effects/play?name=<effect>` plays it in front of the camera. The answer is `{"ok":true}` or `{"ok":false,"error":"..."}`.
 
 ## Engine modules
 

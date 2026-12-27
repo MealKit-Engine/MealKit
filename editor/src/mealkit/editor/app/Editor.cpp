@@ -61,6 +61,11 @@ std::string relativeTo(const std::string& root, const std::string& path) {
     return relative;
 }
 
+void Editor::setFeedback(feedback::Player* player) {
+    m_feedback = player;
+    if (player) player->setDecalTextures([this](const std::string& image) { return m_sprites->get(image).index; }); // pictures of particles too
+}
+
 bool Editor::init(Window& window, render::Renderer& renderer, const std::string& scenePath, asset::ModelCache& models) {
     buildCommands();
     m_prefs = loadPreferences();

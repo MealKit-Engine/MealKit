@@ -103,9 +103,9 @@ foreach ($file in Get-ChildItem $engineDirs -File -Include *.cpp, *.h -Recurse) 
     }
     foreach ($m in [regex]::Matches($text, 'makeBuiltin\(\w+,\s*' + $literal)) { Add-Key (Unescape-C $m.Groups[1].Value) $file.Name }
 }
-# The fields of a particle emitter ([Effects] page): name, description, group of each MKFX_FIELD / MKFX_CHOICE line
+# The fields of a particle emitter ([Effects] page): name, description, group of each MKFX_FIELD / MKFX_CHOICE line (_IF: shown only with another field)
 $fx = Join-Path $root "third_party/mkfx/src/Effect.cpp"
-foreach ($m in [regex]::Matches([IO.File]::ReadAllText($fx, $utf8), '(?m)^\s+MKFX_(?:FIELD|CHOICE)\(.*$')) {
+foreach ($m in [regex]::Matches([IO.File]::ReadAllText($fx, $utf8), '(?m)^\s+MKFX_(?:FIELD|CHOICE)(?:_IF)?\(.*$')) {
     foreach ($s in @([regex]::Matches($m.Value, $literal))[0..2]) { Add-Key (Unescape-C $s.Groups[1].Value) "mkfx Effect.cpp" }
 }
 

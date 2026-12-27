@@ -16,6 +16,7 @@
 #include "mealkit/editor/Strings.h"
 #include "mealkit/game/BugReport.h"
 #include "mealkit/game/DesyncDump.h"
+#include "mealkit/game/EffectWorld.h"
 #include "mealkit/game/FrameStats.h"
 #include "mealkit/game/GameData.h"
 #include "mealkit/game/GameMain.h"
@@ -196,7 +197,7 @@ void PlaySession::stop() {
         m_audio->stopAll();
         m_audio->resetMatch();
     }
-    if (m_feedback) m_feedback->clear();
+    if (m_feedback) m_feedback->clear(), game::setEffectWorld(*m_feedback, nullptr);
     m_clients.terminateAll();
     if (m_host && m_game) m_host->destroy(m_game); // the simulation closes the input recording file
     m_game = nullptr;
@@ -307,6 +308,7 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
     m_game->update(ctx, gameDt);
     if (m_match->takeQuit()) m_left = true; // the game's [Quit] stops play, not the editor
     if (m_audio) m_audio->setOcclusionWorld(m_game->started() ? m_game->physics() : nullptr);
+    if (m_feedback) game::setEffectWorld(*m_feedback, m_game->started() ? m_game->physics() : nullptr); // particles bounce off the match's surfaces
     m_game->debugUi(ctx); // inside the editor's ImGui frame (the game DLL uses the same ImGui from mealkit.dll)
     editor.setStateView(m_game->stateView());
     editor.setSimDebug(m_game->debug(), !multiplayer());

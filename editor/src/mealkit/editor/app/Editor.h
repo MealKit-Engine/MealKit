@@ -157,7 +157,7 @@ public:
     void setAudio(audio::Engine* audio) { m_audio = audio; }
     void openSounds() { openDataPage(DataPage::Sounds, 0); } // for automated tests
     // Feedback ([Feedback] panel preview). nullptr = none
-    void setFeedback(feedback::Player* player) { m_feedback = player; }
+    void setFeedback(feedback::Player* player);
     void setEventType(const reflect::TypeInfo* type) {
         if (m_feedbackPanel) m_feedbackPanel->setEventType(type);
     }

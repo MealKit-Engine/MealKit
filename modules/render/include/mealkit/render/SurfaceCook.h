@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.18.3; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.19.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <string>
@@ -11,5 +11,10 @@ inline constexpr const char* kCookedSurfaceSuffix = ".mksurf";
 
 // Needs DXC and MkRender's shaders (dev builds). false = error says why; DXC's file:line output is in the log
 bool cookSurfaceShader(const std::string& file, std::string& out, std::string& error);
+
+// The same for particle shaders (assets/shaders/<name>.particle.hlsl, MkRender shaders/ParticleSurface.hlsli): Renderer::particleShader reads them
+inline constexpr const char* kParticleShaderSuffix = ".particle.hlsl";
+inline constexpr const char* kCookedParticleSuffix = ".mkpart";
+bool cookParticleShader(const std::string& file, std::string& out, std::string& error);
 
 } // namespace mealkit::render

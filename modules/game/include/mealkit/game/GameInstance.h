@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.78; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.79; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -91,7 +91,8 @@ public:
     virtual bool finished() const = 0;
     virtual bool captureDue() = 0;
     virtual f64 takeSimMsPerTick() = 0; // average since the last call
-    // The match's physics world, read by the engine between ticks for sound occlusion rays (audio::Engine::setOcclusionWorld). nullptr = no occlusion
+    // The match's physics world, read by the engine between ticks for sound occlusion rays (audio::Engine::setOcclusionWorld) and
+    // particles that bounce off it (game/EffectWorld.h). nullptr = no occlusion, particles pass through
     virtual const physics::PhysicsWorld* physics() const { return nullptr; }
 
     // Changes tuning values immediately (editor solo play). tuning is a value of type GameModule::tuningType.

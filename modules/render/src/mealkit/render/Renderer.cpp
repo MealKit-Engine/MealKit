@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.18.3; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.19.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/Renderer.h"
 
 #include "mealkit/core/Log.h"
@@ -126,6 +126,28 @@ u32 Renderer::surfaceShader(const std::string& file) {
         }, [this, file](const std::string& log) { m_surfaceErrors[file] = surfaceProblemsFrom(file, log); });
     }
     return id;
+}
+
+u32 Renderer::particleShader(const std::string& file) {
+    if (const auto it = m_particleShaders.find(file); it != m_particleShaders.end()) return it->second;
+    u32& id = m_particleShaders[file];
+    std::string code;
+    if (m_shaderReload && m_shaderReload->enabled() && fileExists(file)) {
+        m_shaderReload->watchParticle(file, [this, file](const std::string& next) {
+            u32& now = m_particleShaders[file]; // 0 while it never compiled
+            const rhi::ShaderCode ps{next.data(), next.size()};
+            return now ? updateParticleShader(now, ps) : (now = createParticleShader(ps)) != 0;
+        });
+        if (!m_shaderReload->compileParticle(file, code)) return 0;
+    } else {
+        const std::string backend = mkrhi::backendName();
+        std::string bytes;
+        if (backend == "webgpu" || !readTextFile(file + kCookedParticleSuffix, bytes) || !readCookedParticle(bytes, backend == "vulkan", code)) {
+            MEALKIT_WARN("Particle shader %s: not found, or not cooked for this build", file.c_str());
+            return 0;
+        }
+    }
+    return id = createParticleShader({code.data(), code.size()});
 }
 
 std::string Renderer::passthroughSurface() {
