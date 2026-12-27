@@ -14,7 +14,7 @@
 #include <atomic>
 #include <dlfcn.h>
 #include <pthread.h>
-#include <ucontext.h>
+#include <sys/ucontext.h> // <ucontext.h> is an error on macOS
 #include <unwind.h>
 #endif
 #if defined(__APPLE__)
