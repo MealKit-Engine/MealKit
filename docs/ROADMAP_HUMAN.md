@@ -34,6 +34,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 ## A person looking at or clicking something
 
 - [ ] **Windows: Stop and the time limit in MkQA, and starting MealKit-MCP** (CHANGELOG "Four suite tool fixes"): [Stop] during mp_test ends every game window (`taskkill /T`), and the MCP server answers from a folder with a space in its path. The code was only compiled or read on Linux.
+- [ ] **Windows: MealKit-MCP from the Manager, and a co-edit session on two PCs** (CHANGELOG "Co-edit without lost work, MealKit-MCP in the Manager"; the first after the next tool release): install it on the [Tools] page, [Copy Command], paste it in a terminal and ask Claude Code for the project. Host in MkRender on the LAN, paint, join late from the other PC and see the same ground; five wrong tokens shut that PC out for a minute.
 - [ ] **Drag a `gizmo=radius` handle by hand** in MkRender.
 - [ ] **MkRender next to the editor at the same DPI** (TOOL_DESIGN section 6 item 7): compare the look of both windows, then the MkRender row of section 7.
 - [ ] **MkRender hand editing checks and the Manager installing it** on Linux.
