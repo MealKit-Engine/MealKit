@@ -18,6 +18,7 @@ namespace {
 
 #define MKFX_FIELD(key, kind, label, tip, group, lo, hi, log) {#key, Kind::kind, label, tip, group, lo, hi, log, offsetof(Emitter, key), {}}
 #define MKFX_CHOICE(key, label, tip, group, ...) {#key, Kind::Choice, label, tip, group, 0, 0, false, offsetof(Emitter, key), {__VA_ARGS__}}
+#define MKFX_CHOICE_IF(key, label, tip, group, showIf, ...) {#key, Kind::Choice, label, tip, group, 0, 0, false, offsetof(Emitter, key), {__VA_ARGS__}, showIf}
 #define MKFX_FIELD_IF(key, kind, label, tip, group, lo, hi, log, ...) {#key, Kind::kind, label, tip, group, lo, hi, log, offsetof(Emitter, key), {}, __VA_ARGS__}
 
 constexpr std::string_view kBlank = " \t";
@@ -348,8 +349,8 @@ const std::vector<Field>& fields() {
     // The order of the lines in a file and of the rows in an inspector
     static const std::vector<Field> list = {
         MKFX_FIELD(from, Text, "Played by", "Another emitter: this one plays at each of its particles instead of with the effect", "Emission", 0, 0, false),
-        {"when", Kind::Choice, "When", "The moment of the other emitter's particles that plays this one", "Emission", 0, 0, false, offsetof(Emitter, when), {"birth", "death", "collision"}, "from"},
-        MKFX_CHOICE(gpu, "On the graphics card", "Moved there, for thousands of particles (up to 262144). View only: they bounce off what the camera sees, and play no other emitters", "Emission", "no", "yes"),
+        MKFX_CHOICE_IF(when, "When", "The moment of the other emitter's particles that plays this one", "Emission", "from", "birth", "death", "collision"),
+        MKFX_CHOICE(gpu, "GPU particles", "Moved by the graphics card, for thousands of particles (up to 262144). View only: they bounce off what the camera sees, and play no other emitters", "Emission", "no", "yes"),
         MKFX_FIELD(count, UInt, "Count", "Particles at full strength", "Emission", 0, 512, true),
         MKFX_FIELD(delay, Float, "Delay", "Starts this long after the effect (s)", "Emission", 0, 5, false),
         MKFX_FIELD(rate, Float, "Rate", "Particles per second while it runs", "Emission", 0, 200, false),
@@ -397,8 +398,8 @@ const std::vector<Field>& fields() {
         MKFX_FIELD_IF(columns, UInt, "Columns", "Cells of a flipbook beside each other", "Look", 1, 16, false, "texture"),
         MKFX_FIELD_IF(rows, UInt, "Rows", "Cells of a flipbook below each other", "Look", 1, 16, false, "texture"),
         MKFX_FIELD_IF(fps, Float, "Cells per second", "0: all cells once over the particle's life", "Look", 0, 60, false, "texture"),
-        {"frameBlend", Kind::Choice, "Blend cells", "Each cell fades into the next one", "Look", 0, 0, false, offsetof(Emitter, frameBlend), {"no", "yes"}, "texture"},
-        {"frameStart", Kind::Choice, "First cell", "Every particle starts at the first cell, or each at another one", "Look", 0, 0, false, offsetof(Emitter, frameStart), {"first", "random"}, "texture"},
+        MKFX_CHOICE_IF(frameBlend, "Blend cells", "Each cell fades into the next one", "Look", "texture", "no", "yes"),
+        MKFX_CHOICE_IF(frameStart, "First cell", "Every particle starts at the first cell, or each at another one", "Look", "texture", "first", "random"),
         MKFX_FIELD(pictureLength, Float, "Picture length", "Ribbons and beams: length of one picture along them (m, 0: one over all)", "Look", 0, 5, false),
         MKFX_CHOICE(lit, "Lit", "Lit by the sun, the sky and point lights, like smoke; no: it shines by itself", "Look", "no", "yes"),
         MKFX_FIELD(shader, Text, "Shader", "A shader of the project: assets/shaders/<name>.particle.hlsl", "Look", 0, 0, false),
@@ -407,9 +408,10 @@ const std::vector<Field>& fields() {
         MKFX_FIELD(softness, Float, "Softness", "Edge softness (0 to 1)", "Look", 0, 1, false),
         MKFX_FIELD(softDepth, Float, "Soft depth", "Soft depth fade (m, 0: hard where it meets a surface)", "Look", 0, 2, false),
         MKFX_FIELD(spin, Curve, "Spin", "Spin (turns per second, random sign)", "Look", 0, 5, false),
+        MKFX_CHOICE(upright, "Upright", "Particles start the way their picture or model is drawn, like a flame; no: each is turned by chance", "Look", "no", "yes"),
         MKFX_CHOICE(blend, "Blend", "How particles mix with what is behind them: add glows, alpha covers, multiply darkens", "Look", "add", "alpha", "multiply"),
         MKFX_CHOICE(sort, "Sort", "What is in front: the ones born later, or the ones nearer to the camera", "Look", "birth", "distance"),
-        MKFX_FIELD(light, Float, "Light", "Each particle lights what is around it in its color (0: no). The game takes the strongest ones", "Look", 0, 5, false),
+        MKFX_FIELD(light, Float, "Gives light", "Each particle lights what is around it in its color (0: no). The game takes the strongest ones", "Look", 0, 5, false),
         MKFX_FIELD_IF(lightRange, Float, "Light range", "How far the light reaches (m)", "Look", 0.1f, 15, false, "light"),
     };
     return list;
