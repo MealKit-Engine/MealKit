@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
 
+## MkQA fixes: files from anywhere, repacked reports, reading in the background, old builds, results from the window (2026-12-27; ROADMAP QA0; MkQA 0.5.0; not released)
+
+- **`--file <file>`** shows one `.rec` or report `.zip`, as the manifest's `opens .rec` promises: relative to `assets/` (the tool contract) or to the project, or a full path. It is the first row of the list unless it is one of the game's own. `--list --file` prints it, and `--make-scenario` takes a file too.
+- **Repacked reports**: deflated zips and zips with the files inside a folder are read (stb_image's deflate reader, `third_party/stb`). The engine still reads only stored zips, so [Open in Editor] gives the editor a stored copy from the temp folder.
+- **Reading** is on a worker thread (`tool/Loader`): the picked report comes first and brings its decoded screenshot. Before, the list took up to 8 ms of every frame and a picked report held the window until it was read.
+- **Old builds**: the Tests page and the command line warn when code of the game or its engine is newer than the build tree's `.ninja_log`, and name a changed file. MkQA does not build by itself. A build that failed counts as a build.
+- **Export Results...** (Tests page, menu, palette) writes the JUnit file `--junit` writes; a test that didn't run is marked skipped.
+- **Checked (Linux)**: `mkqa_tests` (also with the address and undefined behavior sanitizers), `mkqa_loader_test` (new; also with the thread sanitizer), `mkqa_runner_test`; a made-up project in captures; the export through a stand-in for the save dialog; the engine's own zip reader reads the copy for the editor. **Not checked**: a recording played in a real editor, Windows and macOS by hand.
+
 ## Effects of the MkFx list: emission over time, effects a game holds, looks, GPU particles, the game's renderer in the preview (2026-12-27; ROADMAP FX2 to FX7; engine 0.9.65, MkFx 0.6.0, MkRender 0.23.0, render 0.19.0, feedback 0.8.0, game 0.2.79; not released)
 
 - **Format**: the number stays 2. Everything below is a new field or line that is only written when it isn't the default, so older files, also of format 1, give the same particles (`particles.golden` passes unchanged). An engine before 0.9.65 warns about the new lines and plays the rest.
