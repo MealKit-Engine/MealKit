@@ -17,11 +17,12 @@ void applyEnvironment(const scene::Environment& env, asset::ModelCache& models, 
     frame.environmentIntensity = env.hdriIntensity;
     frame.environmentRotation = env.hdriRotation * (3.14159265f / 180.0f);
     frame.post = render::postParams(models, env.post);
+    render::heightFog(frame, env.post);
 }
 
-void applyLights(const scene::Scene& scene, std::vector<render::PointLight>& lights, render::FrameParams& frame) {
+void applyLights(const scene::Scene& scene, std::vector<render::PointLight>& lights, render::SpriteTextures& pictures, render::FrameParams& frame) {
     lights.clear();
-    render::addSceneLights(scene, lights);
+    render::addSceneLights(scene, lights, &pictures);
     frame.lights = lights.data();
     frame.lightCount = static_cast<u32>(lights.size());
 }

@@ -24,8 +24,8 @@ inline constexpr Format kProject{"project", 1};   // mealkit.project
 inline constexpr Format kTuning{"tuning", 1};     // game.tuning, view.tuning
 inline constexpr Format kSettings{"settings", 1}; // player settings settings.ini
 inline constexpr Format kTable{"table", 1};       // *.table (rows of the same shape only, docs/DECISIONS.md 2026-11-28)
-inline constexpr Format kScene{"scene", 5};       // *.scene (version 2: parent-relative values, 3: sky HDRI line, 4: post line, 5: folder line. Old "version N" lines are also read)
-inline constexpr Format kPrefab{"prefab", 1};   // assets/prefabs/*.prefab (scene entity blocks only, scene/Scene.h savePrefab)
+inline constexpr Format kScene{"scene", 6};       // *.scene (version 2: parent-relative values, 3: sky HDRI line, 4: post line, 5: folder line, 6: layer, prefab and override lines. Old "version N" lines are also read)
+inline constexpr Format kPrefab{"prefab", 2};   // assets/prefabs/*.prefab (scene entity blocks only, scene/Scene.h savePrefab. 2: layer, prefab and override lines)
 inline constexpr Format kScatter{"scatter", 1}; // assets/terrain/*.scatter (scatter brush instances, asset/Scatter.h)
 inline constexpr Format kEffect{"effect", 2};     // assets/effects/*.fx (particle effects; read and written by mkfx, third_party/mkfx mkfx/Effect.h)
 inline constexpr Format kUi{"ui", 1};             // *.ui, theme.ui

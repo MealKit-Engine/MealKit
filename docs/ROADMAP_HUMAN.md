@@ -37,6 +37,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Windows: MealKit-MCP from the Manager, and a co-edit session on two PCs** (CHANGELOG "Co-edit without lost work, MealKit-MCP in the Manager"; the first after the next tool release): install it on the [Tools] page, [Copy Command], paste it in a terminal and ask Claude Code for the project. Host in MkRender on the LAN, paint, join late from the other PC and see the same ground; five wrong tokens shut that PC out for a minute.
 - [ ] **Drag a `gizmo=radius` handle by hand** in MkRender.
 - [ ] **MkRender after a crash and clicking, by hand on Windows** (RD0): end it in the Task Manager with unsaved edits and painted terrain, start it again and recover; click through a doorway and on an animated character.
+- [ ] **MkRender RD1 to RD4 by hand on Windows (DX12)** (CHANGELOG "MkRender: the view matches the game"): a scene of FuseTag beside the running game: same shadows, fog and detail levels? Change a prefab and see its instances follow; drag with V and N held; the four pictures of Side Views on a slow graphics card; a spot light with a cookie; walk through a post area; does the time of day look natural from dawn to night?
 - [ ] **A game crash in MkQA on Windows and macOS** (CHANGELOG "MkQA: call stacks, triage"): export a game, run it twice with `--crash-at 60`, open the report in MkQA: it shows functions and lines. On Windows **Open Dump in Debugger** opens it in Visual Studio with symbols.
 - [ ] **MkQA with a team** (same entry): point two PCs at one shared folder, send a report, set its status on one and see it on the other; delete a report and find it in the recycle bin (Windows, macOS); make an issue with **Open in Browser** and, with `gh` signed in, with **Make Issue**.
 - [ ] **Crash report of a tool on Windows and macOS** (CHANGELOG "Shared parts for the tools"): crash MkFx or MkQA for real, start it again, click the notice: MkQA shows the report with its place, and on Windows `crash.dmp` opens in Visual Studio.
@@ -76,7 +77,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Open design questions** the roadmap leaves for the user: R3 free camera shipping or dev-only; R4 where dialogue state lives; R1 Git LFS default; A1/A2 open questions.
 - [ ] **Outside feedback** on the contracts (`docs/CONTRACTS.md`) and the first-run experience: needs people other than the user.
 - [ ] **When to start** each tool-suite split.
-- [ ] **Scope of the suite tools** (`docs/ROADMAP.md` "Suite tools at commercial level", the lines marked "row first"): prefab instances in the scene format, lightmaps in MkRender although Blender bakes them, a temporal upscaler, light and high contrast themes, release channels.
+- [ ] **Scope of the suite tools** (`docs/ROADMAP.md` "Suite tools at commercial level", the lines marked "row first"): lightmaps in MkRender although Blender bakes them, a temporal upscaler, light and high contrast themes, release channels.
 - [ ] **Whether to publish MkRender as a product of its own.**
 
 ## Deferred features (`docs/ROADMAP.md` "Deferred features, now planned", 2026-12-02)

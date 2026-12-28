@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.24; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.4.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -32,6 +32,7 @@ inline constexpr const char* kTypeVirtualCamera = "virtual_camera"; // virtual c
 inline constexpr const char* kTypeScatter = "scatter"; // scatter brush layer (view only, fields are ScatterFields, asset/Scatter.h; the object's own transform isn't used)
 inline constexpr const char* kTypeReverbZone = "reverb_zone"; // reverb area (view only, size = box, fields are ReverbZoneFields; audio::Engine::setReverbZones)
 inline constexpr const char* kTypeSoundPortal = "sound_portal"; // door or window between two rooms of sound (view only, size = box, SoundPortalFields)
+inline constexpr const char* kTypePostArea = "post_area"; // post settings inside a box (view only, size = box, fields are PostAreaFields, render/SceneLights.h addPostAreas)
 inline constexpr const char* kTypeTerrain = "terrain"; // heightmap terrain (colliding, fields are TerrainFields, asset/Terrain.h). size = the box the heights fill
 inline constexpr const char* kTypeSprite = "sprite"; // image in the world (view only, fields are SpriteFields, render/Sprites.h). color = tint
 
@@ -49,6 +50,34 @@ MEALKIT_STRUCT(PointLightFields) {
     MEALKIT_FIELD(f32, spotSoftness, 0.3f, "Spot edge softness (0..1 of the angle)");
     MEALKIT_FIELD(f32, lightSize, 0.0f, "Light radius for soft shadow edges (m, 0 = fixed filter; costs more per lit pixel)");
     MEALKIT_FIELD(bool, castShadow, false, "Casts shadows (needs shadowLocalSlots > 0 in the project settings; a spot takes 1 shadow tile, a point light 6)");
+    MEALKIT_FIELD(std::string, cookie, {}, "Picture the light shines through (PNG relative to assets, spots only)");
+};
+
+// Fields of post areas (docs/DECISIONS.md 2026-12-28 "Post settings per area"): while the camera is inside the box, and fading in over `blend` meters
+// around it, the groups that are switched on go over from the scene's environment to these values. Where areas overlap the higher priority wins,
+// among equals the smaller box. A color LUT can't fade, so it stays the scene's
+MEALKIT_STRUCT(PostAreaFields) {
+    MEALKIT_FIELD(i32, priority, 0, "Priority (where areas overlap the higher one wins)|group=Area");
+    MEALKIT_FIELD(f32, blend, 2.0f, "Blend distance around the box (m)");
+    MEALKIT_FIELD(bool, useExposure, false, "Set the exposure|group=Exposure");
+    MEALKIT_FIELD(f32, exposure, 0.0f, "Exposure (EV)");
+    MEALKIT_FIELD(bool, useBloom, false, "Set the bloom|group=Bloom");
+    MEALKIT_FIELD(f32, bloomIntensity, 0.25f, "Bloom intensity");
+    MEALKIT_FIELD(f32, bloomThreshold, 1.0f, "Bloom threshold");
+    MEALKIT_FIELD(Color, bloomTint, (Color::rgb(255, 255, 255)), "Bloom tint");
+    MEALKIT_FIELD(bool, useLens, false, "Set vignette, grain and chromatic aberration|group=Lens");
+    MEALKIT_FIELD(f32, vignette, 0.0f, "Vignette");
+    MEALKIT_FIELD(f32, vignetteSmoothness, 0.5f, "Vignette start");
+    MEALKIT_FIELD(f32, grain, 0.0f, "Film grain");
+    MEALKIT_FIELD(f32, chromaticAberration, 0.0f, "Chromatic aberration");
+    MEALKIT_FIELD(bool, useFog, false, "Set the fog|group=Fog");
+    MEALKIT_FIELD(Color, fogColor, (Color::rgb(195, 218, 249)), "Fog color");
+    MEALKIT_FIELD(f32, fogDensity, 0.003f, "Fog density");
+    MEALKIT_FIELD(bool, useHeightFog, false, "Set the height fog|group=Height fog");
+    MEALKIT_FIELD(f32, heightFogDensity, 0.0f, "Height fog density (per m at the base height)");
+    MEALKIT_FIELD(f32, heightFogBase, 0.0f, "Height fog base height (m)");
+    MEALKIT_FIELD(f32, heightFogFalloff, 0.5f, "Height fog falloff (per m above the base)");
+    MEALKIT_FIELD(f32, heightFogMaxOpacity, 0.92f, "Height fog max opacity (0..1)");
 };
 
 // Fields of reverb zones: while the listener is inside the box (the smallest one if several), buses with reverb use these values
@@ -221,6 +250,11 @@ struct Entity {
     u32 color = 0xFFC8C8C8;     // rgba8 sRGB (same layout as render::rgba). Multiplied with the model's material color
     u32 flags = 0;              // render::kInstance* flags
     std::string folder;         // scene tree folder ("Props/Trees", empty = none). Editor only: not in the content hash, games don't read it
+    std::string layer;          // MkRender's layer (hidden and locked together there). Kept, not in the content hash, games don't read it
+    // Where MkRender placed it from: "<instance number> <object in the prefab> <file>", and the values changed since ("position", "field:range").
+    // The object is whole without them: the engine only keeps the lines (docs/DECISIONS.md 2026-12-28 "Prefab instances")
+    std::string prefab;
+    std::vector<std::string> overrides;
     std::string model;          // glTF path (relative to the assets folder, e.g. models/tree.glb). A box if empty
     reflect::TextFields fields; // fields of game kinds (path, value text)
     std::string source;         // "<file>:<line>" of the `entity` line when read from a file (load warnings only; not saved, not in the hash)
@@ -424,14 +458,14 @@ bool load(Scene& scene, const std::string& path, std::string* error = nullptr);
 
 // ---------------------------------------------------------------- Prefabs (assets/prefabs/*.prefab)
 // A bundle of objects saved to a file and placed in scenes many times. Data only (kinds, transforms, field values); behavior is sim/ code.
-// Placing makes plain copies (an extension of the editor's duplicate): later edits to the file don't change copies already placed,
-// and the game never reads prefab files (it sees only the copies in the scene).
+// Placing here makes plain copies: later edits to the file don't change copies already placed, and the game never needs prefab files (it sees
+// only the objects in the scene). MkRender links what it places (Entity::prefab) and brings it up to date when the file changes.
 // The file holds entity blocks like a scene (no environment). Roots are in world coordinates relative to the first root's x/z (height kept).
 
 // Saves roots (and their children) to path
 bool savePrefab(const Scene& scene, const std::vector<u32>& roots, const std::string& path);
 bool loadPrefab(Scene& prefab, const std::string& path, std::string* error = nullptr);
-// Adds copies of the prefab's objects to scene with new ids, roots placed under the transform at. Returns the new root ids
+// Adds plain copies (without a link) of the prefab's objects to scene with new ids, roots placed under the transform at. Returns the new root ids
 std::vector<u32> placePrefab(Scene& scene, const Scene& prefab, const Transform& at);
 
 // Default arena: floor, walls, ramp, pillars, 4 spawn points. Rotations are constants without trig, so the same on any PC.

@@ -202,18 +202,18 @@
  platform/System.h:15 void debugBreak()
  platform/System.h:18 void showErrorDialog(const char* title, const char* message)  // Fatal error dialog (does nothing on windowless platforms/headless.
  platform/System.h:20 bool askDialog(const char* title, const char* message)  // Yes/no question dialog.
- platform/System.h:25 using CrashHook = void (*)()  // Crash handler (game/CrashReport.h): on an unhandled exception (Windows) or a fatal sign...
- platform/System.h:26 void installCrashHandler(const std::string& folder, CrashHook hook)
- platform/System.h:30 void attachParentConsole()  // If an exe built without a console window (Windows GUI program) was run from a command p...
- platform/System.h:33 [[noreturn]] void exitProcess(int code)  // Exits immediately without cleanup (fatal error).
- platform/System.h:35 u32 processId()
- platform/System.h:37 bool processRunning(u32 pid)  // Whether the process with that id is still alive (cleaning up live connection info files...
- platform/System.h:41 struct ProcessMemory  // Real memory used by this process (bytes resident in RAM, Windows working set).
- platform/System.h:45 ProcessMemory processMemory()
- platform/System.h:48 std::string environmentVariable(const char* name)  // Environment variable (UTF-8).
- platform/System.h:51 std::string userName()  // This computer's user name (default player name).
- platform/System.h:56 enum class MicrophonePermission : u8  // Microphone permission.
- platform/System.h:57 MicrophonePermission microphonePermission(bool request)
+ platform/System.h:27 using CrashHook = void (*)()  // Crash handler (game/CrashReport.h): on an unhandled exception (Windows) or a fatal sign...
+ platform/System.h:28 void installCrashHandler(const std::string& folder, CrashHook hook)
+ platform/System.h:32 void attachParentConsole()  // If an exe built without a console window (Windows GUI program) was run from a command p...
+ platform/System.h:35 [[noreturn]] void exitProcess(int code)  // Exits immediately without cleanup (fatal error).
+ platform/System.h:37 u32 processId()
+ platform/System.h:39 bool processRunning(u32 pid)  // Whether the process with that id is still alive (cleaning up live connection info files...
+ platform/System.h:43 struct ProcessMemory  // Real memory used by this process (bytes resident in RAM, Windows working set).
+ platform/System.h:47 ProcessMemory processMemory()
+ platform/System.h:50 std::string environmentVariable(const char* name)  // Environment variable (UTF-8).
+ platform/System.h:53 std::string userName()  // This computer's user name (default player name).
+ platform/System.h:58 enum class MicrophonePermission : u8  // Microphone permission.
+ platform/System.h:59 MicrophonePermission microphonePermission(bool request)
  platform/WebSocket.h:13 class WebSocket
  platform/WebSocket.h:15 WebSocket::enum class State : u8
  platform/WebSocket.h:22 bool WebSocket::open(const std::string& url)

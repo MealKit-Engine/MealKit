@@ -65,6 +65,9 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Capture (GPU frame, screenshot) | Camera | U+E722 |
 | Set as the start scene | FavoriteStarFill | U+E735 |
 | Copy, copy path | Copy | U+E8C8 |
+| Cut / paste | Fluent `cut` / `clipboard_paste` | U+F33A / U+F2D5 |
+| Linked to a prefab / unlink | Fluent `cube_link` / `link_dismiss` | U+E431 / U+E773 |
+| Measure a distance | Fluent `ruler` | U+F67C |
 | Open in its program (editor, tool) | OpenInNewWindow | U+E8A7 |
 | Folder, import a folder, add a folder | Folder | U+E8B7 |
 | Open a file (scene, document) | OpenFile | U+E8E5 |
@@ -94,6 +97,9 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Theme (colors, sizes, styles) | Fluent `paint_brush` | U+F592 | MkUI |
 | Timeline (keys of an animation), Profiler | Fluent `timeline` | U+ED83 | MkUI, MkAudio (Profiler) |
 | Source text | Code | U+E943 | MkUI |
+| Lights | Fluent `lightbulb` | U+F4D6 | MkRender |
+| Layers | Fluent `layer` | U+F4CB | MkRender |
+| Side views | Fluent `board_split` | U+E15D | MkRender |
 | Problems | Warning | U+E7BA | MkUI, MkAudio |
 | Checks (what a file fails, before and after), Checklists | Fluent `clipboard_task_list_ltr` | U+E361 | MkUI, MkQA |
 | Log, output | (editor `icon::kLog`) | U+EA37 | editor |
