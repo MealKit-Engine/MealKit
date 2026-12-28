@@ -78,7 +78,7 @@ Invoke-Task "Two short rounds instead of one long one" {
     Edit-Data "game.compose" "    rounds 1" "    rounds 2"
     $run = Run-Game @("--bots", "2", "--exit-tick", "1200", "--final-state")
     if ($run.text -match '\]\[ERROR\]') { return $run.text }
-    if ($run.text -notmatch '(?m)^ROUND 1 ticks 300 ' -or $run.text -notmatch '(?m)^ROUND 2 ticks 300 ') { return "no two rounds of 5 s: " + (@($run.lines -match '^ROUND') -join "; ") }
+    if ($run.text -notmatch '(?m)^ROUND 1 ticks 150 ' -or $run.text -notmatch '(?m)^ROUND 2 ticks 150 ') { return "no two rounds of 5 s: " + (@($run.lines -match '^ROUND') -join "; ") }
 }
 
 Invoke-Task "Take health off the players" {

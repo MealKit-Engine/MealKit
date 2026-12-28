@@ -8,8 +8,10 @@
 - **Balance page**: several players per match (`--bots`), rounds finished, their average, shortest and longest length, and how often each side won, for the tuning and the one it is compared with. Games report rounds with `Game::round` (`mealkit/game/Rounds.h`).
 - **Code-free task tests**: `tools/codefree_test.ps1` (in `ci_test.ps1` and `check.ps1`), with the headless option `--project <folder>`.
 - **Docs**: a "Designer surface" section for `ai`, `dialogue`, `hfsm`, `procgen`, `stats` and `tags`; the form "New system" for asking for one.
-- **Kinds**: `GameInstance` API version 31: rebuild game code.
+- `GameInstance` API version 31: game code has to be built again.
 
 Not here: FuseTag still calls `advanceMatch` itself (it is not in these repositories).
 
-@@CHECKED@@
+Checked (Linux): unit tests of the Release and Editor builds; all scenarios of both samples (new: `dialogue.scenario`); recordings made again and replayed; `mp_test` with 3 clients (sandbox) and 2 (co-op) over 900 ticks; the ten code-free tasks. In the editor under Xvfb: an edit of `game.compose` and of `flow.table` applied to a running match, a misspelt event fixed with its button, the dialogue box in Korean, the Balance page's rounds.
+
+Not checked: the editor on Windows by hand, and a person who doesn't program doing the tasks (`docs/ROADMAP_HUMAN.md`).
