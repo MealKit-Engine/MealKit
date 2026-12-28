@@ -3,66 +3,7 @@
 #include "mkkit/Strings.h"
 
 namespace mkkit {
-namespace {
 
-constexpr Translation kKorean[] = {
-    // Command table, palette and shortcuts list
-    {"Command Palette", "명령 팔레트"},
-    {"Keyboard Shortcuts", "단축키"},
-    {"Type a command or name", "명령이나 이름을 입력하세요"},
-    {"Nothing found", "찾은 것이 없어요"},
-    {"Click a shortcut, then press the new keys. Backspace removes it, Esc cancels.",
-     "단축키를 누르고 새 키를 입력하세요. Backspace는 지우기, Esc는 취소예요."},
-    {"%s is used by %s. Use it for %s instead?", "%s 키는 %s에서 쓰고 있어요. %s에 쓸까요?"},
-    {"OK", "확인"},
-    {"Cancel", "취소"},
-    {"Search", "검색"},
-    {"Same shortcut as %s", "%s와 같은 단축키예요"},
-    {"Press a key...", "키를 누르세요..."},
-    {"Reset to the default shortcut", "기본 단축키로 되돌리기"},
-    {"No shortcut matches", "맞는 단축키가 없어요"},
-    {"Command", "명령"},
-    // Search, notices and jobs
-    {"Nothing matches", "맞는 것이 없어요"},
-    {"%d s", "%d초"},
-    {"Hide", "숨기기"},
-    {"Copy", "복사"},
-    {"File", "파일"},
-    {"Edit", "편집"},
-    {"View", "보기"},
-    {"Window", "창"},
-    // Panels
-    {"Panels", "패널"},
-    {"Maximize Panel", "패널 최대화"},
-    {"Restore the layout", "레이아웃 되돌리기"},
-    {"Restore the layout (double-click the tab)", "레이아웃 되돌리기 (탭 더블클릭)"},
-    // Projects: start screen, project menu, "Open in"
-    {"Recent projects", "최근 프로젝트"},
-    {"Open folder...", "폴더 열기..."},
-    {"No projects yet. Make one in MkManager, or open a folder.", "아직 프로젝트가 없어요. MkManager에서 만들거나 폴더를 여세요."},
-    {"No project", "프로젝트 없음"},
-    {"Open in", "다른 앱에서 열기"},
-    {"MkEditor", "MkEditor"},
-    {"This project's engine has no built editor on this computer", "이 프로젝트의 엔진에 빌드된 에디터가 이 컴퓨터에 없어요"},
-    // Status bar and unsaved work
-    {"%d unsaved", "저장 안 됨 %d개"},
-    {"Save all", "모두 저장"},
-    {"%d problem(s)", "문제 %d개"},
-    {"Unsaved changes", "저장하지 않은 변경"},
-    {"Save the changes?", "변경한 내용을 저장할까요?"},
-    {"and %d more", "외 %d개"},
-    {"Save", "저장"},
-    {"Don't save", "저장 안 함"},
-};
-
-const Strings& table() {
-    static const Strings strings(kKorean);
-    return strings;
-}
-
-} // namespace
-
-const char* kitText(const char* english) { return table().tr(english); }
-bool hasKitText(const char* english) { return table().has(english); }
+const char* kitText(const char* english) { return tr(english); }
 
 } // namespace mkkit
