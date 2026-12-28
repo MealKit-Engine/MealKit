@@ -4,7 +4,7 @@
 #include "mealkit/editor/project/Project.h"
 #include "mealkit/platform/Paths.h"
 
-#include <mkkit/Strings.h>
+#include <mkkit/Language.h>
 
 #include <chrono>
 #include <cstdarg>
@@ -106,16 +106,18 @@ std::string translate(Table& table, const char* text) {
 }
 
 Table& current() {
-    if (!g_current) g_current = &tableFor(kDefaultLanguage);
+    if (!g_current) g_current = &tableFor("en");
     return *g_current;
 }
 
-// The language line of user settings (MkManager and the Mk tools write the same file); the default if none
+// The language line of user settings (MkManager and the Mk tools write the same file); the system's if none
 std::string savedLanguage() {
     std::string settings;
-    if (!readTextFile(settingsPath(), settings)) return kDefaultLanguage;
-    const size_t at = settings.find("language ");
-    if (at == std::string::npos) return kDefaultLanguage;
+    readTextFile(settingsPath(), settings);
+    settings.insert(0, "\n"); // a key starts its line
+    size_t at = settings.find("\nlanguage ");
+    if (at == std::string::npos) return mkkit::matchLanguage(mkkit::systemLanguages());
+    ++at;
     const size_t end = settings.find_first_of("\r\n", at);
     return settings.substr(at + 9, end == std::string::npos ? std::string::npos : end - at - 9);
 }
@@ -130,7 +132,7 @@ std::filesystem::file_time_type settingsTime() {
 void useLanguage(const std::string& code) {
     bool known = false;
     for (const Language& lang : g_languages) known |= code == lang.code;
-    g_current = &tableFor(known ? code.c_str() : kDefaultLanguage);
+    g_current = &tableFor(known ? code.c_str() : "en");
     mkkit::setLanguage(g_current->code); // the kit's own text (palette, shortcuts list)
 }
 
@@ -161,6 +163,8 @@ void initStrings(const std::string& engineDirectory, const std::string& language
     if (g_languages.empty()) MEALKIT_WARN("Editor strings not found: %s", directory.c_str());
     g_languages.push_back({"en", "English"}); // i18n-ignore (language names are in their own language)
     tableFor("en");
+    // The kit's own text (palette, shortcuts list). The other folders make its list of languages this one
+    mkkit::loadStrings({engineDirectory + MEALKIT_SEP "third_party" MEALKIT_SEP "mkkit" MEALKIT_SEP "strings", directory, installed});
     g_override = !language.empty();
     g_settingsTime = settingsTime();
     useLanguage(g_override ? language : savedLanguage());

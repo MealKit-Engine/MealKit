@@ -20,9 +20,9 @@ struct Language {
 // Languages found by initStrings: every engine/res/strings/<code>.txt (its name is the header line "#name = <name>", the code if none) and English.
 // Dropping a file in adds a language; nothing in code lists them.
 const std::vector<Language>& languages();
-inline constexpr const char* kDefaultLanguage = "ko";
 
-// Reads tables from engine/res/strings/ in the engine folder and picks the language from user settings (%LOCALAPPDATA%\MealKit\editor_settings.txt).
+// Reads tables from engine/res/strings/ in the engine folder and picks the language from user settings (%LOCALAPPDATA%\MealKit\editor_settings.txt);
+// without a language line there (the first start) the system's language, English when there is no file for it.
 // If language is given (--lang, for docs screenshots), uses that language without changing user settings.
 void initStrings(const std::string& engineDirectory, const std::string& language = {});
 const char* currentLanguage();
