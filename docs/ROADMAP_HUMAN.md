@@ -72,7 +72,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 
 ## Clean machines
 
-- [ ] **Manager jobs by hand on Windows** (HUB0): drag a project folder and a `mealkit.project` file into the window; stop and resume an engine install, a [Get Game...] with big files and a [Sync]; look at the window at 75 % and 200 %. On Arch Linux: `makepkg -si` in `packaging/aur/mealkit-manager-bin`, then push it to the AUR.
+- [ ] **Manager jobs by hand on Windows** (HUB0): drag a project folder and a `mealkit.project` file into the window; stop and resume an engine install, a [Get Game...] with big files and a [Sync]; look at the window at 75 % and 200 %. Once a version after 0.14.0 is out: leave 0.14.0 open for a minute, close it, open it again, and it is the new one (changelog "MkManager updates itself"). On Arch Linux: `makepkg -si` in `packaging/aur/mealkit-manager-bin`, then push it to the AUR.
 - [ ] **Manager features by hand** (HUB1 to HUB4): on Windows go back a tool version, remove an installed engine, archive and duplicate a project, change its engine, export it for Windows. On Linux the real downloads of the Android SDK and the JDK (tried only against a made-up server) with an `AndroidExport` after them, and the compiler install that asks for the password in a window of the desktop.
 - [ ] **A preview release, once** (HUB1): MealKit-Releases > Actions > Release with channel `preview`, look at it with [Get preview versions] on, then the same with `promote`.
 - [ ] **First-run check on a clean Windows PC and a clean Linux PC**: build from source, new project, run, export. Includes a run of the Manager with a real engine package on a clean Linux machine and the clean machine's libraries.
