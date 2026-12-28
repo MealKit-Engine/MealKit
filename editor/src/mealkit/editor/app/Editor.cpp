@@ -317,6 +317,7 @@ void Editor::update(f64 dt) {
     takePanelStatus();
     drawNotices();
     drawAssetBrowser();
+    drawAssetRename();
     drawPlayFrame();
     drawEmptyViewport();
     if (ImGui::IsKeyPressed(ImGuiKey_F11, false) && rhi::gpuCaptureTool()) captureGpuFrame(); // both edit and play

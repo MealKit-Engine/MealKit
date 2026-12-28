@@ -322,7 +322,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkcontract (MealKit tool contract) v0.18.0+9a9a439 (9a9a439)
+mkcontract (MealKit tool contract) v0.19.0+dda36e4 (dda36e4)
 ==============================================================================
 MIT License
 
@@ -372,7 +372,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkkit (MealKit suite UI kit) v0.17.0+c7984ff (c7984ff)
+mkkit (MealKit suite UI kit) v0.18.0+750bbc6 (750bbc6)
 ==============================================================================
 MIT License
 

@@ -58,6 +58,7 @@ const CommandHint kCommandHints[] = {
     {"Cost", mkkit::trn("Show or hide the Cost page")},
     {"Maximize Panel", mkkit::trn("Fill the window with the panel under the mouse, or bring the layout back")},
     {"Reset Layout", mkkit::trn("Put the windows back in the default layout")},
+    {"Undo Asset Rename", mkkit::trn("Take the newest rename of an asset back, in every file it changed")},
     {"Build Game Code (Hot Reload)", mkkit::trn("Build the game code and load it into the running editor")},
     {"Build Active Profile", mkkit::trn("Build the game with the active build profile")},
     {"Build and Run", mkkit::trn("Build the game with the active build profile, then run it")},
@@ -92,6 +93,7 @@ void Editor::buildCommands() {
         {"Undo", ImGuiMod_Ctrl | ImGuiKey_Z, 0, [this] { return m_dataFocused && dataCanStep(true); }, [this] { dataStep(true); }},
         {"Redo", ImGuiMod_Ctrl | ImGuiKey_Y, ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Z, [this] { return m_dataFocused && dataCanStep(false); },
          [this] { dataStep(false); }},
+        {"Undo Asset Rename", 0, 0, [this] { return m_mode == Mode::Edit && !m_project.directory.empty() && !anyUnsaved(); }, [this] { undoAssetRename(); }},
         {"Play From Here", ImGuiMod_Shift | ImGuiKey_F5, 0,
          [this] { return m_mode == Mode::Edit && m_gameLoaded && m_playPlayers == 1; }, [this] {
              m_playFromHere = true;
@@ -173,7 +175,7 @@ void Editor::buildCommands() {
     };
     section("File", {"Open...", "Save", "Open Replay...", "Settings...", "Project Settings...", "Preferences...", "Open Another Project...", "Open Project Folder",
                      "Open Release Folder"});
-    section("Edit", {"Undo", "Redo", "Command Palette", "Keyboard Shortcuts"});
+    section("Edit", {"Undo", "Redo", "Undo Asset Rename", "Command Palette", "Keyboard Shortcuts"});
     section("Play", {"Play", "Play From Here", "Toggle Orthographic"});
     section("Build", {"Build Game Code (Hot Reload)", "Publish Game Code", "Get Latest Game Code", "Build Active Profile", "Build and Run",
                       "Cancel Build", "Build Profiles...", "Run All Tests", "Run Bot Matches"});

@@ -129,6 +129,7 @@ void Editor::drawMenuBar() {
     if (ImGui::BeginMenu(tr("Edit"), editing)) {
         commandMenuItem("Undo");
         commandMenuItem("Redo");
+        commandMenuItem("Undo Asset Rename");
         ImGui::Separator();
         drawCoeditMenu();
         ImGui::EndMenu();

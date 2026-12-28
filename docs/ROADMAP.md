@@ -161,7 +161,6 @@ Items, in suggested order:
   - [ ] **HUB6. Support**: a diagnostics zip, settings export and import, a proxy setting, a page with samples, news and tutorials, tests of the install script.
 - [ ] **Contract and MCP features**.
   - [ ] **CON1. Formats written down**: `.fx`, `.ui`, `.scenario`, `.rec`, sound events, tables and the report zips in the contract, one `check` command for all of them, fuzzing of every parser.
-  - [ ] **CON2. References**: find every use of an asset and rename it across scenes, tables, screens, effects and sounds, by path, as one library call every tool uses.
   - [ ] **CON3. Live link**: reconnecting, a client for the event stream, and one way to send unsaved edits to a running game (MkUI; engine; MkFx has its own since `effects/preview`).
   - [ ] **MCP1. Protocol**: pictures returned as images, read-only and destructive marks, required fields, progress and cancel, the manual and `API.txt` as searchable resources.
   - [ ] **MCP3. QA**: scenarios written and run, reports and replays opened, `mp_test` with network conditions.
