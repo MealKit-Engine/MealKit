@@ -1,5 +1,5 @@
 # Adds a module kit to a game project (docs/MODULES.md "Kits"): its modules, its systems and settings on one object kind in
-# assets/game.compose, and its rows in assets/tables/flow.table. What is already there is kept as it is.
+# assets/game.compose, its rows in assets/tables/flow.table and its files in assets/. What is already there is kept as it is.
 #   pwsh tools/kit.ps1 list
 #   (a kit whose kit.txt names its kind, like match, needs no -Kind)
 #   pwsh tools/kit.ps1 add <kit> -Project <folder> -Kind <object kind> [-ModulesFrom <folder holding module-<name> checkouts>]
@@ -133,6 +133,21 @@ function Merge-Rows($info) {
     Write-Lines $path $lines
 }
 
+# The kit's own asset files (assets/ in the kit): a file the project already has stays as it is
+function Copy-Assets($info) {
+    $from = Join-Path $info.dir "assets"
+    if (-not (Test-Path $from)) { return }
+    foreach ($file in Get-ChildItem $from -Recurse -File) {
+        $relative = $file.FullName.Substring($from.Length + 1)
+        $to = Join-Path (Join-Path $Project "assets") $relative
+        $shown = "assets/" + $relative.Replace("\", "/")
+        if (Test-Path $to) { Write-Host "  $shown is already there"; continue }
+        New-Item -ItemType Directory -Force (Split-Path -Parent $to) | Out-Null
+        Copy-Item $file.FullName $to
+        Write-Host "  $shown"
+    }
+}
+
 if ($Command -eq "list") {
     foreach ($dir in Get-ChildItem $kits -Directory | Sort-Object Name) {
         $info = Read-Kit $dir.Name
@@ -157,6 +172,7 @@ foreach ($module in $info.modules) {
     & (Get-Process -Id $PID).Path -NoProfile -File (Join-Path $PSScriptRoot "module.ps1") add -Project $Project $spec
     if ($LASTEXITCODE -ne 0) { throw "could not add the module $module" }
 }
+Copy-Assets $info
 Merge-Composition $info
 Merge-Rows $info
 Write-Host "Added the kit '$($info.name)' to $Kind. The game code has to run the composition for this kind (docs/MODULES.md `"Composition`"), then be built again."

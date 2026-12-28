@@ -11,23 +11,69 @@
 #include <algorithm>
 
 // The [Data] Composition page (engine docs/MODULES.md "Composition"): which systems each kind has (read only here), the
-// order they step (changed with the arrows, written to assets/game.compose) and what the match would refuse
+// order they step (changed with the arrows, written to assets/game.compose) and what the match would refuse, with a button for every
+// mistake the editor knows a fix for (core/CompositionFix.h). During solo play the changes go into the running match (updateLiveRules)
 namespace mealkit::editor {
 namespace {
 
 constexpr const char* kFlowTable = "tables/flow.table";
 
+bool uses(const systems::Composition& composition, const char* system) {
+    return std::any_of(composition.kinds.begin(), composition.kinds.end(), [&](const systems::Composition::Kind& k) {
+        return std::any_of(k.uses.begin(), k.uses.end(), [&](const systems::Composition::Use& u) { return u.system == system; });
+    });
+}
+
 // "system.event" or "system.action" names of the systems the composition uses
 std::vector<std::string> names(const std::vector<systems::Info>& list, const systems::Composition& composition, bool actions) {
     std::vector<std::string> out;
     for (const systems::Info& info : list) {
-        const bool used = std::any_of(composition.kinds.begin(), composition.kinds.end(), [&](const systems::Composition::Kind& k) {
-            return std::any_of(k.uses.begin(), k.uses.end(), [&](const systems::Composition::Use& u) { return u.system == info.name; });
-        });
-        if (!used) continue;
+        if (!uses(composition, info.name)) continue;
         for (const char* name : actions ? info.actions : info.events) out.push_back(std::string(info.name) + "." + name);
     }
     return out;
+}
+
+std::string fixLabel(const systems::Fix& fix) {
+    using Type = systems::Fix::Type;
+    const char* name = fix.name.c_str();
+    switch (fix.type) {
+    case Type::UseName: return trf("Use '%s'", name);
+    case Type::RemoveSystem: return trf("Remove '%s'", name);
+    case Type::MoveToMatch: return tr("Move to the match");
+    case Type::DefaultValue: return tr("Use the default value");
+    case Type::AddToOrder: return tr("Add to the order");
+    case Type::RemoveFromOrder: return tr("Remove from the order");
+    case Type::MoveInOrder: return trf("Step '%s' earlier", name);
+    case Type::DeleteRow: return trf("Delete the row '%s'", name);
+    case Type::ForEveryone: return tr("Do it to everyone");
+    case Type::ClearField: return tr("Clear the cell");
+    }
+    return {};
+}
+
+// One cell of a row, or without a field the whole row (deleted). false: the row is gone
+bool changeRow(data::TableText& table, const std::string& row, const std::string& field, const std::string& value) {
+    const auto at = std::find(table.ids.begin(), table.ids.end(), row);
+    if (at == table.ids.end()) return false;
+    const auto index = at - table.ids.begin();
+    if (field.empty()) {
+        table.ids.erase(at);
+        table.rows.erase(table.rows.begin() + index);
+        table.lines.clear();
+        return true;
+    }
+    reflect::TextFields& cells = table.rows[static_cast<size_t>(index)];
+    const auto cell = std::find_if(cells.begin(), cells.end(), [&](const auto& c) { return c.first == field; });
+    if (cell == cells.end()) cells.emplace_back(field, value);
+    else if (value.empty()) cells.erase(cell);
+    else cell->second = value;
+    return true;
+}
+
+void addNames(std::vector<std::string>& to, const std::vector<std::string>& names) {
+    for (const std::string& name : names)
+        if (!name.empty() && std::find(to.begin(), to.end(), name) == to.end()) to.push_back(name);
 }
 
 } // namespace
@@ -36,14 +82,17 @@ void Editor::readComposition() {
     CompositionState& state = m_composition;
     const std::string root = asset::ModelCache::assetsRoot();
     state.path = root + MEALKIT_SEP "game.compose";
-    state.errors.clear();
+    state.mistakes.clear();
+    state.fixes.clear();
     state.froms.clear();
+    state.withs.clear();
+    state.note.clear();
     state.data = {};
     state.dirty = false;
     if (state.kits.empty()) state.kits = readKits(m_engineDirectory);
     state.present = !root.empty() && readTextFile(state.path, state.source);
     if (!state.present) return;
-    if (!systems::parseComposition(state.source, "game.compose", state.data, state.errors)) return;
+    if (!systems::parseComposition(state.source, "game.compose", state.data, state.mistakes)) return;
 
     // Flow rows as saved (the match reads the file)
     std::vector<const systems::FlowRow*> rows;
@@ -54,14 +103,20 @@ void Editor::readComposition() {
                 data::loadTableData(*info.rowType, root + MEALKIT_SEP + kFlowTable, table);
     for (const reflect::Instance& row : table.rows) {
         rows.push_back(static_cast<const systems::FlowRow*>(row.data()));
-        const std::string& from = rows.back()->from;
-        if (!from.empty() && std::find(state.froms.begin(), state.froms.end(), from) == state.froms.end()) state.froms.push_back(from);
+        addNames(state.froms, {rows.back()->from});
     }
 
     if (!m_systems) return; // no game code yet: nothing to check against
-    systems::Runner::check(*m_systems, state.data, rows, table.ids, state.errors);
-    if (!state.errors.empty() && !hasCompiler())
-        state.errors.push_back(tr("This game code may be older than the project: ask a programmer to publish a new one."));
+    for (const systems::Info& info : *m_systems) { // names the systems' own files define: conversations, the events in them
+        if (!info.load || !uses(state.data, info.name)) continue;
+        const systems::FileNames files = systems::fileNames(info);
+        addNames(state.froms, files.events);
+        addNames(state.withs, files.with);
+    }
+    systems::Runner::check(*m_systems, state.data, rows, table.ids, state.mistakes);
+    for (const systems::Mistake& mistake : state.mistakes) state.fixes.push_back(systems::fixesFor(mistake, *m_systems, state.data, state.source));
+    if (!state.mistakes.empty() && !hasCompiler())
+        state.note = tr("This game code may be older than the project: ask a programmer to publish a new one.");
 }
 
 int Editor::flowTableDoc() const {
@@ -106,10 +161,26 @@ void Editor::drawKits(bool editing) {
 
 std::vector<std::string> Editor::pickList(const std::string& name) const {
     if (name == "flow.from") return m_composition.froms;
+    if (name == "flow.with") return m_composition.withs;
     if (!m_systems) return {};
     if (name == "flow.when") return names(*m_systems, m_composition.data, false);
     if (name == "flow.run") return names(*m_systems, m_composition.data, true);
     return {};
+}
+
+void Editor::applyFix(const systems::Fix& fix) {
+    m_composition.dirty = true;
+    if (!fix.compose.empty()) {
+        if (!writeTextFile(m_composition.path, fix.compose)) MEALKIT_ERROR("Cannot write %s", m_composition.path.c_str());
+        return;
+    }
+    // A row of the flow table: the file changes and the open page reads it again (which can be undone there)
+    const std::string path = data::findTableFile(kFlowTable);
+    data::TableText table;
+    if (path.empty() || !data::readTableText(path, table)) return;
+    if (!changeRow(table, fix.row, fix.field, fix.value)) return;
+    if (!data::writeTableText(path, table, "FlowRow")) MEALKIT_ERROR("Cannot write %s", path.c_str());
+    if (const int doc = flowTableDoc(); doc >= 0) m_tables->revertDoc(doc);
 }
 
 void Editor::drawCompositionPage(bool editing) {
@@ -120,37 +191,39 @@ void Editor::drawCompositionPage(bool editing) {
         return;
     }
     if (!m_systems) ImGui::TextDisabled("%s", tr("Load the game code to check the composition."));
-    // A mistake with one obvious fix gets a button that writes it (the order is the only thing the editor edits here)
-    std::vector<std::string> fixed = state.data.order;
-    bool fix = false;
-    int errorId = 0;
-    for (const std::string& error : state.errors) {
+    // The fix is the whole change, so a press needs nothing else. Unsaved rows of the flow table would be lost to a fix of it
+    const int flow = flowTableDoc();
+    const bool unsaved = flow >= 0 && m_tables->docDirty(flow);
+    const systems::Fix* chosen = nullptr;
+    for (size_t i = 0; i < state.mistakes.size(); ++i) {
         ImGui::PushStyleColor(ImGuiCol_Text, color::kDanger);
-        ImGui::TextWrapped("%s", error.c_str());
+        ImGui::TextWrapped("%s", state.mistakes[i].text.c_str());
         ImGui::PopStyleColor();
-        const size_t open = error.find('\''), close = open == std::string::npos ? open : error.find('\'', open + 1);
-        if (close == std::string::npos) continue;
-        const std::string name = error.substr(open + 1, close - open - 1);
-        const bool missing = error.find("is used but missing from the order") != std::string::npos;
-        const bool unused = error.find("is in the order but no kind uses it") != std::string::npos;
-        if (!missing && !unused) continue;
-        ImGui::PushID(errorId++);
-        ImGui::BeginDisabled(!editing);
-        if (ImGui::SmallButton(missing ? tr("Add to the order") : tr("Remove from the order"))) {
-            fix = true;
-            if (missing) { // before `flow`, whose rows see this tick's events
-                const auto flow = std::find(fixed.begin(), fixed.end(), "flow");
-                fixed.insert(flow, name);
-            } else {
-                std::erase(fixed, name);
+        if (i >= state.fixes.size()) continue;
+        ImGui::PushID(static_cast<int>(i));
+        for (size_t k = 0; k < state.fixes[i].size(); ++k) {
+            const systems::Fix& fix = state.fixes[i][k];
+            const bool blocked = fix.compose.empty() && unsaved;
+            if (k > 0) ImGui::SameLine();
+            ImGui::PushID(static_cast<int>(k));
+            ImGui::BeginDisabled(!editing || blocked);
+            if (ImGui::SmallButton(fixLabel(fix).c_str())) chosen = &fix;
+            ImGui::EndDisabled();
+            if (blocked && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tr("Save the flow table first: this changes a row of it."));
+            ImGui::PopID();
+        }
+        if (state.mistakes[i].type == systems::Mistake::Type::UnknownSystem) { // not in the game yet: a module may bring it
+            if (!state.fixes[i].empty()) ImGui::SameLine();
+            if (ImGui::SmallButton(trf("Look for a module '%s'", state.mistakes[i].system.c_str()).c_str())) {
+                m_modulesPanel.find(state.mistakes[i].system);
+                m_modulesOpen = true;
             }
         }
-        ImGui::EndDisabled();
         ImGui::PopID();
     }
-    if (fix) {
-        if (writeTextFile(state.path, systems::withOrder(state.source, fixed))) state.dirty = true;
-        else MEALKIT_ERROR("Cannot write %s", state.path.c_str());
+    if (!state.note.empty()) ImGui::TextWrapped("%s", state.note.c_str());
+    if (chosen) {
+        applyFix(*chosen);
         return;
     }
 

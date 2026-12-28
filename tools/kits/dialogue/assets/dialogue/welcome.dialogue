@@ -1,0 +1,10 @@
+@format dialogue 1
+# A first conversation. Text can be written here or be a key of assets/strings/<language>.txt.
+# "<<event ready>>" after a line is what a row of tables/flow.table listens to: when dialogue.event, from ready.
+
+=== welcome.start
+Guide: Welcome! Do you know how to play?
+-> Yes, let's go.
+    Guide: Good luck, then. <<event ready>>
+-> Not yet.
+    Guide: Look around first. The round has started, but take your time.

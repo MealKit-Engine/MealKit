@@ -12,6 +12,7 @@ core/Math.h
 core/Reflect.h
 core/SystemRegistry.h
 core/Composition.h
+core/TextFormat.h
 core/DetMath.h
 core/Random.h
 core/Hash.h
@@ -54,6 +55,8 @@ game/GameData.h
 game/ModuleWindow.h
 game/GameMain.h
 game/Headless.h
+game/LiveData.h
+game/Rounds.h
 game/Loadout.h
 game/MatchService.h
 game/Save.h

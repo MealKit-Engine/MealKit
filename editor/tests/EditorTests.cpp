@@ -24,7 +24,9 @@
 #include "mealkit/platform/Input.h"
 #include "mealkit/platform/Pack.h"
 #include "mealkit/platform/Paths.h"
+#include "mealkit/editor/BalanceRounds.h"
 #include "mealkit/editor/CodeEditorCommand.h"
+#include "mealkit/editor/RulesWatch.h"
 #include "mealkit/editor/FuzzyMatch.h" // standard library only, so these two tests also run in the headless build
 #include "mealkit/editor/TableFindings.h"
 #include "mealkit/editor/UndoStack.h"
@@ -49,6 +51,53 @@ MEALKIT_STRUCT(Drop) {
 } // namespace write_test
 
 namespace {
+
+TEST_CASE(editor, balance_rounds) {
+    editor::BalanceRounds r;
+    TEST_CHECK(!r.add("STATE tick 5") && !r.add("ROUND 1") && r.finished == 0 && r.average() == 0.0 && r.rate(0) == 0.0);
+    TEST_CHECK(r.add("ROUND 1 ticks 300 winner 0") && r.add("ROUND 2 ticks 100 winner 2\r") && r.add("ROUND 3 ticks 200 winner -") && r.add("ROUND 1 ticks 400 winner 0"));
+    TEST_CHECK(r.finished == 4 && r.unwon == 1 && r.won(0) == 2 && r.won(1) == 0 && r.won(2) == 1);
+    TEST_CHECK(r.average() == 250.0 && r.shortest == 100 && r.longest == 400 && r.rate(r.won(0)) == 50.0);
+}
+
+// Which saved files a running match has to read again
+TEST_CASE(editor, rules_watch) {
+    const std::string dir = executableDirectory() + "/test_rules";
+    createDirectories(dir + "/assets/tables");
+    createDirectories(dir + "/assets/talk");
+    writeTextFile(dir + "/assets/game.compose", "@format compose 1\n");
+    writeTextFile(dir + "/assets/tables/a.table", "@format table 1\n");
+    writeTextFile(dir + "/assets/tables/look.table", "@format table 1\n");
+    writeTextFile(dir + "/assets/talk/one.talk", "1");
+    const std::string before = projectRoot();
+    setProjectRoot(dir);
+    const reflect::TableList tables = {{&reflect::typeOf<write_test::Kind>(), "tables/a.table", 0},
+                                       {&reflect::typeOf<write_test::Kind>(), "tables/look.table", reflect::kTableView}};
+    systems::Info talk;
+    talk.name = "talk";
+    talk.fileFolder = "talk";
+    talk.fileExtension = ".talk";
+    const std::vector<systems::Info> list = {talk};
+    editor::RulesWatch watch;
+    watch.start(&tables, &list);
+    TEST_CHECK(watch.changed().empty());
+    const auto later = [&dir](const char* file, const char* text) { // file times can be as coarse as the system clock's tick
+        const unsigned long long old = fileWriteTime(dir + file);
+        for (int i = 0; i < 200 && fileWriteTime(dir + file) == old; ++i) {
+            sleepSeconds(0.01);
+            writeTextFile(dir + file, text);
+        }
+    };
+    later("/assets/tables/look.table", "@format table 1\n\n"); // a view table: the game reads it by itself
+    TEST_CHECK(watch.changed().empty());
+    later("/assets/tables/a.table", "@format table 1\n\n");
+    TEST_CHECK((watch.changed() == std::vector<std::string>{"tables/a.table"}) && watch.changed().empty());
+    writeTextFile(dir + "/assets/talk/two.talk", "2");
+    TEST_CHECK((watch.changed() == std::vector<std::string>{"talk/two.talk"}));
+    std::remove((dir + "/assets/talk/one.talk").c_str());
+    TEST_CHECK((watch.changed() == std::vector<std::string>{"talk/one.talk"}));
+    setProjectRoot(before);
+}
 
 TEST_CASE(editor, fuzzy_match) {
     using editor::fuzzyScore;

@@ -1,0 +1,18 @@
+# Dialogue kit: "kind @" is the kind it is added to, always Match here (kit.txt; docs/MODULES.md "Composition").
+@format compose 1
+
+kind @
+  # rounds, countdown and time limits, in seconds
+  use matchflow
+    minPlayers 1
+    rounds 1
+  # the conversations in assets/dialogue: everyone sees the same one, any player can go on or choose.
+  # Without a press a line goes on after lineTime, and the first choice is taken after choiceTime (seconds, 0 = wait)
+  use dialogue
+    lineTime 6
+    choiceTime 12
+
+order
+  matchflow
+  dialogue
+  flow

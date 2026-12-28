@@ -22,6 +22,8 @@
 #include "mealkit/editor/panels/PerfPanel.h"
 #include "mealkit/editor/app/Preferences.h"
 #include "mealkit/editor/play/PlayHost.h"
+#include "mealkit/core/CompositionFix.h"
+#include "mealkit/editor/RulesWatch.h"
 #include "mealkit/editor/ImGuiLayer.h"
 #include "mealkit/editor/Panel.h"
 #include "mealkit/editor/project/Project.h"
@@ -115,7 +117,7 @@ public:
     // Why a match would be refused its composition (empty: it wouldn't). Play doesn't start then.
     std::string compositionRefusal() {
         readComposition();
-        return m_composition.errors.empty() ? std::string() : m_composition.errors.front();
+        return m_composition.mistakes.empty() ? std::string() : m_composition.mistakes.front().text;
     }
     void setSystems(const std::vector<systems::Info>* list) {
         m_systems = list;
@@ -140,6 +142,8 @@ public:
     }
     // When play starts: saves edited tables (the game reads them from files when a match starts)
     void saveTablesForPlay() override;
+    bool takeRulesChanged() override;
+    void rulesReloaded(bool applied, const std::vector<std::string>& errors) override;
     void openTables() { openDataPage(DataPage::Table, 0); m_dataFrontFrames = 30; } // for automated tests: also brought to the front
     void openTuning() { openDataPage(DataPage::Tuning, 0); m_dataFrontFrames = 30; }
     void revealAsset(const std::string& relative);
@@ -627,15 +631,25 @@ private:
         bool dirty = true;    // read again now
         std::string path, source;
         systems::Composition data;
-        std::vector<std::string> errors, froms;
+        std::vector<systems::Mistake> mistakes;       // what a match would refuse
+        std::vector<std::vector<systems::Fix>> fixes; // per mistake: the buttons under it
+        std::vector<std::string> froms, withs;        // names for the flow table's `from` and `with` cells
+        std::string note;                             // under the mistakes: the game code may be old
         std::vector<ModuleKit> kits; // the engine's kits (tools/kits)
     };
     void readComposition();
     int flowTableDoc() const;        // the document of tables/flow.table, -1 = none
     void compositionFilesChanged();  // a kit wrote game.compose and flow.table: read both again
     void drawKits(bool editing);
+    void applyFix(const systems::Fix& fix);
     void drawCompositionPage(bool editing);
     const std::vector<systems::Info>* m_systems = nullptr;
+    // Rule files edited during solo play go into the running match (play/PlaySession.cpp asks with takeRulesChanged)
+    bool playingSolo() const { return m_mode == Mode::Play && m_playPlayers <= 1; }
+    void updateLiveRules(f64 dt);
+    RulesWatch m_rulesWatch;
+    f64 m_rulesSaveTimer = 0.0, m_rulesPollTimer = 0.0;
+    bool m_rulesChanged = false;
     // panels/ModuleWindows.cpp
     void drawModuleWindows(f64 dt);
     void drawModuleWindowMenu();

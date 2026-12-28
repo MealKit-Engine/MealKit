@@ -3,6 +3,7 @@
 #include "mealkit/core/SystemRegistry.h"
 
 #include <initializer_list>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -43,8 +44,9 @@ MEALKIT_ENUM(FlowTarget, mealkit::u8, Self, Other, All, Inside);
 MEALKIT_STRUCT(FlowRow) {
     MEALKIT_FIELD(std::string, when, "", "Event|system.event|pick=list:flow.when");
     MEALKIT_FIELD(std::string, also, "", "Also needs (the same object reported this event in the tick, empty: none)|system.event|pick=list:flow.when");
-    MEALKIT_FIELD(std::string, from, "", "Only from objects with this tag (empty: any)");
+    MEALKIT_FIELD(std::string, from, "", "Only from objects with this tag, or only the event of this name (empty: any)");
     MEALKIT_FIELD(std::string, run, "", "Action|system.action|pick=list:flow.run");
+    MEALKIT_FIELD(std::string, with, "", "Which one, for actions that need it (the conversation dialogue.start opens)|pick=list:flow.with");
     MEALKIT_FIELD(FlowTarget, target, FlowTarget::Self, "For (the object, the other one, all visitors, those inside)");
     MEALKIT_FIELD(mealkit::f32, amount, 1.0f, "Amount (times the event's value, 1 for most)");
     MEALKIT_FIELD(mealkit::Ticks, duration, {}, "Lasts (s, 0: until stopped)");
@@ -68,6 +70,9 @@ const std::vector<FlowTrace>& flowTrace();
 // a name that was not there is added, one not in `order` is dropped.
 std::string withOrder(std::string_view source, const std::vector<std::string>& order);
 
+// The names a system's files define (empty for systems that read none), for editors' lists
+FileNames fileNames(const Info& system);
+
 // Events reported by flow actions are handled in the same tick, at most this many steps deep
 inline constexpr u32 kMaxFlowWaves = 4;
 
@@ -84,8 +89,34 @@ struct Composition {
     std::vector<std::string> order;
 };
 
+// One thing a match would refuse, with what it is about, so an editor can offer to fix it (CompositionFix.h). Only `text` is always set.
+struct Mistake {
+    enum class Type : u8 {
+        Other,         // nothing to offer
+        UnknownSystem, // `system` under `kind`
+        NeedsMatch,    // a match or view system under another kind
+        WrongKind,     // `system` can't be attached to `kind`
+        UnknownSetting, // `name` is no field of `system`'s tuning
+        BadValue,      // `name` is one, but doesn't take `value`
+        UnknownInput,  // `name` is fed from another system but is no input
+        UnknownOutput, // `value` (@system.output) names none
+        OnlyInOrder,   // `system` is in the order, no kind uses it
+        NotInOrder,    // the other way round
+        OrderAfter,    // `value` must step before `system`
+        NoFlowStep,    // there are rows but no `flow` in the order
+        UsedTwice,     // `system` twice under `kind`
+        OrderedTwice,  // `system` twice in the order
+        RowName,       // flow row `row`: its field `name` (when, also, run, with) says `value`
+        RowNobodyInside, // flow row `row`: target Inside without an area system
+    };
+    Type type = Type::Other;
+    std::string text;
+    std::string kind, system, name, value, row;
+};
+
 // false with "path(line): message" lines in errors
 bool parseComposition(std::string_view source, const std::string& path, Composition& out, std::vector<std::string>& errors);
+bool parseComposition(std::string_view source, const std::string& path, Composition& out, std::vector<Mistake>& mistakes);
 // Reads the project's assets/game.compose. A missing file is an error.
 bool loadComposition(Composition& out, std::vector<std::string>& errors);
 
@@ -156,10 +187,24 @@ public:
         return setupWith(moduleSystems(), composition, kinds, store, errors);
     }
 
+    // Puts an edited composition and flow table into the running match, between two ticks (solo play only: on one peer it is a
+    // desync; game code calls it from GameInstance::reloadData, for the real and the shadow World alike). A system that stays
+    // keeps its components and steps on with the new settings; one that is new to a kind is attached to the objects that have
+    // the kind's other systems; one taken off loses its components. Files (Info::files) are read again. Tags and visitors stay.
+    // On false (errors say why) the match goes on as it was.
+    template <class TableT>
+    bool reload(const Composition& composition, const TableT& table, ComponentStore& store, u32 tick, std::vector<std::string>& errors) {
+        std::vector<const FlowRow*> rows;
+        for (u32 i = 0; i < table.size(); ++i) rows.push_back(&table[i]);
+        return reloadWith(moduleSystems(), composition, rows, table.ids, store, tick, errors);
+    }
+
     // For editors: what would be refused at match start, with the systems of a game binary. The object kinds are taken
     // from the composition (only the game knows which it has). Flow rows are checked once the composition passes.
     static void check(const std::vector<Info>& systems, const Composition& composition, const std::vector<const FlowRow*>& rows,
                       const std::vector<std::string>& ids, std::vector<std::string>& errors);
+    static void check(const std::vector<Info>& systems, const Composition& composition, const std::vector<const FlowRow*>& rows,
+                      const std::vector<std::string>& ids, std::vector<Mistake>& mistakes);
 
     // Attaches components to objects that appeared in the kind's Pool and removes those of objects that are gone.
     // Columns follow the Pool's capacity (it may grow). Call after Pool::endTick (and once at match start).
@@ -212,7 +257,11 @@ public:
     // doesn't show yet, gets its component first. false if the kind doesn't use the system or nothing happened.
     template <class IdT>
     bool act(ComponentStore& store, const char* kind, IdT id, const char* system, const char* action, f32 amount, u32 tick) {
-        return actOn(store, kind, id.slot, id.generation, system, action, amount, tick);
+        return actOn(store, kind, id.slot, id.generation, system, action, amount, tick, nullptr);
+    }
+    // The same for a match system. name: which one, for actions that need it (the conversation of dialogue.start)
+    bool actMatch(ComponentStore& store, const char* system, const char* action, f32 amount, u32 tick, const char* name = nullptr) {
+        return actOn(store, kMatchKind, 0, 1, system, action, amount, tick, name);
     }
     // Steps the systems in the composition's order, and runs the flow rows where the order says `flow`. Systems named in
     // stepByGame are left out.
@@ -248,6 +297,14 @@ public:
                 return static_cast<const T*>(m_tuning[i].data());
         return nullptr;
     }
+    // What a composed system made of its files (Info::files), for view code: the dialogue scripts. nullptr if it isn't used or
+    // reads none. T is the type the system gave to `files`.
+    template <class T>
+    const T* fileData(const char* system) const {
+        for (size_t i = 0; i < m_used.size(); ++i)
+            if (m_files[i] && std::strcmp(m_used[i]->name, system) == 0) return static_cast<const T*>(m_files[i]->data.get());
+        return nullptr;
+    }
     // true if game.compose uses the system (view systems included)
     bool uses(const char* system) const {
         for (const Info* info : m_used)
@@ -264,11 +321,16 @@ public:
 private:
     bool setupWith(const std::vector<Info>& systems, const Composition& composition, const std::vector<const char*>& kinds,
                    ComponentStore& store, std::vector<std::string>& errors);
+    bool build(const std::vector<Info>& systems, const Composition& composition, const std::vector<const char*>& kinds,
+               ComponentStore& store, std::vector<Mistake>& mistakes);
+    bool reloadWith(const std::vector<Info>& systems, const Composition& composition, const std::vector<const FlowRow*>& rows,
+                    const std::vector<std::string>& ids, ComponentStore& store, u32 tick, std::vector<std::string>& errors);
     bool actOn(ComponentStore& store, const char* kind, u32 slot, u32 generation, const char* system, const char* action, f32 amount,
-               u32 tick);
+               u32 tick, const char* name);
     void attach(ComponentStore& store, size_t column, u32 slot, u32 generation, u32 tick);
     bool setFlowRows(const std::vector<const FlowRow*>& rows, const std::vector<std::string>& ids,
                      std::vector<std::string>& errors);
+    bool buildFlow(const std::vector<const FlowRow*>& rows, const std::vector<std::string>& ids, std::vector<Mistake>& mistakes);
     void runFlow(ComponentStore& store, u32 tick);
     Context context(size_t column, u32 tick);
     void collect(const ComponentStore& store, size_t column);
@@ -283,6 +345,7 @@ private:
         u32 action = 0;
         FlowTarget target = FlowTarget::Self;
         std::string from;
+        std::string with; // which one, for actions in Info::named
         std::string row; // its id, for the trace
         f32 amount = 0;
         u32 duration = 0;
@@ -303,6 +366,11 @@ private:
         std::string name;
     };
 
+    struct Files { // what a system made of its files, shared by its columns
+        std::shared_ptr<const void> data;
+        FileNames names;
+    };
+
     std::vector<Link> m_links;
     std::vector<Wire> m_wires;
     std::vector<Tag> m_tags;
@@ -314,6 +382,8 @@ private:
     std::vector<u32> m_visitorSlots;
     std::vector<Vec3> m_visitorPoints;
     std::vector<reflect::Instance> m_tuning; // per column (empty for systems without tuning)
+    std::vector<std::shared_ptr<const Files>> m_files; // per column (nullptr for systems that read none)
+    std::vector<std::string> m_kinds;        // the game's object kinds, as given to setup (reload)
     std::vector<size_t> m_order;             // columns in step order (kFlowStep = the flow rows)
     std::vector<Event> m_scratch;
     std::vector<Fired> m_events;

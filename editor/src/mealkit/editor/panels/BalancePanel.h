@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mealkit/core/Types.h"
+#include "mealkit/editor/BalanceRounds.h"
 #include "mealkit/editor/project/Project.h"
 #include "mealkit/platform/Process.h"
 
@@ -11,7 +12,7 @@
 namespace mealkit::editor {
 
 // [Debug] > [Balance]: runs bot matches with <name>_headless (--seed 1..N --exit-tick --final-state) and shows each state number's
-// average, lowest and highest over the matches. A second tuning file gives an A/B comparison over the same seeds.
+// average, lowest and highest over the matches, and how long rounds take and who wins them (game/Rounds.h). Several bots can play one match. A second tuning file gives an A/B comparison over the same seeds.
 // Values inside a list ("slots[].shoves") are added up per match, so unused slots don't change them.
 class BalancePanel {
 public:
@@ -26,11 +27,13 @@ private:
         std::vector<f64> values[2]; // per match; [1] = compared tuning
     };
     void startMatch(const ProjectInfo& project);
+    void drawRounds(const ProjectInfo& project) const;
     void finishMatch();
 
     ChildProcess m_process;
     Stage m_stage = Stage::Idle;
     int m_matches = 20;
+    int m_players = 1;
     float m_seconds = 180.0f;
     std::string m_compare; // tuning file under assets, empty = no comparison
     std::string m_filter;
@@ -39,6 +42,7 @@ private:
     int m_failed = 0;
     std::string m_output, m_status, m_lastError;
     std::map<std::string, Stats> m_stats;
+    BalanceRounds m_rounds[2]; // [1] = compared tuning
 };
 
 } // namespace mealkit::editor

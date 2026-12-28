@@ -37,6 +37,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Windows: MealKit-MCP from the Manager, and a co-edit session on two PCs** (CHANGELOG "Co-edit without lost work, MealKit-MCP in the Manager"; the first after the next tool release): install it on the [Tools] page, [Copy Command], paste it in a terminal and ask Claude Code for the project. Host in MkRender on the LAN, paint, join late from the other PC and see the same ground; five wrong tokens shut that PC out for a minute.
 - [ ] **An AI agent editing files, on Windows** (changelog "AI agents change project files"): with a scene open in MkRender and MkEditor, ask Claude Code through MealKit-MCP to move an object, look at the preview, let it write, see the windows follow, and take it back.
 - [ ] **An AI agent with pictures and tests, on Windows** (changelog "AI agents see pictures and write tests"): in Claude Code, through MealKit-MCP, ask for a picture of a scene, let it open a bug report in MkEditor, let it write and run a test of it, and press Esc during a long test run: no game window or process stays behind.
+- [ ] **A designer makes a game without code** (changelog "Games without writing code"): someone who doesn't program follows the manual's "Composing a game from modules" in a project from the arena template: change numbers while playing, press a fix button, write a conversation with a choice that does something, compare two tunings on the Balance page. Note where they get stuck.
 - [ ] **Renaming an asset, on Windows** (changelog "Find an asset and rename it everywhere"): with a scene open in MkRender and the project in MkEditor, rename a model that the scene uses from **Assets** in one of them, see both windows follow, build and play, and take it back with **Edit > Undo Asset Rename**.
 - [ ] **Drag a `gizmo=radius` handle by hand** in MkRender.
 - [ ] **MkRender after a crash and clicking, by hand on Windows** (RD0): end it in the Task Manager with unsaved edits and painted terrain, start it again and recover; click through a doorway and on an animated character.
@@ -81,7 +82,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 
 ## Decisions only the user can make
 
-- [ ] **Open design questions** the roadmap leaves for the user: R3 free camera shipping or dev-only; R4 where dialogue state lives; R1 Git LFS default; A1/A2 open questions.
+- [ ] **Open design questions** the roadmap leaves for the user: R3 free camera shipping or dev-only; R1 Git LFS default; A1/A2 open questions.
 - [ ] **Outside feedback** on the contracts (`docs/CONTRACTS.md`) and the first-run experience: needs people other than the user.
 - [ ] **When to start** each tool-suite split.
 - [ ] **Scope of the suite tools** (`docs/ROADMAP.md` "Suite tools at commercial level", the lines marked "row first"): lightmaps in MkRender although Blender bakes them, a temporal upscaler, light and high contrast themes, release channels.
@@ -107,4 +108,3 @@ Once the blocker above is resolved, move the item back to `docs/ROADMAP.md`.
 - [ ] **Multiplayer modes** (Relay) with the lobby browser and quick match (E3) and spectator slots (E4): Relay and the lobby browser need EOS and two PCs. Dedicated is done (`docs/CHANGELOG.md` "Dedicated server").
 - [ ] **Gamepad rumble (E2)**: not written yet (no rumble code in the engine); needs a real pad to check.
 - [ ] R3. **Free camera in replays** (M). Input replays and a spectator camera mode (`Free` in `scene/Scene.h`) exist, so this may be mostly connecting them, plus hiding the UI and stepping time. For trailers, screenshots and QA; E4's spectators can reuse the camera. Open: shipping exe, editor or both; photo mode for players or dev-only?
-- [ ] R4. **Where dialogue state lives** (S): the `dialogue` module 0.2.0 is already written and keeps the conversation state in the simulation (integers in `WorldState`, `.dialogue` files in the content hash; `module-dialogue/docs/index.md`), but no `docs/DECISIONS.md` row records that choice. Confirm it with the user and record it.

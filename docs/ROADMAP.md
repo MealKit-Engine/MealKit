@@ -96,12 +96,10 @@ None touches `sim/`.
 
 ## Module composition: designers compose games without code (decided 2026-12-03)
 
-Design: workspace `notes/MODULE_COMPOSITION_PROPOSAL_2026-12-03.md`; decisions in `docs/DECISIONS.md` 2026-12-03 and 2026-12-06; how it works in `docs/MODULES.md` "Composition". Stages 1~4 and most of stage 5 are done (`docs/CHANGELOG.md` "Module composition …"). Left, in order:
+Design: workspace `notes/MODULE_COMPOSITION_PROPOSAL_2026-12-03.md`; decisions in `docs/DECISIONS.md` 2026-12-03 and 2026-12-06; how it works in `docs/MODULES.md` "Composition". Stages 1~5, the feedback loop and the smaller parts are built (`docs/CHANGELOG.md` "Module composition …"; `docs/changelog/2026-12-28-compose-without-code.md`). Left:
 
-1. Leftovers of stages 3 and 4: none (MkRender's system offers, the `screens` copies and flow `also` are done).
-2. Stage 5: the `dialogue` kit (the `dialogue` source module 0.3.0 is published and in the registry, but it registers no system yet, so composition cannot use it); `screens` and `camrig` settings in the sandbox (their `Tuning` structs are declared in a `.cpp`, so no game can call `viewSettings` with them: the modules need a header first). FuseTag and `coop` still call `advanceMatch` themselves.
-3. Designer feedback loop: hot reload of simulation tables, the flow table and `game.compose` during play (the [Tuning] values already apply at once in solo play); round length and win rate in the balance runs ([Debug] > [Balance] shows averages of state numbers); errors with fix buttons beyond the two order mistakes (the other messages only say what to change); the code-free task tests (a designer starter guide exists: manual "Composing a game from modules").
-4. The proposal's smaller parts: a "Designer surface" table for `ai`, `dialogue`, `hfsm`, `procgen`, `stats` and `tags` (or a line saying why there is none), and the request template a designer fills in to ask for a new system (P8).
+1. FuseTag, the user's own game outside these repositories, still calls `advanceMatch` itself. The sample `coop` shows the change: `matchflow` in its `game.compose`.
+2. A person tries the code-free tasks (`docs/ROADMAP_HUMAN.md`).
 
 ---
 

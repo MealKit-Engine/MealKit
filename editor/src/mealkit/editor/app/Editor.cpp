@@ -291,6 +291,7 @@ void Editor::update(f64 dt) {
         m_viewTableDirty = false;
         m_viewTableTimer = 0.0;
     }
+    updateLiveRules(dt);
     updateProblems(dt);
     logNewProblems();
     m_testsPanel.poll(m_project, dt);
@@ -675,9 +676,54 @@ bool Editor::gameMouseAllowed() const { return m_mode == Mode::Play && !sceneMou
 void Editor::saveTablesForPlay() {
     m_textEditor.saveAll(); // the game reads these files when the match starts
     std::string status;
-    if (!m_tables || !m_tables->dirty()) return;
-    if (m_tables->saveAll(&status)) setStatus(trf("Tables saved for play: %s", status.c_str()));
-    else setStatus(status);
+    if (m_tables && m_tables->dirty()) {
+        if (m_tables->saveAll(&status)) setStatus(trf("Tables saved for play: %s", status.c_str()));
+        else setStatus(status);
+    }
+    m_rulesWatch.start(m_tableList, m_systems); // what the match starts with; later saves go into it
+    m_rulesSaveTimer = m_rulesPollTimer = 0.0;
+    m_rulesChanged = false;
+}
+
+// Solo play: an edited table is saved as soon as the edit is finished, and saved rule files are put into the match, unless it would refuse them
+void Editor::updateLiveRules(f64 dt) {
+    if (!playingSolo()) return;
+    if (m_tables && m_tables->dirty() && !ImGui::IsAnyItemActive()) {
+        m_rulesSaveTimer += dt;
+        if (m_rulesSaveTimer >= 0.4) {
+            std::string status;
+            const bool saved = m_tables->saveAll(&status);
+            if (!saved) setStatus(status);
+            m_rulesSaveTimer = saved ? 0.0 : -5.0; // a file that can't be written is tried again later
+        }
+    } else {
+        m_rulesSaveTimer = std::min(m_rulesSaveTimer, 0.0);
+    }
+    m_rulesPollTimer += dt;
+    if (m_rulesPollTimer < 0.25) return;
+    m_rulesPollTimer = 0.0;
+    if (m_rulesWatch.changed().empty()) return;
+    readComposition();
+    if (m_composition.present && !m_composition.mistakes.empty()) {
+        setStatus(trf("Not applied to the match: %s", m_composition.mistakes.front().text.c_str()));
+        return;
+    }
+    m_rulesChanged = true;
+}
+
+bool Editor::takeRulesChanged() {
+    const bool r = m_rulesChanged;
+    m_rulesChanged = false;
+    return r;
+}
+
+void Editor::rulesReloaded(bool applied, const std::vector<std::string>& errors) {
+    if (applied) {
+        MEALKIT_INFO("Rules edited during play: applied to the match");
+        setStatus(tr("The match goes on with the edited rules."));
+    }
+    else if (errors.empty()) setStatus(tr("Saved. This game reads its rules when a match starts."));
+    else setStatus(trf("Not applied to the match: %s", errors.front().c_str()));
 }
 
 // Simulation state during play (shows the state field declarations as is)

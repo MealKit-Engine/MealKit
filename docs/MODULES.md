@@ -127,7 +127,11 @@ void World::step(...) {
 
 A module may also describe itself to the engine with `MEALKIT_SYSTEM` (`mealkit/core/SystemRegistry.h`) in a `sim/*System.cpp`: component type, tuning type, event names, action names, and `init`/`step`/`act` functions that see only their own state and the context. Composition data will pick systems by name (`health`, `objects.itemSpawn`; a module's names start with the module name). `health`, `cooldown` and `objects` register today.
 
-Two other sorts, written under the reserved kind `Match` (the match itself; `docs/DECISIONS.md` 2026-12-06): `system.match = true` for a component the whole match has (one, in slot 0, attached by `Runner::setup`; the game lists no kind for it and writes its inputs with `parts.edit<T>("Match", 0, "name")`), and `system.view = true` for settings only (no component and no step, nothing in the hash; view code reads them with `Runner::viewSettings<T>(name)`). `matchflow` is the first, `screens` and `camrig` are the other kind. The game's own rules and its view read a match system's settings with `Runner::matchSettings<T>(name)` (the same on every peer).
+Two other sorts, written under the reserved kind `Match` (the match itself; `docs/DECISIONS.md` 2026-12-06): `system.match = true` for a component the whole match has (one, in slot 0, attached by `Runner::setup`; the game lists no kind for it and writes its inputs with `parts.edit<T>("Match", 0, "name")`), and `system.view = true` for settings only (no component and no step, nothing in the hash; view code reads them with `Runner::viewSettings<T>(name)`). `matchflow` is the first, `screens` and `camrig` are the other kind. The game's own rules and its view read a match system's settings with `Runner::matchSettings<T>(name)` (the same on every peer). `dialogue` (0.4.0) is a match system that reads files of its own.
+
+**Files and names** (`docs/DECISIONS.md` 2026-12-28): `system.files<T, &build>("dialogue", ".dialogue")` gives a system the project's files of one kind folder; `build` turns their text into `T` once per match and lists the names a designer may write (`FileNames`: `with` for actions, `events` for events). Functions read it with `Context::dataAs<T>()`, view code with `Runner::fileData<T>(name)`. An action listed in `Info::named` needs a name (`with` in a flow row, `Context::name`), and an event can carry one (`emit(..., name)`; a row's `from` then matches it). Such names are checked like the names of systems. The files must be in the content hash (`game::hashSimFiles` covers the kind folders the engine knows).
+
+**A headless exe** has no `app/` and `view/` code, so it doesn't have the view systems. The build passes it their names (`cmake/MealKit.cmake` reads the `MEALKIT_SYSTEM` lines) and `registerElsewhere` makes `use screens` a known name there; its settings aren't checked in that exe.
 
 The runner that calls them is described under "Composition".
 
@@ -158,7 +162,8 @@ order
 - The file is in the content hash and always cooked into the pack. A peer with a different one is refused (reported as the `Dialogue` content part, which games and the `screens` module name `content.simFiles`: "dialogue or module composition").
 - Mistakes (unknown system, kind or setting, order mismatch) leave nothing attached. The editor does not start Play on them; a game exe or headless run logs them and runs without the systems.
 - A system can limit how it is composed (`Info::kinds`: object kinds it attaches to; `Info::after`: systems that must be earlier in `order` when also composed). Both are checked like other mistakes.
-- Settings are fixed for the match: editing the file takes effect on the next play, and there is no [Tuning] panel for them yet.
+- **Edited during play** (solo play in the editor, or `reload` in the dev console): saving `game.compose`, a table, `flow.table` or a system's files applies them to the running match. The editor calls `GameInstance::reloadData`; the game reads its files again and calls `Runner::reload(composition, flowTable, parts, tick, errors)`: components stay, a system that is new on a kind starts fresh, one that is gone is taken off, and with a mistake nothing changes and the match goes on with the old rules. Tables go through `game::updateRows` (`mealkit/game/LiveData.h`), which keeps the rows state already points to: known ids take the new values, new ids are added at the end, a deleted row stays until the next match. A match with several players never reloads: their content must stay equal. A game that doesn't have `reloadData` reads its rules when a match starts, as before. Settings under `use` aren't in the [Tuning] panel.
+- **Rounds** (`mealkit/game/Rounds.h`): a game that has `static void round(const World&, RoundInfo&)` in its headless `Game` gets a `ROUND <n> ticks <t> winner <side>` line per finished round with `--final-state`, and round length and win rate on the editor's Balance page. `--bots <n>` plays the match with several bots.
 - The editor's [State] panel also lists the last 64 flow actions (`systems::flowTrace`).
 - Events are collected per tick in `Runner::events()`; flow rows act on them (below).
 - A **value wire** feeds one system from another of the same object: under a `use`, `<input> @<system>.<output>` (`maxHealth @effects.maxHealth`). Systems declare `outputs` and `inputs`; the input is set before every step of its system, so put the source earlier in `order`.
@@ -192,6 +197,7 @@ duration 0
 
 - `when` is `<system>.<event>`, `run` is `<system>.<action>`, both of systems the composition uses (checked in `setFlow`).
 - `from` limits the row to objects the game named with `runner.tag(kind, slot, name)` (a zone's scene field). Rows with the same `from` act as one source, so a start and a stop match.
+- `from` also names an event that carries a name (`dialogue.event`, `from give_tough`: the script's `<<event give_tough>>`), and `with` names what an action is about (`dialogue.start`, `with host.hello`).
 - `target`: `Self` (the object that reported), `Other` (the second object of the event), `All` (every visitor), `Inside` (the visitors inside the reporting object's area: a system with `Info::members`, such as `objects.trigger` from `objects` 0.4.0). Visitors are what `runner.setVisitors(kind, slots, points, count)` passed this tick; zone systems see the same list. The target must already have the component.
 - Rows run in table order over the tick's events so far; events their actions report run in the next wave, at most `kMaxFlowWaves` (4) deep. Events reported after the `flow` step are not handled.
 - `amount` and `duration` reach the action (`Context::duration`, `Context::source`). The amount is the row's times the event's value (`Event::value`: 1 for most, the points of a periodic tick).
@@ -213,8 +219,8 @@ After `setup` and `setFlow`, `scene::placeParts(runner, parts, scene)` places ev
 
 ### In the editor
 
-- **[Data] > Composition** (shown when the project has `assets/game.compose`): the kinds and their systems (read only), the step order (arrows write the file; comments stay with their names), and what a match would refuse, checked with the game library's systems (`Runner::check`). The same errors go to [Problems]. Object kind names are not checked there: only the game knows which it has.
-- In [Tables], a flow row's `when` and `run` are lists of the events and actions of the composed systems. A string field with `pick=list:flow.from` in its label lists the table's `from` names, here and in MkRender (where a new name can also be typed).
+- **[Data] > Composition** (shown when the project has `assets/game.compose`): the kinds and their systems (read only), the step order (arrows write the file; comments stay with their names), and what a match would refuse, checked with the game library's systems (`Runner::check`). Under a message are buttons that fix it (`mealkit/core/CompositionFix.h` `fixesFor`: the nearest name, remove the line, move it to `Match`, step a system earlier, the default value, delete or change the flow row). A module that isn't in the project is looked for on the Modules page. The page can be edited during solo play, and says so when an edit wasn't applied. Object kind names are not checked there: only the game knows which it has.
+- In [Tables], a flow row's `when` and `run` are lists of the events and actions of the composed systems, and `with` of the names their files have. A string field with `pick=list:flow.from` in its label lists the table's `from` names, here and in MkRender (where a new name can also be typed).
 - **MkRender, Composition window** (shown when the project has `assets/game.compose`): add a system to a kind or take it off, and set its settings; the file is written at once and only the edited lines change. A system joins the order before `flow` when first used (reorder in the editor). The systems offered come from `build/editor/systems.txt`, written by the editor when it loads the game code and by `<game>_headless --write-kinds`, and only those that may attach to the kind: the kind `Match` is offered match and view systems, any other kind object systems (limited to `Info::kinds` when a system names some). A new object kind still needs game code.
 
 FuseTag's mud zone and cold snap run this way (its system `game.speed` in `sim/Rules.cpp`).
@@ -227,6 +233,7 @@ A kit adds modules already connected: their systems and settings on one object k
 pwsh tools/kit.ps1 list
 pwsh tools/kit.ps1 add combat -Project <folder> -Kind <object kind>
 pwsh tools/kit.ps1 add match -Project <folder>
+pwsh tools/kit.ps1 add dialogue -Project <folder>
 ```
 
 In the editor the same is a button under "Kits" on the [Data] > Composition page (it runs the script, reads the composition and the flow table again and builds the game code). It waits for unsaved flow table edits, because the kit writes that file.
@@ -235,7 +242,12 @@ In the editor the same is a button under "Kits" on the [Data] > Composition page
 - The game code still has to run the composition for that kind (above) and declare the flow table, then be built.
 - **combat** (`tags`, `stats`, `effects`, `health`): four effects (1 slow, 2 vulnerable, 3 poison, 4 tough) whose changes to max health and damage taken feed `health`; poison ticks damage; death clears effects and respawns after the tuned wait. Something has to apply an effect or damage: add a flow row such as `when objects.trigger.enter` → `run effects.apply`, `amount 3`, `target Other`, or call `runner.act`. The game's movement reads the output `speed`, and its health bar `healthRatio` ("Output names" above); the sandbox and projects from the `arena` template do.
 - **match** (`matchflow`, `screens`, `camrig`; always on `Match`): the match phases and rounds as a match system, the screen flow and camera controls as view systems. The game writes `present`, `alive` and `score` of the `matchflow::Match` component before each step and reads `flow`.
-- A new kit is a folder with `kit.txt` (`title`, `summary`, `modules`, and `kind Match` when it holds match and view systems: other kinds are refused then, and `Match` is refused for the rest), `game.compose` with `kind @`, and `flow.table`.
+- **dialogue** (`matchflow`, `dialogue`; always on `Match`): conversations everyone in the match sees, a first one in `assets/dialogue/welcome.dialogue`, and the row that starts it with the round. The game hands the players' presses to the system and shows `dialogue::Box` (the module's docs, "Designer surface").
+- A new kit is a folder with `kit.txt` (`title`, `summary`, `modules`, and `kind Match` when it holds match and view systems: other kinds are refused then, and `Match` is refused for the rest), `game.compose` with `kind @`, `flow.table`, and optionally `assets/` with files to copy (a file the project has is kept).
+
+## Code-free task tests
+
+`tools/codefree_test.ps1` does what a designer does by editing data only (shorter rounds, a system taken off, a flow row, a conversation with a choice that does something, a kit, five typical mistakes) on a copy of the sandbox's data, and checks the result with an exe that isn't rebuilt (`<game>_headless --project <folder>`). It runs in CI (`tools/ci_test.ps1`) and in `check.ps1` (`det`). A new designer task that composition should allow gets a task there.
 
 ## Designer surface
 
@@ -251,6 +263,12 @@ A module is finished when a designer can use it without code (`docs/DECISIONS.md
 | Actions | What a flow row can do | flow table |
 | UI bindings | View model names | MkUI `.ui` |
 | Rule conditions and effects | Rule row choices | rule tables |
+
+A module that registers no system says so above the table, and what a designer gets from it anyway (`ai`, `hfsm`, `procgen`, `stats`, `tags`).
+
+### Asking for a new system
+
+When flow rows aren't enough, a designer describes the missing system in the form "New system" (the organization's issue templates, and the manual's "Composing a game from modules"). Its fields are the rows of the table above, filled with what the system should offer, plus an example flow row and what must be true when it works. The developer turns the answers into `Tuning` fields, events, actions and a scenario test.
 
 ## Asset paths
 

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.79; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.80; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/DevCommands.h"
 
 #include "mealkit/core/Log.h"
@@ -159,6 +159,11 @@ void addBuiltinDevCommands(DevCommandTable& table, DevHost host) {
     table.add("tuning.revert", "tuning.revert: back to the values the game started with", [host](const std::vector<std::string>&) {
         if (!host.revertTuning) return DevResult{false, "not available"};
         if (const std::string error = host.revertTuning(); !error.empty()) return DevResult{false, error};
+        return DevResult{true, "{\"ok\":true}"};
+    });
+    table.add("reload", "reload: read the tables, game.compose and dialogue again into the running match (solo only)", [host](const std::vector<std::string>&) {
+        if (!host.reloadData) return DevResult{false, "not available"};
+        if (const std::string error = host.reloadData(); !error.empty()) return DevResult{false, error};
         return DevResult{true, "{\"ok\":true}"};
     });
     table.add("perf", "perf: latest performance numbers", [host](const std::vector<std::string>&) {
