@@ -372,8 +372,10 @@ struct Engine::Impl {
                 return true;
             };
             d.readFileThreadSafe = true; // the packs have a lock of their own
+            d.readFileFixed = true;
         } else d.streamFromMemory = true; // loose files are the ones an audio editor writes over while they play
         d.decoders = g_decoders;
+        d.loadInBackground = desc.background;
 #ifndef __EMSCRIPTEN__ // jobs run inline there, so the mixer decodes a slice per update() instead
         if (std::thread::hardware_concurrency() > 1)
             d.runJob = [this](std::function<void()> job) {

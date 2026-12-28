@@ -6,6 +6,7 @@
 //   The "detmath-bits <hash>" line in the output is a hash of deterministic math result bits. It must match across build configurations.
 #include <limits>
 #include <atomic>
+#include <thread>
 
 #include "mealkit/core/SystemRegistry.h"
 #include "mealkit/core/Composition.h"
@@ -1212,8 +1213,31 @@ TEST_CASE(platform, pack_files) {
         TEST_CHECK(fread(buf, 1, sizeof(buf), f) == 4 && std::string(buf) == "RIFF");
         fclose(f);
     } else TEST_CHECK(false);
+    // Only the start of a file: a compressed entry, a stored one, more than there is, a missing one
+    TEST_CHECK(readFileStart(dir + "/assets/ui/deep/b.txt", 100, text) && text == big.substr(0, 100));
+    TEST_CHECK(readFileStart(dir + "/assets/sounds/c.wav", 2, text) && text == "RI");
+    TEST_CHECK(readFileStart(dir + "/assets/ui/a.ui", 100, text) && text == "hello again" && !readFileStart(dir + "/assets/nope", 4, text));
+#ifndef __EMSCRIPTEN__ // no threads there
+    { // Several threads at once: each gets its own file whole
+        std::atomic<u32> wrong{0};
+        std::vector<std::thread> threads;
+        for (int t = 0; t < 4; ++t)
+            threads.emplace_back([&, t] {
+                std::string mine;
+                for (int i = 0; i < 200; ++i) {
+                    const bool deep = (i + t) % 2 == 0;
+                    if (!readTextFile(dir + (deep ? "/assets/ui/deep/b.txt" : "/assets/sounds/c.wav"), mine) || mine != (deep ? big : "RIFF")) ++wrong;
+                }
+            });
+        for (std::thread& t : threads) t.join();
+        TEST_CHECK(wrong == 0);
+    }
+#endif
     unmountPacks();
     TEST_CHECK(!packsMounted() && !fileExists(dir + "/assets/ui/a.ui"));
+    writeTextFile(dir + "/loose.txt", "loose file");
+    TEST_CHECK(readFileStart(dir + "/loose.txt", 5, text) && text == "loose" && readFileStart(dir + "/loose.txt", 50, text) && text == "loose file");
+    removeFile(dir + "/loose.txt");
     removeFile(dir + "/game.pak");
 
     // Chunks: entries in chunk files beside the pack are listed from the start and read from their chunk; a missing chunk reads as missing

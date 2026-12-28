@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.81; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.82; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/FrameStats.h"
 
 #if MEALKIT_HAS_AUDIO
