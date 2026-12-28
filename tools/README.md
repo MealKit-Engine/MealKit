@@ -13,7 +13,8 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `package_engine.ps1` | Engine zip for MkManager |
 | `package_tool.ps1` | Zip of a built suite tool for MkManager |
 | `changelog.ps1` | Moves the entries of `docs/changelog/` to the top of `docs/CHANGELOG.md` (at a release) |
-| `release_index.ps1` | Adds an engine package to the release index |
+| `release_notes.ps1` | Release notes from the changelog, for MkManager |
+| `release_index.ps1` | Adds a package to the release index (`-Channel preview`, `-Promote`), signs it (`-NewKey`, `-Sign`) |
 | `build_times.ps1` | Seconds and compiles of the build after one edited file, for typical files (`-List` shows them) |
 | `size_report.ps1` | Shipping exe size per library and module (from the linker map) |
 
