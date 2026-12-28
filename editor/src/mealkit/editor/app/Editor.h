@@ -17,6 +17,7 @@
 #include "mealkit/editor/builds/BuildPanel.h"
 #include "mealkit/editor/panels/TestsPanel.h"
 #include "mealkit/editor/panels/BalancePanel.h"
+#include "mealkit/editor/builds/NavMeshBaker.h"
 #include "mealkit/editor/panels/CostPanel.h"
 #include "mealkit/editor/panels/LogPanel.h"
 #include "mealkit/editor/panels/PerfPanel.h"
@@ -470,6 +471,9 @@ private:
     bool m_showStats = false; // viewport statistics overlay
     bool m_showGrid = true;  // edit screen floor grid (spaced by the snap move unit)
     bool m_showCollision = false; // edit screen: collision-only boxes (isCollisionOnly) as edges
+    bool m_showNavMesh = false;   // edit screen: the scene's baked navigation mesh
+    void bakeNavMesh();
+    void pollNavMeshBake();
     void drawViewportToolbar(); // toolbar at the viewport's top left + axis gizmo at the top right
     void addGrid(render::DrawList& out) const;
     // First object the ray hits (excluding hidden/locked/skip). 0 if none
@@ -544,6 +548,7 @@ private:
     LogPanel m_logPanel;
     TestsPanel m_testsPanel;
     BalancePanel m_balancePanel;
+    mutable NavMeshBaker m_navMeshBaker; // mutable: buildSceneView reads a changed file while drawing
     CostPanel m_costPanel;
     PerfPanel m_perfPanel;
     game::FrameSample m_playSample; // PlaySession's simulation/network numbers during play ([Performance] window)

@@ -575,10 +575,11 @@ def quat_axis(axis, degrees):
     return (n[0] * math.sin(a), n[1] * math.sin(a), n[2] * math.sin(a), math.cos(a))
 
 
-def make_rig():
+def make_rig(out_dir, lunge):
     # Figure for checking skeletal animation (sandbox's Pawn, scenes/anim.scene): 8 joints, clips idle/run/wave.
+    # With lunge (coop's chasers): a leap whose hips really travel forward, for root motion in the simulation (assets/tables/motion.table)
     # Each part is attached to one joint, only the torso blends between hips and spine (checks weight blending). In glTF forward is -z (+z in MealKit)
-    out = os.path.join(OUT_DIR, "characters")
+    out = os.path.join(out_dir, "characters")
     os.makedirs(out, exist_ok=True)
     # Joints: name, parent, position relative to parent
     joints = [("root", -1, (0, 0, 0)), ("hips", 0, (0, 0.7, 0)), ("spine", 1, (0, 0.3, 0)), ("head", 2, (0, 0.5, 0)),
@@ -666,6 +667,17 @@ def make_rig():
                 ("hips", "translation", None, wave(0.3, 0.05, absolute=True))],
         "wave": [("arm.R", "rotation", (0, 0, 1), wave(0.8, 20.0, offset=-150.0)), ("head", "rotation", (0, 0, 1), wave(0.8, 5.0))],
     }
+    if lunge:
+        # Crouch (0.3 s), leap 3 m (0.4 s), land (0.3 s). Hips translation keys are (up, forward) here, forward is -z in glTF
+        times = [0.1 * k for k in range(11)]
+        travel = [0.0, 0.0, 0.0, 0.0, 0.7, 1.6, 2.4, 2.9, 3.0, 3.0, 3.0]
+        height = [0.0, -0.08, -0.14, -0.16, 0.05, 0.16, 0.08, -0.12, -0.08, -0.03, 0.0]
+        lean = [0.0, -12.0, -20.0, -24.0, -40.0, -45.0, -35.0, -20.0, -12.0, -5.0, 0.0]
+        arms = [0.0, -20.0, -35.0, -45.0, 80.0, 100.0, 90.0, 60.0, 35.0, 15.0, 0.0]
+        legs = [0.0, 10.0, 18.0, 20.0, -30.0, -40.0, -25.0, 10.0, 8.0, 3.0, 0.0]
+        clips["lunge"] = [("hips", "translation", None, (times, list(zip(height, travel)))), ("spine", "rotation", (1, 0, 0), (times, lean)),
+                          ("arm.L", "rotation", (1, 0, 0), (times, arms)), ("arm.R", "rotation", (1, 0, 0), (times, arms)),
+                          ("leg.L", "rotation", (1, 0, 0), (times, legs)), ("leg.R", "rotation", (1, 0, 0), (times, [-v for v in legs]))]
     animations = []
     for clip_name, channels in clips.items():
         samplers, chans = [], []
@@ -676,7 +688,8 @@ def make_rig():
                 v_acc = add(struct.pack("<%df" % len(vals), *vals), None, len(values), "VEC4")
             else:
                 base = joints[J[joint]][2]
-                vals = [c for v in values for c in (base[0], base[1] + v, base[2])]
+                moves = [v if isinstance(v, tuple) else (v, 0.0) for v in values]
+                vals = [c for up, forward in moves for c in (base[0], base[1] + up, base[2] - forward)]
                 v_acc = add(struct.pack("<%df" % len(vals), *vals), None, len(values), "VEC3")
             samplers.append({"input": t_acc, "output": v_acc, "interpolation": "LINEAR"})
             chans.append({"sampler": len(samplers) - 1, "target": {"node": 1 + J[joint], "path": path}})
@@ -842,6 +855,7 @@ if __name__ == "__main__":
     make_pools()
     make_water_sheet()
     make_lava_crust()
-    make_rig()
+    make_rig(OUT_DIR, lunge=False)
+    make_rig(os.path.join(ROOT, "samples", "coop", "assets", "models"), lunge=True)
     make_intro_cutscene()
     make_buggy()

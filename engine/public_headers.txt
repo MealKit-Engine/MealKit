@@ -44,7 +44,10 @@ asset/ModelCache.h
 asset/AnimIk.h
 asset/AnimStates.h
 asset/Cutscene.h
+asset/NavMeshSettings.h
 asset/NavMeshBake.h
+asset/SceneNavMesh.h
+asset/RootMotion.h
 
 # Game boundary, running a match, entry points
 game/GameInstance.h

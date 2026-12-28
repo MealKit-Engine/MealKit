@@ -252,6 +252,12 @@ void Editor::drawViewportToolbar() {
         ImGui::SameLine(0, 2);
         if (iconButton(icon::kModel, tr("Collision boxes (solids with no model and alpha 0; the game doesn't draw them)"), m_showCollision))
             m_showCollision = !m_showCollision;
+        if (projectHas("sim")) {
+            ImGui::SameLine(0, 2);
+            const char* text = m_showNavMesh && !m_navMeshBaker.hasMesh() ? tr("Navigation mesh: this scene has none yet ([Scene] > Bake Navigation Mesh)")
+                                                                          : tr("Navigation mesh (where characters can walk)");
+            if (iconButton(icon::kPeople, text, m_showNavMesh)) m_showNavMesh = !m_showNavMesh;
+        }
         endGroup(0);
 
         beginGroup(2);

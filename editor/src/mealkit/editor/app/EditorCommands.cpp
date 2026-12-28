@@ -33,6 +33,7 @@ const CommandHint kCommandHints[] = {
     {"Open...", mkkit::trn("Open a scene file")},
     {"Save", mkkit::trn("Save the scene and the data changes")},
     {"Open Replay...", mkkit::trn("Play back a recorded replay or crash report")},
+    {"Bake Navigation Mesh", mkkit::trn("Work out where characters can walk in this scene, for AI pathfinding")},
     {"Settings...", mkkit::trn("Project settings, preferences, tools and shortcuts")},
     {"Project Settings...", mkkit::trn("Edit the project's settings")},
     {"Preferences...", mkkit::trn("Editor look, language and behavior")},
@@ -86,6 +87,9 @@ void Editor::buildCommands() {
         {"Save", ImGuiMod_Ctrl | ImGuiKey_S, 0, editing, [this] { saveAll(); }},
         {"Open Replay...", 0, 0, [this] { return m_mode == Mode::Edit && m_gameLoaded; },
          [this] { openReplayDialog(); }},
+        {"Bake Navigation Mesh", 0, 0,
+         [this] { return m_mode == Mode::Edit && projectHas("sim") && !m_project.directory.empty() && !m_scenePath.empty() && !m_navMeshBaker.running(); },
+         [this] { bakeNavMesh(); }},
         {"Settings...", 0, 0, always, [this] { m_settingsOpen = !m_settingsOpen; }},
         {"Project Settings...", 0, 0, [this] { return m_mode == Mode::Edit && !m_project.directory.empty(); },
          [this] { openSettingsPage(SettingsPage::Project); }},
@@ -173,7 +177,7 @@ void Editor::buildCommands() {
         for (const char* name : names)
             if (mkkit::Command* c = m_commands.find(name)) c->section = heading;
     };
-    section("File", {"Open...", "Save", "Open Replay...", "Settings...", "Project Settings...", "Preferences...", "Open Another Project...", "Open Project Folder",
+    section("File", {"Open...", "Save", "Bake Navigation Mesh", "Open Replay...", "Settings...", "Project Settings...", "Preferences...", "Open Another Project...", "Open Project Folder",
                      "Open Release Folder"});
     section("Edit", {"Undo", "Redo", "Undo Asset Rename", "Command Palette", "Keyboard Shortcuts"});
     section("Play", {"Play", "Play From Here", "Toggle Orthographic"});

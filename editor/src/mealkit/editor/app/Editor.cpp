@@ -296,6 +296,7 @@ void Editor::update(f64 dt) {
     logNewProblems();
     m_testsPanel.poll(m_project, dt);
     m_balancePanel.poll(m_project);
+    pollNavMeshBake();
     m_costPanel.poll(m_project);
     updateStateGraphs();
     m_modulesPanel.update();
@@ -745,6 +746,26 @@ void Editor::drawState() {
         const std::vector<systems::FlowTrace>& trace = systems::flowTrace();
         for (size_t i = trace.size(); i-- > 0;) ImGui::TextWrapped("%u  %s", static_cast<unsigned>(trace[i].tick), trace[i].text.c_str());
     }
+}
+
+// [Scene] > Bake Navigation Mesh, for the scene that is open
+void Editor::bakeNavMesh() {
+    const std::string assets = m_project.directory + MEALKIT_SEP "assets" MEALKIT_SEP;
+    std::string scene = m_scenePath.rfind(assets, 0) == 0 ? m_scenePath.substr(assets.size()) : std::string();
+    for (char& c : scene)
+        if (c == '\\') c = '/';
+    std::string status;
+    if (scene.empty()) setStatus(tr("The scene isn't in the project's assets folder"), true);
+    else if (m_navMeshBaker.run(m_project, scene, status)) setStatus(tr("Baking the navigation mesh..."));
+    else setStatus(status, true);
+}
+
+void Editor::pollNavMeshBake() {
+    std::string status;
+    bool failed = false;
+    if (!m_navMeshBaker.poll(m_project, status, failed)) return;
+    setStatus(status, failed);
+    if (!failed) m_showNavMesh = true; // shows what was baked
 }
 
 void Editor::updateTitle() {

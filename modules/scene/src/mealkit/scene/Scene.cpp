@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.4.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.4.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/scene/Scene.h"
 
 #include "mealkit/core/Hash.h"
@@ -822,6 +822,7 @@ bool loadText(Scene& out, const std::string& path, const text::Format& format, s
             ent.parent = 0;
         }
     }
+    scene.name = fileStem(path);
     out = std::move(scene);
     return true;
 }
