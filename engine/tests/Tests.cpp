@@ -6,6 +6,7 @@
 //   The "detmath-bits <hash>" line in the output is a hash of deterministic math result bits. It must match across build configurations.
 #include <limits>
 #include <atomic>
+#include <thread>
 
 #include "mealkit/core/SystemRegistry.h"
 #include "mealkit/core/Composition.h"
@@ -1216,6 +1217,7 @@ TEST_CASE(platform, pack_files) {
     TEST_CHECK(readFileStart(dir + "/assets/ui/deep/b.txt", 100, text) && text == big.substr(0, 100));
     TEST_CHECK(readFileStart(dir + "/assets/sounds/c.wav", 2, text) && text == "RI");
     TEST_CHECK(readFileStart(dir + "/assets/ui/a.ui", 100, text) && text == "hello again" && !readFileStart(dir + "/assets/nope", 4, text));
+#ifndef __EMSCRIPTEN__ // no threads there
     { // Several threads at once: each gets its own file whole
         std::atomic<u32> wrong{0};
         std::vector<std::thread> threads;
@@ -1230,6 +1232,7 @@ TEST_CASE(platform, pack_files) {
         for (std::thread& t : threads) t.join();
         TEST_CHECK(wrong == 0);
     }
+#endif
     unmountPacks();
     TEST_CHECK(!packsMounted() && !fileExists(dir + "/assets/ui/a.ui"));
     writeTextFile(dir + "/loose.txt", "loose file");
