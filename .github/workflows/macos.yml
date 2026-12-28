@@ -103,7 +103,8 @@ jobs:
       - name: Newest Vulkan SDK version (the cache key)
         id: vulkan
         run: |
-          version=$(curl -fsSL --retry 3 https://vulkan.lunarg.com/sdk/latest.json | jq -er .mac)
+          # The site can be out of reach: then the newest SDK in the cache will do.
+          version=$(curl -fsSL --retry 3 https://vulkan.lunarg.com/sdk/latest.json | jq -er .mac) || version=unknown
           echo "version=$version" >> $GITHUB_OUTPUT
       - name: Vulkan SDK from the cache
         id: vulkan-cache
@@ -111,8 +112,14 @@ jobs:
         with:
           path: ~/VulkanSDK/macOS
           key: vulkan-sdk-${{ runner.os }}-${{ runner.arch }}-${{ steps.vulkan.outputs.version }}
+          restore-keys: ${{ steps.vulkan.outputs.version == 'unknown' && format('vulkan-sdk-{0}-{1}-', runner.os, runner.arch) || '' }}
+      - name: The Vulkan SDK site and the cache are both empty-handed
+        if: steps.vulkan.outputs.version == 'unknown' && steps.vulkan-cache.outputs.cache-matched-key == ''
+        run: |
+          echo "::error::vulkan.lunarg.com can't be reached and no Vulkan SDK is in the cache. Re-run this job later."
+          exit 1
       - name: Install the Vulkan SDK (not in the cache)
-        if: steps.vulkan-cache.outputs.cache-hit != 'true'
+        if: steps.vulkan.outputs.version != 'unknown' && steps.vulkan-cache.outputs.cache-hit != 'true'
         run: |
           curl -fsSL --retry 3 -o sdk.zip "https://sdk.lunarg.com/sdk/download/${{ steps.vulkan.outputs.version }}/mac/vulkan_sdk.zip"
           unzip -q sdk.zip -d sdk
@@ -122,7 +129,7 @@ jobs:
           sudo chown -R "$(id -u)" "$HOME/VulkanSDK"
           rm -rf sdk sdk.zip
       - name: Save the Vulkan SDK to the cache # here, so a failed build or test keeps it
-        if: steps.vulkan-cache.outputs.cache-hit != 'true'
+        if: steps.vulkan.outputs.version != 'unknown' && steps.vulkan-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ~/VulkanSDK/macOS
