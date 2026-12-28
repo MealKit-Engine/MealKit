@@ -144,6 +144,7 @@ bool Window::create(const WindowDesc& desc) {
         m_height = static_cast<u32>(pixels.size.height);
         s->layer.drawableSize = CGSizeMake(m_width, m_height);
         m_hwnd = (__bridge void*)s->layer;
+        m_input.setDisplay(96.0f * static_cast<f32>(s->window.backingScaleFactor), DeviceKind::Desktop);
         MEALKIT_INFO("macOS window %ux%u (scale %.1f)", m_width, m_height, static_cast<double>(s->window.backingScaleFactor));
         return true;
     }
@@ -174,7 +175,10 @@ bool Window::pumpMessages() {
     // Size changes (resizing, fullscreen, moving to a screen with another scale) are read here rather than from notifications
     const NSRect pixels = [s->view convertRectToBacking:s->view.bounds];
     const u32 w = static_cast<u32>(pixels.size.width), h = static_cast<u32>(pixels.size.height);
-    if (s->layer.contentsScale != s->window.backingScaleFactor) s->layer.contentsScale = s->window.backingScaleFactor;
+    if (s->layer.contentsScale != s->window.backingScaleFactor) {
+        s->layer.contentsScale = s->window.backingScaleFactor;
+        m_input.setDisplay(96.0f * static_cast<f32>(s->window.backingScaleFactor), DeviceKind::Desktop);
+    }
     if (w && h && (w != m_width || h != m_height)) {
         m_width = w;
         m_height = h;

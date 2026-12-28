@@ -88,6 +88,7 @@ bool Window::create(const WindowDesc& desc) {
     GetClientRect(hwnd, &client);
     m_width = static_cast<u32>(client.right - client.left);
     m_height = static_cast<u32>(client.bottom - client.top);
+    m_input.setDisplay(static_cast<f32>(GetDpiForWindow(hwnd)), DeviceKind::Desktop);
 
     // Raw Input mouse: movement unaffected by cursor acceleration and screen edges
     RAWINPUTDEVICE rid{};
@@ -317,6 +318,7 @@ std::intptr_t Window::handleMessage(void* hwndPtr, u32 msg, std::uintptr_t wpara
         break; // WM_INPUT must be cleaned up by DefWindowProc
     }
     case WM_DPICHANGED: {
+        m_input.setDisplay(static_cast<f32>(HIWORD(wparam)), DeviceKind::Desktop);
         const RECT* r = reinterpret_cast<const RECT*>(lparam);
         SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top,
                      SWP_NOZORDER | SWP_NOACTIVATE);

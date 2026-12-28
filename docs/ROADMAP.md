@@ -141,9 +141,7 @@ Items, in suggested order:
   - [ ] **QA8. Desyncs**: desync dumps in the list, the first tick and field that differ (`tools/desync_diff.ps1`), the replay opened at a chosen tick.
   - [ ] **QA9. Wider runs**: sanitizer builds, saves of older versions, strings and overflowing text of every language, Android and Steam Deck over the network (devices: `docs/ROADMAP_HUMAN.md`).
 - [ ] **MkUI features** (the UMG / NoesisGUI / Coherent list; the runtime and the Designer already cover most of it; adds to "UI features" above).
-  - [ ] **MUI1. Drawing**: more than one 2048 atlas page for glyphs and for images, sharp large text (multi-channel distance fields), layer blur, `backdropBlur` in MkRender's `Ui.hlsl` and the Designer's preview (now both draw nothing for it), shaders on nodes (T14), a 3D model, a video and `.fx` particles inside a screen.
-  - [ ] **MUI2. Layout and widgets**: locked aspect ratio, conditions on width, DPI and device class (now shape only), named slots, a tree that folds, a table with resizable columns, virtual lists with rows of different heights, a minimap, focus groups, several touches at once.
-  - [ ] **MUI3. Motion**: a timeline over several nodes that also edits `delay`, `event`, `onEnd` and `path` (now kept but not shown), animations shared between screens.
+  - [ ] **MUI1 leftovers**: shaders on nodes (T14), a 3D model, a video and `.fx` particles inside a screen (each needs its own picture drawn into the screen; `docs/DECISIONS.md` 2026-12-28 "Screen drawing").
   - [ ] **MUI4. Sound on widgets** (engine): a sound event on press, focus and open written in the `.ui`, a default in the theme. Haptics wait for rumble (E2, `docs/ROADMAP_HUMAN.md`).
   - [ ] **MUI5. Languages**: pseudo-localization in the Designer (only the engine's `ui` module has it), a font order per language, text shaping (planned #18).
   - [ ] **MUI6. Designer workflow**: find and replace across screens, copy and paste of a style, own guides and rulers, hide and lock in the tree, forward and back, an asset browser with thumbnails, unsaved edits shown in the running game (CON3).

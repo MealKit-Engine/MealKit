@@ -43,6 +43,15 @@ struct KeyPress {
 
 enum class MouseButton : u8 { Left = 0, Right = 1, Middle = 2 };
 
+// A finger on the screen, in pixels of the window. The id is the same as long as it stays down
+struct Finger {
+    u32 id = 0;
+    f32 x = 0, y = 0;
+};
+
+// What the game runs on, as far as the window can tell
+enum class DeviceKind : u8 { Desktop, Phone, Tablet, Handheld, Tv, Headset };
+
 class Input {
 public:
     bool keyDown(u8 vk) const { return m_keys[vk]; }
@@ -68,6 +77,11 @@ public:
     const std::vector<KeyPress>& presses() const { return m_presses; }
     // The pointer is a finger (Android): UI scroll areas scroll by dragging, and there may be no hardware keyboard
     bool touch() const { return m_touch; }
+    // The fingers on the screen besides the first one, which is the mouse (Android). The second is the right mouse button too
+    const std::vector<Finger>& fingers() const { return m_fingers; }
+    // How fine the screen is, in dots an inch: what the system reports, times 96 per scale step on a desktop and in a browser. And what it is
+    f32 dpi() const { return m_dpi; }
+    DeviceKind device() const { return m_device; }
 
     // --- Used internally by Window ---
     void beginFrame() {
@@ -103,6 +117,19 @@ public:
         }
     }
     void setTouch(bool touch) { m_touch = touch; }
+    void setFinger(u32 id, f32 x, f32 y) {
+        for (Finger& f : m_fingers)
+            if (f.id == id) return void(f = {id, x, y});
+        m_fingers.push_back({id, x, y});
+    }
+    void liftFinger(u32 id) {
+        for (size_t i = 0; i < m_fingers.size(); ++i)
+            if (m_fingers[i].id == id) return void(m_fingers.erase(m_fingers.begin() + static_cast<std::ptrdiff_t>(i)));
+    }
+    void setDisplay(f32 dpi, DeviceKind device) {
+        m_dpi = dpi > 0.0f ? dpi : 96.0f;
+        m_device = device;
+    }
     void setTextReplaces() { m_textReplaces = true; }
     void setKey(u8 vk, bool down) {
         m_keys[vk] = down;
@@ -127,6 +154,7 @@ public:
     void clear() {
         for (bool& k : m_keys) k = false;
         for (bool& b : m_mouse) b = false;
+        m_fingers.clear();
     }
 
 private:
@@ -138,6 +166,9 @@ private:
     f32 m_x = -1.0f, m_y = -1.0f;
     bool m_moved = false;
     bool m_touch = false;
+    std::vector<Finger> m_fingers;
+    f32 m_dpi = 96.0f;
+    DeviceKind m_device = DeviceKind::Desktop;
     std::string m_text;
     u32 m_backspaces = 0;
     bool m_textReplaces = false;
