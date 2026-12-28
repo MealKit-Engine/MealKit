@@ -10,12 +10,14 @@
 #include <zstd.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <shared_mutex>
 #include <set>
 
 namespace mealkit {
@@ -60,7 +62,9 @@ struct Mounted {
 };
 
 struct State {
-    std::mutex mutex; // reads can come from the audio thread (clips) and job workers
+    std::mutex mutex; // the lists below: reads can come from the audio thread (clips) and job workers
+    std::mutex reading; // the files' positions. Apart, so that a lookup doesn't wait for a large file that a worker reads
+    std::shared_mutex open; // held shared from finding an entry until it is read, so that nothing closes its file in between. Taken under `mutex`
     std::string root;
     std::vector<std::unique_ptr<Mounted>> packs;
 };
@@ -404,6 +408,7 @@ bool mountPack(const std::string& file, std::string& error, std::string_view onl
 void unmountPacks() {
     State& s = state();
     std::lock_guard lock(s.mutex);
+    std::lock_guard open(s.open);
     for (auto& m : s.packs) {
         fclose(m->f);
         for (Chunk& c : m->chunks)
@@ -449,7 +454,9 @@ bool isDirectory(const std::string& path) {
     return false;
 }
 
-bool read(const std::string& path, std::string& out) {
+namespace {
+// The stored bytes of an entry, the first `most` of one that isn't compressed. Decompressing is for the caller, without a lock
+bool readStored(const std::string& path, size_t most, Entry& entry, std::string& stored) {
     State& s = state();
     std::unique_lock lock(s.mutex);
     const Mounted* m = nullptr;
@@ -484,23 +491,47 @@ bool read(const std::string& path, std::string& out) {
         }
         f = const_cast<Mounted*>(m)->chunks[n - 1].f;
     }
-    std::string stored(e->stored, '\0');
-    if (fseek(f, static_cast<long>(e->offset), SEEK_SET) != 0 || (e->stored && fread(stored.data(), 1, stored.size(), f) != stored.size()))
-        return false;
-    if (e->flags & kZstd) {
-        if (ZSTD_getFrameContentSize(stored.data(), stored.size()) != e->size) return false; // before allocating what a damaged table claims
-        out.resize(e->size);
-        return ZSTD_decompress(out.data(), out.size(), stored.data(), stored.size()) == e->size;
+    entry = *e;
+    std::shared_lock open(s.open);
+    lock.unlock();
+    const bool whole = (entry.flags & (kZstd | kCompressed)) != 0;
+    stored.resize(whole ? entry.stored : std::min<size_t>(entry.stored, most));
+    std::lock_guard reading(s.reading);
+    return fseek(f, static_cast<long>(entry.offset), SEEK_SET) == 0 && (stored.empty() || fread(stored.data(), 1, stored.size(), f) == stored.size());
+}
+} // namespace
+
+bool readStart(const std::string& path, size_t bytes, std::string& out) {
+    Entry e;
+    std::string stored;
+    if (!readStored(path, bytes, e, stored)) return false;
+    if (e.flags & kZstd) {
+        if (ZSTD_getFrameContentSize(stored.data(), stored.size()) != e.size) return false; // before allocating what a damaged table claims
+        out.resize(std::min<size_t>(e.size, bytes));
+        if (out.size() == e.size) return ZSTD_decompress(out.data(), out.size(), stored.data(), stored.size()) == e.size;
+        ZSTD_DStream* const stream = ZSTD_createDStream();
+        ZSTD_inBuffer in{stored.data(), stored.size(), 0};
+        ZSTD_outBuffer to{out.data(), out.size(), 0};
+        size_t left = stream ? 1 : 0;
+        while (left != 0 && !ZSTD_isError(left) && to.pos < to.size) {
+            const size_t before = in.pos + to.pos;
+            left = ZSTD_decompressStream(stream, &to, &in);
+            if (in.pos + to.pos == before) break;
+        }
+        ZSTD_freeDStream(stream);
+        return to.pos == to.size;
     }
-    if (!(e->flags & kCompressed)) {
+    if (!(e.flags & kCompressed)) {
         out = std::move(stored);
         return true;
     }
     std::vector<u8> raw;
-    if (!decompressBytes(reinterpret_cast<const u8*>(stored.data()), e->stored, e->size, raw)) return false;
-    out.assign(reinterpret_cast<const char*>(raw.data()), raw.size());
+    if (!decompressBytes(reinterpret_cast<const u8*>(stored.data()), e.stored, e.size, raw)) return false;
+    out.assign(reinterpret_cast<const char*>(raw.data()), std::min(raw.size(), bytes));
     return true;
 }
+
+bool read(const std::string& path, std::string& out) { return readStart(path, SIZE_MAX, out); }
 
 bool list(const std::string& directory, bool directories, const char* extension, std::vector<std::string>& out) {
     State& s = state();

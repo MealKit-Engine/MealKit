@@ -76,6 +76,8 @@ std::string parentDirectory(const std::string& path); // just the folder part of
 
 // Reads/writes a whole file (UTF-8 paths). Writes go to a temp file in the same folder and are swapped in, so the original isn't corrupted if power is lost midway.
 bool readTextFile(const std::string& path, std::string& out);
+// Its first bytes, at most this many (what a picture's header says, without reading all of it)
+bool readFileStart(const std::string& path, size_t bytes, std::string& out);
 bool writeTextFile(const std::string& path, const std::string& text);
 bool createDirectories(const std::string& path);
 bool removeFile(const std::string& path);

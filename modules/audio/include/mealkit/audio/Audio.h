@@ -201,6 +201,9 @@ struct EngineDesc {
     Speakers speakers = Speakers::Stereo;
     u32 maxListeners = 1;  // up to 4 (setListeners)
     u32 occlusionRays = 1; // rays to a sound: 1 = behind a wall or not, 5 = also how much of it is hidden
+    // init() and changed events don't wait for their clips: they are decoded on the job workers, bank or not (bankLoaded("") is true when those without
+    // one are there), and from a pack the files of music and streams are read there too. A sound or track that needs one begins a moment later
+    bool background = false;
 };
 
 class Engine {

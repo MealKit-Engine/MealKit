@@ -105,6 +105,8 @@ namespace pack {
 bool isFile(const std::string& path);
 bool isDirectory(const std::string& path);
 bool read(const std::string& path, std::string& out);
+// The first bytes of an entry, at most `bytes` (a picture's header). An entry that isn't compressed costs no more than that
+bool readStart(const std::string& path, size_t bytes, std::string& out);
 // Names directly in a pack folder (files or subfolders), sorted. false if the folder isn't in a pack (then the disk is listed)
 bool list(const std::string& directory, bool directories, const char* extension, std::vector<std::string>& out);
 // Read modes only: a temporary FILE* holding the entry (std::tmpfile, gone on fclose) for readers that take FILE*. nullptr if not in a pack

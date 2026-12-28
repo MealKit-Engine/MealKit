@@ -151,6 +151,17 @@ bool readTextFile(const std::string& path, std::string& out) {
     return ok;
 }
 
+bool readFileStart(const std::string& path, size_t bytes, std::string& out) {
+    if (pack::readStart(path, bytes, out)) return true;
+    FILE* f = openFile(path, "rb");
+    if (!f) return false;
+    out.resize(bytes);
+    out.resize(fread(out.data(), 1, bytes, f));
+    const bool ok = !ferror(f);
+    fclose(f);
+    return ok;
+}
+
 bool createDirectories(const std::string& path) {
     std::error_code ec;
     fs::create_directories(fromUtf8(path), ec);
