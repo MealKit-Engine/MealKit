@@ -78,7 +78,7 @@ void Editor::fillEnvironment(render::FrameParams& frame) const {
     frame.post = render::postParams(*m_models, env.post);
     render::heightFog(frame, env.post);
     m_lightList.clear();
-    render::addSceneLights(m_scene, m_lightList);
+    render::addSceneLights(m_scene, m_lightList, m_sprites.get());
     frame.lights = m_lightList.data();
     frame.lightCount = static_cast<u32>(m_lightList.size());
 }
@@ -90,6 +90,7 @@ void Editor::buildSceneView(render::FrameParams& frame, render::DrawList& out) c
     frame.viewProj = m_view * m_proj;
     frame.cameraPos = previewing() ? m_previewPose.position : m_cameraPos;
     fillEnvironment(frame);
+    render::applyPostAreas(m_scene, frame); // the view only: a probe is baked without them
     render::probes(*m_models, m_scene, m_probeList);
     frame.probes = m_probeList.data();
     frame.probeCount = static_cast<u32>(m_probeList.size());

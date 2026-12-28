@@ -10,7 +10,9 @@
 #              property mealkit_resolution = samples per side, default 129)
 #   scatter_*  a mesh whose (evaluated) vertices are the instances, optional float attributes yaw and scale per vertex
 #              -> kind scatter + assets/terrain/<scene>_<object>.scatter
-#   obj_*      also Blender point lights -> point_light (color, energy/200 = intensity, custom distance = range)
+#   obj_*      also Blender point lights -> point_light (color, energy/200 = intensity, custom distance = range),
+#              spot lights -> point_light with a cone (half the spot size, blend = softness, Shadow = castShadow, radius = soft
+#              shadow edges, custom property cookie = a PNG relative to assets)
 #              and cameras -> virtual_camera (body Fixed, vertical fov)
 #   A Blender parent that is exported too becomes the entity's parent (local transform, same combine as the engine).
 # Pure Python parts (no bpy) are at the top so the format code can be unit tested.
@@ -276,14 +278,26 @@ def collect(scene, kinds, scene_name="scene", watts_per_intensity=200.0):
             if rule != "obj_":
                 continue
             kind = "point_light"
-            if o.data.type != "POINT":
-                problems.append(("WARNING", f"{o.name}: only point lights are exported ({o.data.type} skipped; sun/sky are edited in MkRender)"))
+            if o.data.type not in ("POINT", "SPOT"):
+                problems.append(("WARNING", f"{o.name}: only point and spot lights are exported ({o.data.type} skipped; sun/sky are edited in MkRender)"))
                 continue
             to_srgb = lambda v: v * 12.92 if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055  # engine colors are sRGB
             extra = [("color", format_field({"type": "color"}, tuple(to_srgb(v) for v in o.data.color))),
                      ("intensity", num(o.data.energy / watts_per_intensity))]
             if o.data.use_custom_distance:
                 extra.append(("range", num(o.data.cutoff_distance)))
+            if o.data.type == "SPOT":
+                known = kinds.get(kind, {}).get("fields", {})
+                if "spotAngle" not in known:
+                    problems.append(("WARNING", f"{o.name}: this project's point_light has no spotAngle field, skipped (update kinds.txt)"))
+                    continue
+                half = math.degrees(o.data.spot_size) / 2
+                if half > 88:
+                    problems.append(("WARNING", f"{o.name}: a cone of {half * 2:.0f} degrees is too wide for a spot light, 176 is used"))
+                rotation = engine_look_quat(quat)  # Blender spots shine along -Z, engine spots along +Z
+                spot = [("spotAngle", num(min(half, 88))), ("spotSoftness", num(o.data.spot_blend)),
+                        ("castShadow", "true" if o.data.use_shadow else "false"), ("lightSize", num(o.data.shadow_soft_size))]
+                extra += [f for f in spot if f[0] in known]
         elif o.type == "CAMERA":
             if rule != "obj_":
                 continue

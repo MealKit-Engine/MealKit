@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.24; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.4.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/scene/Scene.h"
 
 #include "mealkit/core/Hash.h"
@@ -169,8 +169,16 @@ const std::vector<const reflect::TypeInfo*>& builtinTypes() {
         t.flags = b.flags;
         return t;
     }();
+    static const reflect::TypeInfo postArea = [] {
+        reflect::TypeInfo t = reflect::typeOf<PostAreaFields>();
+        const reflect::TypeInfo b = makeBuiltin(kTypePostArea, "Post area", reflect::kObjectArea | reflect::kObjectCosmetic); // size = box
+        t.name = b.name;
+        t.label = b.label;
+        t.flags = b.flags;
+        return t;
+    }();
     static const std::vector<const reflect::TypeInfo*> list{&solid,      &decoration,    &spawn,   &probe,   &pointLight, &water,
-                                                            &reverbZone, &soundPortal, &virtualCamera, &terrain, &scatter, &sprite, &tilemap, &path, &joint};
+                                                            &reverbZone, &soundPortal, &virtualCamera, &terrain, &scatter, &sprite, &tilemap, &path, &joint, &postArea};
     return list;
 }
 
@@ -673,6 +681,9 @@ void writeEntities(FILE* f, const std::vector<Entity>& entities) {
         fprintf(f, "\nentity\nid %u\nname %s\nkind %s\n", e.id, e.name.c_str(), e.type.c_str());
         if (e.parent) fprintf(f, "parent %u\n", e.parent);
         if (!e.folder.empty()) fprintf(f, "folder %s\n", e.folder.c_str());
+        if (!e.layer.empty()) fprintf(f, "layer %s\n", e.layer.c_str());
+        if (!e.prefab.empty()) fprintf(f, "prefab %s\n", e.prefab.c_str());
+        for (const std::string& name : e.overrides) fprintf(f, "override %s\n", name.c_str());
         writeVec3(f, "position", e.position);
         writeFloats(f, "rotation", {e.rotation.x, e.rotation.y, e.rotation.z, e.rotation.w});
         writeVec3(f, "scale", e.scale);
@@ -705,7 +716,7 @@ bool loadText(Scene& out, const std::string& path, const text::Format& format, s
         char* p = line;
         while (*p == ' ' || *p == '\t') ++p;
         if (*p == '\0' || *p == '#') continue;
-        u32 version = format.version; // scene versions 1~4 are all read in the current shape (3 only added the hdri line, 4 the post line; no migrate)
+        u32 version = format.version; // scene versions 1~5 are all read in the current shape (3 only added the hdri line, 4 the post line, 6 the layer, prefab and override lines; no migrate)
         if (text::readFormatLine(p, format, path, version)) continue;
 
         char* rest = p;
@@ -730,6 +741,9 @@ bool loadText(Scene& out, const std::string& path, const text::Format& format, s
             if (std::strcmp(key, "id") == 0) e.id = static_cast<u32>(std::strtoul(rest, nullptr, 10));
             else if (std::strcmp(key, "parent") == 0) e.parent = static_cast<u32>(std::strtoul(rest, nullptr, 10));
             else if (std::strcmp(key, "folder") == 0) e.folder = rest;
+            else if (std::strcmp(key, "layer") == 0) e.layer = rest;
+            else if (std::strcmp(key, "prefab") == 0) e.prefab = rest;
+            else if (std::strcmp(key, "override") == 0) e.overrides.emplace_back(rest);
             else if (std::strcmp(key, "name") == 0) e.name = rest;
             else if (std::strcmp(key, "kind") == 0) {
                 ok = validTypeName(rest);
@@ -790,6 +804,8 @@ bool loadText(Scene& out, const std::string& path, const text::Format& format, s
     for (const Entity& ent : scene.entities) maxId = std::max(maxId, ent.id);
     for (Entity& ent : scene.entities)
         if (ent.id == 0) ent.id = ++maxId;
+    // Instance numbers are ids too (of the instance's first object, which may be gone): a new object doesn't take one
+    for (const Entity& ent : scene.entities) maxId = std::max(maxId, static_cast<u32>(std::strtoul(ent.prefab.c_str(), nullptr, 10)));
     scene.nextId = maxId + 1;
     // Missing parents or cycles go to the top level (in case of hand-edited files)
     for (Entity& ent : scene.entities) {
@@ -833,6 +849,9 @@ bool savePrefab(const Scene& scene, const std::vector<u32>& roots, const std::st
         const Entity& source = *scene.find(id);
         Entity e = source;
         e.id = newId(id);
+        e.layer.clear();
+        e.prefab.clear(); // numbers of this scene
+        e.overrides.clear();
         if (std::find(roots.begin(), roots.end(), id) != roots.end()) {
             const Transform world = worldTransform(scene, source);
             e.position = world.position - origin;
@@ -868,6 +887,8 @@ std::vector<u32> placePrefab(Scene& scene, const Scene& prefab, const Transform&
     for (const Entity& source : prefab.entities) {
         Entity e = source;
         e.id = remap[source.id];
+        e.prefab.clear(); // a nested prefab's numbers mean nothing in the scene
+        e.overrides.clear();
         if (source.parent) {
             e.parent = remap[source.parent];
         } else {

@@ -18,7 +18,8 @@ namespace sandbox {
 // Scene environment → view (sun, sky, fog, HDRI, post effects)
 void applyEnvironment(const mealkit::scene::Environment& env, mealkit::asset::ModelCache& models, mealkit::render::FrameParams& frame);
 // Scene point lights and reflection probes → view (frame points at the vectors: they must live for the frame)
-void applyLights(const mealkit::scene::Scene& scene, std::vector<mealkit::render::PointLight>& lights, mealkit::render::FrameParams& frame);
+void applyLights(const mealkit::scene::Scene& scene, std::vector<mealkit::render::PointLight>& lights, mealkit::render::SpriteTextures& pictures,
+                 mealkit::render::FrameParams& frame); // pictures: cookies of spot lights
 void applyProbes(const mealkit::scene::Scene& scene, mealkit::asset::ModelCache& models,
                  std::vector<mealkit::render::ReflectionProbe>& probes, mealkit::render::FrameParams& frame);
 // Static scene objects (spawn points and areas aren't drawn), sprites included
