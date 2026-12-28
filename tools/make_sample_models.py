@@ -791,6 +791,58 @@ def make_intro_cutscene():
     print("wrote %s (%d keys, %d bytes)" % (os.path.relpath(path, ROOT), keys, total))
 
 
+def add_block(part, corners):
+    """A six-sided block from 8 corners: 4 of the bottom, then the 4 above them, both in the same direction around."""
+    inside = tuple(sum(c[k] for c in corners) / 8 for k in range(3))
+    faces = [(0, 1, 2, 3), (4, 5, 6, 7)] + [(i, (i + 1) % 4, (i + 1) % 4 + 4, i + 4) for i in range(4)]
+    for a, b, c, d in faces:
+        part.flat_triangle(corners[a], corners[b], corners[c], inside)
+        part.flat_triangle(corners[a], corners[c], corners[d], inside)
+
+
+def add_box(part, lo, hi):
+    add_block(part, [(x, y, z) for y in (lo[1], hi[1]) for x, z in ((lo[0], lo[2]), (hi[0], lo[2]), (hi[0], hi[2]), (lo[0], hi[2]))])
+
+
+def make_buggy():
+    # The arena's open car: a body around the middle of its physics box, nose toward +z, and one wheel around its axle (the x axis).
+    # The game's color tints it, so the paint is almost white. Sizes match the sample's sim/Tuning.h defaultBuggy
+    out = os.path.join(OUT_DIR, "props")
+    os.makedirs(out, exist_ok=True)
+    paint, dark, metal, light = Part((0.95, 0.95, 0.95)), Part((0.06, 0.06, 0.07)), Part((0.45, 0.45, 0.48)), Part((1.0, 0.95, 0.7))
+    add_box(paint, (-0.6, -0.3, -1.45), (0.6, -0.12, 1.45))  # floor
+    add_block(paint, [(-0.55, -0.12, 0.62), (0.55, -0.12, 0.62), (0.45, -0.12, 1.5), (-0.45, -0.12, 1.5),
+                      (-0.5, 0.36, 0.62), (0.5, 0.36, 0.62), (0.38, 0.12, 1.45), (-0.38, 0.12, 1.45)])  # hood, lower at the nose
+    add_block(paint, [(-0.55, -0.12, -1.45), (0.55, -0.12, -1.45), (0.55, -0.12, -0.5), (-0.55, -0.12, -0.5),
+                      (-0.45, 0.22, -1.4), (0.45, 0.22, -1.4), (0.5, 0.36, -0.55), (-0.5, 0.36, -0.55)])  # tail
+    for x in (-0.6, 0.48):  # the sides of the cabin
+        add_box(paint, (x, -0.12, -0.5), (x + 0.12, 0.2, 0.62))
+    add_box(dark, (-0.4, 0.3, -0.62), (0.4, 0.75, -0.48))  # seat back
+    add_box(dark, (-0.62, -0.28, 1.42), (0.62, -0.08, 1.6))  # bumpers
+    add_box(dark, (-0.62, -0.28, -1.6), (0.62, -0.08, -1.42))
+    for x in (-0.5, 0.42):  # roll bar
+        add_box(metal, (x, 0.2, -0.72), (x + 0.08, 1.25, -0.64))
+    add_box(metal, (-0.5, 1.25, -0.72), (0.5, 1.33, -0.64))
+    for x in (-0.36, 0.18):  # headlights
+        add_box(light, (x, -0.04, 1.44), (x + 0.18, 0.1, 1.52))
+    for part in (paint, dark, metal, light):  # written with the nose toward +z as in the engine, glTF has z the other way
+        part.positions = [(x, y, -z) for x, y, z in part.positions]
+        part.normals = [(x, y, -z) for x, y, z in part.normals]
+        part.indices.reverse()
+    write_glb(os.path.join(out, "buggy.glb"), "buggy", [paint, dark, metal, light])
+
+    tire, hub = Part((0.07, 0.07, 0.08)), Part((0.75, 0.75, 0.78))
+    for part, radius, half, sides in ((tire, 0.4, 0.14, 16), (hub, 0.2, 0.155, 6)):
+        rim = [(radius * math.cos(2 * math.pi * i / sides), radius * math.sin(2 * math.pi * i / sides)) for i in range(sides)]
+        for i in range(sides):
+            (y0, z0), (y1, z1) = rim[i], rim[(i + 1) % sides]
+            part.flat_triangle((-half, y0, z0), (half, y0, z0), (half, y1, z1), (0, 0, 0))
+            part.flat_triangle((-half, y0, z0), (half, y1, z1), (-half, y1, z1), (0, 0, 0))
+            for x in (-half, half):
+                part.flat_triangle((x, 0, 0), (x, y0, z0), (x, y1, z1), (0, 0, 0))
+    write_glb(os.path.join(out, "buggy_wheel.glb"), "buggy_wheel", [tire, hub])
+
+
 if __name__ == "__main__":
     os.makedirs(OUT_DIR, exist_ok=True)
     make_tree()
@@ -806,3 +858,4 @@ if __name__ == "__main__":
     make_rig(OUT_DIR, lunge=False)
     make_rig(os.path.join(ROOT, "samples", "coop", "assets", "models"), lunge=True)
     make_intro_cutscene()
+    make_buggy()
