@@ -263,13 +263,38 @@ elseif(MEALKIT_BUILD_KIND STREQUAL "Editor")
     set(MEALKIT_DEBUG_UI ON) # the editor draws with ImGui
 endif()
 if(NOT MSVC AND NOT MEALKIT_DEV_BUILD) # shipping game exe
-    if(NOT EMSCRIPTEN) # emcc reads -s as a setting; a release wasm has no names section anyway
-        add_link_options(-s) # shipping exe (build.ps1 Export): no symbol table
-    endif()
     # No dev folder in the exe: the build RUNPATH (the Steam library folder) is dropped (the explicit $ORIGIN one stays) and
     # __FILE__ paths under the engine and project folders are shortened
     set(CMAKE_SKIP_BUILD_RPATH ON)
     add_compile_options("-ffile-prefix-map=${CMAKE_CURRENT_LIST_DIR}/..=." "-ffile-prefix-map=${CMAKE_SOURCE_DIR}=.")
+endif()
+# Symbols of game exes, so that a crash report's call stack gets function names and lines (MkQA; platform/System.h installCrashHandler).
+# Debug info changes no code. MSVC: a PDB beside the exe. Elsewhere: in the dev exe itself; of a shipping one it goes into <exe>.debug
+# (macOS: .dSYM) and the exe is stripped. Export keeps those of every shipped build in build/symbols/<build id> (MealKitExport.cmake).
+# Off by default for the dev builds of a CI run, which nobody plays; no crash handler in headless, editor and browser builds
+set(mealkit_symbols_default ON)
+if(MEALKIT_DEV_BUILD AND DEFINED ENV{CI})
+    set(mealkit_symbols_default OFF)
+endif()
+option(MEALKIT_SYMBOLS "Debug info for the call stacks of crash reports" ${mealkit_symbols_default})
+if(MEALKIT_HEADLESS_ONLY OR EMSCRIPTEN OR MEALKIT_BUILD_KIND STREQUAL "Editor")
+    set(MEALKIT_SYMBOLS OFF)
+endif()
+if(MEALKIT_SYMBOLS)
+    if(MSVC)
+        add_compile_options($<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:C,CXX>>:/Z7>) # in the objects: works with sccache too
+        # /DEBUG alone would keep unused code; the PDB is named without its folder
+        add_link_options($<$<CONFIG:Release>:/DEBUG> $<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF> $<$<CONFIG:Release>:/INCREMENTAL:NO>
+            $<$<CONFIG:Release>:/PDBALTPATH:%_PDB%>)
+    else()
+        add_compile_options($<$<AND:$<CONFIG:Release>,$<COMPILE_LANGUAGE:C,CXX>>:-g1>) # functions and lines only
+    endif()
+endif()
+if(NOT MSVC AND NOT APPLE AND NOT EMSCRIPTEN)
+    add_link_options(-Wl,--build-id=sha1) # not every clang asks for one
+endif()
+if(NOT MSVC AND NOT MEALKIT_DEV_BUILD AND NOT MEALKIT_SYMBOLS AND NOT EMSCRIPTEN) # emcc reads -s as a setting; a release wasm has no names section anyway
+    add_link_options(-s) # shipping exe (build.ps1 Export): no symbol table (with MEALKIT_SYMBOLS it is stripped after linking)
 endif()
 # Live connection (mealkit/live/Server.h, the contract between tools): dev build game exes open a 127.0.0.1 server. Excluded from shipping builds (Export).
 # The editor opens it regardless of this value. When on, the engine target passes MEALKIT_LIVE=1
@@ -1126,6 +1151,18 @@ function(mealkit_add_game name)
             target_link_options(${name} PRIVATE "-Wl,-Map=${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/${name}.map")
         endif()
     endif()
+    if(MEALKIT_SYMBOLS AND NOT MSVC AND NOT MEALKIT_DEV_BUILD)
+        # Shipping exe: the symbols go into a file of their own beside it, the exe keeps only its build id
+        if(APPLE)
+            add_custom_command(TARGET ${name} POST_BUILD
+                COMMAND dsymutil "$<TARGET_FILE:${name}>" -o "$<TARGET_FILE:${name}>.dSYM"
+                COMMAND ${CMAKE_STRIP} -x "$<TARGET_FILE:${name}>" VERBATIM)
+        else()
+            add_custom_command(TARGET ${name} POST_BUILD
+                COMMAND ${CMAKE_OBJCOPY} --only-keep-debug "$<TARGET_FILE:${name}>" "$<TARGET_FILE:${name}>.debug"
+                COMMAND ${CMAKE_STRIP} --strip-all "$<TARGET_FILE:${name}>" VERBATIM)
+        endif()
+    endif()
     if(EMSCRIPTEN)
         # Browser: <name>.html + .js + .wasm from the engine's page (cmake/web/shell.html, a canvas filling the window).
         # The pack is fetched by the page at start (platform/web/Web.cpp), not embedded, so it can be cached apart from the code
@@ -1209,6 +1246,7 @@ function(mealkit_add_game name)
     endif()
     # Cook step (game/Cook.h): the dev Release exe (build_project.bat Export builds it first, next to this build folder) packs the reached assets into one pack
     get_filename_component(build_root "${CMAKE_BINARY_DIR}" DIRECTORY)
+    get_filename_component(export_symbols "${build_root}/../symbols" ABSOLUTE) # build/symbols: every OS and configuration in one place
     set(export_cooker "${build_root}/Release/bin/${name}${CMAKE_EXECUTABLE_SUFFIX}")
     if(EMSCRIPTEN OR ANDROID OR (WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux"))
         set(export_cooker "${build_root}/Release/bin/${name}") # the Linux host's Release build cooks for the browser, Android and Windows too
@@ -1235,6 +1273,7 @@ function(mealkit_add_game name)
             -DPROJECT_FILE=${project_dir}/mealkit.project
             -DENGINE_VERSION=${MEALKIT_VERSION}
             -DOUT_DIR=${export_dir}
+            -DSYMBOLS_DIR=$<$<BOOL:${MEALKIT_SYMBOLS}>:${export_symbols}>
             -DSTEAM_DLL=${MEALKIT_STEAM_DLL}
             -DEOS_DLL=${MEALKIT_EOS_DLL}
             -DSTEAM_APP_ID=${ARG_STEAM_APP_ID}
