@@ -270,3 +270,13 @@ for i in range(n):
     knock = math.sin(2 * math.pi * 235 * t) * math.exp(-t / 0.03) + 0.5 * math.sin(2 * math.pi * 610 * t) * math.exp(-t / 0.014)
     out.append((knock * min(1.0, t / 0.001) + 0.9 * tap[i] * env(i, n, 0.001, 0.006)) * (1 - i / n))
 write("step_wood.wav", out, peak=0.55)
+
+# ---- Engine: the firing of a small motor, one second that loops exactly (whole periods). The game raises its pitch with the speed
+n = seconds(1.0)
+out = []
+for i in range(n):
+    t = i / n
+    fire = (t * 48) % 1.0  # 48 firings, every second one a little weaker
+    strong = 1.0 if int(t * 48) % 2 == 0 else 0.75
+    out.append(strong * math.exp(-5.0 * fire) * math.sin(2 * math.pi * 3 * fire) + 0.25 * math.sin(2 * math.pi * 24 * t))
+write("engine.wav", lowpass(out, 1800), peak=0.7)
