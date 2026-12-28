@@ -162,8 +162,6 @@ Items, in suggested order:
 - [ ] **Contract and MCP features**.
   - [ ] **CON1. Formats written down**: `.fx`, `.ui`, `.scenario`, `.rec`, sound events, tables and the report zips in the contract, one `check` command for all of them, fuzzing of every parser.
   - [ ] **CON3. Live link**: reconnecting, a client for the event stream, and one way to send unsaved edits to a running game (MkUI; engine; MkFx has its own since `effects/preview`).
-  - [ ] **MCP1. Protocol**: pictures returned as images, read-only and destructive marks, required fields, progress and cancel, the manual and `API.txt` as searchable resources.
-  - [ ] **MCP3. QA**: scenarios written and run, reports and replays opened, `mp_test` with network conditions.
 
 ---
 
