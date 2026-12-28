@@ -26,6 +26,7 @@
 #include "mealkit/platform/Paths.h"
 #include "mealkit/editor/CodeEditorCommand.h"
 #include "mealkit/editor/FuzzyMatch.h" // standard library only, so these two tests also run in the headless build
+#include "mealkit/editor/TableFindings.h"
 #include "mealkit/editor/UndoStack.h"
 
 #include "TestRegistry.h"
@@ -36,6 +37,16 @@
 #include <cstring>
 
 using namespace mealkit;
+
+namespace write_test { // tables for write_findings
+MEALKIT_STRUCT(Kind) {
+    MEALKIT_FIELD(f32, weight, 1.0f, "Weight|kilograms|range=0..20");
+    MEALKIT_FIELD(std::string, title, {}, "Title");
+};
+MEALKIT_STRUCT(Drop) {
+    MEALKIT_FIELD(RowRef<Kind>, kind, {}, "Kind");
+};
+} // namespace write_test
 
 namespace {
 
@@ -82,6 +93,34 @@ TEST_CASE(editor, undo_stack_steps) {
     undo.mark();
     undo.settle(false, [&] { return value; });
     TEST_CHECK(!undo.canStep(false));
+}
+
+// What MkEditor --write says about a table's new text
+TEST_CASE(editor, write_findings) {
+    const std::string path = executableDirectory() + "/write_findings.table";
+    const auto read = [&](const std::string& body, std::string* warnings = nullptr) {
+        data::TableText text;
+        TEST_CHECK(writeTextFile(path, "@format table 1\n" + body) && data::readTableText(path, text, warnings));
+        return text;
+    };
+    std::string warnings;
+    read("weight 1\nrow a\nrow a\nrow b!\n", &warnings);
+    const auto lines = editor::tableLineFindings(warnings);
+    TEST_CHECK(lines.size() == 3 && lines[0].line == 2 && lines[1].line == 4 && lines[2].line == 5 && lines[2].error);
+    TEST_CHECK(editor::tableLineFindings("").empty());
+
+    const std::string kinds = "row crate\nweight 2\nrow barrel\nweight 4\n";
+    const std::vector<editor::ProjectTable> tables = {{{&reflect::typeOf<write_test::Kind>(), "tables/kinds.table", 0}, read(kinds)},
+                                                      {{&reflect::typeOf<write_test::Drop>(), "tables/drops.table", 0}, read("row first\nkind barrel\n")}};
+    const auto findings = [&](size_t table, const std::string& body) { return editor::tableRowFindings(tables, table, read(body)); };
+    TEST_CHECK(findings(0, kinds).empty() && findings(1, "row first\nkind crate\nrow none\n").empty());
+    const auto typo = findings(0, "row crate\nwieght 2\nrow barrel\n");
+    TEST_CHECK(typo.size() == 1 && typo[0].error && typo[0].line == 2 && typo[0].text.find("wieght") != std::string::npos);
+    const auto heavy = findings(0, "row crate\nweight 21\nrow barrel\n");
+    TEST_CHECK(heavy.size() == 1 && !heavy[0].error);
+    const auto gone = findings(0, "row crate\n"); // another table still names the barrel
+    TEST_CHECK(gone.size() == 1 && gone[0].error && gone[0].text.find("tables/drops.table row first") != std::string::npos);
+    TEST_CHECK(findings(1, "row first\nkind box\n").size() == 1);
 }
 
 } // namespace

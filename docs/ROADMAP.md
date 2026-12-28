@@ -164,7 +164,6 @@ Items, in suggested order:
   - [ ] **CON2. References**: find every use of an asset and rename it across scenes, tables, screens, effects and sounds, by path, as one library call every tool uses.
   - [ ] **CON3. Live link**: reconnecting, a client for the event stream, and one way to send unsaved edits to a running game (MkUI; engine; MkFx has its own since `effects/preview`).
   - [ ] **MCP1. Protocol**: pictures returned as images, read-only and destructive marks, required fields, progress and cancel, the manual and `API.txt` as searchable resources.
-  - [ ] **MCP2. Writing** (decided: `docs/DECISIONS.md` 2026-12-25; now reading, running and tuning in memory only): scenes, screens, tables, effects and sound events edited only through each tool's CLI and its checks, with a dry run and undo.
   - [ ] **MCP3. QA**: scenarios written and run, reports and replays opened, `mp_test` with network conditions.
 
 ---

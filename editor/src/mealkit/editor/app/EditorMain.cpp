@@ -29,6 +29,7 @@
 #include "mealkit/editor/play/PlaySession.h"
 #include "mealkit/editor/project/Project.h"
 #include "mealkit/editor/Strings.h"
+#include "mealkit/editor/project/TableWrite.h"
 #include "mealkit/editor/project/Tools.h"
 #include "mealkit/editor/Panel.h"
 #include "mealkit/game/EffectWorld.h"
@@ -104,11 +105,13 @@ struct Options {
     int coeditHost = 0;      // --coedit-host <port>: hosts a table co-edit session at start (automated runs)
     std::string coeditJoin;  // --coedit-join <addr:port>: joins one at start
     bool uiCheck = false;    // --ui-check: compare the layout of screens exported from Penpot with the Penpot boxes and exit (no window)
+    mkcontract::WriteJob write; // --write <tables/x.table> --from <text file>, --undo-write <tables/x.table>: a table changed without a window (TableWrite.h)
     std::string uiRender, uiRenderOut; // --ui-render <ui/x.ui> <png>: draw just one screen, save, and exit (pixel comparison)
 };
 
 bool parseArgs(int argc, char** argv, Options& o) {
     for (int i = 1; i < argc; ++i) {
+        if (o.write.take(i, argc, argv)) continue;
         const std::string a = argv[i];
         auto next = [&](const char*& out) {
             if (i + 1 >= argc) return false;
@@ -176,6 +179,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
                 "Usage: MkEditor [--project <folder>] [scene file] [--bodies n] [--debug]\n"
                 "  automation: --frames n --capture png --play [--players n] --replay rec --bot --export --build-game --upgrade\n"
                 "              --project-settings --asset-select <path> --open-asset <path> --tables --sounds --lookdev [--lookdev-model <model>] [--lookdev-material <n>] [--lookdev-pixel x,y] [--pixel x,y] --look-through <id> --cutscene <name> --palette <text> --command <name> --feedback --composition --module-window <module>/<title> --ui --ui-check --ui-render <ui/x.ui> <png>\n"
+                "  tables: --write <tables/x.table> --from <text file> [--base <text file>] [--dry-run], --undo-write <tables/x.table> [--dry-run]\n"
                 "  tools: --tool-path <folder> (repeatable) --list-tools\n"
                 "  without --project: the start screen with the recent projects\n"
                 "  player window: --player-window --project <folder> [--player-index n] [--view-tuning <file>]\n"
@@ -228,6 +232,11 @@ int main(int argc, char** argv) {
         }
         std::printf("%zu tool(s)\n", tools.size());
         return 0;
+    }
+    if (opt.write.asked()) {
+        log::setDialogs(false);
+        opt.write.project = opt.projectDir.empty() ? "." : opt.projectDir;
+        return editor::writeTable(opt.write, engineDir);
     }
     if (opt.uiCheck || !opt.uiRender.empty()) {
         log::setDialogs(false);
