@@ -229,11 +229,9 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 ### Tier 4: gameplay, animation, UI and audio
 | # | Item | Proposed approach | Needs | Size |
 |---|---|---|---|---|
-| 15 | **Sim-side root motion** | A per-clip curve baked into whole millimeters per tick (like `path`), sampled by the animation state's tick; per-clip flag, so existing clips keep the visual-offset path. Changes the simulation version: regenerate replays | none | M |
-| 16 | **Recast navmesh** | Runtime, bake function and `ai` route built (`docs/CHANGELOG.md` "Recast navmesh"). Left: collect the scene's static triangles, an editor command that bakes and writes the mesh into the project, loading it at match start; compare the baked mesh and paths on all CI platforms | none | S–M |
 | 18 | **Text shaping** | HarfBuzz (MIT) plus a bidi pass as an opt-in module for projects whose languages need it (Arabic, Thai, Hindi); off for Korean, English, Japanese | MkUI font path check | M–L |
 | 20 | **MkAnim** | A separate repo: 2D skeletal runtime plus a DragonBones-compatible subset importer; view only | a 2D game that needs it | M–L |
-| 21 | **Genre templates** (racing) | A `sample-racing` repo and a genre list in "New Project", after the samples settle (the cost is upkeep) | #15 helps | M |
+| 21 | **Genre templates** (racing) | A `sample-racing` repo and a genre list in "New Project", after the samples settle (the cost is upkeep) | none | M |
 
 ### Tier 5: network, online and content delivery
 | # | Item | Proposed approach | Needs | Size |
@@ -338,7 +336,7 @@ A pass over every game development role, applying criterion ④ role by role. **
 | Level design | Scenes, terrain brushes, prefabs, D9 triggers, platforms, timers, `path` objects for AI patrols, `joint` objects | |
 | Narrative | `dialogue` source module 0.2.0 (`.dialogue` scripts, choices, flags, typewriter reveal, a dialogue box; its state is in the simulation) | R4 (a DECISIONS row for where dialogue state lives), the composition system |
 | Texture art | Texture cache, [Look Dev] [Materials] page | — |
-| Animation | State table, animation events, 2D blend spaces, two-bone IK, visual root motion, motion warping | Sim-side root motion (planned #15) |
+| Animation | State table, animation events, 2D blend spaces, two-bone IK, visual and simulation root motion, motion warping | — |
 | Technical art | [Look Dev] [Materials] page, pixel inspector, project surface shaders, material graph | T3, T10 |
 | VFX | Own particle runtime, MkFx | Built (`docs/CHANGELOG.md` "Effects of the MkFx list") |
 | UI/UX | MkUI Designer; Penpot optional | Nothing (Figma when designers can only use Figma) |

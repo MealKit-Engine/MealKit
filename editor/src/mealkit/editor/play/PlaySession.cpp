@@ -152,10 +152,10 @@ bool PlaySession::start(const PlayConfig& config, PlayHost& editor, GameModuleHo
         m_match->start(config.bodies);
         m_firstMatch = true;
     } else {
-        // Scene copy read by join windows (including unsaved edits)
-        const std::string dir = playDirectory(config.projectDir);
-        createDirectories(dir);
-        const std::string scenePath = dir + MEALKIT_SEP "play.scene";
+        // Scene copy read by join windows (including unsaved edits). It keeps the scene's name: files baked for the scene go by it
+        const std::string dir = playDirectory(config.projectDir), sceneDir = dir + MEALKIT_SEP "scene";
+        createDirectories(sceneDir);
+        const std::string scenePath = sceneDir + MEALKIT_SEP + (editor.scene().name.empty() ? "play" : editor.scene().name) + ".scene";
         if (!scene::save(editor.scene(), scenePath)) {
             error = trf("Could not write the temporary scene: %s", scenePath.c_str());
             return false;

@@ -122,6 +122,7 @@ void Editor::drawMenuBar() {
         }
         ImGui::Separator();
         if (hasSceneTool() && ImGui::MenuItem(tr("Open in MkRender"), nullptr, false, !m_scenePath.empty())) openSceneInMkRender();
+        commandMenuItem("Bake Navigation Mesh");
         ImGui::Separator();
         commandMenuItem("Open Replay...");
         ImGui::EndMenu();

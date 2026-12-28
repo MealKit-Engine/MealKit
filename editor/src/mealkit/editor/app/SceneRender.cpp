@@ -96,6 +96,7 @@ void Editor::buildSceneView(render::FrameParams& frame, render::DrawList& out) c
     frame.probeCount = static_cast<u32>(m_probeList.size());
     frame.debugView = m_debugView;
     addSceneObjects(out, m_cameraPos, false);
+    if (m_showNavMesh && m_mode == Mode::Edit) m_navMeshBaker.draw(m_scene.name, frame.cameraPos, m_models->boxMesh(), out);
     if (m_showGrid && m_mode == Mode::Edit && !m_automated) addGrid(out); // automated captures/golden images have no grid
 }
 

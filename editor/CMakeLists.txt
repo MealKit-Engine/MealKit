@@ -22,6 +22,8 @@ add_library(mealkit_editor STATIC
     src/mealkit/editor/panels/BalancePanel.cpp
     src/mealkit/editor/panels/CostPanel.cpp
     src/mealkit/editor/builds/SharedBuild.cpp
+    src/mealkit/editor/builds/NavMeshBaker.h
+    src/mealkit/editor/builds/NavMeshBaker.cpp
     src/mealkit/editor/assets/AssetThumbnails.cpp
     src/mealkit/editor/project/Project.h
     src/mealkit/editor/project/Project.cpp

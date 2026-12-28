@@ -194,8 +194,13 @@ set(MEALKIT_CORE_SOURCES
     ../modules/asset/include/mealkit/asset/Cooked.h
     ../modules/asset/src/mealkit/asset/Cooked.cpp
     ../modules/asset/src/mealkit/asset/ModelImport.cpp # glTF import, only with MEALKIT_ASSET_IMPORT (empty in shipping builds)
+    ../modules/asset/include/mealkit/asset/NavMeshSettings.h
     ../modules/asset/include/mealkit/asset/NavMeshBake.h
     ../modules/asset/src/mealkit/asset/NavMeshBake.cpp # Recast navmesh bake, only with MEALKIT_ASSET_IMPORT
+    ../modules/asset/include/mealkit/asset/SceneNavMesh.h
+    ../modules/asset/src/mealkit/asset/SceneNavMesh.cpp
+    ../modules/asset/include/mealkit/asset/RootMotion.h
+    ../modules/asset/src/mealkit/asset/RootMotion.cpp
     ../modules/asset/include/mealkit/asset/Terrain.h
     ../modules/asset/include/mealkit/asset/Scatter.h
     ../modules/asset/src/mealkit/asset/Scatter.cpp

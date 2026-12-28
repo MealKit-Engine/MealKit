@@ -105,6 +105,20 @@ if (-not $NoHeadless) {
         if ($code -ne 0 -or -not ($text -match "^SCENARIO ok")) { $failed += "scenario $id ($text)" }
     }
 
+    # --- Navigation meshes (samples/*/assets/navmesh): baking again on this machine must give the committed bytes
+    $navMeshes = Get-ChildItem -Path (Join-Path $root "samples") -Recurse -Filter *.navmesh | Sort-Object FullName
+    foreach ($file in $navMeshes) {
+        $project = $file.Directory.Parent.Parent
+        $headless = Join-Path $Bin "$($project.Name)_headless$exeSuffix"
+        $id = "$($project.Name)-$($file.BaseName)"
+        $log = Join-Path $Out "$id.navmesh.log"
+        $code = Run-Exe $headless @("--check-navmesh", "--scene", (Join-Path $project.FullName "assets/scenes/$($file.BaseName).scene")) $log
+        $line = Select-String -Path $log -Pattern "^NAVMESH " | Select-Object -Last 1
+        $text = if ($line) { $line.Line } else { "(no NAVMESH line)" }
+        Write-Host "navmesh ${id}: $text"
+        if ($code -ne 0) { $failed += "navmesh $id ($text)" }
+    }
+
     # --- Code-free tasks: what a designer does by editing data, checked with the exe as built
     $log = Join-Path $Out "codefree.log"
     $output = & (Join-Path $PSScriptRoot "codefree_test.ps1") -Exe (Join-Path $Bin "sandbox_headless$exeSuffix") -Out (Join-Path $Out "codefree") *>&1 |

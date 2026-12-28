@@ -57,6 +57,7 @@ const std::vector<Kind> kKinds = {
     {"probes", {".mkprobe"}},
     {"shaders", {".hlsl", ".matgraph"}}, // project surface shaders (<name>.surface.hlsl) and their material graphs (MkRender)
     {"terrain", {".png", ".scatter"}},
+    {"navmesh", {".navmesh"}}, // written by [Scene] > Bake Navigation Mesh, which makes the folder: not asked for when missing
 };
 const std::vector<std::string> kSingleFiles = {"game.tuning", "view.tuning", "input.bindings", "game.feedback", "game.compose", "sounds.events"};
 const std::vector<std::string> kSourceFormats = {".blend", ".blend1", ".psd", ".psb", ".kra", ".xcf", ".penpot", ".fig", ".spp",
@@ -344,7 +345,7 @@ void Check::assets(const fs::path& dir, bool wantKinds) {
     for (char c : label) depth += c == '/' ? 1u : 0u;
     if (wantKinds) {
         for (const Kind& k : kKinds)
-            if (!pathExists(dir / k.name))
+            if (std::strcmp(k.name, "navmesh") != 0 && !pathExists(dir / k.name))
                 m_warnings.push_back("warning: " + label + k.name + "/: missing kind folder (tools/upgrade_project.ps1 creates it)");
     }
     for (const Entry& item : list(dir, true)) {

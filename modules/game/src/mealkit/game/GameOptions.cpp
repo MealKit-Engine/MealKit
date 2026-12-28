@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.80; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.81; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/GameOptions.h"
 
 #include "mealkit/game/ProjectSettings.h"
@@ -55,6 +55,8 @@ void printGameUsage(const char* name, bool headless) {
                     "  --test <file>          run a scenario test (tests/*.scenario) and check state values\n"
                     "  --update-expected      with --test: rewrite the == values in the file with the current results\n"
                     "  --write-kinds          write build/editor/kinds.txt and systems.txt (for MkRender) and exit\n"
+                    "  --bake-navmesh         bake the navigation mesh of the start scene (or --scene) into assets/navmesh/<scene>.navmesh and exit\n"
+                    "  --check-navmesh        exit 2 when that file isn't what --bake-navmesh would write now (CI)\n"
                     "  --state-trace <file>   with --replay-inputs: write every state value (\"path value\", enums too) every N ticks, to compare a refactor by field name\n"
                     "  --state-trace-every <n> tick interval of --state-trace (default 30; the last tick is always written)\n"
                     "  --final-state          print the state numbers at the last tick (STATE path value)\n"
@@ -170,6 +172,8 @@ bool parseGameArgs(int argc, char** argv, MatchOptions& o, WindowOptions* window
         else if (a == "--test" && headless && next(v)) o.testPath = v;
         else if (a == "--update-expected" && headless) o.updateExpected = true;
         else if (a == "--write-kinds" && headless) o.writeKinds = true;
+        else if (a == "--bake-navmesh" && headless) o.bakeNavMesh = true;
+        else if (a == "--check-navmesh" && headless) o.checkNavMesh = true;
         else if (a == "--state-trace" && headless && next(v)) o.stateTracePath = v;
         else if (a == "--state-trace-every" && headless && next(v)) o.stateTraceEvery = u32Of(v) ? u32Of(v) : 1u;
         else if (a == "--final-state" && headless) o.finalState = true;

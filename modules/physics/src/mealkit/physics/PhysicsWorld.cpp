@@ -1,4 +1,4 @@
-// Vendored copy of module-physics v0.3.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-physics v0.4.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/physics/PhysicsWorld.h"
 
 #include "mealkit/core/Log.h"
@@ -1018,6 +1018,21 @@ bool PhysicsWorld::castRay(Vec3 origin, Vec3 direction, RayHit& hit, BodyId igno
         hit.normal = fromJ(n);
     }
     return true;
+}
+
+void PhysicsWorld::staticTriangles(std::vector<Vec3>& out) const {
+    constexpr int kBatch = 256;
+    static_assert(kBatch >= JPH::Shape::cGetTrianglesMinTrianglesRequested);
+    std::vector<JPH::Float3> corners(kBatch * 3);
+    for (const BodyRecord& r : m->bodies) {
+        const JPH::BodyLockRead lock(m->system.GetBodyLockInterfaceNoLock(), r.id);
+        if (!lock.Succeeded() || !lock.GetBody().IsStatic()) continue;
+        const JPH::TransformedShape shape = lock.GetBody().GetTransformedShape();
+        JPH::TransformedShape::GetTrianglesContext context;
+        shape.GetTrianglesStart(context, JPH::AABox::sBiggest(), JPH::RVec3::sZero());
+        while (const int count = shape.GetTrianglesNext(context, kBatch, corners.data()))
+            for (int i = 0; i < count * 3; ++i) out.push_back({corners[static_cast<size_t>(i)].x, corners[static_cast<size_t>(i)].y, corners[static_cast<size_t>(i)].z});
+    }
 }
 
 void PhysicsWorld::hashState(Hasher& hasher) const {
