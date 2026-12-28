@@ -23,6 +23,7 @@
 #     AndroidExport  Linux: the game for Android arm64 (Vulkan) as an APK, export/android/<name>.apk (same NDK; plus the SDK's
 #                  build-tools and platform beside the NDK and a JDK, cmake/AndroidApk.cmake); install it with adb install -r
 # Environment: MEALKIT_MKRENDER_DIR / MEALKIT_MKAUDIO_DIR build against a local MkRender / MkAudio checkout instead of third_party
+#              MEALKIT_LTO=0  no link-time optimization in Release (a much faster MSVC link; exports keep it; set it before the build tree is made)
 #              MEALKIT_SCCACHE=1  Windows: compile through sccache when it is installed (set it before the build tree is made)
 #     profile:<name>  the configuration (and for an export the output folder) written in <project>/profiles/<name>.profile (docs/DECISIONS.md 2026-11-23 "Build profiles")
 #     Presets   Release plus every engine preset (engine repository: also <sample>_solo.exe without net and <sample>_noaudio.exe without audio, docs/ENGINE_MODULES.md "Presets")
@@ -293,7 +294,7 @@ try {
     $configured = (Test-Path (Join-Path $buildDir "build.ninja")) -and (Test-Path (Join-Path $buildDir "CMakeCache.txt"))
     if (-not ($isEditor -and $configured)) {
         # Always set for an export (empty clears the value a previous profile left in the CMake cache)
-        if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) { $extra += "-DMEALKIT_EXPORT_DIR=$exportOut" }
+        if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) { $extra += @("-DMEALKIT_EXPORT_DIR=$exportOut", "-DMEALKIT_LTO=ON") } # what ships is always optimized, whatever MEALKIT_LTO says
         Invoke-Native "cmake" (@("-S", $projectDir, "-B", $buildDir, "-G", "Ninja", "--no-warn-unused-cli", "-DCMAKE_BUILD_TYPE=$buildType",
                 "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", "-DMEALKIT_ROOT=$engineDir") + $extra)
     }

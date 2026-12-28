@@ -1,0 +1,198 @@
+# macOS, apart from ci.yml: GitHub is often out of Macs, and a pull request doesn't wait for one. Merge when CI passes; a failure here is
+# fixed right after. A release needs the newest run on main to be green (MealKit-Releases checks it). macos-retry.yml starts again what got no Mac.
+name: macOS
+
+on:
+  push:
+    branches: [main] # a pull request's commits run once, through pull_request
+    paths-ignore: ["**.md", "docs/**"] # the same list in ci.yml and macos.yml
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+concurrency: # a newer commit stops the run of the one before
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read # the state of ci.yml's run
+
+jobs:
+  linux:
+    # A commit that fails on Linux doesn't ask for a Mac, which GitHub has too few of
+    name: Wait for Headless linux-x64-clang
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      run: ${{ steps.wait.outputs.run }}
+    steps:
+      - id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          JOB: Headless linux-x64-clang
+        run: |
+          while true; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=1" --jq '.workflow_runs[0].id // empty' || true)
+            if [ -n "$run" ]; then
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.name == env.JOB) | .conclusion // empty' || true)
+              if [ "$result" = success ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; exit 0; fi
+              if [ -n "$result" ]; then echo "::error::$JOB: $result, so no Mac was used. Fix it, or start this run's failed jobs again after it passes"; exit 1; fi
+            fi
+            sleep 15
+          done
+
+  headless:
+    needs: linux
+    name: Headless macos-arm64-clang
+    runs-on: macos-15
+    env: # ccache on macOS (cmake/MealKit.cmake uses it when it is installed)
+      CCACHE_DIR: /Users/runner/.ccache
+      CCACHE_MAXSIZE: 300M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the locked samples (samples.lock)
+        shell: pwsh
+        run: tools/sample.ps1 sync
+      - name: Install tools (macOS)
+        run: brew install ninja ccache || true
+      - name: Compiler cache (ccache)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: ccache-macos-headless-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-macos-headless-
+      - name: Build (sample headless exes, mealkit_tests)
+        shell: pwsh
+        run: ./build.ps1 Headless -Target sandbox_headless, coop_headless, mealkit_tests # the same build script as Windows (tools/build.ps1, clang)
+      - name: Compiler cache statistics
+        run: ccache -s
+      - name: Save the compiler cache # on main only, pull requests read it: the repository is at GitHub's 10 GB cache limit
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ccache-macos-headless-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Test
+        shell: pwsh
+        run: tools/ci_test.ps1 -Config Headless -Name macos-arm64-clang -Out ci-out/macos-arm64-clang
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-arm64-clang
+          path: ci-out/macos-arm64-clang
+          if-no-files-found: ignore
+
+  frontend:
+    needs: linux
+    # Cocoa window + Vulkan on MoltenVK (MEALKIT_MACOS_FRONTEND through tools/build.ps1). The LunarG Vulkan SDK brings the loader,
+    # MoltenVK and the DXC the shaders need (Microsoft ships no macOS DXC). The game is started once for a screenshot of the menu.
+    name: macOS front end (Cocoa + MoltenVK)
+    runs-on: macos-15
+    env: # ccache on macOS (cmake/MealKit.cmake uses it when it is installed)
+      CCACHE_DIR: /Users/runner/.ccache
+      CCACHE_MAXSIZE: 300M
+      CCACHE_COMPILERCHECK: content
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the locked samples (samples.lock)
+        shell: pwsh
+        run: tools/sample.ps1 sync
+      - name: Newest Vulkan SDK version (the cache key)
+        id: vulkan
+        run: |
+          # The site can be out of reach: then the newest SDK in the cache will do.
+          version=$(curl -fsSL --retry 3 https://vulkan.lunarg.com/sdk/latest.json | jq -er .mac) || version=unknown
+          echo "version=$version" >> $GITHUB_OUTPUT
+      - name: Vulkan SDK from the cache
+        id: vulkan-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/VulkanSDK/macOS
+          key: vulkan-sdk-${{ runner.os }}-${{ runner.arch }}-${{ steps.vulkan.outputs.version }}
+          restore-keys: ${{ steps.vulkan.outputs.version == 'unknown' && format('vulkan-sdk-{0}-{1}-', runner.os, runner.arch) || '' }}
+      - name: The Vulkan SDK site and the cache are both empty-handed
+        if: steps.vulkan.outputs.version == 'unknown' && steps.vulkan-cache.outputs.cache-matched-key == ''
+        run: |
+          echo "::error::vulkan.lunarg.com can't be reached and no Vulkan SDK is in the cache. Re-run this job later."
+          exit 1
+      - name: Install the Vulkan SDK (not in the cache)
+        if: steps.vulkan.outputs.version != 'unknown' && steps.vulkan-cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o sdk.zip "https://sdk.lunarg.com/sdk/download/${{ steps.vulkan.outputs.version }}/mac/vulkan_sdk.zip"
+          unzip -q sdk.zip -d sdk
+          app=$(find sdk -maxdepth 1 -name '*.app' | head -1)
+          exe=$(find "$app/Contents/MacOS" -type f | head -1)
+          sudo "$exe" --root "$HOME/VulkanSDK" --accept-licenses --default-answer --confirm-command install
+          sudo chown -R "$(id -u)" "$HOME/VulkanSDK"
+          rm -rf sdk sdk.zip
+      - name: Save the Vulkan SDK to the cache # here, so a failed build or test keeps it
+        if: steps.vulkan.outputs.version != 'unknown' && steps.vulkan-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/VulkanSDK/macOS
+          key: ${{ steps.vulkan-cache.outputs.cache-primary-key }}
+      - name: Install tools (Ninja, ccache), Vulkan SDK paths
+        run: |
+          brew install ninja ccache || true
+          echo "VULKAN_SDK=$HOME/VulkanSDK/macOS" >> $GITHUB_ENV
+          echo "$HOME/VulkanSDK/macOS/bin" >> $GITHUB_PATH
+          echo "DYLD_FALLBACK_LIBRARY_PATH=$HOME/VulkanSDK/macOS/lib:/usr/local/lib:/usr/lib" >> $GITHUB_ENV
+          echo "VK_ICD_FILENAMES=$HOME/VulkanSDK/macOS/share/vulkan/icd.d/MoltenVK_icd.json" >> $GITHUB_ENV
+      - name: Compiler cache (ccache)
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.ccache
+          key: ccache-macos-frontend-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-macos-frontend-
+      - name: Build (the macOS game exe, headless exes, mealkit_tests)
+        shell: pwsh
+        run: ./build.ps1 Release -Target sandbox, sandbox_headless, coop_headless, mealkit_tests
+      - name: Compiler cache statistics
+        run: ccache -s
+      - name: Save the compiler cache # on main only, pull requests read it
+        if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.ccache
+          key: ccache-macos-frontend-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Test (the same replays and hashes as the headless job)
+        shell: pwsh
+        run: tools/ci_test.ps1 -Config Release -Name macos-arm64-frontend -Out ci-out/macos-arm64-frontend
+      - name: Run the game (menu screenshot)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          mkdir -p ci-out/macos-arm64-frontend
+          status=0
+          build/macos/Release/bin/sandbox --frames 120 --capture ci-out/macos-arm64-frontend/sandbox_menu.png > ci-out/macos-arm64-frontend/sandbox_run.txt 2>&1 || status=$?
+          cat ci-out/macos-arm64-frontend/sandbox_run.txt
+          exit $status
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: macos-arm64-frontend
+          path: ci-out/macos-arm64-frontend
+          if-no-files-found: ignore
+
+  compare:
+    name: Compare hashes with Linux
+    needs: [linux, headless, frontend]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: ci-results
+          pattern: macos-*
+      - uses: actions/download-artifact@v8 # ci.yml compares this build with the Windows ones
+        with:
+          name: linux-x64-clang
+          path: ci-results/linux-x64-clang
+          run-id: ${{ needs.linux.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: detmath-bits and replay tick hashes
+        shell: pwsh
+        run: tools/ci_compare.ps1 -Dir ci-results -Reference linux-x64-clang -Expect linux-x64-clang,macos-arm64-clang,macos-arm64-frontend
