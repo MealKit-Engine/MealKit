@@ -16,6 +16,9 @@
 #include "mealkit/platform/Paths.h"
 #include "mealkit/platform/Process.h"
 
+#include <mkcontract/Files.h>
+#include <mkcontract/References.h>
+
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -23,11 +26,13 @@
 #include <cctype>
 #include <cstdio>
 #include <set>
+#include <string_view>
 
 namespace mealkit::editor {
 namespace {
 
 constexpr const char* kAssetPayload = "MK_ASSET";
+constexpr std::string_view kAssetsFolder = "assets/"; // of paths from the project folder
 
 std::string lowerExtension(const std::string& name) {
     const size_t dot = name.rfind('.');
@@ -121,14 +126,6 @@ std::vector<std::string> readLines(const std::string& path) {
     return out;
 }
 
-// Text files that can reference paths (scenes, tuning, UI, tables, effects, sound events, input)
-bool referenceFile(const std::string& name) {
-    const std::string ext = lowerExtension(name);
-    for (const char* e : {".scene", ".prefab", ".tuning", ".ui", ".table", ".fx", ".events", ".bindings", ".feedback", ".anim", ".cutscene", ".dialogue", ".txt"})
-        if (ext == e) return true;
-    return false;
-}
-
 // Files the [Text] window opens (UTF-8 text the editor has no other place for, or that one may want to read as text)
 bool textFile(const std::string& name) {
     const std::string ext = lowerExtension(name);
@@ -148,37 +145,6 @@ void collectFiles(const std::string& root, const std::string& relative, std::vec
 std::string toNative(std::string path) {
     path = nativePath(path);
     return path;
-}
-
-bool pathChar(char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.' || c == '/'; }
-
-// Replaces from with to in text (only where the surrounding characters aren't path characters). Returns the count
-size_t replacePath(std::string& text, const std::string& from, const std::string& to) {
-    size_t count = 0;
-    if (from.empty()) return count;
-    for (size_t at = text.find(from); at != std::string::npos; at = text.find(from, at)) {
-        const bool before = at == 0 || !pathChar(text[at - 1]);
-        const bool after = at + from.size() >= text.size() || !pathChar(text[at + from.size()]);
-        if (before && after) {
-            text.replace(at, from.size(), to);
-            at += to.size();
-            ++count;
-        } else {
-            at += from.size();
-        }
-    }
-    return count;
-}
-
-// True when text names the path as a whole (same boundary rule as replacePath, without changing the text)
-bool containsPath(const std::string& text, const std::string& path) {
-    if (path.empty()) return false; // find("") matches at every position: the loop below never advanced (the [Assets] window hung)
-    for (size_t at = text.find(path); at != std::string::npos; at = text.find(path, at + path.size())) {
-        const bool before = at == 0 || !pathChar(text[at - 1]);
-        const bool after = at + path.size() >= text.size() || !pathChar(text[at + path.size()]);
-        if (before && after) return true;
-    }
-    return false;
 }
 
 } // namespace
@@ -395,13 +361,10 @@ void Editor::drawAssetFileRow(const std::string& root, const std::string& relati
         }
         if (ImGui::MenuItem(tr("Show in Explorer"))) openInExplorer(itemFolder);
         ImGui::Separator();
-        if (ImGui::MenuItem(tr("Rename or Move..."), nullptr, false, m_mode == Mode::Edit)) {
-            m_assetRenameFrom = relative;
-            snprintf(m_assetRenameBuffer, sizeof(m_assetRenameBuffer), "%s", relative.c_str());
-        }
+        if (ImGui::MenuItem(tr("Rename or Move..."), nullptr, false, m_mode == Mode::Edit)) m_assetRename.openRename(m_project.directory, relative);
         if (ImGui::MenuItem(favorite ? tr("Remove from Favorites") : tr("Add to Favorites"))) toggleAssetFavorite(relative);
         ImGui::Separator();
-        if (ImGui::MenuItem(tr("Find Uses"))) findAssetUses(relative);
+        if (ImGui::MenuItem(tr("Find Uses"))) m_assetRename.openUses(m_project.directory, relative);
         if (ImGui::MenuItem(tr("Copy Path"))) ImGui::SetClipboardText(relative.c_str());
         ImGui::EndPopup();
     }
@@ -518,40 +481,6 @@ void Editor::drawAssetBrowser() {
         }
     }
     ImGui::EndChild();
-
-    if (m_assetUsesOpen) {
-        ImGui::OpenPopup("##assetUses");
-        m_assetUsesOpen = false;
-    }
-    if (ImGui::BeginPopup("##assetUses")) {
-        ImGui::TextDisabled("%s", m_assetUsesOf.c_str());
-        if (m_assetUses.empty()) ImGui::TextUnformatted(tr("Not used by any scene, table or other text file"));
-        for (const std::string& f : m_assetUses)
-            if (ImGui::Selectable(f.c_str())) {
-                if (lowerExtension(f) == ".scene" && m_mode == Mode::Edit) openSceneFile(root + MEALKIT_SEP + toNative(f));
-                else revealAsset(f);
-            }
-        ImGui::EndPopup();
-    }
-    if (!m_assetRenameFrom.empty()) ImGui::OpenPopup("##renameAsset");
-    if (ImGui::BeginPopupModal("##renameAsset", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted(tr("New path under assets (folders are created). References are updated."));
-        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 26.0f);
-        if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-        const bool enter = ImGui::InputText("##to", m_assetRenameBuffer, sizeof(m_assetRenameBuffer), ImGuiInputTextFlags_EnterReturnsTrue);
-        if (ImGui::Button(tr("OK")) || enter) {
-            renameAsset(m_assetRenameFrom, m_assetRenameBuffer);
-            m_assetScanTime = -1000.0; // show the move right away
-            m_assetRenameFrom.clear();
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(tr("Cancel")) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
-            m_assetRenameFrom.clear();
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::EndPopup();
-    }
     ImGui::End();
 }
 
@@ -723,86 +652,69 @@ void Editor::drawAssetPreview(const std::string& root) {
     }
 }
 
-// Text files that name this asset (found the same way a rename finds what to fix) and the assets this text file names. Effects and sound events
-// named without their folder aren't found
+// Files that name this asset and the assets this file names, as a rename finds them (mkcontract/References.h)
 void Editor::scanAssetRefs(const std::string& relative) {
+    using Kind = mkcontract::AssetUse::Kind;
     m_assetRefsOf = relative;
     m_assetUsedBy.clear();
     m_assetUsesList.clear();
     m_assetUsedByProject = false;
-    if (relative.empty()) return; // nothing selected (a folder was opened while the preview was drawn)
-    const std::string root = asset::ModelCache::assetsRoot();
-    const std::vector<std::string> files = allAssetFiles();
-    for (const std::string& f : files) {
-        if (f == relative || !referenceFile(f)) continue;
-        std::string text;
-        if (readTextFile(root + MEALKIT_SEP + toNative(f), text) && containsPath(text, relative)) m_assetUsedBy.push_back(f);
+    if (relative.empty() || m_project.directory.empty()) return; // nothing selected (a folder was opened while the preview was drawn)
+    const auto add = [](std::vector<std::string>& list, const std::string& name) {
+        if (std::find(list.begin(), list.end(), name) == list.end()) list.push_back(name);
+    };
+    for (const mkcontract::AssetUse& u : mkcontract::assetUses(m_project.directory, relative)) {
+        if (u.kind != Kind::Path && u.kind != Kind::Name) continue;
+        if (u.file.starts_with(kAssetsFolder)) add(m_assetUsedBy, u.file.substr(kAssetsFolder.size()));
+        else m_assetUsedByProject = true;
     }
-    if (!m_project.directory.empty()) {
-        std::string text;
-        m_assetUsedByProject = readTextFile(m_project.filePath(), text) && containsPath(text, relative);
-    }
-    std::string text;
-    if (referenceFile(relative) && readTextFile(root + MEALKIT_SEP + toNative(relative), text)) {
-        for (const std::string& f : files)
-            if (f != relative && containsPath(text, f)) m_assetUsesList.push_back(f);
+    for (const std::string& name : mkcontract::assetsNamedBy(m_project.directory, relative)) add(m_assetUsesList, name);
+}
+
+void Editor::drawAssetRename() {
+    if (!m_assetRename.isOpen()) return;
+    using Kind = mkkit::AssetRename::Result::Kind;
+    const auto result = m_assetRename.draw(anyUnsaved(), true, m_mode == Mode::Edit);
+    if (result.kind == Kind::Renamed) {
+        setStatus(mkkit::AssetRename::sentence(result.done));
+        assetsRenamed(result.done);
+    } else if (result.kind == Kind::Open) {
+        const std::string file = result.use.file.starts_with(kAssetsFolder) ? result.use.file.substr(kAssetsFolder.size()) : std::string();
+        if (file.empty()) openInExplorer(nativePath(mkcontract::joinPath(m_project.directory, result.use.file)));
+        else if (lowerExtension(file) == ".scene" && m_mode == Mode::Edit) openSceneFile(asset::ModelCache::assetsRoot() + MEALKIT_SEP + toNative(file));
+        else revealAsset(file);
     }
 }
 
-void Editor::findAssetUses(const std::string& relative) {
-    scanAssetRefs(relative);
-    m_assetUses = m_assetUsedBy;
-    m_assetUsesOf = relative;
-    m_assetUsesOpen = true;
+void Editor::undoAssetRename() {
+    mkcontract::AssetRename done;
+    std::string notice;
+    const bool ok = mkkit::AssetRename::undo(m_project.directory, done, notice);
+    setStatus(notice, !ok);
+    if (ok) assetsRenamed(done);
 }
 
-// Moves the file and fixes path references in text files under assets and in mealkit.project. The open scene is fixed in memory too
-void Editor::renameAsset(const std::string& from, const std::string& toRaw) {
-    std::string to = toRaw;
-    std::replace(to.begin(), to.end(), '\\', '/');
-    while (!to.empty() && to.front() == '/') to.erase(0, 1);
-    if (to.empty() || to == from) return;
-    const std::string root = asset::ModelCache::assetsRoot();
-    const std::string fromPath = root + MEALKIT_SEP + toNative(from), toPath = root + MEALKIT_SEP + toNative(to);
-    if (fileExists(toPath)) {
-        setStatus(trf("Already exists: %s", to.c_str()), true);
-        return;
+bool Editor::anyUnsaved() const { return m_tuningPanel.dirty() || m_projectPanel.dirty() || m_textEditor.dirty() || (m_tables && m_tables->dirty()); }
+
+// The files are new, and nothing here was unsaved: every page reads its own again (scenes, models and the [Text] window follow their files)
+void Editor::assetsRenamed(const mkcontract::AssetRename& done) {
+    MEALKIT_INFO("Asset renamed: %s -> %s (%d places)", done.from.c_str(), done.to.c_str(), done.places());
+    for (const mkcontract::AssetRename::Move& m : done.moves) {
+        if (m.from == std::string(kAssetsFolder) + m_assetSelected) m_assetSelected = m.to.substr(kAssetsFolder.size());
+        const std::string moved = m_project.directory + MEALKIT_SEP + toNative(m.from);
+        if (!m_scenePath.empty() && nativePath(m_scenePath) == nativePath(moved)) loadScene(m_project.directory + MEALKIT_SEP + toNative(m.to));
     }
-    const size_t slash = toPath.rfind(kPathSeparator);
-    createDirectories(toPath.substr(0, slash));
-    if (!moveFile(fromPath, toPath)) {
-        setStatus(trf("Could not move %s", from.c_str()), true);
-        return;
+    ProjectInfo project;
+    if (loadProject(m_project.directory, project)) { // it names the start scene
+        m_project.settings = project.settings;
+        m_projectPanel.revert(m_project);
     }
-    std::vector<std::string> files;
-    collectFiles(root, {}, files);
-    size_t changedFiles = 0, changedRefs = 0;
-    std::vector<std::string> paths;
-    for (const std::string& f : files)
-        if (referenceFile(f)) paths.push_back(root + MEALKIT_SEP + toNative(f));
-    if (!m_project.directory.empty()) paths.push_back(m_project.filePath());
-    for (const std::string& path : paths) {
-        std::string text;
-        if (!readTextFile(path, text)) continue;
-        const size_t n = replacePath(text, from, to);
-        if (n == 0) continue;
-        writeTextFile(path, text);
-        ++changedFiles;
-        changedRefs += n;
-    }
-    // Open scene (memory)
-    for (scene::Entity& e : m_scene.entities) {
-        if (e.model == from) {
-            e.model = to;
-            ++changedRefs;
-        }
-        for (auto& [path, value] : e.fields) changedRefs += replacePath(value, from, to);
-    }
-    if (!m_scenePath.empty()) m_sceneTime = fileWriteTime(m_scenePath); // so the scene rewritten above isn't seen as "changed outside"
-    if (m_assetSelected == from) m_assetSelected = to;
+    for (int i = 0; i < 2; ++i) m_tuningPanel.revertDoc(i);
+    for (int i = 0; m_tables && i < m_tables->docCount(); ++i) m_tables->revertDoc(i);
+    if (m_feedbackPanel) m_feedbackPanel->reload();
+    m_previewCutscenes.load();
     m_assetRefsOf.clear();
-    setStatus(trf("Moved %s -> %s (%zu references in %zu files)", from.c_str(), to.c_str(), changedRefs, changedFiles));
-    MEALKIT_INFO("Asset moved: %s -> %s (%zu references in %zu files)", from.c_str(), to.c_str(), changedRefs, changedFiles);
+    m_assetScanTime = -1000.0; // show the move right away
 }
 
 // Asset browser double-click: the program picked for this file type (right-click > Open With > Always Open ... With), else the

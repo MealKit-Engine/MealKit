@@ -1,5 +1,6 @@
 #pragma once
 
+#include <mkkit/AssetRename.h>
 #include <mkkit/Commands.h>
 #include <mkkit/Dock.h>
 #include <mkkit/Palette.h>
@@ -319,7 +320,11 @@ private:
     std::map<std::string, AssetImage> m_assetImages; // pictures of the image files looked at in the preview
     std::string m_assetOpenTo;      // revealAsset: the tree opens down to this file and scrolls to it
     void drawAssetPreview(const std::string& root); // pane right of the file list: what the selected asset costs
-    void renameAsset(const std::string& from, const std::string& to);
+    mkkit::AssetRename m_assetRename; // [Assets] > Find Uses, Rename or Move
+    void drawAssetRename();
+    void undoAssetRename();
+    void assetsRenamed(const mkcontract::AssetRename& done);
+    bool anyUnsaved() const;
     bool m_assetsOpen = true;
     int m_assetsFront = 0; // frames left to bring the tab to the front
     std::string m_assetFolder;   // relative to assets ("models")
@@ -328,8 +333,6 @@ private:
     std::map<std::string, std::vector<std::string>> m_assetDirs, m_assetFiles; // by native folder path
     std::vector<std::string> m_assetMissing;
     double m_assetScanTime = -1000.0;
-    std::string m_assetRenameFrom;
-    char m_assetRenameBuffer[260] = {};
     // Search, kind filter, favorites and recently used (favorites and recent kept per project in build\editor\asset_favorites.txt / asset_recent.txt)
     enum class AssetView { Folder, Favorites, Recent };
     AssetView m_assetView = AssetView::Folder;
@@ -674,11 +677,6 @@ private:
     void loadPanelState();
     void savePanelState() const;
     char m_layoutName[48] = {};
-    // [Assets] > Find Uses
-    void findAssetUses(const std::string& relative);
-    std::vector<std::string> m_assetUses; // files under assets, relative
-    std::string m_assetUsesOf;
-    bool m_assetUsesOpen = false;
     // Preview pane lines: files that name the selected asset, and the assets it names (read once per selection)
     void scanAssetRefs(const std::string& relative);
     std::string m_assetRefsOf;
