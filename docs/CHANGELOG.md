@@ -3,6 +3,96 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, it is removed from ROADMAP, which lists only work that is left, and its details become a file in `docs/changelog/`; a release moves those files here (`tools/changelog.ps1`), so don't add entries here by hand. Newest version on top.
 
+## Tool languages from files (2026-12-28; ROADMAP KIT5; engine 0.9.70, MkKit 0.17.0, MkManager 0.12.0, MkQA 0.8.0, MkFx 0.9.0, MkUI 0.32.0, MkAudio 0.21.0, MkRender 0.29.0; not released)
+
+- **Language files**: the Korean of MkManager, MkQA, MkAudio, MkUI, MkRender and MkFx moved from their code to `strings/ko.txt`, that of the kit to MkKit's `strings/ko.txt`. The build puts both beside the program (`mkkit_app_strings`). A new file there is a new language; no code lists them. The format is the engine's (`English = translation`).
+- **Language packs** installed in MkManager (Settings > General > Language packs) now also work in the tools. A line whose printf formats differ from the English is left out.
+- **First start**: the editor and the tools take the system's language, English when there is no file for it. Before, everyone started in Korean. A language already chosen stays.
+- **Translation tests**: each tool's strings test checks every language file for missing lines, lines written twice and other printf formats.
+- **MkManager** carries Korean inside too, because an older Manager updates it without the new folder.
+
+## Release notes tell each change once, the release index is signed (2026-12-28; ROADMAP HUB1)
+
+- **Signed index**: since engine 0.9.72 and MkManager 0.13.0 the published `index.json` is signed, and the Manager refuses one that isn't. Keep the private key (the secret `MEALKIT_INDEX_KEY` in MealKit-Releases) somewhere safe: a new key needs a new Manager.
+- **Release notes**: `tools/release_notes.ps1 -Before <file>` leaves out what the notes of the release before already have. The release workflow passes them, so a second release on one day doesn't list the first one's changes again.
+- Checked: the signature of the published index against the key in MkManager `scripts/install.ps1`; the notes made with and without `-Before` from those of 0.9.72.
+
+## MkUI: drawing, layout and motion (2026-12-28; ROADMAP MUI1 to MUI3; engine 0.9.68, MkUI 0.30.0, MkRender 0.27.0, ui 0.4.0; not released)
+
+- **Drawing (MUI1)**: the glyph and picture atlases grow to four pages when one frame fills the ones before (one page on WebGPU). Text over 64 pixels is baked at its own size, so it stays sharp. `backdropBlur` is drawn at last, by MkRender and by the Designer's preview, and `blur <radius>` blurs a node with everything in it, also in states, transitions and animations. MkRender's `drawUi` copies and blurs the area (`shaders/UiBlur.hlsl`), or draws the quads of a layer into a target of their own.
+- **Layout (MUI2)**: `aspectRatio`; `at width|height|dpi|device`, several in a row; named slots (`slot <name>`, `into <name>`); trees (`foldBy`, `folds`, `{row.folded}`, `{row.parent}`); columns the player drags (`resizes`); `virtual` columns with rows of any height; `layout map` with `mapAt` and `mapSize`; `focusGroup`. The Designer's Library has a Minimap, a Tree and a Table, and its preview a tablet and a television.
+- **Several fingers**: `Input::fingers()` has every finger but the first (Android), each presses a button or drags a slider of its own, and `ui::System::wantsFinger` tells the game which ones the UI has.
+- **Screen and device**: `Input::dpi()` and `Input::device()` are filled by every window; `ui::System::setDisplay` overrides them.
+- **Motion (MUI3)**: the Designer's Timeline edits `delay`, `event`, `onEnd` and `path` (points dragged in the preview), shows every node that plays something when the screen opens on one time line (**Whole screen**; dragging a bar writes `playDelay`), and moves an animation to the theme or copies one from it. For tools: `mkui::playSteps`, `System::setPreviewClock`, `copyAnimation`.
+- `.ui` stays format 1: older files read the same, and a screen that uses none of this costs what it did.
+- **Left out**: shaders, 3D models, videos and effects inside a screen (ROADMAP "MUI1 leftovers"). Blurs aren't drawn on panels in the world.
+
+## MkManager updates itself (2026-12-28; MkManager 0.14.0; not released)
+
+- **MkManager** downloads a newer version of itself in the background and switches to it at its next start. **Settings > General** shows when one is ready, with **Restart Now**, and **Update MkManager automatically** turns it off. Until now the update was only a button there.
+- The download is checked like before (the index's signature, SHA-256), and the new program has to start on this PC and say the right version before anything is replaced. While another MkManager is open the update waits. If replacing fails, the old version stays and that version isn't tried again by itself.
+- A window that stays open reads the release list again after 6 hours, when it comes to the front.
+- A copy that a package manager installed (AUR) or that runs from a build folder doesn't update itself, and Settings says so.
+- `install.ps1` has `stage` and `apply`, the two halves of `update`.
+- An installed MkManager 0.13 or older needs **Update and Restart** once more to get this version.
+- Checked (Linux): `tests/install_versions_test.ps1` (waiting for another Manager, a swap that fails, one cut off, a package that doesn't start), and the real window from 0.14.0 to a made-up 0.15.0, at the next start and with **Restart Now**.
+- Not checked: by hand on Windows.
+
+## MkManager: releases, project list, export, module picker (2026-12-28; ROADMAP HUB1 to HUB4; engine 0.9.72, MkManager 0.13.0; not released)
+
+- **Releases**: release notes of every engine, tool and Manager version in the window; older engine versions behind **Show Older Versions**; **Remove from this PC...** for an engine the Manager installed; **Go Back** to a tool's version before the last update (one is kept). **Get preview versions** in Settings also offers versions that are still being tried out.
+- **Project list**: when a project was last opened, its tags with a filter above the list, changed files and commits not sent yet; **Change Engine...** with the list of files that change before anything does; **Duplicate...**, **Archive...** (one zip file with the git history, without builds) and **Size on Disk...** with **Clear Build Folders**. `--duplicate` and `--tags` on the command line.
+- **Build & Export...** in a project's menu: this system, a web browser, Android, and Windows from Linux, through the engine's build script, with progress, stop and **Show Folder**. It says which tools a target is missing. On Linux it installs Emscripten, the Android SDK packages (after the license is accepted) and a JDK in the user's folder, and the compiler with the system's package manager.
+- **New Project** has a list of source modules to tick, with what each does. `tools/new_project.ps1 -Modules` now also adds the modules they need.
+- **Fixed: a project made from the arena sample could not be exported** ("this build can't compile shaders"). A project's own copy of the `render` module was built without the settings the engine gives its shader compiler file, so projects with surface shaders stopped in the cook step, and shader hot reload was off in their game builds (`engine/CMakeLists.txt` `mealkit_engine_variant`).
+- **Release scripts**: `tools/release_notes.ps1` writes the notes of a release out of the changelog. `tools/release_index.ps1` has `-Channel preview`, `-Promote`, `-Notes`, `-NewKey` and `-Sign`; with the key in `MEALKIT_INDEX_KEY` every change of the index is signed. The release workflow in MealKit-Releases has the inputs `channel` and `promote`.
+- Checked (Linux): MkManager's tests, among them `tests/install_versions_test.ps1` (preview, signature, going back, removing, notes, archive, the Android tools and the JDK from a made-up server); every new window in English, the ones with the most text in Korean; a real engine change and a real export of the arena sample from the project row; Emscripten from its own site; the index scripts on a copy of the index.
+- Not checked: the windows by hand on Windows and macOS, the real downloads of the Android SDK and the JDK, a preview release through the workflow. The index isn't signed yet: the key is the user's to make (all in `docs/ROADMAP_HUMAN.md`).
+
+## Faster CI and checks before a push (2026-12-28)
+
+- **Measured** (858 runs, 2026-12-20 to 2026-12-27): 39 of the 58 commits that failed also failed on Linux; 49 of 189 commits lost a macOS job because GitHub had no free Mac; tool repositories tested every pull request commit twice; full builds ran for text changes; about 9 of the 15 minutes of the Windows MSVC job were link-time optimization of four programs, in one run read closely.
+- **`tools/prepush.ps1`** runs on Linux what CI would find: static checks, headless build, tests, replays and `mp_test` for the engine; build and tests for a suite repository (`-Repo`). `-Windows` also builds with clang-cl and runs the tests under Wine. `tools/prepush_setup.sh` installs what it needs.
+- **CI**: nothing is built when only text changed. The static checks are a Linux job of their own. `MEALKIT_LTO=0` (new, `cmake/MealKit.cmake`) turns link-time optimization off in pull requests; main and every export keep it. The Windows export is a job of its own.
+- **macOS** is `macos.yml`: it starts after the Linux job passes, a pull request doesn't wait for it, and `macos-retry.yml` starts again a job that got no Mac. It compares its hashes with the Linux build. MealKit-Releases publishes only when the newest macOS run on main is green.
+- **Changelog entries** are one file each in `docs/changelog/` until a release (`tools/changelog.ps1`).
+- **Cross-compiling for Windows** (`cmake/toolchains/windows-clang-cl.cmake`) also assembles WAMR's call stub with llvm-ml. The newest Windows SDK headers need clang 19.
+- **Limits**: Wine can't run the unit tests of `script` and `net`, and has no Korean font for `mkkit_font_tests` and no PowerShell for `mkmanager_install_test`; clang-cl isn't MSVC. CI still decides.
+
+## Find an asset and rename it everywhere (2026-12-28; ROADMAP CON2; engine 0.9.71, MealKit-Contract 0.19.0, MkKit 0.18.0, MkRender 0.30.0, MkUI 0.33.0, MkFx 0.10.0, MkAudio 0.22.0, MealKit-MCP 0.4.0; not released)
+
+- **One library call** (`mkcontract/References.h`, MealKit-Contract `docs/CONTRACT.md` "Asset references"): every place in a project that names an asset, and a rename or move that changes all of them or nothing. Scenes, prefabs, tables, tuning, screens, effects, sounds, cutscenes, feedback, materials, `mealkit.project`, game code, shaders and scripts; paths, and short names where the field says what is meant. Also for folders, and voices in all languages at once.
+- **What it leaves** is listed: the same word where something else may be meant (an effect's bare name in game code), exported models that name textures or shaders, files of installed modules. The last two stop the rename until you choose to leave them.
+- **The same window in MkEditor, MkRender, MkUI, MkFx and MkAudio** (`mkkit/AssetRename.h`): right-click an asset, **Where it is used** (**Find Uses** in the editor) or **Rename or move**. The places show while you type. Work has to be saved first. **Undo asset rename** takes the newest one back, up to 20.
+- **MkEditor**: its own search, which knew a list of file endings and only whole paths, is gone. **Used by / Uses** in the Inspector now also has effects and cutscenes named without their folder, code and modules. After a rename every open page reads its file again; before, a table open in the editor could write the old path back.
+- **MkFx**: **Rename effect** changes scenes, tables and cutscenes too, not only feedback and the effects that start from it.
+- **Command line** of all five: `--uses`, `--rename-asset <asset> --to <path>`, `--undo-rename`, with `--dry-run`. **MealKit-MCP**: `mealkit_asset_uses` and `mealkit_asset_rename` (a preview unless `write` is true).
+- Checked (Linux): `tools/prepush.ps1` in the engine, MkKit, MkRender, MkUI, MkFx and MkAudio; `node --test` in MealKit-MCP. In the window, on a copy of the sandbox sample (MkEditor: on the sample itself): rename and undo in MkEditor, MkRender, MkUI and MkAudio, every file back as it was; in MkFx the window only. MealKit-MCP against the built tools.
+- Not checked: the windows by hand on Windows and macOS (`docs/ROADMAP_HUMAN.md`); the macOS builds were still waiting for a machine.
+
+## AI agents see pictures and write tests (2026-12-28; ROADMAP MCP1, MCP3; MealKit-Contract 0.20.0, MkQA 0.9.0, MealKit-MCP 0.5.0; not released)
+
+- **Pictures**: `mealkit_capture`, `mealkit_render`, `mealkit_effect_preview` and the screenshot of a bug report come back as pictures, not only as the path of a file. Large ones are made smaller for the answer; the file stays as it is.
+- **Marks**: every tool of MealKit-MCP says whether it only reads and whether it can change someone's work, and which arguments it needs. A missing, unknown or wrong argument is refused by name before anything runs.
+- **Progress and cancel**: tests, builds and renders report how far they are. A cancelled call stops the program it started and everything that one started; a write to project files that has begun is finished.
+- **The manual and `API.txt`**: `mealkit_docs_search` and `mealkit_docs_read`, and as MCP resources. The download of MealKit-MCP has the manual in it (MealKit-Releases puts it there).
+- **Protocol**: MCP 2026-07-28 beside the older versions.
+- **Reports and replays**: `mealkit_qa_report` (values, call stack, end of the log, screenshot), `mealkit_qa_open` (in MkEditor, at the tick of the report), `mealkit_qa_make_scenario` (a test of it).
+- **Scenario tests**: `mealkit_scenario_fields` lists what a test can check, with the values after a tick; `mealkit_asset_edit` and `mealkit_asset_undo` take `tests/<name>.scenario`; `mealkit_qa_tests` runs one test, tags, a suite, again and again, with random input, or as `mp_test` with clients, lag, jitter and loss.
+- **MkQA in a terminal**: `--fields`, `--write` / `--undo-write`, `--open`, `--show --files <folder>`, and `--run-tests` reports progress to a program that started it. The field picker in its window also shows the values of a test with a recording.
+- **MealKit-Contract**: `WriteRules::folder`, for a tool whose files aren't below `assets`.
+- **Checked (Linux)**: `node --test` in MealKit-MCP, `ctest` in MkQA and MealKit-Contract. Through the MCP server with the built tools, on the sandbox sample: a scene rendered and seen, a report shown, opened in MkEditor and captured there, a test made of it, a test written, run (one that fails too) and undone, `mp_test` with a lag of 0 and 60 ms, a run cancelled with no game left behind.
+- **Not checked**: anything by hand on Windows and macOS (`docs/ROADMAP_HUMAN.md`), and the release workflow with the manual in the package.
+
+## AI agents change project files, through the tools' checks (2026-12-28; ROADMAP MCP2; engine 0.9.69, MealKit-Contract 0.18.0, MkRender 0.28.0, MkUI 0.31.0, MkFx 0.8.0, MkAudio 0.20.0, MealKit-MCP 0.3.0; not released)
+
+- **`--write` and `--undo-write` in every tool** (`mkcontract/Write.h`, MealKit-Contract `docs/CONTRACT.md` "Writing asset files"): `<tool> --write <file under assets> --from <text file> --project <folder> [--base <text file>] [--dry-run]`. MkRender takes `.scene` and `.prefab`, MkUI `.ui`, MkFx `.fx`, MkAudio `sounds.events`, MkEditor `.table`. The tool checks the new text first: a mistake the old text didn't have keeps the file as it is, warnings are printed. The answer has the difference. With `--base` a file somebody changed in the meantime isn't overwritten.
+- **Undo**: the last 20 writes of a file are kept in `build/undo-write/`. A file that was changed since is left alone.
+- **What is checked**: every line the reader would skip, and the links to other files: prefabs, the names of the theme (for the theme and for components, the screens that use them), effects that start from another one, what `MkAudio --check` says, row references of tables. The fields of a table are declared in the game's code: when it isn't built for the editor they aren't checked, and the answer says so.
+- **MealKit-MCP**: `mealkit_assets`, `mealkit_asset_read`, `mealkit_asset_edit` (a preview unless `write` is true) and `mealkit_asset_undo`. A tool says in its manifest what it writes (`writes .scene .prefab`), so an older one isn't started.
+- **Checked (Linux)**: an edit, a mistake that is refused and an undo of one file of each kind in the sandbox sample, through the MCP server with the built tools and editor.
+- **Not checked**: anything by hand on Windows and macOS, and the windows of MkRender and MkEditor following such a change while they are open.
+
 ## MkQA: call stacks, triage, writing tests, more ways to run them, results per build (2026-12-27; ROADMAP QA1 to QA5; engine 0.9.66, MkQA 0.7.0; not released)
 
 - **Call stacks (QA1)**: `crash.txt` has `module`, `build` (GNU build id, PDB GUID and age, `LC_UUID`) and `stack:` lines with offsets in the program, from the handler in `platform/src/mealkit/platform/{posix,win32}/System.cpp`. The stack is written last, because reading a broken one can crash again. A stack overflow is handled on a stack of its own. No library was added.
