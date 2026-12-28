@@ -153,12 +153,8 @@ Items, in suggested order:
   - [ ] **KIT5 leftovers** (language files and the system's language are built, `docs/changelog/2026-12-28-tool-languages.md`): fonts for scripts beyond Latin and Hangul in `mkkit/Fonts.h` (Japanese, Chinese, Cyrillic show what the merged system fonts have), checked with the first pack that needs one.
   - [ ] **KIT6. Tests and help**: golden pictures of the tools' windows in CTest, the kit's tests without a MkAudio checkout beside it, one settings window, help pages opened from the tool.
 - [ ] **Manager features** (the Unity Hub / Epic launcher list; module browsing stays in the editor's modules panel).
-  - [ ] **HUB1. Releases**: release notes, a choice of older engine patches, removing an engine, going back to a tool's previous version, stable and preview channels (row first), a signed index (now SHA-256 from the same index as the address).
-  - [ ] **HUB2. Projects**: the pinned engine version changed from the list, a preview of what an upgrade changes, duplicate and archive, tags, a last opened column, size on disk and clearing build folders, uncommitted and unpushed work in the row.
-  - [ ] **HUB3. Build and export** from the project row through the engine's scripts, a check of the Android and web toolchains, fix buttons on Linux.
-  - [ ] **HUB4. New project**: a module picker (the template's module list is read but no screen shows it).
   - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
-  - [ ] **HUB6. Support**: a diagnostics zip, settings export and import, a proxy setting, a page with samples, news and tutorials, tests of the install script.
+  - [ ] **HUB6. Support**: a diagnostics zip, settings export and import, a proxy setting, a page with samples, news and tutorials.
 - [ ] **Contract and MCP features**.
   - [ ] **CON1. Formats written down**: `.fx`, `.ui`, `.scenario`, `.rec`, sound events, tables and the report zips in the contract, one `check` command for all of them, fuzzing of every parser.
   - [ ] **CON3. Live link**: reconnecting, a client for the event stream, and one way to send unsaved edits to a running game (MkUI; engine; MkFx has its own since `effects/preview`).

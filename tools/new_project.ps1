@@ -85,10 +85,11 @@ if ($sampleModules -and (Test-Path $sampleModules)) {
 & $MealKitPs -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "module.ps1") add -Preset standard -Project $dest | Out-Null
 if ($LASTEXITCODE -ne 0) { Write-Error "could not add the engine modules (tools\module.ps1 add -Preset standard -Project $dest)"; exit 1 }
 
-# 6) Source modules picked with -Modules (docs/MODULES.md). The game code connects them (each module's docs/index.md "Adding")
+# 6) Source modules picked with -Modules (docs/MODULES.md), with the modules they need. The game code connects them (each module's docs/index.md "Adding")
 $addedModules = @()
 foreach ($m in ($Modules | ForEach-Object { $_ -split "," } | Where-Object { $_ })) {
-    & $MealKitPs -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "module.ps1") add -Project $dest $m | Out-Null
+    if (Test-Path (Join-Path $dest "modules/$m/module.txt")) { continue } # came with one before it, or with the preset
+    & $MealKitPs -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "module.ps1") add -Project $dest $m -WithRequires | Out-Null
     if ($LASTEXITCODE -ne 0) { Write-Warning "could not add the module '$m' (tools\module.ps1 add -Project $dest $m)" } else { $addedModules += $m }
 }
 
