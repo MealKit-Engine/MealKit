@@ -10,12 +10,41 @@ namespace mealkit::systems {
 
 namespace {
 thread_local std::vector<FlowTrace> t_trace;
+
+void texts(const std::vector<Mistake>& mistakes, std::vector<std::string>& errors) {
+    for (const Mistake& m : mistakes) errors.push_back(m.text);
 }
+
+// The files a system reads, in listAssetFiles order
+std::vector<SourceFile> readSources(const Info& info) {
+    std::vector<SourceFile> sources;
+    for (const AssetFile& file : listAssetFiles(info.fileFolder, info.fileExtension)) {
+        SourceFile source{file.asset, {}};
+        if (readTextFile(file.path, source.text)) sources.push_back(std::move(source));
+    }
+    return sources;
+}
+} // namespace
 
 const std::vector<FlowTrace>& flowTrace() { return t_trace; }
 
+FileNames fileNames(const Info& system) {
+    FileNames names;
+    std::vector<std::string> problems; // the match setup reports them
+    if (system.load) system.load(readSources(system), names, problems);
+    return names;
+}
+
 bool parseComposition(std::string_view source, const std::string& path, Composition& out, std::vector<std::string>& errors) {
+    std::vector<Mistake> mistakes;
+    const bool ok = parseComposition(source, path, out, mistakes);
+    texts(mistakes, errors);
+    return ok;
+}
+
+bool parseComposition(std::string_view source, const std::string& path, Composition& out, std::vector<Mistake>& mistakes) {
     out = {};
+    std::vector<std::pair<size_t, Mistake>> known; // which of the reader's errors say more than their text
     text::LineReader reader(source, text::kCompose, path);
     enum class Section { None, Kind, Order } section = Section::None;
     u32 useIndent = 0;
@@ -39,8 +68,10 @@ bool parseComposition(std::string_view source, const std::string& path, Composit
             }
         } else if (section == Section::Order) {
             const std::string name(line.text);
-            if (std::find(out.order.begin(), out.order.end(), name) != out.order.end())
+            if (std::find(out.order.begin(), out.order.end(), name) != out.order.end()) {
+                known.push_back({reader.errors().size(), {Mistake::Type::OrderedTwice, {}, {}, name, {}, {}, {}}});
                 reader.error(line, "'" + name + "' is in the order twice");
+            }
             out.order.push_back(name);
         } else if (section == Section::Kind) {
             std::vector<Composition::Use>& uses = out.kinds.back().uses;
@@ -50,7 +81,11 @@ bool parseComposition(std::string_view source, const std::string& path, Composit
                 useIndent = line.indent;
                 const std::string name(rest);
                 for (const Composition::Use& u : uses)
-                    if (u.system == name) reader.error(line, "'" + name + "' is used twice by this kind");
+                    if (u.system == name) {
+                        known.push_back({reader.errors().size(), {Mistake::Type::UsedTwice, {}, out.kinds.back().name, name, {}, {}, {}}});
+                        reader.error(line, "'" + name + "' is used twice by this kind");
+                        break;
+                    }
                 uses.push_back({name, {}});
             } else {
                 reader.error(line, "expected 'use <system>'");
@@ -59,7 +94,13 @@ bool parseComposition(std::string_view source, const std::string& path, Composit
             reader.error(line, "indented line outside a kind or order");
         }
     }
-    errors.insert(errors.end(), reader.errors().begin(), reader.errors().end());
+    for (size_t i = 0; i < reader.errors().size(); ++i) {
+        Mistake mistake;
+        for (const auto& [index, what] : known)
+            if (index == i) mistake = what;
+        mistake.text = reader.errors()[i];
+        mistakes.push_back(std::move(mistake));
+    }
     return reader.errors().empty();
 }
 
@@ -120,11 +161,18 @@ std::string withOrder(std::string_view source, const std::vector<std::string>& o
 
 void Runner::check(const std::vector<Info>& systems, const Composition& composition, const std::vector<const FlowRow*>& rows,
                    const std::vector<std::string>& ids, std::vector<std::string>& errors) {
+    std::vector<Mistake> mistakes;
+    check(systems, composition, rows, ids, mistakes);
+    texts(mistakes, errors);
+}
+
+void Runner::check(const std::vector<Info>& systems, const Composition& composition, const std::vector<const FlowRow*>& rows,
+                   const std::vector<std::string>& ids, std::vector<Mistake>& mistakes) {
     std::vector<const char*> kinds;
     for (const Composition::Kind& kind : composition.kinds) kinds.push_back(kind.name.c_str());
     Runner runner;
     ComponentStore store;
-    if (runner.setupWith(systems, composition, kinds, store, errors)) runner.setFlowRows(rows, ids, errors);
+    if (runner.build(systems, composition, kinds, store, mistakes)) runner.buildFlow(rows, ids, mistakes);
 }
 
 // ---------------------------------------------------------------- Store
@@ -220,26 +268,41 @@ const reflect::ContainerOps& ComponentStore::reflectOps() {
 
 bool Runner::setupWith(const std::vector<Info>& systems, const Composition& composition, const std::vector<const char*>& kinds,
                        ComponentStore& store, std::vector<std::string>& errors) {
+    t_trace.clear(); // not in build: the editor checks the composition while a match runs
+    std::vector<Mistake> mistakes;
+    const bool ok = build(systems, composition, kinds, store, mistakes);
+    texts(mistakes, errors);
+    return ok;
+}
+
+bool Runner::build(const std::vector<Info>& systems, const Composition& composition, const std::vector<const char*>& kinds,
+                   ComponentStore& store, std::vector<Mistake>& mistakes) {
+    using Type = Mistake::Type;
+    // kind, system, name and value of the mistake (row is for flow rows)
+    const auto refuse = [&](Type type, std::string text, std::string kind = {}, std::string system = {}, std::string name = {}, std::string value = {}) {
+        mistakes.push_back({type, "game.compose: " + text, std::move(kind), std::move(system), std::move(name), std::move(value), {}});
+    };
     store.m_columns.clear();
     m_tuning.clear();
+    m_files.clear();
+    m_kinds.assign(kinds.begin(), kinds.end());
     m_order.clear();
     m_events.clear();
     m_links.clear();
     m_wires.clear();
     m_tags.clear();
-    t_trace.clear();
     m_used.clear();
     m_views.clear();
     m_hasFlowStep = false;
     m_visitorKind.clear();
     m_visitorSlots.clear();
     m_visitorPoints.clear();
-    const size_t before = errors.size();
+    const size_t before = mistakes.size();
     std::vector<std::string> used;
 
     for (const Composition::Kind& kind : composition.kinds) {
         if (kind.name != kMatchKind && std::none_of(kinds.begin(), kinds.end(), [&](const char* k) { return kind.name == k; })) {
-            errors.push_back("game.compose: the game has no object kind '" + kind.name + "'");
+            refuse(Type::Other, "the game has no object kind '" + kind.name + "'");
             continue;
         }
         for (const Composition::Use& use : kind.uses) {
@@ -247,25 +310,31 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
             for (const Info& candidate : systems)
                 if (use.system == candidate.name) info = &candidate;
             if (!info || (!info->state && !info->view)) {
-                errors.push_back("game.compose: no system '" + use.system + "' with a component in this build");
+                refuse(Type::UnknownSystem, "no system '" + use.system + "' with a component in this build", kind.name, use.system);
                 continue;
             }
             if (info->match && kind.name != kMatchKind) {
-                errors.push_back("game.compose: '" + use.system + "' is a match system: put it under 'kind Match'");
+                refuse(Type::NeedsMatch, "'" + use.system + "' is a match system: put it under 'kind Match'", kind.name, use.system);
                 continue;
             }
             if (info->view && kind.name != kMatchKind) {
-                errors.push_back("game.compose: '" + use.system + "' is a view system: put it under 'kind Match'");
+                refuse(Type::NeedsMatch, "'" + use.system + "' is a view system: put it under 'kind Match'", kind.name, use.system);
                 continue;
             }
+            if (info->elsewhere) continue; // the binary with the game's view checks and reads its settings
             if (!info->kinds.empty() &&
                 std::none_of(info->kinds.begin(), info->kinds.end(), [&](const char* k) { return kind.name == k; }))
-                errors.push_back("game.compose: '" + use.system + "' can't be attached to '" + kind.name + "'");
+                refuse(Type::WrongKind, "'" + use.system + "' can't be attached to '" + kind.name + "'", kind.name, use.system);
             reflect::Instance tuning = info->tuning ? reflect::Instance(*info->tuning) : reflect::Instance();
             for (const auto& [field, value] : use.settings)
                 if (value.empty() || value[0] != '@') // "@system.output" is a wire, resolved below
-                    if (!info->tuning || !reflect::setFromText(*info->tuning, tuning.data(), field, value))
-                    errors.push_back("game.compose: '" + use.system + "' has no setting '" + field + "' that takes '" + value + "'");
+                    if (!info->tuning || !reflect::setFromText(*info->tuning, tuning.data(), field, value)) {
+                        const reflect::ValueInfo* there = nullptr;
+                        void* at = nullptr;
+                        const bool bad = info->tuning && reflect::resolvePath(*info->tuning, tuning.data(), field, there, at);
+                        refuse(bad ? Type::BadValue : Type::UnknownSetting,
+                               "'" + use.system + "' has no setting '" + field + "' that takes '" + value + "'", kind.name, use.system, field, value);
+                    }
             if (info->view) { // nothing to attach or step: only its settings, for view code
                 m_views.emplace_back(info, std::move(tuning));
                 continue;
@@ -275,6 +344,17 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
             column.kind = kind.name;
             store.m_columns.push_back(std::move(column));
             m_tuning.push_back(std::move(tuning));
+            std::shared_ptr<const Files> files; // read once for all kinds that use the system
+            for (size_t i = 0; i < m_used.size(); ++i)
+                if (m_used[i] == info) files = m_files[i];
+            if (info->load && !files) {
+                auto read = std::make_shared<Files>();
+                std::vector<std::string> problems;
+                read->data = info->load(readSources(*info), read->names, problems);
+                for (std::string& problem : problems) mistakes.push_back({Type::Other, std::move(problem), {}, {}, {}, {}, {}});
+                files = std::move(read);
+            }
+            m_files.push_back(std::move(files));
             used.push_back(use.system);
             m_used.push_back(info);
         }
@@ -304,9 +384,10 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
                         if (value.compare(dot + 1, std::string::npos, from.outputs[i]) == 0)
                             wire.from = c, wire.output = i, output = true;
                 }
-                if (!input) errors.push_back("game.compose: '" + use.system + "' has no input '" + name + "'");
+                if (!input) refuse(Type::UnknownInput, "'" + use.system + "' has no input '" + name + "'", kind.name, use.system, name, value);
                 else if (!output)
-                    errors.push_back("game.compose: no output '" + value.substr(1) + "' among the systems of '" + kind.name + "'");
+                    refuse(Type::UnknownOutput, "no output '" + value.substr(1) + "' among the systems of '" + kind.name + "'", kind.name, use.system,
+                           name, value);
                 else m_wires.push_back(wire);
             }
         }
@@ -320,13 +401,16 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
             continue;
         }
         if (std::find(used.begin(), used.end(), name) == used.end())
-            errors.push_back("game.compose: '" + name + "' is in the order but no kind uses it");
+            refuse(Type::OnlyInOrder, "'" + name + "' is in the order but no kind uses it", {}, name);
         for (size_t c = 0; c < store.m_columns.size(); ++c)
             if (name == store.m_columns[c].info->name) m_order.push_back(c);
     }
-    for (const std::string& name : used)
+    for (size_t i = 0; i < used.size(); ++i) {
+        const std::string& name = used[i];
+        if (std::find(used.begin(), used.begin() + static_cast<std::ptrdiff_t>(i), name) != used.begin() + static_cast<std::ptrdiff_t>(i)) continue; // said once
         if (std::find(composition.order.begin(), composition.order.end(), name) == composition.order.end())
-            errors.push_back("game.compose: '" + name + "' is used but missing from the order");
+            refuse(Type::NotInOrder, "'" + name + "' is used but missing from the order", {}, name);
+    }
     const auto position = [&](const std::string& name) {
         return std::find(composition.order.begin(), composition.order.end(), name);
     };
@@ -335,17 +419,19 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
         for (const char* first : info->after) {
             const auto other = position(first);
             if (own == composition.order.end() || other == composition.order.end() || other < own) continue;
-            const std::string error = std::string("game.compose: '") + first + "' must be before '" + info->name + "' in the order";
-            if (std::find(errors.begin(), errors.end(), error) == errors.end()) errors.push_back(error); // used by several kinds
+            const std::string text = std::string("'") + first + "' must be before '" + info->name + "' in the order";
+            if (std::none_of(mistakes.begin(), mistakes.end(), [&](const Mistake& m) { return m.text == "game.compose: " + text; })) // used by several kinds
+                refuse(Type::OrderAfter, text, {}, info->name, {}, first);
         }
     }
 
-    if (errors.size() == before) {
+    if (mistakes.size() == before) {
         place(store, kMatchKind, 0, 0); // the match's one object
         return true;
     }
     store.m_columns.clear();
     m_tuning.clear();
+    m_files.clear();
     m_order.clear();
     m_wires.clear();
     m_used.clear();
@@ -353,16 +439,70 @@ bool Runner::setupWith(const std::vector<Info>& systems, const Composition& comp
     return false;
 }
 
+bool Runner::reloadWith(const std::vector<Info>& systems, const Composition& composition, const std::vector<const FlowRow*>& rows,
+                        const std::vector<std::string>& ids, ComponentStore& store, u32 tick, std::vector<std::string>& errors) {
+    std::vector<const char*> kinds;
+    for (const std::string& kind : m_kinds) kinds.push_back(kind.c_str());
+    Runner next;
+    next.m_byGame = m_byGame;
+    ComponentStore fresh;
+    std::vector<Mistake> mistakes;
+    if (!next.build(systems, composition, kinds, fresh, mistakes) || !next.buildFlow(rows, ids, mistakes)) {
+        texts(mistakes, errors);
+        return false;
+    }
+    next.m_events.clear(); // from the match components build placed for tick 0; those are placed again below
+    next.m_tags = std::move(m_tags);
+    next.m_visitorKind = std::move(m_visitorKind);
+    next.m_visitorSlots = std::move(m_visitorSlots);
+    next.m_visitorPoints = std::move(m_visitorPoints);
+    for (size_t i = 0; i < fresh.m_columns.size(); ++i) {
+        ComponentStore::Column& column = fresh.m_columns[i];
+        ComponentStore::Column* same = nullptr;
+        const ComponentStore::Column* sibling = nullptr; // knows which objects of the kind there are
+        for (ComponentStore::Column& old : store.m_columns) {
+            if (old.kind != column.kind) continue;
+            if (!sibling) sibling = &old;
+            if (old.info == column.info) same = &old;
+        }
+        if (same) {
+            column.items = same->items;
+            column.live = same->live;
+            column.generation = same->generation;
+        } else if (column.kind == kMatchKind) {
+            column.live.assign(column.live.size(), 0);
+            next.attach(fresh, i, 0, 1, tick);
+        } else if (sibling) {
+            column.resize(sibling->capacity());
+            for (u32 slot = 0; slot < sibling->capacity(); ++slot)
+                if (sibling->live[slot]) next.attach(fresh, i, slot, sibling->generation[slot], tick);
+        }
+    }
+    next.m_events.clear(); // the tick is over: nobody reads what init reported
+    store.m_columns = std::move(fresh.m_columns);
+    *this = std::move(next);
+    return true;
+}
+
 bool Runner::setFlowRows(const std::vector<const FlowRow*>& rows, const std::vector<std::string>& ids,
                          std::vector<std::string>& errors) {
+    std::vector<Mistake> mistakes;
+    const bool ok = buildFlow(rows, ids, mistakes);
+    texts(mistakes, errors);
+    return ok;
+}
+
+bool Runner::buildFlow(const std::vector<const FlowRow*>& rows, const std::vector<std::string>& ids, std::vector<Mistake>& mistakes) {
+    using Type = Mistake::Type;
     m_links.clear();
-    const size_t before = errors.size();
-    if (!rows.empty() && !m_hasFlowStep) errors.push_back("flow.table: the order of game.compose has no 'flow' line");
+    const size_t before = mistakes.size();
+    if (!rows.empty() && !m_hasFlowStep)
+        mistakes.push_back({Type::NoFlowStep, "flow.table: the order of game.compose has no 'flow' line", {}, "flow", {}, {}, {}});
     for (size_t r = 0; r < rows.size(); ++r) {
         const FlowRow& row = *rows[r];
         const std::string where = "flow.table row " + ids[r] + ": ";
         // "<system>.<name>": the system's own name may have dots, the event or action name doesn't
-        const auto resolve = [&](const std::string& text, std::vector<const char*> Info::*list, const char* what,
+        const auto resolve = [&](const char* field, const std::string& text, std::vector<const char*> Info::*list, const char* what,
                                  const Info*& system, u32& index) {
             const size_t dot = text.rfind('.');
             if (dot != std::string::npos) {
@@ -377,16 +517,31 @@ bool Runner::setFlowRows(const std::vector<const FlowRow*>& rows, const std::vec
                         }
                 }
             }
-            errors.push_back(where + "no " + what + " '" + text + "' among the systems game.compose uses");
+            mistakes.push_back({Type::RowName, where + "no " + what + " '" + text + "' among the systems game.compose uses", {}, {}, field, text, ids[r]});
         };
         Link link;
-        resolve(row.when, &Info::events, "event", link.when, link.event);
-        resolve(row.run, &Info::actions, "action", link.run, link.action);
-        if (!row.also.empty()) resolve(row.also, &Info::events, "event", link.also, link.alsoEvent);
+        resolve("when", row.when, &Info::events, "event", link.when, link.event);
+        resolve("run", row.run, &Info::actions, "action", link.run, link.action);
+        if (!row.also.empty()) resolve("also", row.also, &Info::events, "event", link.also, link.alsoEvent);
+        // Which one (a conversation), for the actions that need it
+        const bool named = link.run && std::any_of(link.run->named.begin(), link.run->named.end(), [&](const char* name) {
+            return std::strcmp(name, link.run->actions[link.action]) == 0;
+        });
+        if (named) {
+            const Files* files = nullptr;
+            for (size_t i = 0; i < m_used.size(); ++i)
+                if (m_used[i] == link.run) files = m_files[i].get();
+            if (row.with.empty() || (files && std::find(files->names.with.begin(), files->names.with.end(), row.with) == files->names.with.end()))
+                mistakes.push_back({Type::RowName, where + (row.with.empty() ? "'" + row.run + "' needs 'with': which one" : "'" + row.run + "' has no '" + row.with + "'"),
+                                    {}, {}, "with", row.with, ids[r]});
+        } else if (!row.with.empty() && link.run) {
+            mistakes.push_back({Type::RowName, where + "'" + row.run + "' takes no 'with'", {}, {}, "with", row.with, ids[r]});
+        }
+        link.with = row.with;
         link.target = row.target;
         if (link.target == FlowTarget::Inside && link.when &&
             std::none_of(m_used.begin(), m_used.end(), [](const Info* info) { return info->members != nullptr; }))
-            errors.push_back(where + "no area system in game.compose, so nothing is Inside");
+            mistakes.push_back({Type::RowNobodyInside, where + "no area system in game.compose, so nothing is Inside", {}, {}, "target", {}, ids[r]});
         link.from = row.from;
         link.row = ids[r];
         link.amount = row.amount;
@@ -398,7 +553,7 @@ bool Runner::setFlowRows(const std::vector<const FlowRow*>& rows, const std::vec
         }
         m_links.push_back(std::move(link));
     }
-    if (errors.size() == before) return true;
+    if (mistakes.size() == before) return true;
     m_links.clear();
     return false;
 }
@@ -433,7 +588,7 @@ void Runner::runFlow(ComponentStore& store, u32 tick) {
             for (size_t e = begin; e < end; ++e) {
                 const Fired fired = m_events[e]; // a copy: actions append
                 if (fired.system != link.when || fired.event.event != link.event) continue;
-                if (!link.from.empty() && std::none_of(m_tags.begin(), m_tags.end(), [&](const Tag& t) {
+                if (!link.from.empty() && !(fired.event.name && link.from == fired.event.name) && std::none_of(m_tags.begin(), m_tags.end(), [&](const Tag& t) {
                         return t.slot == fired.event.slot && t.name == link.from && t.kind == fired.kind;
                     }))
                     continue;
@@ -464,12 +619,17 @@ void Runner::runFlow(ComponentStore& store, u32 tick) {
                         Context context = this->context(i, tick);
                         context.duration = link.duration;
                         context.source = source;
+                        context.name = link.with.empty() ? nullptr : link.with.c_str();
                         const bool done = c.info->act(context, c.at(slot), slot, link.action, link.amount * fired.event.value);
                         trace(done ? "" : " (nothing happened)");
                         collect(store, i);
                         return;
                     }
                 };
+                if (link.run->match) { // there is one match, whoever the row is for
+                    apply(kMatchKind, 0);
+                    continue;
+                }
                 switch (link.target) {
                 case FlowTarget::Self: apply(fired.kind, fired.event.slot); break;
                 case FlowTarget::Other:
@@ -500,6 +660,7 @@ Context Runner::context(size_t column, u32 tick) {
     Context c;
     c.tick = tick;
     c.tuning = m_tuning[column].data();
+    c.data = m_files[column] ? m_files[column]->data.get() : nullptr;
     c.events = &m_scratch;
     c.points = m_visitorPoints.data();
     c.pointSlots = m_visitorSlots.data();
@@ -527,7 +688,7 @@ void Runner::attach(ComponentStore& store, size_t column, u32 slot, u32 generati
 }
 
 bool Runner::actOn(ComponentStore& store, const char* kind, u32 slot, u32 generation, const char* system, const char* action,
-                   f32 amount, u32 tick) {
+                   f32 amount, u32 tick, const char* name) {
     for (size_t i = 0; i < store.m_columns.size(); ++i) {
         ComponentStore::Column& c = store.m_columns[i];
         if (c.kind != kind || std::strcmp(c.info->name, system) != 0) continue;
@@ -537,6 +698,7 @@ bool Runner::actOn(ComponentStore& store, const char* kind, u32 slot, u32 genera
         for (u32 a = 0; a < c.info->actions.size(); ++a) {
             if (std::strcmp(c.info->actions[a], action) != 0) continue;
             Context context = this->context(i, tick);
+            context.name = name;
             const bool done = c.info->act(context, c.at(slot), slot, a, amount);
             collect(store, i);
             return done;

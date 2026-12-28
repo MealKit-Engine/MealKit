@@ -297,6 +297,12 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
     editor.setGameUi(&m_front.ui()); // the [UI] workspace shows the game's screens and values while playing
     // Solo play: tuning changes apply immediately. With multiple players they'd differ per peer and desync, so they aren't applied.
     if (editor.takeTuningChanged() && !multiplayer()) m_game->setTuning(editor.tuningData());
+    // The same for tables, game.compose and dialogue, once they are saved
+    if (editor.takeRulesChanged() && !multiplayer() && m_game->started()) {
+        std::vector<std::string> errors;
+        const bool applied = m_game->reloadData(errors);
+        editor.rulesReloaded(applied, errors);
+    }
     // Paused: the presentation stops with the simulation (frame time 0), and a step (F7) gives it that tick's time. Rewinding
     // gives none
     f64 gameDt = dt;

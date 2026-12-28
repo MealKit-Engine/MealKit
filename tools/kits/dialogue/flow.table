@@ -1,0 +1,7 @@
+# Dialogue kit rows: the first conversation (assets/dialogue/welcome.dialogue). "with" is the name after ===
+@format table 1
+
+row welcome
+when matchflow.roundStart
+run dialogue.start
+with welcome.start

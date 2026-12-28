@@ -1,0 +1,5 @@
+# MealKit module kit (docs/MODULES.md "Kits"). Added with tools/kit.ps1.
+title Dialogue
+summary Conversations everyone in the match sees, with choices, and events that flow rows act on; a first one starts with the round
+kind Match
+modules matchflow dialogue

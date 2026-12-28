@@ -39,6 +39,7 @@ Summary summarize(const std::vector<f64>& v) {
 void BalancePanel::run(const ProjectInfo& project) {
     if (running() || project.directory.empty()) return;
     m_stats.clear();
+    m_rounds[0] = m_rounds[1] = {};
     m_done = m_failed = 0;
     m_lastError.clear();
     m_status.clear();
@@ -68,6 +69,7 @@ void BalancePanel::startMatch(const ProjectInfo& project) {
     std::string exe = headlessExe(project);
     exe = nativePath(exe);
     std::string command = "\"" + exe + "\" --seed " + std::to_string(seed) + " --exit-tick " + std::to_string(ticks) + " --final-state";
+    if (m_players > 1) command += " --bots " + std::to_string(m_players);
     if (m_done >= m_matches) command += " --tuning assets" MEALKIT_SEP + m_compare; // no spaces: cmd.exe keeps one quoted pair only
     m_output.clear();
     if (m_process.start(command, project.directory)) {
@@ -84,11 +86,13 @@ void BalancePanel::finishMatch() {
     size_t pos = 0;
     bool any = false;
     std::map<std::string, f64> match;
+    std::vector<std::string> rounds;
     while (pos < m_output.size()) {
         size_t end = m_output.find('\n', pos);
         if (end == std::string::npos) end = m_output.size();
         const std::string line = m_output.substr(pos, end - pos);
         pos = end + 1;
+        if (line.rfind("ROUND ", 0) == 0) rounds.push_back(line);
         if (line.rfind("STATE ", 0) != 0) continue;
         const size_t space = line.find(' ', 6);
         if (space == std::string::npos) continue;
@@ -103,6 +107,7 @@ void BalancePanel::finishMatch() {
         return;
     }
     for (const auto& [name, value] : match) m_stats[name].values[set].push_back(value);
+    for (const std::string& line : rounds) m_rounds[set].add(line);
 }
 
 void BalancePanel::poll(const ProjectInfo& project) {
@@ -120,9 +125,43 @@ void BalancePanel::poll(const ProjectInfo& project) {
     startMatch(project);
 }
 
+// How long rounds take and who wins them, over all matches
+void BalancePanel::drawRounds(const ProjectInfo& project) const {
+    const bool ab = !m_compare.empty();
+    if (m_rounds[0].finished + m_rounds[1].finished == 0) {
+        ImGui::TextDisabled("%s", tr("No round finished: make the matches longer, or the game doesn't report its rounds."));
+        return;
+    }
+    if (!ImGui::BeginTable("##rounds", ab ? 3 : 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) return;
+    ImGui::TableSetupColumn(tr("Rounds"));
+    ImGui::TableSetupColumn(ab ? tr("This tuning") : tr("Result"));
+    if (ab) ImGui::TableSetupColumn(m_compare.c_str());
+    ImGui::TableHeadersRow();
+    const f64 rate = std::max(static_cast<f64>(project.settings.tickRate), 1.0);
+    const auto row = [&](const char* name, auto&& text) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(name);
+        for (int set = 0; set < (ab ? 2 : 1); ++set) {
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(m_rounds[set].finished ? text(m_rounds[set]).c_str() : "-");
+        }
+    };
+    row(tr("Finished"), [](const BalanceRounds& r) { return std::to_string(r.finished); });
+    row(tr("Average length"), [&](const BalanceRounds& r) { return trf("%.1f s", r.average() / rate); });
+    row(tr("Shortest and longest"), [&](const BalanceRounds& r) { return trf("%.1f to %.1f s", r.shortest / rate, r.longest / rate); });
+    std::map<u32, u32> sides = m_rounds[0].wins; // every side that won a round in either set
+    sides.insert(m_rounds[1].wins.begin(), m_rounds[1].wins.end());
+    for (const auto& side : sides)
+        row(trf("Won by side %u", side.first + 1).c_str(), [&](const BalanceRounds& r) { return trf("%.0f%% (%u)", r.rate(r.won(side.first)), r.won(side.first)); });
+    row(tr("Won by nobody"), [](const BalanceRounds& r) { return trf("%.0f%% (%u)", r.rate(r.unwon), r.unwon); });
+    ImGui::EndTable();
+}
+
 void BalancePanel::drawContent(const ProjectInfo& project) {
     ImGui::BeginDisabled(running());
     ImGui::DragInt(propertyRow(tr("Matches")).c_str(), &m_matches, 1.0f, 1, 500);
+    ImGui::DragInt(propertyRow(tr("Players in a match")).c_str(), &m_players, 0.1f, 1, 8);
     ImGui::DragFloat(propertyRow(tr("Match length (s)")).c_str(), &m_seconds, 5.0f, 5.0f, 3600.0f, "%.0f");
     if (beginCombo(propertyRow(tr("Compare with tuning")).c_str(), m_compare.empty() ? tr("(none)") : m_compare.c_str())) {
         if (ImGui::Selectable(tr("(none)"), m_compare.empty())) m_compare.clear();
@@ -142,6 +181,7 @@ void BalancePanel::drawContent(const ProjectInfo& project) {
     if (m_failed > 0 && !m_lastError.empty()) ImGui::TextWrapped("%s", m_lastError.c_str());
     if (m_stage == Stage::Building || (!m_status.empty() && !m_output.empty())) ImGui::TextWrapped("%s", m_output.c_str());
     if (m_stats.empty()) return;
+    drawRounds(project);
 
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
     inputString("##find", m_filter);

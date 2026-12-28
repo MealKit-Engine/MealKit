@@ -6,7 +6,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <new>
+#include <string>
 #include <type_traits>
 #include <cstddef>
 #include <vector>
@@ -27,6 +29,11 @@
 // Two lists restrict how it is composed (checked when the match is set up): `kinds` (object kinds it may attach to,
 // empty = any) and `after` (systems that must be earlier in `order` when the composition also uses them).
 //
+// A system that reads files of its own (dialogue scripts) names their folder and turns their text into one read-only object:
+//
+//       system.files<Script, &build>("dialogue", ".dialogue"); // bool build(Script&, const std::vector<SourceFile>&, FileNames&, errors)
+//       system.named = {"start"};                              // actions whose flow row says which one (`with guard.hello`)
+//
 // The functions see only their own state and the context, never the game. mealkit/core/Composition.h runs them.
 namespace mealkit::systems {
 
@@ -37,6 +44,18 @@ struct Event {
     u32 slot = 0;  // the object (its Pool slot)
     u32 other = kNoObject; // a second object (who entered a zone)
     f32 value = 1.0f;      // what a flow row's amount is multiplied by (the points of a periodic tick)
+    const char* name = nullptr; // for events named in the system's files (<<event open_gate>>): what a flow row's `from` picks. Lives in the files' data
+};
+
+// One file of a system that reads its own (Info::files), in listAssetFiles order: the same on every peer
+struct SourceFile {
+    std::string asset; // "dialogue/guard.dialogue"
+    std::string text;
+};
+// The names those files define, for checking flow rows and for the editor's lists
+struct FileNames {
+    std::vector<std::string> with;   // what a flow row's `with` may say (conversations)
+    std::vector<std::string> events; // Event::name values, picked with `from`
 };
 
 // What the caller hands a system. Not state: filled again every tick.
@@ -44,6 +63,8 @@ struct Context {
     u32 tick = 0;
     const void* tuning = nullptr; // the system's tuning type (nullptr if it declares none)
     std::vector<Event>* events = nullptr;
+    const void* data = nullptr; // what the system made of its files (nullptr if it reads none)
+    const char* name = nullptr; // for an action in Info::named: which one (the flow row's `with`, checked against the files' names)
     // For an action run by a flow row: how long its effect lasts (0 = until the system's own end action) and who asks,
     // the same for rows that belong together, so a start and its stop match
     u32 duration = 0;
@@ -57,8 +78,12 @@ struct Context {
     const T& tuningAs() const {
         return *static_cast<const T*>(tuning);
     }
-    void emit(u32 event, u32 slot, u32 other = kNoObject, f32 value = 1.0f) {
-        if (events) events->push_back({event, slot, other, value});
+    template <class T>
+    const T& dataAs() const {
+        return *static_cast<const T*>(data);
+    }
+    void emit(u32 event, u32 slot, u32 other = kNoObject, f32 value = 1.0f, const char* eventName = nullptr) {
+        if (events) events->push_back({event, slot, other, value, eventName});
     }
 };
 
@@ -96,11 +121,18 @@ struct Info {
     // its settings, which view code reads with Runner::viewSettings. View systems stay out of the state hash and the order.
     bool match = false;
     bool view = false;
+    bool elsewhere = false; // a view system this binary is built without (the headless one): known by name, its settings aren't checked
     std::vector<const char*> kinds; // object kinds it may attach to (empty = any)
     std::vector<const char*> after; // systems that step before it when both are composed
     u64 (*members)(const void* state) = nullptr; // areas: who is inside, one bit per visitor slot (flow target Inside)
     f32 (*output)(const void* state, u32 output) = nullptr;
     void (*input)(void* state, u32 input, f32 value) = nullptr; // before every step of this system
+    // Files the system reads (an asset folder and an extension; the folder's files are in the content hash). The runner reads them
+    // when the match is set up and `load` turns them into one read-only object, Context::data. Problems name the file and line.
+    const char* fileFolder = nullptr;
+    const char* fileExtension = nullptr;
+    std::shared_ptr<const void> (*load)(const std::vector<SourceFile>&, FileNames&, std::vector<std::string>& errors) = nullptr;
+    std::vector<const char*> named; // actions that need Context::name
 
     template <class T>
     void component() {
@@ -114,6 +146,16 @@ struct Info {
     template <class T>
     void tuningType() {
         tuning = &reflect::typeOf<T>();
+    }
+    template <class T, bool (*F)(T&, const std::vector<SourceFile>&, FileNames&, std::vector<std::string>&)>
+    void files(const char* folder, const char* extension) {
+        fileFolder = folder;
+        fileExtension = extension;
+        load = [](const std::vector<SourceFile>& sources, FileNames& names, std::vector<std::string>& errors) -> std::shared_ptr<const void> {
+            auto made = std::make_shared<T>();
+            F(*made, sources, names, errors);
+            return made;
+        };
     }
     template <class T, void (*F)(Context&, T&, u32)>
     void onInit() {
@@ -167,6 +209,27 @@ inline bool registerSystem(const char* name, void (*describe)(Info&)) {
     describe(info);
     list.insert(list.begin() + static_cast<std::ptrdiff_t>(at), std::move(info));
     return true;
+}
+
+// The view systems of the game's modules in a binary built without view code ("screens,camrig": cmake finds their MEALKIT_SYSTEM
+// lines and passes MEALKIT_VIEW_SYSTEMS), so the same game.compose passes there. Names already registered are left alone.
+inline void registerElsewhere(const char* names) {
+    std::vector<Info>& list = moduleSystems();
+    for (const char* at = names; *at;) {
+        const char* end = std::strchr(at, ',');
+        if (!end) end = at + std::strlen(at);
+        static std::vector<std::unique_ptr<std::string>> kept; // Info::name points at them
+        std::string name(at, end);
+        at = *end ? end + 1 : end;
+        if (name.empty() || find(name.c_str())) continue;
+        kept.push_back(std::make_unique<std::string>(std::move(name)));
+        Info info;
+        info.name = kept.back()->c_str();
+        info.view = info.elsewhere = true;
+        size_t place = 0;
+        while (place < list.size() && std::strcmp(list[place].name, info.name) < 0) ++place;
+        list.insert(list.begin() + static_cast<std::ptrdiff_t>(place), std::move(info));
+    }
 }
 
 } // namespace mealkit::systems

@@ -214,7 +214,7 @@ function Get-DetKey {
     $content = @()
     foreach ($sample in @(Get-ChildItem (Join-Path $root "samples") -Directory)) {
         $content += @(@("mealkit.project", "assets/game.tuning") | ForEach-Object { Join-Path $sample.FullName $_ } | Where-Object { Test-Path $_ })
-        $content += @(Get-ChildItem (Join-Path $sample.FullName "assets") -Recurse -File -Include *.scene, *.glb, *.gltf, *.table -ErrorAction SilentlyContinue | ForEach-Object FullName)
+        $content += @(Get-ChildItem (Join-Path $sample.FullName "assets") -Recurse -File -Include *.scene, *.glb, *.gltf, *.table, *.compose, *.dialogue -ErrorAction SilentlyContinue | ForEach-Object FullName)
     }
     $content += @(Get-ChildItem (Join-Path $root "samples") -Recurse -File -Filter *.rec | ForEach-Object FullName)
     $content += @(Get-ChildItem (Join-Path $root "samples") -Recurse -File -Filter *.scenario | ForEach-Object FullName)
@@ -430,6 +430,14 @@ Invoke-Check det "Scenario tests (samples/*/tests)" {
         $code = Run "$log.$($f.BaseName)" $exe "--test `"$($f.FullName)`""
         if ($code -ne 0 -or -not (Has "$log.$($f.BaseName)" "^SCENARIO ok")) { return "$($f.Name) failed (see $log.$($f.BaseName))" }
     }
+    return $true
+}
+
+# What a designer does by editing data only, on a copy of the sandbox's data (docs/MODULES.md "Code-free task tests")
+Invoke-Check det "Code-free tasks" {
+    param($log)
+    & (Join-Path $PSScriptRoot "codefree_test.ps1") -Exe (Join-Path $release "sandbox_headless$exeExt") -Out "$log.data" *>&1 | ForEach-Object { "$_" } | Out-File -Encoding utf8 $log
+    if (-not (Has $log "^Code-free tasks PASS")) { return "see $log" }
     return $true
 }
 

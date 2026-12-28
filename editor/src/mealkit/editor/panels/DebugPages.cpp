@@ -523,7 +523,7 @@ void Editor::updateProblems(f64 dt) {
     for (const std::string& text : required) m_problems.push_back({false, trf("UI binding has no field: %s", text.c_str()), DataPage::Sounds, -1, 0});
 
     readComposition();
-    for (const std::string& text : m_composition.errors) m_problems.push_back({true, text, DataPage::Composition, 0, 0});
+    for (const systems::Mistake& mistake : m_composition.mistakes) m_problems.push_back({true, mistake.text, DataPage::Composition, 0, 0});
 
     const data::TableIndexList& index = rowIndex();
     if (index.empty()) return; // no tables panel, or no tables open

@@ -9,6 +9,7 @@
 
 #include "mealkit/core/SystemRegistry.h"
 #include "mealkit/core/Composition.h"
+#include "mealkit/core/CompositionFix.h"
 #include "mealkit/core/DetMath.h"
 #include "mealkit/core/Hash.h"
 #include "mealkit/core/Log.h"
@@ -380,6 +381,21 @@ MEALKIT_SYSTEM(testView, "test.view") {
     system.view = true;
     system.tuningType<ViewTuning>();
 }
+// The headless exe is built without view code: its view systems are known by name only, and their settings aren't checked there
+TEST_CASE(core, composition_view_elsewhere) {
+    systems::registerElsewhere("test.elsewhere,test.view");
+    const systems::Info* here = systems::find("test.view");
+    TEST_CHECK(here && !here->elsewhere); // registered for real: left alone
+    const auto setup = [](const char* system) {
+        systems::Composition composition;
+        std::vector<std::string> errors;
+        systems::parseComposition(std::string("@format compose 1\nkind Match\n  use ") + system + "\n    anything 3\n", "t", composition, errors);
+        PartsState state;
+        systems::Runner runner;
+        return runner.setup(composition, {}, state.parts, errors);
+    };
+    TEST_CHECK(setup("test.elsewhere") && !setup("test.elsewhre") && !setup("test.view"));
+}
 TEST_CASE(core, composition_match_and_view) {
     systems::Composition composition;
     std::vector<std::string> errors;
@@ -649,6 +665,218 @@ TEST_CASE(core, composition_flow) {
 
     add("bad", "test.area.left", "", "test.none.add", systems::FlowTarget::All);
     TEST_CHECK(!runner.setFlow(rows, errors) && errors.size() == 2);
+}
+
+// ---- Files of a system, named actions and events, match actions from any row
+MEALKIT_STRUCT(TalkState) {
+    MEALKIT_FIELD(u32, line, 0, "line");
+    MEALKIT_FIELD(u32, starts, 0, "starts");
+};
+struct TalkData {
+    std::vector<std::string> names;
+};
+static bool talkBuild(TalkData& out, const std::vector<systems::SourceFile>& files, systems::FileNames& names, std::vector<std::string>& errors) {
+    out.names = {"hello", "bye"};
+    for (const systems::SourceFile& f : files) {
+        if (f.text.find("broken") != std::string::npos) errors.push_back(f.asset + "(1): broken");
+        else out.names.push_back(fileStem(f.asset));
+    }
+    names.with = out.names;
+    names.events = {"gate", "bell"};
+    return errors.empty();
+}
+static bool talkAct(systems::Context& c, TalkState& s, u32 slot, u32 action, f32) {
+    if (action != 0 || !c.name) return false;
+    const TalkData& data = c.dataAs<TalkData>();
+    s.line = static_cast<u32>(std::find(data.names.begin(), data.names.end(), c.name) - data.names.begin()) + 1;
+    ++s.starts;
+    c.emit(0, slot, systems::kNoObject, 1.0f, "gate");
+    c.emit(0, slot, systems::kNoObject, 1.0f, "bell");
+    return true;
+}
+MEALKIT_SYSTEM(testTalk, "test.talk") {
+    system.match = true;
+    system.component<TalkState>();
+    system.events = {"said"};
+    system.actions = {"start", "stop"};
+    system.named = {"start"};
+    system.files<TalkData, &talkBuild>("dialogue", ".testtalk");
+    system.onAct<TalkState, &talkAct>();
+}
+
+struct FlowRows { // a Table<FlowRow> by hand
+    std::vector<std::string> ids;
+    std::vector<systems::FlowRow> rows;
+    u32 size() const { return static_cast<u32>(rows.size()); }
+    const systems::FlowRow& operator[](u32 i) const { return rows[i]; }
+    systems::FlowRow& add(const char* id, const char* when, const char* run) {
+        ids.push_back(id);
+        rows.emplace_back();
+        rows.back().when = when;
+        rows.back().run = run;
+        return rows.back();
+    }
+    std::vector<const systems::FlowRow*> pointers() const {
+        std::vector<const systems::FlowRow*> out;
+        for (const systems::FlowRow& row : rows) out.push_back(&row);
+        return out;
+    }
+};
+
+TEST_CASE(core, composition_files) {
+    systems::Composition composition;
+    std::vector<std::string> errors;
+    TEST_CHECK(systems::parseComposition(
+        "kind Match\n  use test.talk\nkind Thing\n  use test.count\norder\n  test.talk\n  test.count\n  flow\n", "t", composition, errors));
+    PartsState state;
+    systems::Runner runner;
+    TEST_CHECK(runner.setup(composition, {"Thing"}, state.parts, errors) && errors.empty());
+    TEST_CHECK(runner.fileData<TalkData>("test.talk") && !runner.fileData<TalkData>("test.count"));
+    FlowRows rows;
+    rows.add("greet", "test.count.zeroed", "test.talk.start").with = "bye";     // an object's event, a match system's action
+    rows.add("gate", "test.talk.said", "test.talk.stop").from = "gate";         // one of the two named events
+    TEST_CHECK(runner.setFlow(rows, errors) && errors.empty());
+    runner.place(state.parts, "Thing", 0, 0);
+    struct Id { u32 slot, generation; };
+    TEST_CHECK(runner.act(state.parts, "Thing", Id{0, 1}, "test.count", "zero", 0.0f, 0) || true);
+    runner.step(state.parts, 0);
+    const TalkState* talk = state.parts.find<TalkState>(systems::kMatchKind, 0, "test.talk");
+    TEST_CHECK(talk && talk->line == 2 && talk->starts == 1);
+    TEST_CHECK(systems::flowTrace().size() == 2); // greet once, gate once
+    TEST_CHECK(runner.actMatch(state.parts, "test.talk", "start", 0.0f, 0, "hello") && talk->line == 1);
+
+    rows.rows[0].with = "byee";
+    rows.add("none", "test.talk.said", "test.talk.start");                       // which one is missing
+    rows.add("extra", "test.talk.said", "test.count.add").with = "bye";          // takes none
+    TEST_CHECK(!runner.setFlow(rows, errors) && errors.size() == 3);
+}
+
+TEST_CASE(core, composition_reload) {
+    const char* base = "kind Thing\n  use test.count\norder\n  test.count\n  flow\n";
+    systems::Composition composition;
+    std::vector<std::string> errors;
+    TEST_CHECK(systems::parseComposition(base, "t", composition, errors));
+    PartsState state;
+    systems::Runner runner;
+    TEST_CHECK(runner.setup(composition, {"Thing"}, state.parts, errors) && runner.setFlow(FlowRows{}, errors));
+    runner.place(state.parts, "Thing", 0, 0);
+    runner.place(state.parts, "Thing", 2, 0);
+    runner.tag("Thing", 2, "red");
+    for (u32 tick = 0; tick < 3; ++tick) runner.clearEvents(), runner.step(state.parts, tick);
+    const u32 score = state.parts.find<RoundState>("Thing", 2, "test.count")->score;
+
+    // A row, a system for the kind and one for the match join; what was there goes on, and the tag still counts
+    systems::Composition edited;
+    TEST_CHECK(systems::parseComposition(
+        "kind Match\n  use test.match\nkind Thing\n  use test.source\n  use test.count\norder\n  test.match\n  test.source\n  test.count\n  flow\n", "t",
+        edited, errors));
+    FlowRows rows;
+    rows.add("red", "test.source.ticked", "test.count.zero").from = "red";
+    TEST_CHECK(runner.reload(edited, rows, state.parts, 3, errors) && errors.empty());
+    TEST_CHECK(state.parts.find<RoundState>("Thing", 2, "test.count")->score == score);
+    TEST_CHECK(state.parts.find<RoundState>("Thing", 0, "test.source") && !state.parts.find<RoundState>("Thing", 1, "test.source"));
+    TEST_CHECK(state.parts.find<RoundState>(systems::kMatchKind, 0, "test.match"));
+    runner.clearEvents();
+    runner.step(state.parts, 3);
+    TEST_CHECK(state.parts.find<RoundState>("Thing", 2, "test.count")->score == 0);
+    TEST_CHECK(state.parts.find<RoundState>("Thing", 0, "test.count")->score > score);
+
+    // A mistake changes nothing; taking a system off removes its components
+    const u32 now = state.parts.find<RoundState>("Thing", 0, "test.count")->score;
+    FlowRows wrong;
+    wrong.add("bad", "test.source.tocked", "test.count.zero");
+    TEST_CHECK(!runner.reload(edited, wrong, state.parts, 4, errors) && errors.size() == 1);
+    runner.clearEvents();
+    runner.step(state.parts, 4);
+    TEST_CHECK(state.parts.find<RoundState>("Thing", 0, "test.count")->score > now && state.parts.find<RoundState>("Thing", 2, "test.count")->score == 0);
+    errors.clear();
+    TEST_CHECK(runner.reload(composition, FlowRows{}, state.parts, 5, errors) && errors.empty());
+    TEST_CHECK(!state.parts.find<RoundState>("Thing", 0, "test.source") && !state.parts.find<RoundState>(systems::kMatchKind, 0, "test.match"));
+}
+
+// Every fix, applied, takes its mistake away and brings no other; comments stay
+TEST_CASE(core, composition_fixes) {
+    const auto mistakesOf = [](const std::string& source, const FlowRows& rows, systems::Composition& composition) {
+        std::vector<systems::Mistake> mistakes;
+        if (systems::parseComposition(source, "t", composition, mistakes))
+            systems::Runner::check(systems::moduleSystems(), composition, rows.pointers(), rows.ids, mistakes);
+        return mistakes;
+    };
+    using Type = systems::Mistake::Type;
+    struct Case {
+        Type type;
+        const char* source;
+        size_t fixes;
+        const char* first; // the name of the first one
+    };
+    const Case cases[] = {
+        {Type::UnknownSystem, "kind Thing\n  # counts\n  use test.cuont\n    by 3\norder\n  test.cuont\n", 2, "test.count"},
+        {Type::NeedsMatch, "kind Thing\n  use test.match\n    rounds 3\n  use test.count\norder\n  test.match\n  test.count\n", 1, "test.match"},
+        {Type::NeedsMatch, "kind Match\n  use test.match\nkind Thing\n  use test.view\norder\n  test.match\n", 1, "test.view"},
+        {Type::WrongKind, "kind Other\n  use test.picky\n  use test.count\norder\n  test.count\n  test.picky\n", 1, "test.picky"},
+        {Type::UnknownSetting, "kind Match\n  use test.match\n    round 3\norder\n  test.match\n", 2, "rounds"},
+        {Type::BadValue, "kind Match\n  use test.match\n    rounds many\norder\n  test.match\n", 1, "rounds"},
+        {Type::UnknownInput, "kind Thing\n  use test.source\n  use test.sink\n    hit @test.source.score\norder\n  test.source\n  test.sink\n", 2, "hits"},
+        {Type::UnknownOutput, "kind Thing\n  use test.source\n  use test.sink\n    hits @test.source.scores\norder\n  test.source\n  test.sink\n", 2, "test.source.score"},
+        {Type::OnlyInOrder, "kind Thing\n  use test.count\norder\n  test.count\n  test.sink\n", 1, "test.sink"},
+        {Type::NotInOrder, "kind Thing\n  use test.count\norder\n  # rows\n  flow\n", 1, "test.count"},
+        {Type::OrderAfter, "kind Thing\n  use test.count\n  use test.picky\norder\n  test.picky\n  test.count\n", 1, "test.count"},
+        {Type::UsedTwice, "kind Thing\n  use test.count\n  use test.count\n  use test.sink\norder\n  test.count\n  test.sink\n", 1, "test.count"},
+        {Type::OrderedTwice, "kind Thing\n  use test.count\norder\n  test.count\n  test.count\n", 1, "test.count"},
+    };
+    for (const Case& c : cases) {
+        systems::Composition composition;
+        const std::string source = std::string("# the game\n") + c.source;
+        const std::vector<systems::Mistake> mistakes = mistakesOf(source, {}, composition);
+        TEST_CHECK(!mistakes.empty() && mistakes[0].type == c.type);
+        if (mistakes.empty()) continue;
+        const std::vector<systems::Fix> fixes = systems::fixesFor(mistakes[0], systems::moduleSystems(), composition, source);
+        if (fixes.size() != c.fixes || fixes[0].name != c.first) {
+            std::printf("  %s: %zu fixes, first '%s'\n", mistakes[0].text.c_str(), fixes.size(), fixes.empty() ? "" : fixes[0].name.c_str());
+            TEST_CHECK(false);
+        }
+        for (const systems::Fix& fix : fixes) {
+            systems::Composition after;
+            const std::vector<systems::Mistake> left = mistakesOf(fix.compose, {}, after);
+            TEST_CHECK(left.empty() && fix.compose.rfind("# the game\n", 0) == 0);
+            if (!left.empty()) std::printf("  %s\n  still: %s\n%s", mistakes[0].text.c_str(), left[0].text.c_str(), fix.compose.c_str());
+        }
+    }
+
+    // Flow rows
+    const std::string source = "kind Match\n  use test.talk\nkind Thing\n  use test.count\norder\n  test.talk\n  test.count\n  flow\n";
+    FlowRows rows;
+    rows.add("event", "test.count.zerod", "test.count.zero");
+    rows.add("action", "test.count.zeroed", "test.cout.add");
+    rows.add("talk", "test.count.zeroed", "test.talk.start").with = "helo";
+    rows.add("inside", "test.count.zeroed", "test.count.add").target = systems::FlowTarget::Inside;
+    rows.add("also", "test.count.zeroed", "test.count.add").also = "nothing.here";
+    rows.add("extra", "test.count.zeroed", "test.count.add").with = "hello";
+    systems::Composition composition;
+    const std::vector<systems::Mistake> mistakes = mistakesOf(source, rows, composition);
+    TEST_CHECK(mistakes.size() == rows.size());
+    const char* expected[] = {"test.count.zeroed", "test.count.add", "hello", "inside", "also", "with"};
+    for (size_t i = 0; i < mistakes.size(); ++i) {
+        const std::vector<systems::Fix> fixes = systems::fixesFor(mistakes[i], systems::moduleSystems(), composition, source);
+        TEST_CHECK(fixes.size() >= 2 && fixes[0].name == expected[i] && fixes[0].row == rows.ids[i] && fixes.back().type == systems::Fix::Type::DeleteRow);
+        for (const systems::Fix& fix : fixes) {
+            FlowRows edited = rows;
+            if (fix.type == systems::Fix::Type::DeleteRow) edited.ids.erase(edited.ids.begin() + static_cast<std::ptrdiff_t>(i)), edited.rows.erase(edited.rows.begin() + static_cast<std::ptrdiff_t>(i));
+            else TEST_CHECK(reflect::setFromText(reflect::typeOf<systems::FlowRow>(), &edited.rows[i], fix.field, fix.value));
+            systems::Composition same;
+            TEST_CHECK(mistakesOf(source, edited, same).size() == mistakes.size() - 1);
+        }
+    }
+    // Rows without a `flow` step
+    systems::Composition noFlow;
+    const std::string without = "kind Thing\n  use test.count\norder\n  test.count\n";
+    FlowRows one;
+    one.add("a", "test.count.zeroed", "test.count.add");
+    const std::vector<systems::Mistake> missing = mistakesOf(without, one, noFlow);
+    TEST_CHECK(missing.size() == 1 && missing[0].type == Type::NoFlowStep);
+    const std::vector<systems::Fix> add = systems::fixesFor(missing[0], systems::moduleSystems(), noFlow, without);
+    systems::Composition fixed;
+    TEST_CHECK(add.size() == 1 && mistakesOf(add[0].compose, one, fixed).empty());
 }
 
 TEST_CASE(core, composition_flow_also) {

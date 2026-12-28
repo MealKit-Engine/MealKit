@@ -105,6 +105,15 @@ if (-not $NoHeadless) {
         if ($code -ne 0 -or -not ($text -match "^SCENARIO ok")) { $failed += "scenario $id ($text)" }
     }
 
+    # --- Code-free tasks: what a designer does by editing data, checked with the exe as built
+    $log = Join-Path $Out "codefree.log"
+    $output = & (Join-Path $PSScriptRoot "codefree_test.ps1") -Exe (Join-Path $Bin "sandbox_headless$exeSuffix") -Out (Join-Path $Out "codefree") *>&1 |
+        ForEach-Object { "$_" }
+    $code = $LASTEXITCODE
+    $output | Out-File -Encoding utf8 $log
+    $output | ForEach-Object { Write-Host "  $_" }
+    if ($code -ne 0) { $failed += "code-free tasks" }
+
     # --- Headless mp_test: host 1 + clients 3 within this runner, with different physics thread counts
     $mpExe = Join-Path $Bin "sandbox_headless$exeSuffix"
     $log = Join-Path $Out "mp_test.log"

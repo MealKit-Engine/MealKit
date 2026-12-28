@@ -108,6 +108,8 @@ set(MEALKIT_CORE_SOURCES
     core/core/include/mealkit/core/SystemRegistry.h
     core/core/include/mealkit/core/Composition.h
     core/core/src/mealkit/core/Composition.cpp
+    core/core/include/mealkit/core/CompositionFix.h
+    core/core/src/mealkit/core/CompositionFix.cpp
     core/core/src/mealkit/core/Reflect.cpp
     core/core/include/mealkit/core/TextFormat.h
     core/core/src/mealkit/core/TextFormat.cpp

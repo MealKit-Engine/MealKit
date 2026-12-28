@@ -5,6 +5,7 @@
 #include "mealkit/render/Fwd.h"
 
 #include <string>
+#include <vector>
 
 namespace mealkit::game {
 class SimDebug;
@@ -38,6 +39,10 @@ public:
     virtual const void* tuningData() const = 0;
     virtual reflect::View viewTuning() const = 0;
     virtual void saveTablesForPlay() = 0;
+    // true once when rule files (tables, game.compose, dialogue) were saved during solo play and a match would take them
+    virtual bool takeRulesChanged() = 0;
+    // What the running match said to them (GameInstance::reloadData)
+    virtual void rulesReloaded(bool applied, const std::vector<std::string>& errors) = 0;
 
     // Input: whether the game gets the keyboard and mouse this frame (not while an editor window uses them)
     virtual bool gameKeyboardAllowed() const = 0;

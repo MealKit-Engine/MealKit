@@ -218,7 +218,7 @@ void Editor::drawDataDocs(bool editing) {
                 case DataPage::Sounds:
                     if (m_audio && m_soundPanel) m_soundPanel->drawPreview(*m_audio);
                     break;
-                case DataPage::Composition: drawCompositionPage(editing); break;
+                case DataPage::Composition: drawCompositionPage(editing || playingSolo()); break;
                 }
             }
             ImGui::EndChild();

@@ -54,6 +54,7 @@ public:
     // modules/, assets/game.compose and assets/tables/flow.table; takeChanged and takeKitAdded report it.
     void addKit(const ModuleKit& kit, const std::string& kind, const std::string& projectDirectory, const std::string& engineDirectory);
     bool takeKitAdded() { return std::exchange(m_kitAdded, false); }
+    void find(const std::string& name); // shows what the list has for this name
     std::string takeStatus() { return std::move(m_status); }
     bool busy() const { return m_process.running(); }
     const std::string& label() const { return m_label; }

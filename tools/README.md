@@ -27,6 +27,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `check_context_access.ps1`, `check_layout.ps1`, `check_libs.ps1`, `check_modules.ps1`, `check_platform.ps1`, `check_public_headers.ps1`, `check_strings.ps1` | Static checks `check.ps1` calls (GameContext access, folder layout, tool runtime boundary, engine modules, platform layer, public headers, UI strings) |
 | `ci_test.ps1`, `ci_compare.ps1` | CI: tests of one build; comparison of detmath bits and tick hashes across builds |
 | `android_test.ps1` | `ci_test.ps1`'s tests on an Android device over adb |
+| `codefree_test.ps1` | What a designer does by editing data only, checked on a copy of the sandbox's data without rebuilding |
 | `mp_test.ps1` | Multiplayer determinism test (host + N clients, lag/loss, desync, late join, two devices) |
 | `record_replay.ps1` | Fixed input recordings for CI (`samples/*/replays/*.rec`) |
 | `desync_diff.ps1` | Compares two desync dumps |

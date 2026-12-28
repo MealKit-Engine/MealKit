@@ -238,6 +238,13 @@ std::vector<ModuleKit> readKits(const std::string& engineDirectory) {
     return kits;
 }
 
+void ModulesPanel::find(const std::string& name) {
+    std::snprintf(m_search, sizeof(m_search), "%s", name.c_str());
+    m_filter = Filter::All;
+    m_tag.clear();
+    m_selected = name;
+}
+
 void ModulesPanel::addKit(const ModuleKit& kit, const std::string& kind, const std::string& projectDirectory, const std::string& engineDirectory) {
     if (m_process.running()) return;
     if (m_projectDir != projectDirectory) { // the window may never have been opened for this project
