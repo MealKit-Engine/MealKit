@@ -235,6 +235,10 @@ bool Window::create(const WindowDesc& desc) {
                         PropModeReplace, reinterpret_cast<const unsigned char*>(dark), 4);
     }
     setTitle(desc.title);
+    // Xft.dpi is what GNOME and KDE set for their scale factor. Steam sets SteamDeck for what it starts on one
+    const char* dpi = XGetDefault(display, "Xft", "dpi");
+    const char* deck = std::getenv("SteamDeck");
+    m_input.setDisplay(dpi ? static_cast<f32>(std::atof(dpi)) : 96.0f, deck && deck[0] == '1' ? DeviceKind::Handheld : DeviceKind::Desktop);
 
     // Key repeat sends only presses (no fake releases), like WM_KEYDOWN repeats
     Bool supported = False;

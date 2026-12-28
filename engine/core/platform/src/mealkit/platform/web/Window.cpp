@@ -151,6 +151,9 @@ bool Window::create(const WindowDesc& desc) {
             if (e.clipboardData) Module.mkClipboard = e.clipboardData.getData("text/plain");
         });
     });
+    // A page doesn't tell what it runs on: with a finger as its pointer it is a phone, or a tablet when it is 600 units wide or more
+    const int coarse = EM_ASM_INT({ return matchMedia("(pointer: coarse)").matches ? Math.min(screen.width, screen.height) : 0; });
+    m_input.setDisplay(96.0f * pixelRatio(), coarse == 0 ? DeviceKind::Desktop : coarse >= 600 ? DeviceKind::Tablet : DeviceKind::Phone);
     setTitle(desc.title);
     return true;
 }
@@ -184,6 +187,7 @@ bool Window::pumpMessages() {
     m_input.beginFrame();
     WebState* w = state(m_platform);
     if (!w) return !m_quit;
+    m_input.setDisplay(96.0f * pixelRatio(), m_input.device()); // changes with the page's zoom
     std::vector<Event> events;
     events.swap(w->events);
     // A key or button released in the same frame it went down (a tap between two frames) is released next frame,

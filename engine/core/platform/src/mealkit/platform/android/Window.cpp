@@ -1,7 +1,8 @@
 // Android window: the NativeActivity's ANativeWindow (nativeHandle() is the ANativeWindow* the Vulkan surface is made from).
 // pumpMessages polls the activity's looper without blocking; native_app_glue calls onAppCmd/onInputEvent from there, and the
 // events are queued and applied after Input::beginFrame like the other platforms.
-// Touch: the first finger is the left mouse button at its position (menus, UI), a second finger the right button. The back
+// Touch: the first finger is the left mouse button at its position (menus, UI), a second finger the right button;
+// Input::fingers() has every finger but the first. The back
 // button is Esc. The window goes away when the app goes to the background and is made anew when it comes back or the screen
 // turns: in between the window counts as minimized (nothing is drawn), then consumeWindowChange tells the game loop to move the
 // renderer to the new one (Renderer::setWindow). The game keeps running in the background like a minimized desktop window.
@@ -14,11 +15,13 @@
 #include "Android.h"
 #include "mealkit/core/Log.h"
 
+#include <android/configuration.h>
 #include <android/input.h>
 #include <jni.h>
 #include <android/native_window.h>
 #include <android_native_app_glue.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <mutex>
@@ -59,7 +62,7 @@ extern "C" JNIEXPORT void JNICALL Java_com_mealkit_MealKitActivity_nativeMicAnsw
 namespace mealkit {
 namespace {
 
-enum class EventKind : u8 { Button, Move, Key, Focus, Blur, WindowLost, WindowNew };
+enum class EventKind : u8 { Button, Move, Finger, Key, Focus, Blur, WindowLost, WindowNew };
 
 struct Event {
     EventKind kind;
@@ -175,11 +178,13 @@ int32_t onInputEvent(android_app*, AInputEvent* event) {
             s.secondPointer = id;
             s.events.push_back({EventKind::Button, true, static_cast<u32>(MouseButton::Right), x, y});
         }
+        if (id != s.primaryPointer) s.events.push_back({EventKind::Finger, true, static_cast<u32>(id), x, y});
         break;
     case AMOTION_EVENT_ACTION_MOVE:
         for (size_t i = 0; i < AMotionEvent_getPointerCount(event); ++i)
             if (AMotionEvent_getPointerId(event, i) == s.primaryPointer)
                 s.events.push_back({EventKind::Move, false, 0, AMotionEvent_getX(event, i), AMotionEvent_getY(event, i)});
+            else s.events.push_back({EventKind::Finger, true, static_cast<u32>(AMotionEvent_getPointerId(event, i)), AMotionEvent_getX(event, i), AMotionEvent_getY(event, i)});
         break;
     case AMOTION_EVENT_ACTION_UP:
     case AMOTION_EVENT_ACTION_POINTER_UP:
@@ -192,6 +197,9 @@ int32_t onInputEvent(android_app*, AInputEvent* event) {
             if (s.secondPointer >= 0) s.events.push_back({EventKind::Button, false, static_cast<u32>(MouseButton::Right), x, y});
             s.secondPointer = -1;
         }
+        for (size_t i = 0; i < AMotionEvent_getPointerCount(event); ++i) // all of them go with a cancel and with the last one
+            if (masked != AMOTION_EVENT_ACTION_POINTER_UP || i == index)
+                s.events.push_back({EventKind::Finger, false, static_cast<u32>(AMotionEvent_getPointerId(event, i)), 0.0f, 0.0f});
         break;
     default: break;
     }
@@ -264,6 +272,13 @@ bool Window::create(const WindowDesc&) {
     m_width = static_cast<u32>(ANativeWindow_getWidth(app->window));
     m_height = static_cast<u32>(ANativeWindow_getHeight(app->window));
     m_input.setTouch(true);
+    if (app->config) { // the density step of the screen, a television, a headset; a tablet is 600 units of 1/160 inch or more on its short side
+        const int32_t density = AConfiguration_getDensity(app->config), mode = AConfiguration_getUiModeType(app->config);
+        const f32 dpi = density > 0 && density < 0xFFFE ? static_cast<f32>(density) : 160.0f;
+        const f32 side = static_cast<f32>(std::min(m_width, m_height)) * 160.0f / dpi;
+        m_input.setDisplay(dpi, mode == ACONFIGURATION_UI_MODE_TYPE_TELEVISION ? DeviceKind::Tv : mode == ACONFIGURATION_UI_MODE_TYPE_VR_HEADSET ? DeviceKind::Headset
+                                : side >= 600.0f ? DeviceKind::Tablet : DeviceKind::Phone);
+    }
     MEALKIT_INFO("Android window %ux%u", m_width, m_height);
     return true;
 }
@@ -325,7 +340,17 @@ bool Window::pumpMessages() {
     // A button or key released in the same frame it went down (a quick tap) is released next frame, so pressed checks see it
     bool buttonNow[3] = {}, keyNow[256] = {};
     std::vector<Event> later;
+    std::vector<u32> fingersNow;
     for (const Event& e : events) {
+        if (e.kind == EventKind::Finger) {
+            const bool now = std::find(fingersNow.begin(), fingersNow.end(), e.value) != fingersNow.end();
+            if (!e.down && now) {
+                later.push_back(e);
+                continue;
+            }
+            const std::vector<Finger>& down = m_input.fingers();
+            if (e.down && std::none_of(down.begin(), down.end(), [&](const Finger& f) { return f.id == e.value; })) fingersNow.push_back(e.value);
+        }
         bool* now = e.kind == EventKind::Button ? &buttonNow[e.value] : e.kind == EventKind::Key ? &keyNow[e.value] : nullptr;
         if (now) {
             if (!e.down && *now) {
@@ -387,6 +412,10 @@ std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, 
             s->lastX = e.x;
             s->lastY = e.y;
         }
+        break;
+    case EventKind::Finger:
+        if (e.down) m_input.setFinger(e.value, e.x, e.y);
+        else m_input.liftFinger(e.value);
         break;
     case EventKind::Key: m_input.setKey(static_cast<u8>(e.value), e.down); break;
     case EventKind::Focus: m_focused = true; break;
