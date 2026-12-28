@@ -12,6 +12,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `build_deps.ps1`, `build_dirs.ps1`, `build_lock.ps1` | Dot-sourced: header-dependency safety, build folder layout, one build per tree |
 | `package_engine.ps1` | Engine zip for MkManager |
 | `package_tool.ps1` | Zip of a built suite tool for MkManager |
+| `changelog.ps1` | Moves the entries of `docs/changelog/` to the top of `docs/CHANGELOG.md` (at a release) |
 | `release_index.ps1` | Adds an engine package to the release index |
 | `build_times.ps1` | Seconds and compiles of the build after one edited file, for typical files (`-List` shows them) |
 | `size_report.ps1` | Shipping exe size per library and module (from the linker map) |
@@ -21,6 +22,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | Script | What it does |
 |---|---|
 | `check.ps1` | All checks by group (`-Changed`, `-Only <groups>`, `-DryRun`); run only when the user asks |
+| `prepush.ps1`, `prepush_setup.sh`, `windows-wine.sh` | Linux: what to run before every push, in the engine and with `-Repo` in a suite repository (`-Windows`: also clang-cl and Wine); installs what that needs; runs a Windows test program |
 | `check_context_access.ps1`, `check_layout.ps1`, `check_libs.ps1`, `check_modules.ps1`, `check_platform.ps1`, `check_public_headers.ps1`, `check_strings.ps1` | Static checks `check.ps1` calls (GameContext access, folder layout, tool runtime boundary, engine modules, platform layer, public headers, UI strings) |
 | `ci_test.ps1`, `ci_compare.ps1` | CI: tests of one build; comparison of detmath bits and tick hashes across builds |
 | `android_test.ps1` | `ci_test.ps1`'s tests on an Android device over adb |

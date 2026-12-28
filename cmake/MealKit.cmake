@@ -222,7 +222,15 @@ else()
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     # Link-time optimization: MSVC, and clang where lld links (Linux, and the Windows build cross-compiled on Linux). The clang-cl
     # build on Windows is for determinism comparison and stays without it; macOS, Android and web aren't set up.
-    if(MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    # MEALKIT_LTO=0 in the environment (when the build tree is made): off for a faster link. Pull request CI does it, main and Export don't
+    set(mealkit_lto_default ON)
+    if("$ENV{MEALKIT_LTO}" STREQUAL "0")
+        set(mealkit_lto_default OFF)
+    endif()
+    option(MEALKIT_LTO "Link-time optimization of Release builds" ${mealkit_lto_default})
+    if(NOT MEALKIT_LTO)
+        message(STATUS "Link-time optimization is off (MEALKIT_LTO)")
+    elseif(MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
     elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND NOT ANDROID AND NOT EMSCRIPTEN
             AND ((CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MEALKIT_LLD_PROGRAM) OR (WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")))

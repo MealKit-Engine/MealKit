@@ -1,7 +1,7 @@
 # MealKit changelog
 
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
-When a roadmap item is done, its details move here and it is removed from ROADMAP, which lists only work that is left. Newest version on top.
+When a roadmap item is done, it is removed from ROADMAP, which lists only work that is left, and its details become a file in `docs/changelog/`; a release moves those files here (`tools/changelog.ps1`), so don't add entries here by hand. Newest version on top.
 
 ## MkQA: call stacks, triage, writing tests, more ways to run them, results per build (2026-12-27; ROADMAP QA1 to QA5; engine 0.9.66, MkQA 0.7.0; not released)
 

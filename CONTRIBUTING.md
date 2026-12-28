@@ -6,7 +6,7 @@ Thanks for helping. MealKit is in beta (v0.x): the `GameInstance` API and the fi
 
 - Read the plan in [`docs/ROADMAP.md`](docs/ROADMAP.md), the decisions and the "Deferred / not included" table in [`docs/DECISIONS.md`](docs/DECISIONS.md), and the implementation answers in [`docs/CODING_MODEL.md`](docs/CODING_MODEL.md) ("one answer per problem").
 - A design question that isn't answered there starts as an issue. It gets a row in the decision log, agreed on before code is written.
-- A feature is done when it is used in a reference sample (`samples/sandbox`, `samples/coop`; they are fetched from their own repos, see `docs/SAMPLES.md` for changing one together with the engine: `tools\sample.ps1 local on <name>`, commit and tag the sample, `local off`, `bump`). When it is done, it is removed from `docs/ROADMAP.md` (which lists only work that is left) and the details go to `docs/CHANGELOG.md`.
+- A feature is done when it is used in a reference sample (`samples/sandbox`, `samples/coop`; they are fetched from their own repos, see `docs/SAMPLES.md` for changing one together with the engine: `tools\sample.ps1 local on <name>`, commit and tag the sample, `local off`, `bump`). When it is done, it is removed from `docs/ROADMAP.md` (which lists only work that is left) and the details go to a file of their own in `docs/changelog/` (its README has the name and form), not into `docs/CHANGELOG.md`: a release collects them there.
 
 ## Developer Certificate of Origin
 
@@ -41,7 +41,16 @@ Other configurations: `Debug`, `Profile` (Tracy), `ClangCL`, `Vulkan`, `VulkanEd
 
 ## Checks
 
-Run the checks that match what you changed:
+**Before every push**, on Linux (the first time: `bash tools/prepush_setup.sh`):
+
+```sh
+pwsh -NoProfile -File tools/prepush.ps1              # the engine: static checks, headless build, tests, replays, multiplayer (3 minutes, less with a warm ccache)
+pwsh -NoProfile -File tools/prepush.ps1 -Repo ../MkAudio   # a suite repository: its build and tests
+```
+
+Add `-Windows` when the change touches files, threads, processes, windows or text: it also builds with clang-cl and runs the tests under Wine. Push finished work, not every step; each push starts CI again.
+
+On Windows, run the checks that match what you changed:
 
 | Changed | Run |
 |---|---|
@@ -52,7 +61,16 @@ Run the checks that match what you changed:
 - Run `check.ps1` on its own (not while building or editing) and with the editor closed; logs are in `build\check\`.
 - If you change simulation results on purpose, re-record `samples/*/replays/*.rec` with `tools\record_replay.ps1`, update scenarios with `<sample>_headless --test <file> --update-expected`, commit them in the sample repo, tag it, and `tools\sample.ps1 bump <name>` in the engine, in the same change.
 - Multiplayer: `tools\mp_test.ps1 -Clients 3 -Ticks 900` (`-Headless`, distant peers `-Lag 120 -Jitter 30 -Loss 3`).
-- CI (`.github/workflows/ci.yml`) builds Windows MSVC/Editor/clang-cl, the Presets, Linux/macOS headless, and the Linux X11 + Vulkan and macOS front ends, and compares per-tick hashes across them.
+- CI (`.github/workflows/ci.yml`) builds Windows MSVC/Editor/clang-cl, the Presets, the Windows export, Linux headless and the Linux X11 + Vulkan front end, and compares per-tick hashes across them. Changes to `*.md` and `docs/` alone build nothing.
+- macOS runs apart (`macos.yml`), after Linux passes. Merge when CI passes; don't wait for a Mac. A macOS failure on main is fixed next, and a release needs its newest run on main to be green.
+- When a CI job fails for a reason outside the change (no machine, a download), start only the failed jobs again. When it fails for a real reason, fix it and run `prepush.ps1` before the next push.
+
+## A change across several repositories
+
+1. MkKit and MealKit-Contract go first. Wait for their CI **and** macOS before copying them into the tools, so that one fault doesn't become one in every tool.
+2. Then the tools, then the engine with the new copies, then MealKit-Docs.
+3. Each pull request brings its own file in `docs/changelog/`. `docs/ROADMAP.md` is edited once for the whole set, in the engine's pull request, not in each one.
+4. Link the pull requests to each other, with the order to merge them.
 
 ## Adding an external library
 

@@ -1,16 +1,22 @@
-# MealKit CI build matrix (docs/ROADMAP.md stage 1 "CI build matrix", docs repo "Engine development > Testing").
-# On every commit to main and to a pull request (another branch: start it by hand), builds Windows MSVC (Release, Editor) and clang-cl, Linux x64 Clang headless and the Linux X11 + Vulkan front end (no GPU: build, tests and mp_test only), macOS ARM64 Clang headless and the macOS Cocoa + MoltenVK front end,
-# runs tools/ci_test.ps1 (unit tests, fixed input recording replay, headless mp_test) in each build, then
-# tools/ci_compare.ps1 checks that detmath-bits and per-tick hashes match across all builds. Any difference fails.
-# The Windows MSVC and Linux front end jobs also build the shipping export of both samples, and
-# tools/size_report.ps1 prints the size per library and module (job summary and artifact).
+# MealKit CI build matrix (docs repo "Engine development > Testing"). On every commit to main and to a pull request (another branch: start it
+# by hand), unless only text changed (*.md, docs/):
+#   checks            the static check scripts, on Linux: a fault in texts, layers, modules or notices shows after a minute
+#   windows           MSVC (Release, Editor) and clang-cl; windows-export: the shipping export of both samples and its size report
+#   presets           the engine without some modules
+#   headless, linux-frontend   Linux x64 Clang headless; the X11 + Vulkan front end with the shipping export (no GPU: build and tests only)
+#   compare           tools/ci_compare.ps1: detmath-bits and per-tick hashes match across all builds. Any difference fails
+# macOS is in macos.yml, so a pull request doesn't wait for a Mac. Each build runs tools/ci_test.ps1 (unit tests, fixed input recording replay,
+# headless mp_test). Link-time optimization is off in pull requests (MEALKIT_LTO=0: linking took 6 of the 15 minutes), on main and in exports it is on.
 # The runners have no GPU, so screen capture and shadow/rewind checks stay in local tools/check.ps1. No Steam/EOS SDK, so the "none" backend is built.
+# Before pushing: tools/prepush.ps1 (Linux) runs the checks, the headless build and its tests in a few minutes.
 name: CI
 
 on:
   push:
     branches: [main] # a pull request's commits run once, through pull_request
+    paths-ignore: ["**.md", "docs/**"] # the same list in macos.yml
   pull_request:
+    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 concurrency:
@@ -21,6 +27,30 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the locked samples (samples.lock)
+        shell: pwsh
+        run: tools/sample.ps1 sync
+      - name: Editor strings (check_strings)
+        shell: pwsh
+        run: tools/check_strings.ps1
+      - name: Platform layer (check_platform)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: tools/check_platform.ps1
+      - name: Engine modules (check_modules)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: tools/check_modules.ps1
+      - name: Notices (gen_notices -Check)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: tools/gen_notices.ps1 -Check
+
   windows:
     name: Windows ${{ matrix.name }}
     runs-on: windows-2022
@@ -40,6 +70,7 @@ jobs:
       SCCACHE_GHA_ENABLED: "true"
       CMAKE_C_COMPILER_LAUNCHER: sccache
       CMAKE_CXX_COMPILER_LAUNCHER: sccache
+      MEALKIT_LTO: ${{ github.event_name == 'pull_request' && '0' || '1' }}
     steps:
       - uses: actions/checkout@v7
       - uses: mozilla-actions/sccache-action@v0.0.11
@@ -54,38 +85,43 @@ jobs:
         run: >
           tools\ci_test.ps1 -Config ${{ matrix.config }} -Name ${{ matrix.name }} -Out ci-out/${{ matrix.name }}
           ${{ matrix.no_headless && '-NoHeadless' || '' }}
-      - name: Editor strings (check_strings)
+      - name: Project layout (check_layout)
         if: matrix.checks
         shell: powershell
-        run: tools\check_strings.ps1
-      - name: Platform layer (check_platform)
-        if: matrix.checks
-        shell: powershell
-        run: tools\check_platform.ps1
-      - name: Engine modules (check_modules)
-        if: matrix.checks
-        shell: powershell
-        run: tools\check_modules.ps1
-      - name: Project layout and notices (check_layout, gen_notices -Check)
-        if: matrix.checks
-        shell: powershell
-        run: |
-          tools\check_layout.ps1
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          tools\gen_notices.ps1 -Check
-      - name: Shipping export of both samples
-        if: matrix.checks
-        shell: cmd
-        run: call build.bat Export
-      - name: Executable size per library and module
-        if: ${{ !cancelled() && matrix.checks }}
-        shell: powershell
-        run: tools\size_report.ps1 -Name sandbox,coop -Out ci-out/${{ matrix.name }}/size-report.txt
+        run: tools\check_layout.ps1
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: ${{ matrix.name }}
           path: ci-out/${{ matrix.name }}
+          if-no-files-found: ignore
+
+  windows-export:
+    name: Windows export
+    runs-on: windows-2022
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+      CMAKE_C_COMPILER_LAUNCHER: sccache
+      CMAKE_CXX_COMPILER_LAUNCHER: sccache
+      MEALKIT_LTO: "0" # the Release exe that cooks the assets; the export itself is always optimized (tools/build.ps1)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Fetch the locked samples (samples.lock)
+        shell: pwsh
+        run: tools/sample.ps1 sync
+      - name: Shipping export of both samples
+        shell: cmd
+        run: call build.bat Export
+      - name: Executable size per library and module
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: tools\size_report.ps1 -Name sandbox,coop -Out ci-out/size-report.txt
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: size-windows # not a build of the comparison
+          path: ci-out
           if-no-files-found: ignore
 
   presets:
@@ -96,6 +132,7 @@ jobs:
       SCCACHE_GHA_ENABLED: "true"
       CMAKE_C_COMPILER_LAUNCHER: sccache
       CMAKE_CXX_COMPILER_LAUNCHER: sccache
+      MEALKIT_LTO: "0"
     steps:
       - uses: actions/checkout@v7
       - uses: mozilla-actions/sccache-action@v0.0.11
@@ -107,58 +144,26 @@ jobs:
         run: tools\build.ps1 -Project . -Config Presets -Target sandbox_solo,sandbox_noaudio
 
   headless:
-    name: Headless ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: linux-x64-clang
-            os: ubuntu-24.04
-          - name: macos-arm64-clang
-            os: macos-15
-    env: # ccache on macOS (cmake/MealKit.cmake uses it when it is installed)
-      CCACHE_DIR: /Users/runner/.ccache
-      CCACHE_MAXSIZE: 300M
-      CCACHE_COMPILERCHECK: content
+    name: Headless linux-x64-clang # macos.yml waits for this job by its name and compares with its results
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
-      - name: Install tools (Linux)
-        if: runner.os == 'Linux'
+      - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build clang
-      - name: Install tools (macOS)
-        if: runner.os == 'macOS'
-        run: brew install ninja ccache || true
-      - name: Compiler cache (ccache)
-        if: runner.os == 'macOS'
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.ccache
-          key: ccache-macos-headless-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ccache-macos-headless-
       - name: Build (sample headless exes, mealkit_tests)
         shell: pwsh
         run: ./build.ps1 Headless -Target sandbox_headless, coop_headless, mealkit_tests # the same build script as Windows (tools/build.ps1, clang)
-      - name: Compiler cache statistics
-        if: runner.os == 'macOS'
-        run: ccache -s
-      - name: Save the compiler cache # on main only, pull requests read it: the repository is at GitHub's 10 GB cache limit
-        if: runner.os == 'macOS' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.ccache
-          key: ccache-macos-headless-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Test
         shell: pwsh
-        run: tools/ci_test.ps1 -Config Headless -Name ${{ matrix.name }} -Out ci-out/${{ matrix.name }}
+        run: tools/ci_test.ps1 -Config Headless -Name linux-x64-clang -Out ci-out/linux-x64-clang
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
-          name: ${{ matrix.name }}
-          path: ci-out/${{ matrix.name }}
+          name: linux-x64-clang
+          path: ci-out/linux-x64-clang
           if-no-files-found: ignore
 
   linux-frontend:
@@ -208,93 +213,9 @@ jobs:
           path: ci-out/linux-x64-frontend
           if-no-files-found: ignore
 
-  macos-frontend:
-    # Cocoa window + Vulkan on MoltenVK (MEALKIT_MACOS_FRONTEND through tools/build.ps1). The LunarG Vulkan SDK brings the loader,
-    # MoltenVK and the DXC the shaders need (Microsoft ships no macOS DXC). The game is started once for a screenshot of the menu.
-    name: macOS front end (Cocoa + MoltenVK)
-    runs-on: macos-15
-    env: # ccache on macOS (cmake/MealKit.cmake uses it when it is installed)
-      CCACHE_DIR: /Users/runner/.ccache
-      CCACHE_MAXSIZE: 300M
-      CCACHE_COMPILERCHECK: content
-    steps:
-      - uses: actions/checkout@v7
-      - name: Fetch the locked samples (samples.lock)
-        shell: pwsh
-        run: tools/sample.ps1 sync
-      - name: Newest Vulkan SDK version (the cache key)
-        id: vulkan
-        run: |
-          version=$(curl -fsSL --retry 3 https://vulkan.lunarg.com/sdk/latest.json | jq -er .mac)
-          echo "version=$version" >> $GITHUB_OUTPUT
-      - name: Vulkan SDK from the cache
-        id: vulkan-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/VulkanSDK/macOS
-          key: vulkan-sdk-${{ runner.os }}-${{ runner.arch }}-${{ steps.vulkan.outputs.version }}
-      - name: Install the Vulkan SDK (not in the cache)
-        if: steps.vulkan-cache.outputs.cache-hit != 'true'
-        run: |
-          curl -fsSL --retry 3 -o sdk.zip "https://sdk.lunarg.com/sdk/download/${{ steps.vulkan.outputs.version }}/mac/vulkan_sdk.zip"
-          unzip -q sdk.zip -d sdk
-          app=$(find sdk -maxdepth 1 -name '*.app' | head -1)
-          exe=$(find "$app/Contents/MacOS" -type f | head -1)
-          sudo "$exe" --root "$HOME/VulkanSDK" --accept-licenses --default-answer --confirm-command install
-          sudo chown -R "$(id -u)" "$HOME/VulkanSDK"
-          rm -rf sdk sdk.zip
-      - name: Save the Vulkan SDK to the cache # here, so a failed build or test keeps it
-        if: steps.vulkan-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/VulkanSDK/macOS
-          key: ${{ steps.vulkan-cache.outputs.cache-primary-key }}
-      - name: Install tools (Ninja, ccache), Vulkan SDK paths
-        run: |
-          brew install ninja ccache || true
-          echo "VULKAN_SDK=$HOME/VulkanSDK/macOS" >> $GITHUB_ENV
-          echo "$HOME/VulkanSDK/macOS/bin" >> $GITHUB_PATH
-          echo "DYLD_FALLBACK_LIBRARY_PATH=$HOME/VulkanSDK/macOS/lib:/usr/local/lib:/usr/lib" >> $GITHUB_ENV
-          echo "VK_ICD_FILENAMES=$HOME/VulkanSDK/macOS/share/vulkan/icd.d/MoltenVK_icd.json" >> $GITHUB_ENV
-      - name: Compiler cache (ccache)
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.ccache
-          key: ccache-macos-frontend-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ccache-macos-frontend-
-      - name: Build (the macOS game exe, headless exes, mealkit_tests)
-        shell: pwsh
-        run: ./build.ps1 Release -Target sandbox, sandbox_headless, coop_headless, mealkit_tests
-      - name: Compiler cache statistics
-        run: ccache -s
-      - name: Save the compiler cache # on main only, pull requests read it
-        if: github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.ccache
-          key: ccache-macos-frontend-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Test (the same replays and hashes as the headless job)
-        shell: pwsh
-        run: tools/ci_test.ps1 -Config Release -Name macos-arm64-frontend -Out ci-out/macos-arm64-frontend
-      - name: Run the game (menu screenshot)
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: |
-          mkdir -p ci-out/macos-arm64-frontend
-          status=0
-          build/macos/Release/bin/sandbox --frames 120 --capture ci-out/macos-arm64-frontend/sandbox_menu.png > ci-out/macos-arm64-frontend/sandbox_run.txt 2>&1 || status=$?
-          cat ci-out/macos-arm64-frontend/sandbox_run.txt
-          exit $status
-      - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: macos-arm64-frontend
-          path: ci-out/macos-arm64-frontend
-          if-no-files-found: ignore
-
   compare:
     name: Compare hashes across builds
-    needs: [windows, headless, linux-frontend, macos-frontend]
+    needs: [windows, headless, linux-frontend]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
@@ -302,8 +223,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: ci-results
+          pattern: "{windows,linux}-*"
       - name: detmath-bits and replay tick hashes
         shell: pwsh
         run: >
           tools/ci_compare.ps1 -Dir ci-results -Reference windows-msvc
-          -Expect windows-msvc,windows-clang-cl,windows-msvc-editor,linux-x64-clang,linux-x64-frontend,macos-arm64-clang,macos-arm64-frontend
+          -Expect windows-msvc,windows-clang-cl,windows-msvc-editor,linux-x64-clang,linux-x64-frontend

@@ -65,7 +65,7 @@ $pathRules = @(
     @('^(VERSION$|tools/(new|upgrade|rename)_project|tools/project_common|tools/module\.ps1$)', 'project'),
     @('^tools/blender-addon/', 'tools'),
     @('^tools/(mp_test|record_replay|ci_|desync_diff)', 'det!'), @('^tools/(live_probe|compare_images)', 'game render tools'),
-    @('^tools/(check_|gen_notices|assert_samples|sample\.ps1|lock_repo)', 'static'), @('^tools/check\.ps1$', ''), @('^tools/update_mkaudio', 'folder:audio'), @('^tools/update_mkrender', 'folder:render'),
+    @('^tools/(check_|gen_notices|assert_samples|sample\.ps1|lock_repo)', 'static'), @('^tools/(check\.ps1$|prepush|changelog\.ps1$|windows-wine\.sh$)', ''), @('^tools/update_mkaudio', 'folder:audio'), @('^tools/update_mkrender', 'folder:render'),
     @('^(cmake/|CMakeLists\.txt$|engine/CMakeLists\.txt$|build\.bat$|editor\.bat$|tools/build_project)', 'full')
 )
 
