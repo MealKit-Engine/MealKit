@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.3.24; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.4.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the scene module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only scene
 #include <limits>
@@ -209,6 +209,40 @@ TEST_CASE(scene, scene_water) {
     TEST_CHECK(!scene::visibleInGame(s.entities[1], nullptr));
     const scene::Bounds b = scene::areaBounds(s.entities[1]);
     TEST_CHECK(b.min.x == -3.0f && b.max.y == 0.0f && b.max.z == 4.0f);
+}
+
+// The lines MkRender keeps in a scene (format 6): read, written in the same order, not in the content hash, dropped from plain copies
+TEST_CASE(scene, scene_prefab_link) {
+    scene::Scene s;
+    scene::Entity& a = s.add(scene::kTypeSolid, "crate");
+    a.layer = "Props";
+    a.prefab = "40 1 prefabs/crate.prefab";
+    a.overrides = {"position", "field:hp"};
+    const u32 id = a.id;
+    const std::string path = executableDirectory() + "/test_link.scene";
+    TEST_CHECK(scene::save(s, path));
+    scene::Scene loaded;
+    TEST_CHECK(scene::load(loaded, path));
+    removeFile(path);
+    TEST_CHECK(loaded.entities.size() == 1);
+    const scene::Entity& b = loaded.entities[0];
+    TEST_CHECK(b.layer == "Props" && b.prefab == "40 1 prefabs/crate.prefab" && b.overrides == std::vector<std::string>({"position", "field:hp"}));
+    TEST_CHECK(loaded.nextId > 40); // the instance number stays taken
+    scene::Scene plain = loaded;
+    plain.entities[0].layer.clear();
+    plain.entities[0].prefab.clear();
+    plain.entities[0].overrides.clear();
+    TEST_CHECK(plain.contentHash() == loaded.contentHash());
+
+    const std::string prefabPath = executableDirectory() + "/test_link.prefab";
+    TEST_CHECK(scene::savePrefab(s, {id}, prefabPath));
+    scene::Scene prefab;
+    TEST_CHECK(scene::loadPrefab(prefab, prefabPath));
+    removeFile(prefabPath);
+    TEST_CHECK(prefab.entities.size() == 1 && prefab.entities[0].prefab.empty() && prefab.entities[0].overrides.empty() && prefab.entities[0].layer.empty());
+    prefab.entities[0].prefab = "7 1 prefabs/inner.prefab"; // a nested one written by MkRender
+    const std::vector<u32> placed = scene::placePrefab(s, prefab, {});
+    TEST_CHECK(placed.size() == 1 && s.entities.back().prefab.empty());
 }
 
 TEST_CASE(scene, scene_prefab) {

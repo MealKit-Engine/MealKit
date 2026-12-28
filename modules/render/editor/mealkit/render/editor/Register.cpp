@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.19.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.20.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/editor/LookdevPanel.h"
 
 #include <memory>

@@ -5,6 +5,7 @@
 #include "mealkit/game/GameData.h"
 #include "mealkit/game/Save.h"
 #include "mealkit/platform/Window.h"
+#include "mealkit/render/SceneLights.h"
 #include "mealkit/settings/Settings.h"
 #include "mealkit/ui/Ui.h"
 
@@ -102,9 +103,10 @@ void GameSession::buildFrame(game::GameContext& ctx, f64 now, render::FrameParam
         m_camera.apply(ctx.viewport, look.camera, frame); // fixed side view (camrig module: Side2DCamera follows)
     }
     applyEnvironment(m_scene.environment, ctx.models, frame);
+    render::applyPostAreas(m_scene, frame); // exposure, bloom, lens and fog of the area the camera is in
     applyProbes(m_scene, ctx.models, m_probes, frame);
-    applyLights(m_scene, m_lights, frame);
     if (!m_sprites) m_sprites = std::make_unique<render::SpriteTextures>(ctx.renderer);
+    applyLights(m_scene, m_lights, *m_sprites, frame);
     if (!m_clipsLoaded) { m_clips.load(); m_clipsLoaded = true; }
     else m_clips.poll(m_viewTime - m_clipsPolled);
     m_clipsPolled = m_viewTime;
