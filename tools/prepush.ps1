@@ -96,7 +96,7 @@ if (Test-Path "$repoDir/penpot-plugin/package.json") {
     [void](Step "Penpot plugin" { Push-Location "$repoDir/penpot-plugin"; & npm ci --no-fund --no-audit; if ($LASTEXITCODE -eq 0) { & npm test }; if ($LASTEXITCODE -eq 0) { & npm run check }; Pop-Location })
 }
 if ($Windows -and (Build-Tool "Windows build (clang-cl)" "$repoDir/build/prepush-windows" @("-DCMAKE_TOOLCHAIN_FILE=$toolchain", "-DCMAKE_CROSSCOMPILING_EMULATOR=$wine"))) {
-    # Wine has no Korean font, which is what mkkit_font_tests looks for
-    [void](Step "Windows tests (Wine)" { & ctest --test-dir "$repoDir/build/prepush-windows" --output-on-failure --exclude-regex "^mkkit_font_tests$" })
+    # Wine has no Korean font, which is what mkkit_font_tests looks for, and no PowerShell, which mkmanager_install_test runs
+    [void](Step "Windows tests (Wine)" { & ctest --test-dir "$repoDir/build/prepush-windows" --output-on-failure --exclude-regex "^(mkkit_font_tests|mkmanager_install_test)$" })
 }
 Finish
