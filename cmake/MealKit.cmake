@@ -1014,6 +1014,7 @@ function(mealkit_add_game name)
             list(APPEND string_globs "${project_dir}/${pattern}")
         endforeach()
         file(GLOB string_files CONFIGURE_DEPENDS ${string_globs})
+        list(FILTER string_files EXCLUDE REGEX "/editor\\.[^/]*\\.txt$") # shown by the editor in its own font, never by the game
         file(GLOB_RECURSE font_files CONFIGURE_DEPENDS "${project_dir}/assets/fonts/*.ttf" "${project_dir}/assets/fonts/*.otf"
              "${project_dir}/assets/fonts/*.ttc")
         if(string_files)
