@@ -297,7 +297,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkaudio (MkAudio runtime) v0.23.0+7622695 (7622695)
+mkaudio (MkAudio runtime) v0.24.0+4c1844d (4c1844d)
 ==============================================================================
 MIT License
 

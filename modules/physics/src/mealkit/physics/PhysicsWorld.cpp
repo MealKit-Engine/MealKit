@@ -1,4 +1,4 @@
-// Vendored copy of module-physics v0.4.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-physics v0.5.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/physics/PhysicsWorld.h"
 
 #include "mealkit/core/Log.h"
@@ -991,6 +991,26 @@ void PhysicsWorld::setTransform(BodyId body, Vec3 position, Quat rotation) {
 }
 
 bool PhysicsWorld::isActive(BodyId body) const { return m->bi().IsActive(JPH::BodyID(body)); }
+
+void PhysicsWorld::wake(Vec3 min, Vec3 max) {
+    const JPH::AABox box(toJ(min), toJ(max));
+    // Not ActivateBodiesInAABox: its order comes from the broad phase tree, and the order of waking is the order of solving
+    for (const BodyRecord& r : m->bodies) {
+        const JPH::BodyLockRead lock(m->system.GetBodyLockInterfaceNoLock(), r.id);
+        if (!lock.Succeeded()) continue;
+        const JPH::Body& b = lock.GetBody();
+        if (b.IsDynamic() && !b.IsActive() && b.GetWorldSpaceBounds().Overlaps(box)) m->bi().ActivateBody(r.id);
+    }
+}
+
+void PhysicsWorld::bounds(BodyId body, Vec3& min, Vec3& max) const {
+    min = max = {};
+    const JPH::BodyLockRead lock(m->system.GetBodyLockInterfaceNoLock(), JPH::BodyID(body));
+    if (!lock.Succeeded()) return;
+    const JPH::AABox b = lock.GetBody().GetWorldSpaceBounds();
+    min = fromJ(b.mMin);
+    max = fromJ(b.mMax);
+}
 
 bool PhysicsWorld::applyBuoyancy(BodyId body, f32 surfaceY, const BuoyancyDesc& water, f32 dt) {
     // Not BodyInterface::ApplyBuoyancyImpulse: it restarts the sleep timer on every call, so a body resting in water would never sleep

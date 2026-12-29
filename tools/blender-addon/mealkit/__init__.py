@@ -2,6 +2,7 @@
 # - Checks the scene against the engine's supported range schema (schema.json; a unit test checks it matches the engine's asset::modelSchemaJson)
 # - Exports to the project's assets/models/<name>.glb with fixed settings in one click (the editor's asset hot reload picks it up immediately)
 # - Exports whole scenes (collections col_/obj_/art_/scatter_ -> assets/scenes/<name>.scene, scene_export.py)
+# - Cuts an object into pieces for models that break (fracture.py)
 # - Shows engine material features (materialFeatures in the schema) in the material panel and writes them as custom properties = glTF extras
 # Blender-side text is English (kept the same as the Blender UI language; Korean explanations are in the docs repo)
 import json
@@ -9,7 +10,7 @@ import os
 
 import bpy
 
-from . import checks, scene_export
+from . import checks, fracture, scene_export
 
 SCHEMA = None
 
@@ -117,6 +118,10 @@ class MealKitSceneSettings(bpy.types.PropertyGroup):
                                          "(empty: the .blend name)")
     selection_only: bpy.props.BoolProperty(name="Selected only", default=False,
                                            description="Export only the selected objects (otherwise all visible objects)")
+    piece_count: bpy.props.IntProperty(name="Pieces", default=16, min=2, max=64, description="How many pieces Cut into Pieces makes of an object")
+    piece_seed: bpy.props.IntProperty(name="Seed", default=1, min=0, description="Another number cuts in other places")
+    piece_inside: bpy.props.PointerProperty(name="Inside", type=bpy.types.Material, description="Material of the cut faces "
+                                            "(empty: the object's first material)")
     problems: bpy.props.CollectionProperty(type=MealKitProblem)
     checked: bpy.props.BoolProperty(default=False)
 
@@ -192,6 +197,30 @@ class MEALKIT_OT_export(bpy.types.Operator):
         return {"FINISHED"}
 
 
+class MEALKIT_OT_cut(bpy.types.Operator):
+    bl_idname = "mealkit.cut"
+    bl_label = "Cut into Pieces"
+    bl_description = ("Make the pieces the active object breaks into, for a breakable object in the game. The object itself stays as it is; "
+                      "cutting again replaces the pieces")
+    bl_options = {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        obj = context.active_object
+        return obj is not None and obj.type == "MESH" and not fracture.is_piece(obj)
+
+    def execute(self, context):
+        settings = context.scene.mealkit
+        obj = context.active_object
+        if obj.find_armature() is not None:
+            self.report({"ERROR"}, "An object with a skeleton can't break into pieces")
+            return {"CANCELLED"}
+        most = schema()["model"].get("maxPieces", 64)
+        pieces = fracture.cut(obj, min(settings.piece_count, most), settings.piece_seed, settings.piece_inside, context.evaluated_depsgraph_get())
+        self.report({"INFO"}, f"'{obj.name}' breaks into {len(pieces)} pieces")
+        return {"FINISHED"}
+
+
 class MEALKIT_OT_export_scene(bpy.types.Operator):
     bl_idname = "mealkit.export_scene"
     bl_label = "Export Scene"
@@ -249,6 +278,12 @@ class MEALKIT_PT_export(bpy.types.Panel):
         row = layout.row()
         row.operator("mealkit.check", icon="CHECKMARK")
         row.operator("mealkit.export", icon="EXPORT")
+        layout.separator()
+        row = layout.row(align=True)
+        row.prop(settings, "piece_count")
+        row.prop(settings, "piece_seed")
+        layout.prop(settings, "piece_inside")
+        layout.operator("mealkit.cut", icon="MOD_EXPLODE")
         layout.separator()
         layout.prop(settings, "scene_name", placeholder=scene_name(context) or "scene")
         layout.prop(settings, "light_watts")
@@ -526,7 +561,7 @@ class MEALKIT_OT_feature_remove(bpy.types.Operator):
         return {"FINISHED"}
 
 
-CLASSES = (MealKitProblem, MealKitSceneSettings, MEALKIT_OT_check, MEALKIT_OT_export, MEALKIT_OT_export_scene, MEALKIT_OT_feature_add,
+CLASSES = (MealKitProblem, MealKitSceneSettings, MEALKIT_OT_check, MEALKIT_OT_cut, MEALKIT_OT_export, MEALKIT_OT_export_scene, MEALKIT_OT_feature_add,
            MEALKIT_OT_feature_remove, MEALKIT_OT_surface_set, MEALKIT_OT_surface_params, MEALKIT_OT_surface_paste, MEALKIT_OT_surface_texture,
            MEALKIT_PT_export, MEALKIT_PT_material)
 

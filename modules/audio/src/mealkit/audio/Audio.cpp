@@ -919,6 +919,10 @@ f32 Engine::mouth(Handle h) const { return m->mixer.mouth(h); }
 
 f32 Engine::mouthOf(std::string_view speaker) const { return m->mixer.mouthOf(speaker); }
 
+MouthShape Engine::mouthShape(Handle h) const { return m->mixer.mouthShape(h); }
+
+MouthShape Engine::mouthShapeOf(std::string_view speaker) const { return m->mixer.mouthShapeOf(speaker); }
+
 void Engine::setDirection(Handle h, Vec3 forward) { m->mixer.setDirection(h, toMk(forward)); }
 
 void Engine::stop(Handle h, f32 fadeSeconds) { m->mixer.stop(h, fadeSeconds); }
