@@ -730,7 +730,9 @@ void Editor::rulesReloaded(bool applied, const std::vector<std::string>& errors)
 // Simulation state during play (shows the state field declarations as is)
 void Editor::drawState() {
     if (m_mode != Mode::Play || !m_stateView.type || !m_stateView.data) {
-        ImGui::TextDisabled("%s", tr("The simulation state (values declared with MEALKIT_FIELD) appears during play."));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("%s", tr("The simulation state (values declared with MEALKIT_FIELD) appears during play."));
+        ImGui::PopStyleColor();
         return;
     }
     ImGui::TextDisabled(tr("%s (read-only)"), m_stateView.type->name);
@@ -756,7 +758,7 @@ void Editor::bakeNavMesh() {
         if (c == '\\') c = '/';
     std::string status;
     if (scene.empty()) setStatus(tr("The scene isn't in the project's assets folder"), true);
-    else if (m_navMeshBaker.run(m_project, scene, status)) setStatus(tr("Baking the navigation mesh..."));
+    else if (m_navMeshBaker.run(m_project, scene, status)) setStatus(status.empty() ? tr("Baking the navigation mesh...") : status);
     else setStatus(status, true);
 }
 

@@ -70,6 +70,12 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 - From FuseTag's look overhaul (`notes/archive/ENGINE_PROPOSALS_FROM_FUSETAG_2026-12-10.md`, not decided): a `sound_emitter` scene object that repeats a sound event at its place (P9; now only `reverb_zone`, so ambience is played by game code); `--capture-views <folder>`, one picture per saved viewpoint for before and after comparisons (P5; the editor has camera bookmarks, the game has no such option); terrain and mesh materials with a baked texture per chunk plus a detail normal, or two layers blended by vertex color (P11).
 - 2D, when a game asks: 2D shadows (occluders) and sprite normal maps. Sprites stay view only (`docs/DECISIONS.md` "2D games run on the 3D engine").
 
+### [ ] First hour leftovers (found 2026-12-29 by using the 0.9.74 preview as a new user; the fixes are in the changelog "The first hour with an installed engine")
+
+- **Ship the engine's libraries built** (the worst wait left): a first export compiles the whole engine twice (about 900 and 540 files, 12 minutes on 4 cores), and the first [Bake Navigation Mesh], Tests and Balance run compile it once more for the headless game. Packages could carry the static libraries for each configuration and module set, or a compiler cache to start from.
+- **Saving a tuning writes every field**: the first save of a hand-written `game.tuning` adds every default to the file, so its diff hides the one value that changed, and later engine defaults no longer reach the game.
+- The line "Saved tables/..." pushes the table down when it appears; the status corner says the same.
+
 ### [ ] External library review follow-ups (reviewed 2026-10-29)
 - **Tool repo library rules**: MkAudio, MkUI and Manager have only a README table. Align them with the engine's `mealkit.txt` + generated notices. The full SDL3 source (33 MB) lives in two repos: see whether only what the build needs can be kept.
 - **Line endings**: pin `third_party/` with `.gitattributes` in the tool repos so diffs are clean when bumping versions (the ImGui backends differ only in LF/CRLF).

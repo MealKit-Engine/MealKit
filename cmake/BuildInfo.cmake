@@ -35,7 +35,7 @@ endforeach()
 string(SHA1 sim "${digest}")
 string(SUBSTRING "${sim}" 0 16 sim)
 
-set(commit "unknown")
+set(commit "local") # no git, or nothing committed yet: menus show it as "v0.1.0 (local)"
 find_package(Git QUIET)
 if(GIT_FOUND)
     execute_process(COMMAND "${GIT_EXECUTABLE}" rev-parse --short HEAD WORKING_DIRECTORY "${PROJECT_DIR}"

@@ -20,6 +20,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\project_common.ps1"
+. "$PSScriptRoot\build_dirs.ps1"
 
 # The name becomes the exe name and the CMake target name
 if ($Name -notmatch '^[A-Za-z][A-Za-z0-9_]*$') {
@@ -27,10 +28,13 @@ if ($Name -notmatch '^[A-Za-z][A-Za-z0-9_]*$') {
     exit 1
 }
 $engine = $MealKitEngine
+# What it is at, for the Manager's job strip (MkKit mkkit/Jobs.h); its texts are translated there
+function Write-Step([string]$what) { if ($env:MKKIT_JOB) { [Console]::Out.WriteLine("MKJOB progress 0 0 -1 $what"); [Console]::Out.Flush() } }
 # Another sample repo (a folder or git address) is the template "sample"; the name is kept for the messages
 $templateRef = $Template
 $sampleInfo = $null
 if ($MealKitTemplates -notcontains $Template) { $Template = "sample" }
+Write-Step "Getting the template"
 if (-not (Test-FolderTemplate $Template)) { $sampleInfo = Resolve-TemplateSample $Template $templateRef }
 if (-not $Path) { $Path = Join-Path (Split-Path -Parent $engine) "games" }
 $dest = Join-Path ([IO.Path]::GetFullPath($Path)) $Name
@@ -43,6 +47,7 @@ if ((Test-Path $dest) -and (Get-ChildItem $dest -Force | Select-Object -First 1)
     exit 1
 }
 
+Write-Step "Copying files"
 # 1) Build files: copy templates/project with tokens replaced and record hashes
 $manifest = @{}
 foreach ($entry in (Get-RenderedTemplate $Name).GetEnumerator()) {
@@ -81,6 +86,7 @@ if ($sampleModules -and (Test-Path $sampleModules)) {
     Get-ChildItem $sampleModules -Directory | ForEach-Object { Copy-Item $_.FullName (Join-Path $dest "modules") -Recurse -Force }
 }
 
+Write-Step "Adding modules"
 # 5) Engine modules: every module of the standard preset into modules/<name>/ like source modules (docs/ENGINE_MODULES.md "Module selection").
 #    The game keeps the ones it uses: tools\module.ps1 remove audio, add/update for other versions
 & $MealKitPs -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "module.ps1") add -Preset standard -Project $dest | Out-Null
@@ -102,7 +108,7 @@ Write-Host "Created $dest ($Template template, engine $(Get-MealKitVersion))" -F
 if ($sampleInfo) { Write-Host "  sample : $($sampleInfo.Name) $($sampleInfo.Tag) ($(if ($sampleInfo.Commit.Length -ge 9) { $sampleInfo.Commit.Substring(0, 9) } else { $sampleInfo.Commit }))" }
 Write-Host "  engine : $engine"
 if ($addedModules) { Write-Host "  modules: $($addedModules -join ', ') (connect them as modules\<name>\docs\index.md says)" }
-$launch = if ($MealKitSep -eq "\") { "$dest\build.bat" } else { "pwsh $dest/build.ps1" }
+$launch = if ($MealKitSep -eq "\") { "`"$dest\build.bat`"" } else { "pwsh `"$dest/build.ps1`"" }
 Write-Host "  build  : $launch        (first build compiles the engine too, a few minutes)"
 if ($MealKitSep -eq "\") { Write-Host "  editor : $dest\editor.bat" }
-Write-Host "  export : $launch Export  -> $(Join-Path (Join-Path $dest "export") $Name)"
+Write-Host "  export : $launch Export  -> $(Join-Path $dest "export/$MealKitBuildOs/$Name")"

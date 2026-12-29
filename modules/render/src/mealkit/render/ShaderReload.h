@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.22.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.22.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/render/SurfaceParams.h"
@@ -11,7 +11,8 @@
 // Shader hot reload (for engine development, docs/ROADMAP.md stage 2 "Shader hot reload"). In dev builds (MEALKIT_SHADER_HOT_RELOAD,
 // builds with debug UI), when .hlsl/Bindless.hlsli in MkRender's shaders/ change (third_party/mkrender/shaders, or the checkout given with MEALKIT_MKRENDER_DIR), recompiles with the same DXC and options as the build
 // and swaps the pipelines. Compile errors are logged and the previous shader keeps being used. Shipping builds (build.bat Export) use only embedded
-// bytecode and this does nothing. Also off on PCs without that folder or DXC (a copied dev exe).
+// bytecode and this does nothing. An engine
+// installed from a package uses the shaders it came with and the DXC that the first game code build downloads (cmake/Dxc.cmake); off until then.
 namespace mealkit::render {
 
 class ShaderReloader {
@@ -52,6 +53,8 @@ public:
     // Every frame, outside a frame. Checks file times every 0.5 s, and compiles in a process without waiting
     void update();
     bool enabled() const;
+    // This build could compile shaders but found no compiler yet. update() keeps looking, and enabled() turns true once there is one
+    bool waiting() const;
 
 private:
     struct Impl;

@@ -33,6 +33,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 
 ## A person looking at or clicking something
 
+- [ ] **Windows: the first hour with an installed engine** (changelog "The first hour with an installed engine"; done on Linux with software rendering only): install with the Manager, make a game from Arena, build, play, export and run it from another folder. On Windows in English the game starts in English, in Korean in Korean; the water in `scenes/water.scene` shows after the first build without a restart.
 - [ ] **Windows: Stop and the time limit in MkQA, and starting MealKit-MCP** (CHANGELOG "Four suite tool fixes"): [Stop] during mp_test ends every game window (`taskkill /T`), and the MCP server answers from a folder with a space in its path. The code was only compiled or read on Linux.
 - [ ] **Windows: MealKit-MCP from the Manager, and a co-edit session on two PCs** (CHANGELOG "Co-edit without lost work, MealKit-MCP in the Manager"; the first after the next tool release): install it on the [Tools] page, [Copy Command], paste it in a terminal and ask Claude Code for the project. Host in MkRender on the LAN, paint, join late from the other PC and see the same ground; five wrong tokens shut that PC out for a minute.
 - [ ] **An AI agent editing files, on Windows** (changelog "AI agents change project files"): with a scene open in MkRender and MkEditor, ask Claude Code through MealKit-MCP to move an object, look at the preview, let it write, see the windows follow, and take it back.

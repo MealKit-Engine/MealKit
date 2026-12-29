@@ -421,6 +421,9 @@ else()
         target_link_libraries(mealkit PUBLIC mealkit_core)
     endif()
 endif()
+if(APPLE)
+    target_link_libraries(${mealkit_core_target} PUBLIC "-framework CoreFoundation") # platform/posix/System.cpp systemLanguages
+endif()
 
 # mealkit.dll: exports all engine functions and classes (no __declspec markup). Enough as long as game code doesn't access engine globals directly.
 # The def is generated the same way as CMake's WINDOWS_EXPORT_ALL_SYMBOLS (__create_def), but the bad lines ("==") left by
