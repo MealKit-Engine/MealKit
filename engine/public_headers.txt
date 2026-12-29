@@ -40,6 +40,7 @@ session/LocalSession.h
 # Data and assets
 data/Tables.h
 scene/Scene.h
+scene/SceneParts.h
 asset/ModelCache.h
 asset/AnimIk.h
 asset/AnimStates.h
