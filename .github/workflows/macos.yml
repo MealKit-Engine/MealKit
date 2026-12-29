@@ -66,7 +66,7 @@ jobs:
           restore-keys: ccache-macos-headless-
       - name: Build (sample headless exes, mealkit_tests)
         shell: pwsh
-        run: ./build.ps1 Headless -Target sandbox_headless, coop_headless, mealkit_tests # the same build script as Windows (tools/build.ps1, clang)
+        run: ./build.ps1 Headless -Target sandbox_headless, coop_headless, racing_headless, mealkit_tests # the same build script as Windows (tools/build.ps1, clang)
       - name: Compiler cache statistics
         run: ccache -s
       - name: Save the compiler cache # on main only, pull requests read it: the repository is at GitHub's 10 GB cache limit
@@ -149,7 +149,7 @@ jobs:
           restore-keys: ccache-macos-frontend-
       - name: Build (the macOS game exe, headless exes, mealkit_tests)
         shell: pwsh
-        run: ./build.ps1 Release -Target sandbox, sandbox_headless, coop_headless, mealkit_tests
+        run: ./build.ps1 Release -Target sandbox, sandbox_headless, coop_headless, racing_headless, mealkit_tests
       - name: Compiler cache statistics
         run: ccache -s
       - name: Save the compiler cache # on main only, pull requests read it

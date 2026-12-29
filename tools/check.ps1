@@ -898,7 +898,7 @@ if (-not $Quick) {
     Invoke-Check export "Export build" {
         param($log)
         if (-not (Build $log "Export")) { return $false }
-        foreach ($name in "sandbox", "coop") { # every reference sample ships
+        foreach ($name in "sandbox", "coop", "racing") { # every reference sample ships
             $exe = Join-Path $root "samples/$name/export/$MealKitBuildOs/$name/$name$exeExt"
             if (-not (Test-Path $exe)) { return "$exe missing" }
             # Shipping builds have no live connection server (MEALKIT_LIVE=0) and no dev project folder

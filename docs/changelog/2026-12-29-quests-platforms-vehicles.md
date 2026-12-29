@@ -7,7 +7,7 @@
 - **Flow rows**: `to` sends an action to the objects with a tag instead of the one that reported the event. A row whose action only the match has is for the match, so a zone can count for a shared quest. `Runner::act` takes the name of what an action is about.
 - **Vehicles**: motorbikes (two wheels that lean into the turn), and a composed system `vehicle` with events (`landed`, `drift`, `driftEnd`, `recovered`) and a `boost` that rows can give. `rearGrip` keeps a car from spinning around when it brakes in a turn.
 - **Sandbox sample** (0.3.24): a lift to a lookout, a quest the host gives in the conversation, and an engine boost for landing a jump. Its recordings were made again.
-- **Racing sample** (`sample-racing` 0.1.0): three laps against computer drivers in a sports car, a buggy or a motorbike, with boost pads, places, lap times and a track drawn from a scene path. For now it isn't in `samples.lock`: its repo has to be public first.
+- **Racing sample** (`sample-racing` 0.1.0): three laps against computer drivers in a sports car, a buggy or a motorbike, with boost pads, places, lap times and a track drawn from a scene path. New Project offers it as **Racing**.
 - **Genres in New Project**: `templates/templates.txt` lists the engine's templates with their genre, texts and sample. MkManager 0.15.0 reads it and filters the sample games by genre.
 - **Fixed**: a project made with `-Template coop` came without the sample's source modules and didn't build.
 
