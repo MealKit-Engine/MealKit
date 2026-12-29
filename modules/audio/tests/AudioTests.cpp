@@ -579,6 +579,7 @@ TEST_CASE(audio, audio_voices) {
     TEST_CHECK(post("say", "event=greet&p.speaker=guard") == 200 && post("say", "event=greet&p.speaker=") == 404 && post("play", "event=greet") == 404);
     play(engine, 0.05);
     TEST_CHECK(engine.mouthOf("guard") > 0.0f && engine.mouthOf("cook") == 0.0f);
+    TEST_CHECK(engine.mouthShapeOf("guard").open == engine.mouthOf("guard") && engine.mouthShapeOf("cook").open == 0.0f);
     const std::string state = server.handle("GET", "/tok/audio/state", "", "").body;
     for (const char* part : {"\"dialogue\":\"greet\",\"speaker\":\"guard\",\"mouth\":", "\"language\":\"fr\",\"voiceLanguages\":[\"en\",\"ko\"]"})
         TEST_CHECK(state.find(part) != std::string::npos);

@@ -3,6 +3,8 @@
 #   WARNING exported but looks different in the engine
 #   INFO    for reference (triangle count etc.)
 
+from . import fracture
+
 # If the base color comes from this node, the engine reads it as vertex color (COLOR_0)
 VERTEX_COLOR_NODES = {"VERTEX_COLOR", "ATTRIBUTE"}
 
@@ -66,13 +68,15 @@ def check_objects(objects, schema, depsgraph):
         return [("ERROR", "Nothing to export: no visible (or selected) mesh objects")]
     materials = {}
     triangles = targets = moved = 0
+    pieces = [obj for obj in objects if fracture.is_piece(obj)]
+    whole = [obj for obj in objects if obj not in pieces]
     keys_exported = model.get("morphTargets", False) and has_shape_keys(objects)
     for obj in objects:
         evaluated = obj.evaluated_get(depsgraph)
         mesh = evaluated.to_mesh()
         if mesh is not None:
             mesh.calc_loop_triangles()
-            triangles += len(mesh.loop_triangles)
+            triangles += len(mesh.loop_triangles) if obj in whole or not whole else 0
             if model["material"]["vertexColor"] and len(mesh.color_attributes) > 1:
                 out.append(("INFO", f"'{obj.name}': {len(mesh.color_attributes)} color attributes, "
                                     "only the active one is exported"))
@@ -108,6 +112,15 @@ def check_objects(objects, schema, depsgraph):
     if moved > model.get("maxMovedVertices", 16384):
         out.append(("WARNING", f"{moved} vertices in objects with shape keys, more than about {model.get('maxMovedVertices', 16384)} cost a lot: "
                                "split the face from the body"))
+    if pieces:
+        # The engine counts the topmost objects with the property: what hangs under one belongs to it
+        count = sum(1 for obj in pieces if not fracture.is_piece(obj.parent))
+        most = model.get("maxPieces", 64)
+        if any(obj.find_armature() for obj in objects):
+            out.append(("WARNING", "A model with a skeleton can't break: its pieces are ignored"))
+        elif count > most:
+            out.append(("WARNING", f"{count} pieces, the engine reads {most}"))
+        out.append(("INFO", f"Breaks into {min(count, most)} pieces"))
     if model.get("mergesMeshes"):
-        out.append(("INFO", f"{len(objects)} object(s) become one model, {triangles} triangles"))
+        out.append(("INFO", f"{len(whole or objects)} object(s) become one model, {triangles} triangles"))
     return out

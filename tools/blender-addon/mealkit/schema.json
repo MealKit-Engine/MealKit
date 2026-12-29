@@ -14,7 +14,8 @@
     "animation": true,
     "morphTargets": true,
     "maxMorphTargets": 256,
-    "maxMovedVertices": 16384
+    "maxMovedVertices": 16384,
+    "maxPieces": 64
   },
   "materialFeatures": [
     {"key": "outline", "label": "Outline width (m)", "feature": "outline", "color": false, "default": 0.02},

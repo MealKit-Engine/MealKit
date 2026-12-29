@@ -1,9 +1,10 @@
 """MealKit sample model generator: makes glTF 2.0 binaries (.glb) with only the standard library.
 
-    python tools/make_sample_models.py            -> assets/models/{tree,rock,ring}.glb, models/props/{crate,fence,style_*}.glb
+    python tools/make_sample_models.py            -> assets/models/{tree,rock,ring}.glb, models/props/{crate,fence,style_*,break_*}.glb
 
 tree/rock/ring use only material colors without vertex colors (used by scenes and fixed recordings; changing them changes the content hash), crate/fence are texture
 examples (glTF PBR: base color/normal/metal-roughness textures, alpha mask. assets/scenes/materials.scene, graphics regression tests).
+break_crate/break_wall are cut into pieces (custom property mealkit_piece, assets/scenes/break.scene).
 
 Saved with glTF rules (right-handed, y up, front face = counterclockwise). MealKit converts to left-handed when loading.
 """
@@ -1022,6 +1023,94 @@ def make_racing():
     write_glb(os.path.join(out, "motorbike_wheel.glb"), "motorbike_wheel", [tire, hub])
 
 
+def split_block(corners, a, b):
+    """Two blocks from one (corners as in add_block), cut across its longest direction at a and b (0..1) on the two sides, so the cut is slanted."""
+    def mix(p, q, t):
+        return tuple(p[k] + (q[k] - p[k]) * t for k in range(3))
+    # Edges 0-1, 3-2, 4-5, 7-6 run along x of the block
+    cut = [mix(corners[0], corners[1], a), mix(corners[3], corners[2], b), mix(corners[4], corners[5], a), mix(corners[7], corners[6], b)]
+    left = [corners[0], cut[0], cut[1], corners[3], corners[4], cut[2], cut[3], corners[7]]
+    right = [cut[0], corners[1], corners[2], cut[1], cut[2], corners[5], corners[6], cut[3]]
+    return left, right
+
+
+def write_pieces_glb(path, name, pieces):
+    """A model that breaks: one node per piece with the extra "mealkit_piece" (what the Blender add-on's Cut into Pieces writes).
+    pieces: list of (color index, 8 corners). The whole model is all of them together."""
+    colors, blocks = pieces
+    parts = []
+    for color, corners in blocks:
+        part = Part(colors[color])
+        add_block(part, corners)
+        parts.append(part)
+    write_glb(path, name, parts)
+    with open(path, "rb") as f:
+        data = f.read()
+    length = struct.unpack_from("<I", data, 12)[0]
+    gltf, rest = json.loads(data[20:20 + length]), data[20 + length:]
+    primitives = gltf["meshes"][0]["primitives"]
+    gltf["materials"] = [gltf["materials"][next(i for i, b in enumerate(blocks) if b[0] == c)] for c in range(len(colors))]
+    for (color, _), primitive in zip(blocks, primitives):
+        primitive["material"] = color
+    gltf["meshes"] = [{"name": "%s_%d" % (name, i), "primitives": [p]} for i, p in enumerate(primitives)]
+    gltf["nodes"] = [{"mesh": i, "name": "%s_%d" % (name, i), "extras": {"mealkit_piece": 1}} for i in range(len(primitives))]
+    gltf["scenes"] = [{"nodes": list(range(len(primitives)))}]
+    js = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    js += b" " * ((4 - len(js) % 4) % 4)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<III", 0x46546C67, 2, 20 + len(js) + len(rest)))
+        f.write(struct.pack("<II", len(js), 0x4E4F534A))
+        f.write(js)
+        f.write(rest)
+
+
+def make_breakables():
+    # Models that break into pieces: a wooden crate of boards (1 m) and a brick wall (2.4 x 1.6 m), both around their middle
+    out = os.path.join(OUT_DIR, "props")
+    os.makedirs(out, exist_ok=True)
+
+    def box(lo, hi):
+        return [(x, y, z) for y in (lo[1], hi[1]) for x, z in ((lo[0], lo[2]), (hi[0], lo[2]), (hi[0], hi[2]), (lo[0], hi[2]))]
+
+    # Crate: three boards on each side, each broken in two at a slanted cut
+    blocks = []
+    gap, thick = 0.006, 0.07
+    for side in range(6):
+        for board in range(3):
+            v0, v1 = -0.5 + board / 3 + gap, -0.5 + (board + 1) / 3 - gap
+            reach = 0.5 if side < 2 else 0.5 - thick  # the front and back cover the others' edges
+            if side >= 2:
+                v0, v1 = v0 * reach / 0.5, v1 * reach / 0.5
+            along = 0.5 if side < 4 else 0.5 - thick
+            a = 0.3 + 0.4 * hash01(side, board, 3)
+            b = a + 0.25 * (hash01(side, board, 4) - 0.5)
+            corners = box((-along, v0, 0.5 - thick), (along, v1, 0.5))
+            for half in split_block([(x, y, z) for x, y, z in corners], a, b):
+                if side == 0:
+                    moved = half
+                elif side == 1:
+                    moved = [(x, y, -z) for x, y, z in half]
+                elif side < 4:
+                    s = 1 if side == 2 else -1
+                    moved = [(x, s * z, y) for x, y, z in half]
+                else:
+                    s = 1 if side == 4 else -1
+                    moved = [(s * z, x, y) for x, y, z in half]
+                blocks.append(((side + board) % 3, moved))
+    write_pieces_glb(os.path.join(out, "break_crate.glb"), "break_crate",
+                     (((0.42, 0.25, 0.11), (0.5, 0.31, 0.15), (0.36, 0.2, 0.09)), blocks))
+
+    # Wall: eight rows of bricks, every second row starts with half a brick
+    blocks = []
+    for row in range(8):
+        edges = [-1.2 + 0.4 * i for i in range(7)] if row % 2 == 0 else [-1.2] + [-1.0 + 0.4 * i for i in range(6)] + [1.2]
+        y0 = -0.8 + 0.2 * row
+        for i in range(len(edges) - 1):
+            blocks.append((int(3 * hash01(row, i, 5)), box((edges[i] + 0.006, y0, -0.15), (edges[i + 1] - 0.006, y0 + 0.194, 0.15))))
+    write_pieces_glb(os.path.join(out, "break_wall.glb"), "break_wall",
+                     (((0.5, 0.17, 0.1), (0.56, 0.22, 0.13), (0.44, 0.14, 0.09)), blocks))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT_DIR, exist_ok=True)
     make_tree()
@@ -1040,3 +1129,4 @@ if __name__ == "__main__":
     make_intro_cutscene()
     make_buggy()
     make_racing()
+    make_breakables()
