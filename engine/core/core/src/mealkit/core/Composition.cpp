@@ -539,7 +539,8 @@ bool Runner::buildFlow(const std::vector<const FlowRow*>& rows, const std::vecto
         }
         link.with = row.with;
         link.target = row.target;
-        if (link.target == FlowTarget::Inside && link.when &&
+        link.to = row.to;
+        if (link.to.empty() && link.target == FlowTarget::Inside && link.when &&
             std::none_of(m_used.begin(), m_used.end(), [](const Info* info) { return info->members != nullptr; }))
             mistakes.push_back({Type::RowNobodyInside, where + "no area system in game.compose, so nothing is Inside", {}, {}, "target", {}, ids[r]});
         link.from = row.from;
@@ -561,7 +562,7 @@ bool Runner::buildFlow(const std::vector<const FlowRow*>& rows, const std::vecto
 void Runner::tag(const char* kind, u32 slot, const std::string& name) { m_tags.push_back({kind, slot, name}); }
 
 bool Runner::listens(const std::string& from) const {
-    return std::any_of(m_links.begin(), m_links.end(), [&](const Link& link) { return link.from == from; });
+    return std::any_of(m_links.begin(), m_links.end(), [&](const Link& link) { return link.from == from || link.to == from; });
 }
 
 void Runner::setVisitors(const char* kind, const u32* slots, const Vec3* points, u32 count) {
@@ -626,8 +627,16 @@ void Runner::runFlow(ComponentStore& store, u32 tick) {
                         return;
                     }
                 };
-                if (link.run->match) { // there is one match, whoever the row is for
+                // There is one match, whoever the row is for: match systems, and others that only `kind Match` uses (shared quests)
+                if (link.run->match || std::none_of(store.m_columns.begin(), store.m_columns.end(), [&](const ComponentStore::Column& c) {
+                        return c.info == link.run && c.kind != kMatchKind;
+                    })) {
                     apply(kMatchKind, 0);
+                    continue;
+                }
+                if (!link.to.empty()) { // in the order the objects got their tags: scene order
+                    for (const Tag& t : m_tags)
+                        if (t.name == link.to) apply(t.kind, t.slot);
                     continue;
                 }
                 switch (link.target) {

@@ -214,7 +214,7 @@ function Get-DetKey {
     $content = @()
     foreach ($sample in @(Get-ChildItem (Join-Path $root "samples") -Directory)) {
         $content += @(@("mealkit.project", "assets/game.tuning") | ForEach-Object { Join-Path $sample.FullName $_ } | Where-Object { Test-Path $_ })
-        $content += @(Get-ChildItem (Join-Path $sample.FullName "assets") -Recurse -File -Include *.scene, *.glb, *.gltf, *.table, *.compose, *.dialogue -ErrorAction SilentlyContinue | ForEach-Object FullName)
+        $content += @(Get-ChildItem (Join-Path $sample.FullName "assets") -Recurse -File -Include *.scene, *.glb, *.gltf, *.table, *.compose, *.dialogue, *.quest -ErrorAction SilentlyContinue | ForEach-Object FullName)
     }
     $content += @(Get-ChildItem (Join-Path $root "samples") -Recurse -File -Filter *.rec | ForEach-Object FullName)
     $content += @(Get-ChildItem (Join-Path $root "samples") -Recurse -File -Filter *.scenario | ForEach-Object FullName)

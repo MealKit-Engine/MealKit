@@ -90,7 +90,7 @@ Invoke-Task "Take health off the players" {
 
 Invoke-Task "A flow row: everyone is tough when the round starts" {
     Add-Row "row start_tough`nwhen matchflow.roundStart`nrun effects.apply`ntarget All`namount 4"
-    Test-Scenario @("tick 2.9s parts[8].list.active[0].def == 0", "tick 3.1s parts[8].list.active[0].def == 4")
+    Test-Scenario @("tick 2.9s parts[9].list.active[0].def == 0", "tick 3.1s parts[9].list.active[0].def == 4")
 }
 
 Invoke-Task "A new conversation whose choice does something" {
@@ -98,7 +98,7 @@ Invoke-Task "A new conversation whose choice does something" {
     Edit-Data "tables/flow.table" "with host.hello" "with shop.open"
     Edit-Data "game.compose" "    choiceTime 12" "    choiceTime 2"
     Add-Row "row bought_poison`nwhen dialogue.event`nfrom bought`nrun effects.apply`ntarget All`namount 3"
-    Test-Scenario @("tick 4.9s parts[8].list.active[0].def == 0", "tick 5.2s parts[8].list.active[0].def == 3")
+    Test-Scenario @("tick 4.9s parts[9].list.active[0].def == 0", "tick 5.2s parts[9].list.active[0].def == 3")
 }
 
 Invoke-Task "Add the dialogue kit" {
@@ -109,8 +109,32 @@ Invoke-Task "Add the dialogue kit" {
     Remove-Item -Recurse -Force (Join-Path $project "assets/dialogue")
     $output = & (Get-Process -Id $PID).Path -NoProfile -File (Join-Path $PSScriptRoot "kit.ps1") add dialogue -Project $project 2>&1
     if ($LASTEXITCODE -ne 0) { return "kit.ps1: $output" }
-    # the kit puts dialogue after the systems Match already has: matchflow, then dialogue
-    Test-Scenario @("tick 2.9s parts[1].talk.line == 4294967295", "tick 3.1s parts[1].talk.line == 0")
+    # the kit puts dialogue after the systems Match already has: matchflow and quest, then dialogue
+    Test-Scenario @("tick 2.9s parts[2].talk.line == 4294967295", "tick 3.1s parts[2].talk.line == 0")
+}
+
+Invoke-Task "Add the quest kit" {
+    # a project without dialogue and quests: their files, systems and rows go, the kit brings its own
+    Edit-Data "game.compose" "  use dialogue`n    lineTime 6`n    choiceTime 12`n    charsPerSecond 40`n" ""
+    Edit-Data "game.compose" "  use quest`n" ""
+    Edit-Data "game.compose" "  dialogue`n  quest`n" ""
+    Edit-Data "game.compose" "    roundLength 120" "    roundLength 20"
+    $table = Read-Data "tables/flow.table"
+    Write-Data "tables/flow.table" $table.Substring(0, $table.IndexOf("# the host says hello"))
+    foreach ($folder in "dialogue", "quest") { Remove-Item -Recurse -Force (Join-Path $project "assets/$folder") }
+    $output = & (Get-Process -Id $PID).Path -NoProfile -File (Join-Path $PSScriptRoot "kit.ps1") add quest -Project $project 2>&1
+    if ($LASTEXITCODE -ne 0) { return "kit.ps1: $output" }
+    # nobody presses: the guide's question answers itself with the first choice, "Of course", after choiceTime. Match has matchflow, dialogue, quest
+    Test-Scenario @("tick 3.1s parts[1].talk.line == 0", "tick 3.1s parts[2].log.quests[0].status != Active", "tick 16s parts[2].log.quests[0].status == Active",
+        "tick 23.2s parts[2].log.quests[0].status == Completed", "tick 23.2s parts[1].story.bits[0] != 0")
+}
+
+Invoke-Task "A row sends a waiting lift" {
+    # the lift of the sandbox stands still until something calls it, and one row does: "to" names the tag of the object that acts
+    Edit-Data "scenes/arena.scene" "field stopped false" "field stopped true"
+    Edit-Data "scenes/arena.scene" "field tag `n" "field tag lift`n"
+    Add-Row "row lift_go`nwhen matchflow.roundStart`nrun objects.platform.go`nto lift"
+    Test-Scenario @("tick 2.9s parts[21].distance == 0", "tick 9s parts[21].distance > 1000")
 }
 
 # Mistakes: the game says what is wrong by name and still runs, without the systems

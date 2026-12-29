@@ -1,0 +1,5 @@
+# MealKit module kit (docs/MODULES.md "Kits"). Added with tools/kit.ps1.
+title Quest
+summary Quests everyone in the match does together, given and rewarded in conversations; a first one is offered when the round starts
+kind Match
+modules matchflow quest dialogue
