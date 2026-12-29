@@ -8,6 +8,7 @@
 - **Lobby** (`screens` 0.4.0): "On this PC" for games that set `FlowGame::localPlayers`, and a note when gamepads are missing.
 - **Sample coop** (0.1.19): 1 to 4 players on one PC with a camera, prediction and a smaller HUD each.
 - **Testing**: `--local-players <n>` in the game and headless exes; `tools/mp_test.ps1 -LocalPlayers <n>`, also run by CI.
+- **Fixed**: joining a running match of the sandbox sample went out of sync since it has a lift (0.3.25): the lift's body is state now. CI joins a running match with two players on each peer.
 - **For existing games**: nothing changes with one player; `sample(tick)` with one argument still works. Game libraries are rebuilt (`kApiVersion` 34).
 
-Not here: two players on one keyboard, bindings and look settings per player, a player joining this PC in the middle of a match. Effects are thinned out by their distance to the first view, and debug lines are drawn in the first view only. No one has tried it with real gamepads yet.
+Not here: two players on one keyboard, bindings, look settings and a lobby choice (the body in the samples) per player, a player joining this PC in the middle of a match. Effects are thinned out by their distance to the first view, and debug lines are drawn in the first view only. No one has tried it with real gamepads yet.

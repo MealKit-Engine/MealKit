@@ -76,9 +76,9 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 - **New version/CVE check tool**: a script (`tools\check_third_party.ps1`, run by hand since it needs the network) that queries upstream tags and OSV vulnerabilities from each `mealkit.txt` `source`/`version`.
 - **Standing rule**: stb_image stays on `STBI_ONLY_PNG/JPEG/HDR` (`modules/ui/src/mealkit/ui/StbImpl.cpp`); when adding a format, check that format's CVEs first.
 
-### [ ] Local multiplayer on one PC (shared screen/split screen) — when the first game genre fits
-- One peer provides several player slots (tick input stays 8 bytes per player); it can mix with online. Shared camera or split screen (several viewports, `buildFrame` per player), per-player UI focus, input actions assign devices to local players.
-- **Determinism**: only the slot count changes. A "two players on one peer" scenario in `mp_test`. **Cost**: medium to large.
+### [ ] Local multiplayer on one PC, leftovers (split screen and shared camera are built: `docs/changelog/2026-12-29-local-multiplayer.md`)
+- When a game asks: two players on one keyboard; key bindings and look settings per player; a player joining this PC in the middle of a match (they are taken in the lobby now); the editor starting a match with several players on this PC (now chosen in the lobby, or `--local-players`).
+- `game::addEffects` thins effects out by the distance to the first view only, and debug lines are drawn in the first view only. The `camrig` module reads the mouse from the window: a gamepad per player is code in the sample (`GameCamera::controlPad`).
 
 ### [ ] Optimization candidates (proposed 2026-10-29) — wait for a measured bottleneck
 #1~#4 and #9 are done, #8 (PGO) was measured with no gain and moved to the deferred table (where it stays: `docs/DECISIONS.md` 2026-12-25). The rest is done only when a measurement shows the cost it removes (`--benchmark` before and after); one that saves nothing is dropped and moved to the deferred table. On `coop --benchmark 15` (2026-11-02) the frame was 2.29 ms, GPU-bound at 2.26 of 8 ms, shadow pass 0.53 of 1.50 ms, so #5 and #7 keep waiting.
@@ -125,10 +125,9 @@ Items, in suggested order:
   - [ ] Table co-edit leftovers: a hub test inside `mealkit_tests` (the hub was only tested by a throw-away program), showing other editors' rows (tables have no presence), CSV import as one `r` op (now it goes as cell and row ops).
   - [ ] The end-to-end scripts `tools/MkRender/tests/coedit_e2e*.py` are run by hand; they are not in CTest or CI. Checks that need a person (two editor windows side by side, Windows and macOS builds, engine CI) are not recorded in `docs/ROADMAP_HUMAN.md` yet.
 - [ ] **UI 3 leftovers**: `--ui-check` (box differences against Penpot) exists in the engine editor's command line only; move it to MkUI when Penpot screens are checked without the engine.
-- [ ] **UI features** (one at a time as games need them, each with its cost measured against the default preset's budget): reading the notch and system bars from the device for `System::setSafeArea`, UI cost numbers (quads, layout ms) in the benchmark budget, per-player focus for local multiplayer, right-to-left and complex-script shaping.
+- [ ] **UI features** (one at a time as games need them, each with its cost measured against the default preset's budget): reading the notch and system bars from the device for `System::setSafeArea`, UI cost numbers (quads, layout ms) in the benchmark budget, right-to-left and complex-script shaping.
 - [ ] **Audio features**, what is left (A0 to A11 are built and tested, see `docs/CHANGELOG.md`):
   - [ ] **By ear**: the "Listen to" lines in `docs/ROADMAP_HUMAN.md`, also headphones (Steam Audio) on an Android phone and in a browser.
-  - [ ] **A8 leftover**: one listener per view, when the engine has split screen.
 - [ ] **Suite tools at commercial level** (proposed 2026-12-25 from a read of each tool's code against what commercial tools of its kind offer; **only the lines marked "decided" are decided**: pick the others before work starts). MkAudio has its own list ("Audio features" above). MkRender's list (RD5-RD13 left) is in `tools/MkRender/docs/ROADMAP.md` section 6. "Row first" marks an item whose scope needs a `docs/DECISIONS.md` row decided with the user; "engine" marks lines that also need a change in the engine or a module.
   - **For every line**: a headless library and CLI first, then the UI (`docs/DECISIONS.md` 2026-12-19); older files are read and give the same result; a feature that is off costs nothing; a test covers it, a golden picture where it draws; graphics on DX12 and Vulkan together; new tool text has its Korean; `--check` knows its mistakes; the README and the manual describe it. Judging by eye goes to `docs/ROADMAP_HUMAN.md`.
   - **Suggested order**: MkUI → Manager, Contract and MCP → the rest.
