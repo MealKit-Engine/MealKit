@@ -31,6 +31,7 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 | `assets/prefabs/*.prefab` | `prefab` | 1 |
 | `*.ui`, `theme.ui` | `ui` | 1 (a next version comes with a step in `mkui/Format.h`: older files are then rewritten in memory when read, and in place by `MkUI --convert --project <folder>`) |
 | `assets/strings/<language>.txt` | `strings` | 1 |
+| `assets/strings/words/<language>.txt` (bad words hidden in chat and names, `mealkit/game/WordFilter.h`) | none (one entry per line) | 1 |
 | `assets/effects/*.fx` | `effect` | 2 (0.9.64; reads 1; more fields in 0.9.65; `mkfx/Effect.h` in `third_party/mkfx`) |
 | `assets/terrain/*.scatter` | `scatter` | 1 |
 | `tests/*.scenario` | none (version 1) | 1 |
