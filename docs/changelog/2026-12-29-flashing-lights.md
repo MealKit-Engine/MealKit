@@ -1,0 +1,6 @@
+## Flashing lights and the photosensitivity guard (2026-12-29; ROADMAP "Visual feedback proposals", accessibility; engine 0.9.75; module feedback 0.8.1; samples sandbox 0.3.27, coop 0.1.22, racing 0.1.1; not released)
+
+- **Photosensitivity guard**, always on, in every game: at most three big whole-screen flashes start in any second (WCAG 2.3.1). `flash`, `exposureKick` and `bloomKick` of the feedback table count when they change the brightness by about a tenth or more, and so does an event light whose range holds the camera. A row past the limit skips those parts; its sound, shake, particles and object flash play. Reactions of one frame are one flash. The log says when something was left out, and `feedback::Player::limitedFlashes()` counts it.
+- **"Flashing lights"** is the new name of the "Screen flashes" setting in the samples, because it has always turned down more than the screen: event lights, lights of particles, bloom and exposure kicks and object flashes too. The setting and saved values stay (`gameplay.flashScale`); a game changes the text `settings.gameplay.flashScale` in its string tables.
+
+Not here: lights of particles and brightness changes a game makes itself aren't counted by the guard. In split screen only the first view's camera is checked for event lights.
