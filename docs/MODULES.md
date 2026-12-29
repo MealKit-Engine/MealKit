@@ -70,7 +70,7 @@ requires
 |---|---|
 | `name` | The folder name, C++ namespace, and asset path prefix. Lowercase letters, digits, `_` only. Whoever registers first in the registry gets it |
 | `version` | The module's semver. Must match the repo tag `v<version>` (checked by registry CI) |
-| `engine` | The compatible engine MINOR. During 0.x, MINOR is the API boundary |
+| `engine` | The engine it builds with. `0.9` is every 0.9 engine; `0.9.74` is 0.9 engines from 0.9.74 on, for a module that uses something that came with that patch. Engines before it keep offering the last version that fits them |
 | `requires` | Dependency modules as `name minVersion`, space-separated |
 | `title`/`summary`/`tags` | Used for listing and search |
 | `icon` | Optional. One keyword for the picture in the editor [Modules] window and MkManager (below). Without it, the first tag that is a keyword, then the name, then a puzzle piece |
@@ -342,6 +342,8 @@ author KingProtea99
 ```
 
 - Registration files contain only the name and repo. Version, summary, dependencies, and engine are read by CI from the module repo's tags and `module.txt`. This keeps information from living in two places.
+- One exception: `needs 0.4.0 0.9.74` lists version 0.4.0 and later with engine 0.9.74, for tags that are already out and say only `engine 0.9`.
+- `engine` in `index.json` is what an engine compares. Engines up to 0.9.74 take only versions listed with exactly their MAJOR.MINOR, so a version listed with `0.9.74` is never offered to them (0.9.74 itself included); newer engines compare the patch too.
 - There's no official mark. All modules get the same treatment.
 
 ### What CI does
@@ -384,7 +386,7 @@ tools\module.ps1 search  [<query>] [-Tag <tag>]                    registry list
 tools\module.ps1 list    -Project <folder>                         installed modules, versions, modified file counts, new versions available
 tools\module.ps1 add     -Project <folder> <name[@version] | gitUrl#tag | folder>
 tools\module.ps1 update  -Project <folder> <name> [-To <version>] [-DryRun] [-Force]
-tools\module.ps1 update  -Project <folder> -All [-DryRun]          every registry/engine module with a newer version for the engine MINOR
+tools\module.ps1 update  -Project <folder> -All [-DryRun]          every registry/engine module with a newer version for the engine
 tools\module.ps1 remove  -Project <folder> <name>
 tools\module.ps1 resolve -Project <folder> <name> -File <path> -Use new|mine   settle a <file>.new left by update (the record takes the .new's hash)
 tools\module.ps1 versions <name> [-Project <folder>] [-Tsv]          registry versions, or the engine module repo's v* tags
@@ -392,9 +394,9 @@ tools\module.ps1 versions <name> [-Project <folder>] [-Tsv]          registry ve
 
 | Action | What it does |
 |---|---|
-| add (name) | Picks the newest version in `index.json` matching the project engine MINOR. Downloads with `git clone --depth 1 --branch <tag>` into `%LOCALAPPDATA%\MealKit\module-cache\` and checks the commit matches the list. Shows a list of modules missing from `requires` (`-WithRequires` adds them too). After copying, writes per-file sha256 and `source registry cooldown 0.1.0 <commit> <repo> <tag>` to `module.files` (`update` uses this line to find it in the registry again, and `-To <version>` picks a version), and opens the module docs' "How to add" |
+| add (name) | Picks the newest version in `index.json` that fits the project engine (`engine` above). Downloads with `git clone --depth 1 --branch <tag>` into `%LOCALAPPDATA%\MealKit\module-cache\` and checks the commit matches the list. Shows a list of modules missing from `requires` (`-WithRequires` adds them too). After copying, writes per-file sha256 and `source registry cooldown 0.1.0 <commit> <repo> <tag>` to `module.files` (`update` uses this line to find it in the registry again, and `-To <version>` picks a version), and opens the module docs' "How to add" |
 | add (git URL/folder) | Modules not in the registry (in development, in-house). Same approach, recorded as `source git …`/`source folder …` |
-| update | The upgrade tool rules as is. Unmodified files (hash matches the record) are replaced with new ones, and modified files are left with `<file>.new` written. Files removed in the new version are deleted if unmodified, or left with a notice if modified |
+| update | The upgrade tool rules as is. Unmodified files (hash matches the record) are replaced with new ones, and modified files are left with `<file>.new` written. Files removed in the new version are deleted if unmodified, or left with a notice if modified. `-All` never goes back to an older version |
 | remove | Refuses if another module `requires` it. If the game's `source/` has lines including `"<name>/`, it shows those lines and refuses (`-Force` to proceed anyway). Deletes the folder (git handles undo) |
 
 - **The installed list is the `modules/` folder itself.** There's no separate list in `mealkit.project`. The list and folders can't drift apart.
