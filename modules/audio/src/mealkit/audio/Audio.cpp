@@ -1263,6 +1263,16 @@ void Engine::setListeners(const std::vector<ListenerPose>& listeners) {
     m->sendListeners();
 }
 
+void Engine::setMaxListeners(u32 count) {
+    count = std::clamp(count, 1u, 4u);
+    if (m->desc.maxListeners == count) return;
+    m->desc.maxListeners = count;
+    if (m->listeners.size() > count) m->listeners.clear(); // the next setListener(s) says where
+    m->restart();
+}
+
+u32 Engine::maxListeners() const { return m->desc.maxListeners; }
+
 void Engine::setSurround(bool on) {
     const Speakers speakers = on ? Speakers::Device : Speakers::Stereo;
     if (m->desc.speakers == speakers && !m->kept) return;

@@ -6,6 +6,7 @@
 #include "mealkit/game/Frontend.h"
 #include "mealkit/game/GameInstance.h"
 #include "mealkit/game/ProjectSettings.h"
+#include "mealkit/game/Views.h"
 #include "mealkit/platform/Process.h"
 #include "mealkit/scene/Scene.h"
 #include "mealkit/editor/play/PlayHost.h"
@@ -72,7 +73,7 @@ public:
     // Every frame: network, match start, game progress, tuning application, status bar
     void update(f64 now, f64 dt, PlayHost& editor, Window& window, render::Renderer& renderer, asset::ModelCache& models);
     void buildFrame(f64 now, PlayHost& editor, Window& window, render::Renderer& renderer, asset::ModelCache& models,
-                    render::FrameParams& frame, render::DrawList& out);
+                    game::FrameViews& views, const game::FrameViews::Finish& finish);
     // The time feedback and wind get: photo mode stops them with the game
     f64 viewDt(f64 dt) const { return m_front.photo().gameDt(dt); }
     f64 viewTime(f64 now) const { return m_front.photo().gameTime(now); }

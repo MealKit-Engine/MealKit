@@ -279,6 +279,8 @@ set(MEALKIT_FRONT_SOURCES
     ../modules/game/include/mealkit/game/PhotoMode.h
     ../modules/game/src/mealkit/game/Frontend.cpp
     ../modules/game/src/mealkit/game/PhotoMode.cpp
+    ../modules/game/include/mealkit/game/Views.h
+    ../modules/game/src/mealkit/game/Views.cpp
     ../modules/game/include/mealkit/game/RenderStyle.h
     ../modules/game/src/mealkit/game/RenderStyle.cpp
     ../modules/game/include/mealkit/game/MatchService.h

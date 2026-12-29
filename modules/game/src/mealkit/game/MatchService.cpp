@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.83; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.84; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/MatchService.h"
 
 #include "mealkit/core/Log.h"
@@ -78,6 +78,16 @@ void MatchService::setLocalInputKind(session::InputKind kind) {
     m_net.setLocalInputKind(kind);
 #endif
     m_local.setLocalInputKind(kind);
+}
+
+bool MatchService::setLocalPlayers(u32 count) {
+    if (count == 0 || count > std::min(session::kMaxLocalPlayers, m_config.defaultMaxPlayers)) return false;
+    if (m_active.localPlayerCount() != count && !m_active.setLocalPlayers(count)) return false; // the one in use decides
+#if MEALKIT_HAS_NET
+    m_net.setLocalPlayers(count);
+#endif
+    m_local.setLocalPlayers(count);
+    return true;
 }
 
 bool MatchService::fail(const std::string& message) {

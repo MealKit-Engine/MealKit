@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.83; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.84; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Hash.h"

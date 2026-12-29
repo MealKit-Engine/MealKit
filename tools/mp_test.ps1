@@ -12,6 +12,8 @@
 #   and after the match starts a new client (late) joins an empty slot. PASS if all peers that reached the end have the same hash
 # Host migration test with -HostLeave (2+ clients): the host leaves normally at 1/4 of -Ticks (Handoff), and the successor
 #   client crashes at 1/2 (--abort-host-at, only whoever is host then). PASS if all remaining clients have the same hash to the end and it migrated twice
+# Several players per process with -LocalPlayers <n> (split screen, docs/CODING_MODEL.md "Several players on one PC"): every process brings n players,
+#   so -Clients 1 -LocalPlayers 2 is a match of four, if the game has room for them
 # Peer on another device/platform with -Peer host|join (one process per device over the real network, ROADMAP stage 5 cross-platform determinism):
 #   device A: mp_test.ps1 -Peer host -Headless -Ticks 900          (listens on all interfaces at -Port, accepts other determinism groups)
 #   device B: mp_test.ps1 -Peer join -Remote <A's address> -Headless -Ticks 900
@@ -34,6 +36,7 @@ param(
     [int]$DesyncTest = 0,
     [switch]$LateJoin,
     [switch]$HostLeave,
+    [ValidateRange(1, 4)][int]$LocalPlayers = 1,
     [ValidateSet("", "host", "join")][string]$Peer = "",
     [string]$Remote = ""
 )
@@ -103,6 +106,7 @@ $players = $Clients + 1
 $maxPlayers = if ($LateJoin) { $players + 1 } else { $players }
 $common = "--bot --mute --vsync 0 --fps 120 --size 640 360 --exit-tick $Ticks"
 if ($Headless) { $common = "--headless $common" }
+if ($LocalPlayers -gt 1) { $common += " --local-players $LocalPlayers" }
 if ($Scene -ne "") { $common += " --scene `"$((Resolve-Path $Scene).Path)`"" }
 if ($Tuning -ne "") { $common += " --tuning `"$((Resolve-Path $Tuning).Path)`"" }
 if ($Lag -gt 0 -or $Jitter -gt 0 -or $Loss -gt 0) { $common += " --net-lag $Lag --net-jitter $Jitter --net-loss $Loss" }
@@ -116,7 +120,7 @@ if ($DesyncTest -gt 0) {
     $sampleDir = Join-Path $repo ("samples/" + [IO.Path]::GetFileNameWithoutExtension($exe).Replace("_headless", ""))
     if (Test-Path $sampleDir) { New-Item -ItemType Directory -Force (Join-Path $sampleDir "build") | Out-Null }
 }
-$hostArgs = "--host $Port --local --players $maxPlayers --auto-start $players --match-data $Bodies --seed 12345$hostExtra $common"
+$hostArgs = "--host $Port --local --players $($maxPlayers * $LocalPlayers) --auto-start $($players * $LocalPlayers) --match-data $Bodies --seed 12345$hostExtra $common"
 if ($HostLeave) { $hostArgs = $hostArgs -replace "--exit-tick $Ticks", "--exit-tick $([int]($Ticks / 4))" }
 $procs += Start-Process -FilePath $exe -PassThru -NoNewWindow `
     -ArgumentList $hostArgs `
