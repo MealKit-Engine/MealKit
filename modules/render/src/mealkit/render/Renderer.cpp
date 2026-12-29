@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.20.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.21.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/Renderer.h"
 
 #include "mealkit/core/Log.h"
@@ -10,6 +10,7 @@
 #include "mealkit/render/TextureCache.h"
 
 #include <algorithm>
+#include <atomic>
 #include "mealkit/rhi/GpuCapture.h"
 
 namespace mealkit::render {
@@ -33,6 +34,12 @@ void saveCapture(const mkrender::Image& captured, void* user) {
 }
 
 } // namespace
+
+struct Renderer::Photo {
+    std::string path;
+    jobs::Task saving; // PNG compression of a large picture takes seconds
+    std::atomic<PhotoState> state{PhotoState::Saving};
+};
 
 Renderer::Renderer() = default;
 Renderer::~Renderer() { shutdown(); }
@@ -271,6 +278,8 @@ void Renderer::setMaterialSurfaceValue(u32 material, const asset::SurfaceValue& 
 }
 
 void Renderer::shutdown() {
+    if (m_photo) m_photo->saving.wait();
+    m_photo.reset();
     m_surfaces.clear();
     m_surfaceParams.clear();
     m_surfaceMaterials.clear();
@@ -294,6 +303,26 @@ void Renderer::requestCapture(const char* pngPath) {
     m_capturePath = pngPath;
     mkrender::Renderer::requestCapture(&saveCapture, &m_capturePath);
 }
+
+void Renderer::requestPhoto(const std::string& pngPath, u32 scale) {
+    if (m_photo) m_photo->saving.wait();
+    m_photo = std::make_unique<Photo>();
+    m_photo->path = pngPath;
+    mkrender::Renderer::requestPhoto(scale, [](const mkrender::Image& picture, void* user) {
+        Photo& photo = *static_cast<Photo*>(user);
+        photo.saving = jobs::run([&photo, picture = picture]() mutable { // already only the view (MkRender cuts the rest of an editor window off)
+            mealkit::Image image;
+            image.width = picture.width, image.height = picture.height;
+            image.rgba = std::move(picture.rgba);
+            const bool ok = image.width && image.height && savePng(photo.path, image);
+            if (ok) MEALKIT_INFO("Photo saved: %s (%ux%u)", photo.path.c_str(), image.width, image.height);
+            else MEALKIT_WARN("Photo failed: %s", photo.path.c_str());
+            photo.state = ok ? PhotoState::Saved : PhotoState::Failed;
+        });
+    }, m_photo.get());
+}
+
+PhotoState Renderer::photoState() const { return m_photo ? m_photo->state.load() : PhotoState::None; }
 
 void Renderer::setToonRamp(const mealkit::Image* ramp) {
     if (!ramp) {

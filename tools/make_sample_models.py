@@ -575,15 +575,65 @@ def quat_axis(axis, degrees):
     return (n[0] * math.sin(a), n[1] * math.sin(a), n[2] * math.sin(a), math.cos(a))
 
 
-def make_rig(out_dir, lunge):
+def cape(columns=12, rows=14):
+    """A cape hanging from the shoulders (z = back in glTF): the back and the lining, and colors whose alpha frees it from the collar down (mealkit_cloth)."""
+    positions, normals, indices, colors = [], [], [], []
+    for side in (1, -1):
+        base = len(positions)
+        for r in range(rows + 1):
+            t = r / rows
+            for c in range(columns + 1):
+                s = 2.0 * c / columns - 1.0  # -1 to 1 over the width
+                half = 0.19 + 0.17 * t
+                positions.append((s * half, 1.42 - 0.95 * t, 0.08 + 0.09 * (1.0 - s * s) + 0.12 * t))
+                normals.append(normalize((side * s * 0.5, 0.1 * side, side)))
+                colors.append((1.0, 1.0, 1.0, min(1.0, t * 1.3) if r else 0.0))
+        for r in range(rows):
+            for c in range(columns):
+                a = base + r * (columns + 1) + c
+                b = a + columns + 1
+                quad = [a, b, a + 1, a + 1, b, b + 1]
+                indices += quad if side > 0 else quad[::-1]
+    return positions, normals, indices, colors
+
+
+def face_targets(part):
+    """The hero's shape keys, per part of a head of radius 0.2 at a height of 1.62: blink closes the lids, mouthOpen drops the lower lip, smile lifts the corners of the mouth."""
+    def moved(name, p):
+        x, y, z = p
+        if part == "lids" and name == "blink":
+            return (0.0, -0.062 * max(0.0, min(1.0, (y - 1.6) / 0.09)) if y > 1.6 else 0.0, 0.0)
+        if part == "mouth":
+            side = abs(x) / 0.075
+            if name == "mouthOpen":
+                return (-0.25 * x, -0.055 * (1.0 - min(1.0, side) ** 2) if y < 1.5 else 0.008, 0.0)
+            if name == "smile":
+                return (0.35 * x, 0.045 * side * side - 0.012, 0.02 * side * side)
+        return (0.0, 0.0, 0.0)
+    return moved
+
+
+FACE = ("blink", "smile", "mouthOpen")
+
+# sim::RagdollPart and kRagdollLayout (sim/Ragdoll.h): rest centers above the feet, in fractions of the height
+HERO_JOINTS = [("Pelvis", (0, 0.55, 0)), ("Chest", (0, 0.70, 0)), ("Head", (0, 0.875, 0)),
+               ("UpperArmL", (0.135, 0.70, 0)), ("LowerArmL", (0.135, 0.54, 0)), ("UpperArmR", (-0.135, 0.70, 0)), ("LowerArmR", (-0.135, 0.54, 0)),
+               ("ThighL", (0.055, 0.375, 0)), ("ShinL", (0.055, 0.13, 0)), ("ThighR", (-0.055, 0.375, 0)), ("ShinR", (-0.055, 0.13, 0))]
+
+
+def make_rig(out_dir, lunge, hero=False):
     # Figure for checking skeletal animation (sandbox's Pawn, scenes/anim.scene): 8 joints, clips idle/run/wave.
     # With lunge (coop's chasers): a leap whose hips really travel forward, for root motion in the simulation (assets/tables/motion.table)
+    # With hero (hero.glb, coop's players): one joint per body part of an active ragdoll instead (HERO_JOINTS), no clips, a face with shape keys (FACE)
+    # and a cape of cloth. Seen only by the view, so it isn't in the content hash
     # Each part is attached to one joint, only the torso blends between hips and spine (checks weight blending). In glTF forward is -z (+z in MealKit)
     out = os.path.join(out_dir, "characters")
     os.makedirs(out, exist_ok=True)
     # Joints: name, parent, position relative to parent
     joints = [("root", -1, (0, 0, 0)), ("hips", 0, (0, 0.7, 0)), ("spine", 1, (0, 0.3, 0)), ("head", 2, (0, 0.5, 0)),
               ("arm.L", 2, (0.3, 0.25, 0)), ("arm.R", 2, (-0.3, 0.25, 0)), ("leg.L", 1, (0.15, 0, 0)), ("leg.R", 1, (-0.15, 0, 0))]
+    if hero:
+        joints = [("root", -1, (0, 0, 0))] + [(name, 0, tuple(1.8 * v for v in center)) for name, center in HERO_JOINTS]
     world = []
     for name, parent, t in joints:
         world.append(tuple(t[k] + (world[parent][k] if parent >= 0 else 0) for k in range(3)))
@@ -592,12 +642,43 @@ def make_rig(out_dir, lunge):
     skin_mat = pbr("rig_skin", (0.95, 0.75, 0.6), roughness=0.5)
     cloth = pbr("rig_cloth", (0.92, 0.92, 0.95), roughness=0.7)  # white so the instance color (player color) shows as is
     dark = pbr("rig_dark", (0.15, 0.15, 0.2), roughness=0.6)
-    parts.append(ellipsoid((0, 1.0, 0), (0.28, 0.36, 0.2)) + (None, cloth))
-    parts.append(ellipsoid((0, 1.62, 0), (0.2, 0.22, 0.2)) + ("head", skin_mat))
-    parts.append(ellipsoid((0, 1.6, -0.2), (0.05, 0.05, 0.05)) + ("head", dark))  # nose: marks the front
-    for side, sx in (("L", 1), ("R", -1)):
-        parts.append(ellipsoid((0.4 * sx, 0.95, 0), (0.08, 0.32, 0.08)) + ("arm." + side, skin_mat))
-        parts.append(ellipsoid((0.15 * sx, 0.38, 0), (0.1, 0.36, 0.1)) + ("leg." + side, dark))
+    face = {}  # index of a part: its name in face_targets
+    cape_part = None
+    if hero:
+        size = 0.85  # of the head and its face
+
+        def head(center, radii, material, rings=8, segments=12, moves=None):
+            if moves:
+                face[len(parts)] = moves
+            middle = (0.0, 1.62, 0.0)
+            at = tuple(middle[k] + (center[k] - middle[k]) * size for k in range(3))
+            parts.append(ellipsoid(at, tuple(size * v for v in radii), rings, segments) + ("Head", material))
+
+        white, lip = pbr("hero_eye", (0.95, 0.95, 0.95), roughness=0.2), pbr("hero_lip", (0.45, 0.1, 0.1), roughness=0.4)
+        white["emissiveFactor"], lip["emissiveFactor"] = [0.6, 0.6, 0.6], [0.25, 0.02, 0.02]  # the player's color tints everything else
+        head((0, 1.62, 0), (0.2, 0.22, 0.2), skin_mat, 14, 20)
+        head((0, 1.58, -0.2), (0.03, 0.035, 0.04), skin_mat)
+        for sx in (1, -1):
+            head((0.075 * sx, 1.655, -0.165), (0.042, 0.05, 0.03), white)
+            head((0.072 * sx, 1.655, -0.188), (0.02, 0.026, 0.014), dark)
+            head((0.075 * sx, 1.70, -0.16), (0.052, 0.022, 0.05), skin_mat, moves="lids")
+        head((0, 1.5, -0.168), (0.075, 0.012, 0.02), lip, 8, 16, "mouth")
+        parts.append(ellipsoid((0, 1.24, 0), (0.2, 0.24, 0.13)) + ("Chest", cloth))
+        parts.append(ellipsoid((0, 0.98, 0), (0.17, 0.15, 0.12)) + ("Pelvis", dark))
+        for side, sx in (("L", 1), ("R", -1)):
+            for name, y, radii, material in (("UpperArm", 1.27, (0.065, 0.17, 0.065), cloth), ("LowerArm", 0.98, (0.055, 0.17, 0.055), skin_mat),
+                                             ("Thigh", 0.7, (0.095, 0.26, 0.095), dark), ("Shin", 0.27, (0.08, 0.27, 0.085), dark)):
+                parts.append(ellipsoid(((0.243 if "Arm" in name else 0.1) * sx, y, 0), radii) + (name + side, material))
+        cape_part = len(parts)
+        back = cape()
+        parts.append(back[:3] + ("Chest", pbr("hero_cape", (0.55, 0.55, 0.6), roughness=0.8, cloth=0.6, clothStiffness=0.5)))
+    else:
+        parts.append(ellipsoid((0, 1.0, 0), (0.28, 0.36, 0.2)) + (None, cloth))
+        parts.append(ellipsoid((0, 1.62, 0), (0.2, 0.22, 0.2)) + ("head", skin_mat))
+        parts.append(ellipsoid((0, 1.6, -0.2), (0.05, 0.05, 0.05)) + ("head", dark))  # nose: marks the front
+        for side, sx in (("L", 1), ("R", -1)):
+            parts.append(ellipsoid((0.4 * sx, 0.95, 0), (0.08, 0.32, 0.08)) + ("arm." + side, skin_mat))
+            parts.append(ellipsoid((0.15 * sx, 0.38, 0), (0.1, 0.36, 0.1)) + ("leg." + side, dark))
     blob = bytearray()
     views, accessors, materials, primitives = [], [], [], []
 
@@ -615,7 +696,7 @@ def make_rig(out_dir, lunge):
         return len(accessors) - 1
 
     tris = 0
-    for positions, normals, indices, joint, material in parts:
+    for number, (positions, normals, indices, joint, material) in enumerate(parts):
         js, ws = [], []
         for p in positions:
             if joint:
@@ -635,13 +716,25 @@ def make_rig(out_dir, lunge):
         idx = add(struct.pack("<%dH" % len(indices), *indices), 34963, len(indices), "SCALAR", ctype=5123)
         if not any(m is material for m in materials):  # the same material only once (budget: material count)
             materials.append(material)
+        if number == cape_part:
+            attrs["COLOR_0"] = add(struct.pack("<%df" % (4 * len(positions)), *[c for v in back[3] for c in v]), 34962, len(positions), "VEC4")
         primitives.append({"attributes": attrs, "indices": idx, "material": next(i for i, m in enumerate(materials) if m is material)})
+        if hero:  # every primitive of a glTF mesh has the same targets
+            moved, targets = face_targets(face.get(number)), []
+            for target in FACE:
+                original = [(p[0] / 0.85, 1.62 + (p[1] - 1.62) / 0.85, p[2] / 0.85) for p in positions]  # as face_targets knows the head
+                deltas = [tuple(0.85 * v for v in moved(target, p)) for p in original]
+                lo, hi = [min(d[k] for d in deltas) for k in range(3)], [max(d[k] for d in deltas) for k in range(3)]
+                targets.append({"POSITION": add(struct.pack("<%df" % (3 * len(deltas)), *[c for d in deltas for c in d]), 34962, len(deltas), "VEC3",
+                                                extra={"min": lo, "max": hi})})
+            primitives[-1]["targets"] = targets
         tris += len(indices) // 3
     ibm = []
     for w in world:  # inverse bind = inverse of the bind pose joint world (translation only), column-major
         ibm += [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -w[0], -w[1], -w[2], 1]
     ibm_acc = add(struct.pack("<%df" % len(ibm), *ibm), None, len(world), "MAT4")
-    nodes = [{"name": "rig_figure", "mesh": 0, "skin": 0}]
+    file = "hero" if hero else "rig_figure"
+    nodes = [{"name": file, "mesh": 0, "skin": 0}]
     for i, (name, parent, t) in enumerate(joints):
         node = {"name": name, "translation": list(t)}
         children = [1 + k for k, j in enumerate(joints) if j[1] == i]
@@ -667,6 +760,8 @@ def make_rig(out_dir, lunge):
                 ("hips", "translation", None, wave(0.3, 0.05, absolute=True))],
         "wave": [("arm.R", "rotation", (0, 0, 1), wave(0.8, 20.0, offset=-150.0)), ("head", "rotation", (0, 0, 1), wave(0.8, 5.0))],
     }
+    if hero:
+        clips = {}
     if lunge:
         # Crouch (0.3 s), leap 3 m (0.4 s), land (0.3 s). Hips translation keys are (up, forward) here, forward is -z in glTF
         times = [0.1 * k for k in range(11)]
@@ -700,13 +795,15 @@ def make_rig(out_dir, lunge):
         "asset": {"version": "2.0", "generator": "MealKit make_sample_models.py"},
         "scene": 0, "scenes": [{"nodes": [0, 1]}], "nodes": nodes,
         "skins": [{"name": "rig", "joints": list(range(1, 1 + len(joints))), "inverseBindMatrices": ibm_acc, "skeleton": 1}],
-        "meshes": [{"name": "rig_figure", "primitives": primitives}], "materials": materials, "animations": animations,
+        "meshes": [dict({"name": file, "primitives": primitives}, **({"weights": [0.0] * len(FACE), "extras": {"targetNames": list(FACE)}} if hero else {}))], "materials": materials, "animations": animations,
         "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accessors,
     }
+    if not animations:  # glTF allows no empty list
+        del gltf["animations"]
     js = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
     js += b" " * ((4 - len(js) % 4) % 4)
     total = 12 + 8 + len(js) + 8 + len(blob)
-    path = os.path.join(out, "rig_figure.glb")
+    path = os.path.join(out, file + ".glb")
     with open(path, "wb") as f:
         f.write(struct.pack("<III", 0x46546C67, 2, total))
         f.write(struct.pack("<II", len(js), 0x4E4F534A))
@@ -857,5 +954,6 @@ if __name__ == "__main__":
     make_lava_crust()
     make_rig(OUT_DIR, lunge=False)
     make_rig(os.path.join(ROOT, "samples", "coop", "assets", "models"), lunge=True)
+    make_rig(os.path.join(ROOT, "samples", "coop", "assets", "models"), lunge=False, hero=True)
     make_intro_cutscene()
     make_buggy()

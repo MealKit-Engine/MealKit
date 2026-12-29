@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.20.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.21.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/MeshData.h"
@@ -13,5 +13,6 @@ using asset::MeshData;
 using asset::packHalf2;
 using asset::SkinWeights;
 using asset::Vertex;
+using asset::VertexOffset;
 
 } // namespace mealkit::render

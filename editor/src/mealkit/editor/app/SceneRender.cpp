@@ -102,6 +102,7 @@ void Editor::buildSceneView(render::FrameParams& frame, render::DrawList& out) c
 
 void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) const {
     const render::MeshId box = m_models->boxMesh();
+    if (m_deforms.seconds() != m_animTime) m_deforms.begin(m_animTime, asset::windVelocity(render::FrameParams{}.windDirection, 1.0f));
     for (const Entity& e : m_scene.entities) {
         if (gameView && !scene::visibleInGame(e, m_gameTypes)) continue;
         if (!gameView && isHidden(e)) continue;
@@ -158,7 +159,7 @@ void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) con
             for (u32 lod = 0; lod < model->lodCount; ++lod)
                 if (model->lods[lod] == mesh) inst.flags |= lod << render::kInstanceLodShift;
         }
-        if (model) render::addModel(out, *model, mesh, inst, scene::animField(e), m_animTime); // skinned models use the clip from the anim field
+        if (model) render::addModel(out, *model, mesh, inst, scene::animField(e), m_animTime, m_deforms, e.id); // the clip from the anim field, shape keys, cloth
         else out.add(mesh, inst);
     }
 }

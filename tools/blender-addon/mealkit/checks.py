@@ -43,13 +43,30 @@ def check_material(material, model):
     return out
 
 
+def has_shape_keys(objects):
+    """The basis alone is none."""
+    return any(obj.type == "MESH" and obj.data.shape_keys and len(obj.data.shape_keys.key_blocks) > 1 for obj in objects)
+
+
+def check_cloth(material, objects):
+    """mealkit_cloth: the active color attribute's alpha says how far a vertex may swing. Without one the engine pins the top edge."""
+    if not material.get("mealkit_cloth", 0):
+        return []
+    for obj in objects:
+        if any(slot.material is material for slot in obj.material_slots) and obj.data.color_attributes.active_color is None:
+            return [("INFO", f"Cloth '{material.name}': '{obj.name}' has no color attribute, its top edge is held. "
+                             "Paint alpha 0 where it hangs, 1 where it swings freely")]
+    return []
+
+
 def check_objects(objects, schema, depsgraph):
     model = schema["model"]
     out = []
     if not objects:
         return [("ERROR", "Nothing to export: no visible (or selected) mesh objects")]
     materials = {}
-    triangles = 0
+    triangles = targets = moved = 0
+    keys_exported = model.get("morphTargets", False) and has_shape_keys(objects)
     for obj in objects:
         evaluated = obj.evaluated_get(depsgraph)
         mesh = evaluated.to_mesh()
@@ -73,10 +90,24 @@ def check_objects(objects, schema, depsgraph):
             out.append(("WARNING", f"'{obj.name}': skinning is not supported yet, exported in its current pose"))
         if not model["animation"] and obj.animation_data and obj.animation_data.action:
             out.append(("WARNING", f"'{obj.name}': animation is not supported yet and is not exported"))
-        if obj.data is not None and getattr(obj.data, "shape_keys", None):
+        if keys_exported:
+            left_out = [m.name for m in obj.modifiers if m.type != "ARMATURE" and m.show_viewport]
+            if left_out:
+                out.append(("WARNING", f"'{obj.name}': with shape keys in the model Blender exports no modifiers, apply first: {', '.join(left_out)}"))
+        elif obj.type == "MESH" and obj.data.shape_keys and not model.get("morphTargets", False):
             out.append(("WARNING", f"'{obj.name}': shape keys are not supported, the current shape is exported"))
+        if keys_exported and obj.data.shape_keys:
+            count = len(obj.data.shape_keys.key_blocks) - 1
+            targets += count
+            moved += len(obj.data.vertices) if count else 0
     for material in materials.values():
         out += check_material(material, model)
+        out += check_cloth(material, objects)
+    if targets > model.get("maxMorphTargets", 256):
+        out.append(("WARNING", f"{targets} shape keys, the engine reads {model.get('maxMorphTargets', 256)}"))
+    if moved > model.get("maxMovedVertices", 16384):
+        out.append(("WARNING", f"{moved} vertices in objects with shape keys, more than about {model.get('maxMovedVertices', 16384)} cost a lot: "
+                               "split the face from the body"))
     if model.get("mergesMeshes"):
         out.append(("INFO", f"{len(objects)} object(s) become one model, {triangles} triangles"))
     return out

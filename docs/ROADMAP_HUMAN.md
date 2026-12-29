@@ -82,7 +82,7 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 
 ## Decisions only the user can make
 
-- [ ] **Open design questions** the roadmap leaves for the user: R3 free camera shipping or dev-only; R1 Git LFS default; A1/A2 open questions.
+- [ ] **Open design questions** the roadmap leaves for the user: R1 Git LFS default; A1/A2 open questions.
 - [ ] **Outside feedback** on the contracts (`docs/CONTRACTS.md`) and the first-run experience: needs people other than the user.
 - [ ] **When to start** each tool-suite split.
 - [ ] **Scope of the suite tools** (`docs/ROADMAP.md` "Suite tools at commercial level", the lines marked "row first"): lightmaps in MkRender although Blender bakes them, a temporal upscaler, light and high contrast themes, release channels.
@@ -107,4 +107,4 @@ Once the blocker above is resolved, move the item back to `docs/ROADMAP.md`.
 
 - [ ] **Multiplayer modes** (Relay) with the lobby browser and quick match (E3) and spectator slots (E4): Relay and the lobby browser need EOS and two PCs. Dedicated is done (`docs/CHANGELOG.md` "Dedicated server").
 - [ ] **Gamepad rumble (E2)**: not written yet (no rumble code in the engine); needs a real pad to check.
-- [ ] R3. **Free camera in replays** (M). Input replays and a spectator camera mode (`Free` in `scene/Scene.h`) exist, so this may be mostly connecting them, plus hiding the UI and stepping time. For trailers, screenshots and QA; E4's spectators can reuse the camera. Open: shipping exe, editor or both; photo mode for players or dev-only?
+- [ ] R3. **Free camera in replays**: built as photo mode (CHANGELOG "Faces, cloth and photo mode"). Claude answered the open question on 2026-12-29 (`docs/DECISIONS.md`): shipping exe and editor play, for players, off until a project turns `photoMode` on. Change it if you want it otherwise. By hand on Windows: a gamepad, the mouse capture, a 4x picture.
