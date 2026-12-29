@@ -1,9 +1,0 @@
-## Faces, cloth and photo mode (2026-12-29; ROADMAP G20, G16, G17 and R3; engine 0.9.74, MkRender 0.31.0, MkUI 0.35.0, asset 0.19.0, render 0.21.0, game 0.2.83, ui 0.6.0; not released)
-
-- **Shape keys (morph targets)**: read from the `.glb` with their names, rest weights and the weights in the clips. Clips blend them like poses (`asset::animMorphs`), and game code sets some on top (`asset::setMorph`). `blinkWeight` and `talkWeight` make a face blink and speak without clips.
-- **Cloth**: a material with `mealkit_cloth` (Blender custom property, how many meters it may swing) moves where the vertex color's alpha is above 0, with `mealkit_clothStiffness`, `mealkit_clothDamping` and `mealkit_clothWind`. It slides over capsules the engine makes from the character's skin.
-- Both move in the game, in the editor's scene view and in editor play, with shadows, outlines and motion blur. View only: the simulation and the content hash don't see them. Loading warns above 16,384 moving vertices in one model.
-- **Photo mode** (`photoMode` in `mealkit.project`, off by default): stops solo games and replays, frees the camera (move, zoom, tilt, depth of field, exposure), goes on tick by tick, hides the game's UI and writes PNGs of up to 4 times the window's size to `photos/` in the user folder. In matches with other players only with `photoModeOnline`. `photoModeDistance` and `photoModeScale` set its limits.
-- **Blender add-on**: exports shape keys (Blender then applies no modifiers; the check names the ones that stay out), offers the cloth properties and says when a cloth isn't painted.
-- **Co-op sample**: players are a new model (`hero.glb`) on their active ragdoll with eyes that blink, a smile at the goal and a cape; photo mode is on P (Back on a gamepad).
-- `GameInstance` `kApiVersion` 33: game libraries must be rebuilt. Cooked models are version 6 and are made anew.
