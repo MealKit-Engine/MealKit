@@ -1,6 +1,6 @@
 # Reference samples
 
-The reference samples (`sandbox`: physics party versus, also the `arena` template; `coop`: co-op third person; `racing`: laps against computer drivers) are projects in their own repos, `MealKit-Engine/sample-sandbox`, `sample-coop` and `sample-racing` (not in the lock yet). The engine repo pins one commit of each in `samples.lock` and fetches them into the git-ignored `samples/<name>`. Decided 2026-11-24 (`docs/DECISIONS.md` "The reference samples leave the engine repo"); implementation in `docs/CHANGELOG.md` ("The sample repos", "Build and checks fetch the locked samples", "Templates come from the lock").
+The reference samples (`sandbox`: physics party versus, also the `arena` template; `coop`: co-op third person; `racing`: laps against computer drivers) are projects in their own repos, `MealKit-Engine/sample-sandbox`, `sample-coop` and `sample-racing`. The engine repo pins one commit of each in `samples.lock` and fetches them into the git-ignored `samples/<name>`. Decided 2026-11-24 (`docs/DECISIONS.md` "The reference samples leave the engine repo"); implementation in `docs/CHANGELOG.md` ("The sample repos", "Build and checks fetch the locked samples", "Templates come from the lock").
 
 ## Lock and tool
 
