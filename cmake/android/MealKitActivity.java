@@ -1,23 +1,28 @@
 // The one Java class of a MealKit APK (cmake/AndroidApk.cmake compiles it with the JDK's javac and d8). It is a NativeActivity
 // that can ask the person for text: a native game has no keyboard, so while a text input widget is edited the engine
 // (platform/android/Window.cpp) calls showTextInput, which shows a dialog with an EditText (the system keyboard and the IME,
-// Korean included) and gives the answer back through nativeTextAnswer.
+// Korean included) and gives the answer back through nativeTextAnswer. It also asks for the microphone and has the voice that reads menus.
 package com.mealkit;
 
 import android.Manifest;
 import android.app.AlertDialog;
 import android.app.NativeActivity;
 import android.content.DialogInterface;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Build;
+import android.speech.tts.TextToSpeech;
 import android.text.InputFilter;
 import android.view.KeyEvent;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.TextView;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Locale;
 
 public class MealKitActivity extends NativeActivity {
     // utf8: the text typed (ok) or empty (cancelled)
@@ -99,6 +104,73 @@ public class MealKitActivity extends NativeActivity {
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == MIC_REQUEST) nativeMicAnswer(grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED);
+    }
+
+    // The voice that reads the menus aloud (platform/android/Speech.cpp). It takes a moment to start: what is said until then waits
+    private static final int VOICE_STARTING = 0, VOICE_READY = 1, VOICE_NONE = 2;
+    private TextToSpeech voice;
+    private int voiceState = VOICE_STARTING;
+    private String voiceLanguage = "";
+    private final ArrayList<String> waiting = new ArrayList<String>();
+
+    // Called from the game thread. false: the phone has no voice
+    public synchronized boolean speak(byte[] utf8, boolean now, String language, float rate) {
+        final String text = new String(utf8, StandardCharsets.UTF_8);
+        if (voice == null) {
+            voice = new TextToSpeech(getApplicationContext(), new TextToSpeech.OnInitListener() {
+                @Override
+                public void onInit(int status) {
+                    voiceStarted(status == TextToSpeech.SUCCESS);
+                }
+            });
+        }
+        if (voiceState == VOICE_NONE) return false;
+        voice.setSpeechRate(rate);
+        if (voiceState == VOICE_STARTING) {
+            if (now) waiting.clear();
+            waiting.add(text);
+            voiceLanguage = language;
+            return true;
+        }
+        if (!language.equals(voiceLanguage)) useLanguage(language);
+        voice.speak(text, now ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, "menu");
+        return true;
+    }
+
+    private synchronized void voiceStarted(boolean ok) {
+        voiceState = ok ? VOICE_READY : VOICE_NONE;
+        if (ok) {
+            useLanguage(voiceLanguage);
+            for (String text : waiting) voice.speak(text, TextToSpeech.QUEUE_ADD, null, "menu");
+        }
+        waiting.clear();
+    }
+
+    private void useLanguage(String language) {
+        voiceLanguage = language;
+        final Locale locale = language.isEmpty() ? Locale.getDefault() : Locale.forLanguageTag(language);
+        if (voice.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE) voice.setLanguage(locale);
+    }
+
+    public synchronized void stopSpeaking() {
+        waiting.clear();
+        if (voice != null && voiceState == VOICE_READY) voice.stop();
+    }
+
+    // TalkBack or another reader that explores by touch
+    public boolean systemScreenReader() {
+        final AccessibilityManager manager = (AccessibilityManager) getSystemService(Context.ACCESSIBILITY_SERVICE);
+        return manager != null && manager.isEnabled() && manager.isTouchExplorationEnabled();
+    }
+
+    @Override
+    protected void onDestroy() {
+        synchronized (this) {
+            if (voice != null) voice.shutdown();
+            voice = null;
+            voiceState = VOICE_STARTING;
+        }
+        super.onDestroy();
     }
 
     // Once per dialog: Done, OK, Cancel and dismissing can each arrive

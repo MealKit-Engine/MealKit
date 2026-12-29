@@ -1,4 +1,4 @@
-// Vendored copy of module-voice v0.8.5; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-voice v0.8.6; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // What a game holds for voice chat: one object, updated once per frame, that joins the session, the settings, the microphone and the audio
@@ -49,6 +49,8 @@ public:
     void block(const std::string& name, const std::string& userFolder);
     void unblock(const std::string& name, const std::string& userFolder);
     const BlockList& blockList() const { return m_blocked; }
+    // Players not to hear besides those (bit = player index), every frame: game::Moderation::blockedMask, which knows people by more than a name
+    void setBlockedPlayers(u32 mask) { m_blockedPlayers = mask; }
     // Several lines for a debug window: mode, microphone, level, packets and bytes, and per talker the jitter buffer numbers (loss, late, FEC)
     std::string debugText() const;
 
@@ -56,6 +58,7 @@ private:
     Channel m_channel;
     Device m_device;
     BlockList m_blocked;
+    u32 m_blockedPlayers = 0;
     net::LockstepSession* m_bound = nullptr;
     settings::VoiceModeSetting m_mode = settings::VoiceModeSetting::Off;
     std::string m_openedDevice;

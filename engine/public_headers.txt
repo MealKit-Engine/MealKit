@@ -66,6 +66,8 @@ game/LiveData.h
 game/Rounds.h
 game/Loadout.h
 game/MatchService.h
+game/Moderation.h
+game/WordFilter.h
 game/Save.h
 game/BenchmarkExtras.h
 # Source modules' own editor windows and demos (editor/ folders only)

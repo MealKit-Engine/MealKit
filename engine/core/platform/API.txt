@@ -205,7 +205,9 @@
  platform/Socket.h:83 bool TcpListener::isOpen() const
  platform/Socket.h:84 bool TcpListener::accept(TcpStream& out)
  platform/Socket.h:85 u16 TcpListener::localPort() const  // if a connection is waiting, as a non-blocking connection
- platform/Speech.h:13 void stopSpeaking()
+ platform/Speech.h:14 void stopSpeaking()
+ platform/Speech.h:15 void setSpeechRate(f32 rate)
+ platform/Speech.h:18 bool systemScreenReader()  // 0.5 to 3 times the usual speed, from the next speak() on The system's own screen reader...
  platform/System.h:10 std::string cpuName()  // CPU name (e.g.
  platform/System.h:13 void debugOutput(const char* text)  // One line to the debugger output window (Windows OutputDebugString).
  platform/System.h:14 bool debuggerAttached()
