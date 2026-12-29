@@ -280,3 +280,18 @@ for i in range(n):
     strong = 1.0 if int(t * 48) % 2 == 0 else 0.75
     out.append(strong * math.exp(-5.0 * fire) * math.sin(2 * math.pi * 3 * fire) + 0.25 * math.sin(2 * math.pi * 24 * t))
 write("engine.wav", lowpass(out, 1800), peak=0.7)
+
+# ---- Breaking (sandbox): a crack, then bits knocking on each other, fewer and quieter. Its own random numbers, so the sounds above stay as they are
+rng = random.Random(11)
+n = seconds(0.9)
+crack = highpass(lowpass(noise(n), 3800), 160)
+out = [1.3 * crack[i] * env(i, n, 0.001, 0.05) for i in range(n)]
+for _ in range(26):
+    at, f0, loud = seconds(0.02 + 0.6 * rng.random() ** 1.6), rng.uniform(180, 900), rng.uniform(0.15, 0.5)
+    fall = 1 - at / n
+    for i in range(min(seconds(0.07), n - at)):
+        t = i / RATE
+        out[at + i] += loud * fall * (math.sin(2 * math.pi * f0 * t) + 0.5 * math.sin(2 * math.pi * f0 * 2.3 * t)) * math.exp(-t / 0.012)
+for i in range(seconds(0.1)):
+    out[n - 1 - i] *= i / seconds(0.1)
+write("break.wav", out, peak=0.85)

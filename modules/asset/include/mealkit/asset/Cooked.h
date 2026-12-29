@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.19.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.20.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
@@ -22,6 +22,15 @@ inline constexpr const char* kCookedModelSuffix = ".mkmodel";
 inline constexpr const char* kCookedCameraSuffix = ".mkcam";
 inline constexpr const char* kCookedEnvironmentSuffix = ".mkenv";
 
+// One piece of a model that breaks (Model::pieces), its vertices around `center`
+struct CookedPiece {
+    std::string name;
+    Vec3 center;
+    f32 volume = 0.0f;
+    std::vector<Vec3> hullPoints;
+    MeshData mesh; // material = index into CookedModel::materials
+};
+
 // Everything ModelCache needs from a model file, before anything goes to the GPU
 struct CookedModel {
     u64 fileHash = 0; // hash of the source file (content hash: the same in the editor and the shipping game)
@@ -38,6 +47,7 @@ struct CookedModel {
     std::vector<MorphTarget> morphs;
     std::vector<ClothPart> cloth;
     u32 movedVertices = 0; // Model::movedVertices
+    std::vector<CookedPiece> pieces;
 };
 
 std::string writeCookedModel(const CookedModel& model);

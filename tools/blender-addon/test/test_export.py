@@ -175,6 +175,40 @@ def main():
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
 
+    # Cut into pieces: closed pieces that fill the same space, exported with the property the engine reads, the whole next to them
+    import bmesh
+    bpy.ops.mesh.primitive_cube_add(size=2, location=(1, 2, 3), scale=(1, 0.5, 1.5))
+    crate = bpy.context.active_object
+    crate.name = "Crate"
+    crate.data.materials.append(bpy.data.materials.new("Outside"))
+    settings = bpy.context.scene.mealkit
+    settings.piece_count = 10
+    settings.piece_inside = bpy.data.materials.new("Inside")
+    expect(bpy.ops.mealkit.cut() == {"FINISHED"} and bpy.ops.mealkit.cut() == {"FINISHED"}, "cut, and cut again")
+    pieces = list(bpy.data.collections["Crate pieces"].objects)
+    expect(len(pieces) == 10 and all(p.get("mealkit_piece") == 1 for p in pieces), "ten marked pieces, the first ones replaced")
+    volume, closed = 0.0, True
+    for p in pieces:
+        bm = bmesh.new()
+        bm.from_mesh(p.data)
+        volume += bm.calc_volume(signed=True)
+        closed = closed and all(e.is_manifold for e in bm.edges)
+        bm.free()
+    expect(closed and abs(volume - 6.0) < 1e-3, "pieces are closed and fill the object")
+    settings.model_name = "props/crate"
+    bpy.ops.mealkit.check()
+    texts = [p.text for p in settings.problems]
+    expect("Breaks into 10 pieces" in texts and "1 object(s) become one model, 12 triangles" in texts, "the check counts pieces apart")
+    expect(bpy.ops.mealkit.export() == {"FINISHED"}, "exported the crate")
+    with open(os.path.join(root, "assets", "models", "props", "crate.glb"), "rb") as f:
+        data = f.read()
+    gltf = json.loads(data[20:20 + struct.unpack_from("<I", data, 12)[0]])
+    marked = [n for n in gltf["nodes"] if n.get("extras", {}).get("mealkit_piece") == 1]
+    expect(len(marked) == 10 and len(gltf["nodes"]) == 11, "pieces exported with their mark")
+    expect(any(m["name"] == "Inside" for m in gltf["materials"]), "cut faces have the inside material")
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+
     # Whole-scene export: kinds.txt from the project, collections by name rule, re-export keeps MkRender-added entities
     os.makedirs(os.path.join(root, "build", "editor"), exist_ok=True)
     with open(os.path.join(root, "build", "editor", "kinds.txt"), "w", encoding="utf-8") as f:

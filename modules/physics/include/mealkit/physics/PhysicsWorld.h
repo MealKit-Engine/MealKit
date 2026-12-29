@@ -1,4 +1,4 @@
-// Vendored copy of module-physics v0.4.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-physics v0.5.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Hash.h"
@@ -215,6 +215,11 @@ public:
     void addLinearVelocity(BodyId body, Vec3 delta); // velocity change independent of mass
     void setTransform(BodyId body, Vec3 position, Quat rotation);
     bool isActive(BodyId body) const;
+    // Wakes the sleeping dynamic bodies whose bounds touch this world box, in creation order. destroy() and setTransform() don't wake what rested on
+    // the body they take away: call it with that body's bounds (sim/Fracture.h does)
+    void wake(Vec3 min, Vec3 max);
+    // Bounds of a body's shape in the world
+    void bounds(BodyId body, Vec3& min, Vec3& max) const;
     // Lift, righting torque and drag for the part of a dynamic body under the plane y = surfaceY, under the world's gravity.
     // Returns false (nothing done) for a dry, static, kinematic (characters too) or sleeping body. Call before step(), in a fixed order, only for
     // bodies inside the water's x/z bounds: the plane is endless. Doesn't keep a body awake, so one that settles in the water can sleep.

@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.19.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.20.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
@@ -43,6 +43,18 @@ struct MaterialInfo {
     u32 gpuTextures[4] = {kNoTexture, kNoTexture, kNoTexture, kNoTexture}; // renderer texture indices of the four slots (terrain layers)
 };
 
+// One piece of a model that breaks (Blender objects with the custom property "mealkit_piece", which the Blender add-on's Cut into Pieces makes).
+// Drawn and simulated apart: vertices and hull points are around `center`, where the piece sits in the whole model (asset/Fracture.h, sim/Fracture.h)
+inline constexpr u32 kMaxPieces = 64; // per model, the rest is ignored with a warning
+struct ModelPiece {
+    std::string name;
+    Vec3 center;                  // model space
+    f32 volume = 0.0f;            // m³ of the closed mesh, for its mass
+    std::vector<Vec3> hullPoints; // for the physics convex hull
+    MeshId mesh = kNoMesh;
+    u32 triangles = 0;
+};
+
 struct Model {
     bool valid = false;
     std::string path; // path as written in the scene (relative to assets)
@@ -71,6 +83,8 @@ struct Model {
     std::vector<ClothPart> cloth;
     u32 movedVertices = 0;
     bool deforms() const { return movedVertices > 0; }
+    // What it breaks into, in file order. The model itself is drawn whole: its other meshes, or all pieces together when there are none
+    std::vector<ModelPiece> pieces;
     u32 textureSize = 0; // longest side of the largest texture (when there is a renderer)
     u32 textures = 0;
 };

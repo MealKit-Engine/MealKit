@@ -31,6 +31,7 @@ sim/NavGrid.h
 sim/NavMesh.h
 sim/Table.h
 sim/Water.h
+sim/Fracture.h
 physics/PhysicsWorld.h
 jobs/Jobs.h
 net/Lockstep.h
@@ -45,6 +46,7 @@ asset/ModelCache.h
 asset/AnimIk.h
 asset/AnimStates.h
 asset/Deform.h
+asset/Fracture.h
 asset/Cutscene.h
 asset/NavMeshSettings.h
 asset/NavMeshBake.h

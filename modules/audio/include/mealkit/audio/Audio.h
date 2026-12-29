@@ -50,6 +50,7 @@ using Handle = mkaudio::Handle;     // one playing sound. Becomes invalid when i
 using EventDef = mkaudio::EventDef;
 using ParamDef = mkaudio::ParamDef; // a declared parameter of an event: range, states, where the value comes from
 using ValueInfo = mkaudio::ValueInfo; // a parameter or modulator of a playing sound and its value now
+using MouthShape = mkaudio::MouthShape; // open, and the five vowels' shares of it (0..1)
 using PartInfo = mkaudio::PartInfo; // a clip that plays inside a sound (one of its tracks, groups, start or end parts)
 using Playhead = mkaudio::Playhead; // where a sound is, in its clip or on its timeline
 using VoiceInfo = mkaudio::VoiceInfo;
@@ -254,6 +255,9 @@ public:
     // How far the mouth is open, 0..1, from the loudness of the recording. Only for events with "mouth true"; 0 otherwise. For the picture only
     f32 mouth(Handle handle) const;
     f32 mouthOf(std::string_view speaker) const; // of the line this speaker says now
+    // The same with the vowel it hears in the recording, in any language. asset::setMouth(model.morphs, weights, shape) puts it on a face
+    MouthShape mouthShape(Handle handle) const;
+    MouthShape mouthShapeOf(std::string_view speaker) const;
     void lines(std::vector<LineInfo>& out) const; // the one playing first, then the waiting ones in the order they will play
 
     // Banks: clips of events with a bank are in memory only while it is loaded. An event of a bank that isn't loaded still plays, read from
