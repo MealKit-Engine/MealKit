@@ -76,7 +76,7 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 - **New version/CVE check tool**: a script (`tools\check_third_party.ps1`, run by hand since it needs the network) that queries upstream tags and OSV vulnerabilities from each `mealkit.txt` `source`/`version`.
 - **Standing rule**: stb_image stays on `STBI_ONLY_PNG/JPEG/HDR` (`modules/ui/src/mealkit/ui/StbImpl.cpp`); when adding a format, check that format's CVEs first.
 
-### [ ] Local multiplayer on one PC, leftovers (split screen and shared camera are built: `docs/changelog/2026-12-29-local-multiplayer.md`)
+### [ ] Local multiplayer on one PC, leftovers (split screen and shared camera are built: `docs/CHANGELOG.md` "Several players on one PC")
 - When a game asks: two players on one keyboard; key bindings and look settings per player; a player joining this PC in the middle of a match (they are taken in the lobby now); the editor starting a match with several players on this PC (now chosen in the lobby, or `--local-players`).
 - `game::addEffects` thins effects out by the distance to the first view only, and debug lines are drawn in the first view only. The `camrig` module reads the mouse from the window: a gamepad per player is code in the sample (`GameCamera::controlPad`).
 
@@ -96,7 +96,7 @@ None touches `sim/`.
 
 ## Module composition: designers compose games without code (decided 2026-12-03)
 
-Design: workspace `notes/MODULE_COMPOSITION_PROPOSAL_2026-12-03.md`; decisions in `docs/DECISIONS.md` 2026-12-03 and 2026-12-06; how it works in `docs/MODULES.md` "Composition". Stages 1~5, the feedback loop and the smaller parts are built (`docs/CHANGELOG.md` "Module composition …"; `docs/changelog/2026-12-28-compose-without-code.md`). Left:
+Design: workspace `notes/MODULE_COMPOSITION_PROPOSAL_2026-12-03.md`; decisions in `docs/DECISIONS.md` 2026-12-03 and 2026-12-06; how it works in `docs/MODULES.md` "Composition". Stages 1~5, the feedback loop and the smaller parts are built (`docs/CHANGELOG.md` "Module composition …"; `docs/CHANGELOG.md` "Module composition: games without writing code"). Left:
 
 1. FuseTag, the user's own game outside these repositories, still calls `advanceMatch` itself. The sample `coop` shows the change: `matchflow` in its `game.compose`.
 2. A person tries the code-free tasks (`docs/ROADMAP_HUMAN.md`).
@@ -262,7 +262,7 @@ Re-reviewed 2026-11-25 against a second term list (Unreal 5, Unity 6, GAS, Niaga
 
 Re-reviewed 2026-12-07 for features common in Unity and Unreal that appear nowhere in this roadmap or in `docs/DECISIONS.md`. Each needs a DECISIONS row decided with the user before code starts. Looked at and left out: level streaming / World Partition (every lockstep peer holds the full simulation state; view-side streaming is planned #22), visual scripting and a general sequencer (decided not to build, "Roles and tools review"; a small cutscene timeline is planned, MkRender RD13). Occlusion culling is part of planned #10 (Hi-Z, gated).
 
-- [ ] G12. **Vehicles, what is left** (M). Tracks (tanks): each side driven at its own speed. The rest of the source module `vehicle` is written (cars, motorbikes, the composed system `vehicle` for events and boosts: `docs/changelog/2026-12-29-quests-platforms-vehicles.md`). Wait for a game that wants a tank.
+- [ ] G12. **Vehicles, what is left** (M). Tracks (tanks): each side driven at its own speed. The rest of the source module `vehicle` is written (cars, motorbikes, the composed system `vehicle` for events and boosts: `docs/CHANGELOG.md` "Quests from dialogue, lifts and motorbikes"). Wait for a game that wants a tank.
 - [ ] G13. **Water and buoyancy** (M). Built: CHANGELOG "Water material", "Water volumes, buoyancy and swimming", "Water refraction, ripples and the view from below" and "Currents, planar reflection, caustics, wet surfaces, underwater sound"; diving and floating ragdolls in "Things that break, mouths that follow the voice, diving"; left: the DX12 check.
 - [ ] G16. **Cloth, what is left** (S). View-side cloth is built (CHANGELOG "Faces, cloth and photo mode", `docs/DECISIONS.md` 2026-12-29). Left, when a game asks: cloth against the level and other characters (now only its own body and the floor height the game gives), cloth against itself, wind from the scene.
 

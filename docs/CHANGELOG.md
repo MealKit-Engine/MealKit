@@ -3,6 +3,123 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, it is removed from ROADMAP, which lists only work that is left, and its details become a file in `docs/changelog/`; a release moves those files here (`tools/changelog.ps1`), so don't add entries here by hand. Newest version on top.
 
+## Quests from dialogue, lifts and motorbikes (2026-12-29; ROADMAP G12, G14, G15 and #21; engine 0.9.74, sim 0.8.0; source modules `quest` 0.2.0, `dialogue` 0.5.0, `objects` 0.6.0, `vehicle` 0.2.0; MkManager 0.15.0; not released)
+
+- **Quests without code**: the composed system `quest` reads `assets/quest/*.quest`. A conversation gives a quest (`when dialogue.event` → `run quest.start`, `with gather_wood`), any event counts for it (`quest.count`, `with gather_wood.2` for the second objective), and its end can open the next conversation or set a story flag (`dialogue.set`, `dialogue.clear`). Names are checked like the names of systems.
+- **Kit `quest`** (`tools/kit.ps1 add quest`, or the button on the Composition page): a first quest that a guide offers and thanks for.
+- **Platforms and lifts** (`objects.platform`): a scene object with a `path` travels there and back, around, or once per call; `go`, `stop` and `turn` are actions, `arrived` and `left` are events. The distance is whole millimeters in the state.
+- **Standing on something that moves** (`sim/Movement.h`): `standsOn` says which platform a character is on, and `MoveIntent::rides` and `ride` carry it in all four movement modes. Without them nothing changes, so recordings of games without platforms still play back.
+- **Flow rows**: `to` sends an action to the objects with a tag instead of the one that reported the event. A row whose action only the match has is for the match, so a zone can count for a shared quest. `Runner::act` takes the name of what an action is about.
+- **Vehicles**: motorbikes (two wheels that lean into the turn), and a composed system `vehicle` with events (`landed`, `drift`, `driftEnd`, `recovered`) and a `boost` that rows can give. `rearGrip` keeps a car from spinning around when it brakes in a turn.
+- **Sandbox sample** (0.3.24): a lift to a lookout, a quest the host gives in the conversation, and an engine boost for landing a jump. Its recordings were made again.
+- **Racing sample** (`sample-racing` 0.1.0): three laps against computer drivers in a sports car, a buggy or a motorbike, with boost pads, places, lap times and a track drawn from a scene path. New Project offers it as **Racing**.
+- **Genres in New Project**: `templates/templates.txt` lists the engine's templates with their genre, texts and sample. MkManager 0.15.0 reads it and filters the sample games by genre.
+- **Fixed**: a project made with `-Template coop` came without the sample's source modules and didn't build.
+
+Not here: tanks, platforms that rotate, quests per player in the sample.
+
+## Several players on one PC (2026-12-29; ROADMAP "Local multiplayer on one PC", A8 leftover; engine 0.9.74, session 0.1.8, net 0.1.15, audio 0.1.20, render 0.22.0, ui 0.7.0, game 0.2.84 with `kApiVersion` 34; MkRender 0.33.0, MkUI 0.36.0; source module `screens` 0.4.0; sample coop 0.1.19; not released)
+
+- **Up to four players on one PC**, each with a view (split screen) or all in one (a shared camera), solo and in online rooms. One peer takes several player slots; the tick input stays 8 bytes per player and the simulation doesn't know who sits where.
+- **Session and net**: `setLocalPlayers`, `localPlayerAt(i)`, `localPlayerCount()`, `isLocalPlayer(player)`, `submitLocalInputs`. The players of one peer join, leave, are removed and migrate to a new host together.
+- **Several views in a frame**: `GameInstance::viewCount` and `viewArea`; `buildFrame` is called for each with `ctx.view`. The shipping exe and editor play share `game::FrameViews`. MkRender draws up to 4 views into one picture (`Renderer::nextView`), each with its own history for the temporal effects.
+- **Devices**: the first player has keyboard and mouse, the others a gamepad each (`game::assignPads`); `ctx.actionsOf(i)` reads them. Screens can belong to a player and a part of the window (`ui::System::setPlayer`), with their own focus; menus listen to everyone. Name tags are drawn per view.
+- **Sound**: a listener per view (the nearest one counts). Headphone directions are off while there are several.
+- **Lobby** (`screens` 0.4.0): "On this PC" for games that set `FlowGame::localPlayers`, and a note when gamepads are missing.
+- **Sample coop** (0.1.19): 1 to 4 players on one PC with a camera, prediction and a smaller HUD each.
+- **Testing**: `--local-players <n>` in the game and headless exes; `tools/mp_test.ps1 -LocalPlayers <n>`, also run by CI.
+- **Fixed**: joining a running match of the sandbox sample went out of sync since it has a lift (0.3.26): the lift's body is state now. CI joins a running match with two players on each peer.
+- **For existing games**: nothing changes with one player; `sample(tick)` with one argument still works. Game libraries are rebuilt (`kApiVersion` 34).
+
+Not here: two players on one keyboard, bindings, look settings and a lobby choice (the body in the samples) per player, a player joining this PC in the middle of a match. Effects are thinned out by their distance to the first view, and debug lines are drawn in the first view only. No one has tried it with real gamepads yet.
+
+## Faces, cloth and photo mode (2026-12-29; ROADMAP G20, G16, G17 and R3; engine 0.9.74, MkRender 0.31.0, MkUI 0.35.0, asset 0.19.0, render 0.21.0, game 0.2.83, ui 0.6.0; not released)
+
+- **Shape keys (morph targets)**: read from the `.glb` with their names, rest weights and the weights in the clips. Clips blend them like poses (`asset::animMorphs`), and game code sets some on top (`asset::setMorph`). `blinkWeight` and `talkWeight` make a face blink and speak without clips.
+- **Cloth**: a material with `mealkit_cloth` (Blender custom property, how many meters it may swing) moves where the vertex color's alpha is above 0, with `mealkit_clothStiffness`, `mealkit_clothDamping` and `mealkit_clothWind`. It slides over capsules the engine makes from the character's skin.
+- Both move in the game, in the editor's scene view and in editor play, with shadows, outlines and motion blur. View only: the simulation and the content hash don't see them. Loading warns above 16,384 moving vertices in one model.
+- **Photo mode** (`photoMode` in `mealkit.project`, off by default): stops solo games and replays, frees the camera (move, zoom, tilt, depth of field, exposure), goes on tick by tick, hides the game's UI and writes PNGs of up to 4 times the window's size to `photos/` in the user folder. In matches with other players only with `photoModeOnline`. `photoModeDistance` and `photoModeScale` set its limits.
+- **Blender add-on**: exports shape keys (Blender then applies no modifiers; the check names the ones that stay out), offers the cloth properties and says when a cloth isn't painted.
+- **Co-op sample**: players are a new model (`hero.glb`) on their active ragdoll with eyes that blink, a smile at the goal and a cape; photo mode is on P (Back on a gamepad).
+- `GameInstance` `kApiVersion` 33: game libraries must be rebuilt. Cooked models are version 6 and are made anew.
+
+## Things that break, mouths that follow the voice, diving (2026-12-29; ROADMAP G9, G20 and G13; engine 0.9.74, MkAudio 0.24.0, MkRender 0.32.0, physics 0.5.0, sim 0.9.0, asset 0.20.0, audio 0.1.19, dialogue 0.6.0; not released)
+
+- **Things that break**: a model cut into pieces in Blender stands as one body, and enough hits swap it for a rigid body per piece (`mealkit/sim/Fracture.h`: `createBreakable`, `damageBreakable`, `hitBreakables`, `stepBreakables`, `mendBreakable`; `mealkit/asset/Fracture.h`: `breakShape`). The pieces are in the simulation and in the hash, are made in the model's order, go after `BreakTuning::life` and are at most `maxPieces` at a time. The view draws `Model::pieces` and lets them shrink away with `pieceScale`.
+- **Blender add-on**: **Cut into Pieces** cuts the selected objects (number of pieces, seed, material of the cut faces). Objects with the custom property `mealkit_piece` can also be modeled by hand. At most 64 pieces a model.
+- **Mouth shapes**: MkAudio hears which vowel a voice line is on (a, i, u, e, o), in any language and with nothing prepared: `audio::Engine::mouthShape` and `mouthShapeOf`. `asset::setMouth` puts it on a face with the shape key names of VRM, Oculus, VRChat, VRoid, MMD or ARKit, or on one key `mouthOpen`; `asset::talkShape` makes a mouth talk without a sound.
+- **Dialogue 0.6.0**: `<<voice sound>>` on a line plays a recording, and `dialogue::Speech` (`Box::speak`) says who speaks and how the mouth moves. Without a recording the lips move while the letters appear.
+- **Look Dev** (MkRender 0.32.0): a slider for each shape key of the shown model, **Reset**, **Copy as code** (lines with `asset::setMorph`), and **Pieces**, which pulls a cut model apart.
+- **Diving**: `MoveIntent::dive` takes a swimmer down (1) or up (-1) at `SwimTuning::diveSpeed`; without it they rise. Active ragdolls swim too: upright, leaning forward, with strokes. `underwater(mover, depth)` tells how deep the head is, for a breath meter. `floatRagdoll` carries the parts of one that was knocked down.
+- **Sandbox**: `assets/scenes/break.scene` with brick walls and crates (scene kind `Breakable`), and **C** (B on a gamepad) swims down. New `World` fields: recordings renewed.
+- `physics::World` has `wake(min, max)` and `bounds(body, min, max)`. Cooked models are version 7 and are made anew.
+
+## UI pictures and sounds load in the background (2026-12-28; ROADMAP Tier 5 #22, the last part; engine 0.9.74, MkUI 0.34.0, MkAudio 0.23.0, MkRender 0.30.1, ui 0.5.0, audio 0.1.18, game 0.2.82; not released)
+
+- **UI pictures**: the job workers read and decode them, and `ui::System` uploads what is finished within `modelStreamBudgetMs` a frame. Opening a screen asks for every picture its file names, hidden parts too. Until one is there its place is empty, with its final size; a picture from a field shows the one before it. `ctx.ui.preload`, `preloadImage` and `imagesLoading` are for loading screens.
+- **Sounds**: clips without a bank are decoded by the workers from the start of the game (`bankLoaded("")`, `bankProgress("")`), and the files of music and streams are read there. A sound or track that needs a file that isn't read yet starts a moment later.
+- **Packs**: a large file that a worker reads no longer holds up the main thread's lookups, and decompressing holds no lock. `readFileStart` reads the first bytes of a file.
+- Project settings `uiImageStreaming` and `soundStreaming` (both on) turn it off. The editor loads at once, as before.
+- **MkRender**, web: when the GPU took more than 3 seconds for a frame, its timer buffer was used again while the browser still held it, and the browser refused the whole next frame. What that frame uploaded was lost (letters missing from then on). It takes a new buffer now.
+
+Measured (Linux Release of the co-op sample, software Vulkan on 4 cores, so only the main thread's own time is given; settings off and on, same build):
+
+| What | Off | On |
+|---|---|---|
+| 24 pictures of 512 x 512 on a part of the HUD that appears during the match: that frame's UI | 236 and 256 ms | 0.6 ms |
+| 40 sounds of 4 s without a bank: `audio.init` at the start | 286 and 298 ms | 8 and 10 ms |
+| 12 models (20,000 triangles, a 1024 x 1024 texture each) drawn for the first time during the match, `modelStreaming` | 122 ms in one frame | 2.4 to 5.5 ms a frame for 12 frames |
+
+The stutter that is left: loading those pictures takes 1 to 5 ms a frame while it lasts, and about 10 ms in the two frames that add a page to the atlas (a 2048 x 2048 texture). One upload isn't split, so a very large picture or model goes over the budget. SVGs and letters are made when they are first drawn, and the first use of a pipeline is the driver's. The length of a whole frame was not compared: software rendering takes 100 ms for one.
+
+Web (`WebExport` of the co-op sample, Chromium with software WebGPU, Dawn 2dbf4a96 for Tint): title, menu, lobby and a match with the player's model, the chasers and the subtitles of its sounds (nobody listened); 8 pictures on the HUD came one after the other without a thread. The page still has one atlas page: more than about nine pictures of 512 x 512 on the screen at once are loaded again every frame there, as before.
+
+Checked: `mkui_tests`, `mkaudio_tests`, all of `mealkit_tests` (Release). Not checked: Windows and macOS by hand, a real sound device, a real GPU.
+
+## A car and quests in the sandbox (2026-12-28; ROADMAP G12 and G15; sample `sandbox` 0.3.23)
+
+- **Buggies**: the scene object `CarSpawn` puts one on the map; the arena has two, one among the boxes and one on the free track at the south edge, with a second jump pad. E (pad Y) gets in and out, the stick steers and gives gas, Space is the handbrake, and the push works at the wheel too: it clears the boxes ahead. A driver keeps its health, effects and score but has no body until it gets out. Falling out of the arena costs a life as on foot, and the car comes back to its place.
+- **On the wire**: two more bits of the 8-byte input. While its screen shows a car being driven, a player sends steering and gas instead of a world direction and marks it (`kButtonDrive`), so walking input that is still on its way when somebody gets in doesn't steer.
+- **Quests**: each player has two (`assets/tables/quests.table`): get in and drive 100 m, then land a jump, which gives the effect "tough" for a while. `sim/Quests.cpp` says which deed counts for which row.
+- **On screen**: body and wheels as models (`tools/make_sample_models.py`) in the driver's color, an engine loop whose pitch follows the speed (`tools/make_sample_sounds.py`), dust under sliding tires, a camera that swings around to behind the car, the speed, and the quest tracker.
+- **Checks**: `tests/drive.scenario` replays a whole ride (`replays/drive_seed7.rec`): in, 100 m, the jump, out, both quests finished. The bots of the multiplayer tests now also get in and out of a car that is near. The recording of the 4-player match and the numbers of three scenarios were renewed, because the cars and the new state change every match.
+
+## Quests and vehicles (2026-12-28; ROADMAP G12 and G15; source modules `quest` 0.1.0 and `vehicle` 0.1.0, engine 0.9)
+
+- **`quest`** (`KingProtea99/module-quest`): quests as table rows with up to four counted objectives, optional ones, a fixed order, time limits, and quests that wait for another one. Progress is simulation state and can be kept between matches (`quest::Saved`, found by row name). System `quest` for module composition, a tracker screen, a demo in the editor.
+- **`vehicle`** (`KingProtea99/module-vehicle`): cars on four springs with tire grip, handbrake drifts, front, rear or all wheel drive, jumps, and turning back over by themselves. It uses only the engine's rays and body velocities. A demo in the editor on real physics.
+- The tests of `vehicle` drive in a real `PhysicsWorld` at 30 and 60 ticks per second and compare one with three physics threads and a run from a snapshot.
+- Used by the `sandbox` sample since 0.3.23 (entry "A car and quests in the sandbox"). Nobody has driven a car in a game by hand yet (`docs/ROADMAP_HUMAN.md`).
+
+## Baked navigation meshes and movement from animations (2026-12-28; ROADMAP #15 and #16; engine 0.9.74, physics 0.4.0, scene 0.4.1, sim 0.7.0, asset 0.18.0, game 0.2.81, editor 0.2.83; not released)
+
+- **[Scene] > Bake Navigation Mesh** works out where characters can walk in the open scene and writes `assets/navmesh/<scene>.navmesh`. It starts the game's headless exe, so the mesh is made of the collision a real match has. A button in the viewport toolbar shows the mesh over the scene. Command line: `--bake-navmesh`, `--check-navmesh` (exit code 2 when the file is old), both with `--scene`.
+- **In a match**: `asset::loadSceneNavMesh(scene, physics, navMesh)` in `World::reset`; false without a file, so a game can keep to the grid. The file is in the content hash and ships with its scene. Dev builds say in the console when the scene changed after the bake. Settings: `navmesh.*` in `mealkit.project`.
+- **Hills**: the mesh follows the floor to within `navmesh.maxHeightError`, and slopes up to `maxSlope` are no longer dropped.
+- **Root motion in the simulation**: a row of `assets/tables/motion.table` (model, clip, joint, speed, scale, vertical) becomes whole millimeters per tick; `MoveIntent::driven` moves the character by it, with walls, steps and slopes as usual. `rootMotion <joint> sim` in the `.anim` state takes the same travel out of the picture.
+- **Co-op sample** (0.1.17): chasers find their way on the baked mesh of the hills and lunge at a player in reach. Its recording and one scenario were made again. The sandbox sample is unchanged and its recording still plays back.
+- `Scene::name`, `PhysicsWorld::staticTriangles`. `GameInstance` API version 32: game code has to be built again.
+
+Not here: dynamic obstacles, jump links between two parts of a mesh, crowds.
+
+## Module composition: games without writing code (2026-12-28; ROADMAP "Module composition" 2, 3 and 4; engine 0.9.74, game 0.2.80, dialogue 0.4.0, screens 0.3.3, camrig 0.3.2; not released)
+
+- **Dialogue from game data**: `use dialogue` under `kind Match`. A flow row starts a conversation by name (`run dialogue.start`, `with host.hello`), and `<<event give_tough>>` in a script is an event rows act on (`when dialogue.event`, `from give_tough`). Everyone sees the same conversation; any player can press next or choose. `dialogue::Box` shows it. The kit `dialogue` adds it with a first conversation; kits may now bring files.
+- **For systems**: `system.files` (a system reads the project's files of a kind folder), named events and actions, `FlowRow::with`, `Runner::fileData`, `Runner::actMatch` by name.
+- **Settings of `screens` and `camrig`** are read from `game.compose` by the sandbox and the co-op sample (their `Tuning` moved to headers). The co-op sample's match runs on the `matchflow` system with a `game.compose` and a `flow.table`; its rules are unchanged (all state compared over 1800 ticks). A headless exe accepts `use screens` although it is built without that code.
+- **Edits during play**: saving `game.compose`, a table, `flow.table`, `game.tuning` or a dialogue script applies it to the running solo match (`GameInstance::reloadData`, `Runner::reload`, `game::updateRows`, console command `reload`). With a mistake the match goes on with the old rules and the editor says why.
+- **Fix buttons** on the Composition page for misspelt systems, settings, events, actions and names, wrong kinds, order, wires, bad values and flow rows (`mealkit/core/CompositionFix.h`), and a button that looks for a missing module.
+- **Balance page**: several players per match (`--bots`), rounds finished, their average, shortest and longest length, and how often each side won, for the tuning and the one it is compared with. Games report rounds with `Game::round` (`mealkit/game/Rounds.h`).
+- **Code-free task tests**: `tools/codefree_test.ps1` (in `ci_test.ps1` and `check.ps1`), with the headless option `--project <folder>`.
+- **Docs**: a "Designer surface" section for `ai`, `dialogue`, `hfsm`, `procgen`, `stats` and `tags`; the form "New system" for asking for one.
+- `GameInstance` API version 31: game code has to be built again.
+
+Not here: FuseTag still calls `advanceMatch` itself (it is not in these repositories).
+
+Checked (Linux): unit tests of the Release and Editor builds; all scenarios of both samples (new: `dialogue.scenario`); recordings made again and replayed; `mp_test` with 3 clients (sandbox) and 2 (co-op) over 900 ticks; the ten code-free tasks. In the editor under Xvfb: an edit of `game.compose` and of `flow.table` applied to a running match, a misspelt event fixed with its button, the dialogue box in Korean, the Balance page's rounds.
+
+Not checked: the editor on Windows by hand, and a person who doesn't program doing the tasks (`docs/ROADMAP_HUMAN.md`).
+
 ## Tool languages from files (2026-12-28; ROADMAP KIT5; engine 0.9.70, MkKit 0.17.0, MkManager 0.12.0, MkQA 0.8.0, MkFx 0.9.0, MkUI 0.32.0, MkAudio 0.21.0, MkRender 0.29.0; not released)
 
 - **Language files**: the Korean of MkManager, MkQA, MkAudio, MkUI, MkRender and MkFx moved from their code to `strings/ko.txt`, that of the kit to MkKit's `strings/ko.txt`. The build puts both beside the program (`mkkit_app_strings`). A new file there is a new language; no code lists them. The format is the engine's (`English = translation`).
