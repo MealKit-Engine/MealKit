@@ -17,7 +17,7 @@
 #   A name of an engine module (this engine's modules/<name>, e.g. render, audio, online-steam) takes the engine's copy; name@version takes that tag
 #   (v<version>) of the module's repo in the engine's modules.lock (the checkout beside the engine when there is one).
 #   A project builds with only the engine modules in its modules/ (none = only the kernel; the engine's own samples use all of them).
-#   Names are looked up in the registry (MealKit-Modules) index.json: fetches the newest version for this engine MINOR by tag and checks the commit matches the list.
+#   Names are looked up in the registry (MealKit-Modules) index.json: fetches the newest version for this engine by tag and checks the commit matches the list.
 #   The list can be changed with -Index or the environment variable MEALKIT_MODULE_INDEX (URL or file). The fetched list is kept in %LOCALAPPDATA%\MealKit\module-index.json and used when offline.
 # - What's copied: module.txt, sim/, view/, app/, assets/, art/, docs/, LICENSE*/README* at the root (excluding *.new); for an engine module every file but
 #   .git/, .github/, backends/ (separate modules), CLAUDE.md and README*. Hashes of copied files and where they came from are kept in modules/<name>/module.files.
@@ -74,6 +74,11 @@ $copyTop = @("module.txt", "sim", "view", "app", "editor", "assets", "art", "doc
 $textExtensions = @(".h", ".hpp", ".cpp", ".c", ".inl", ".txt", ".md", ".ui", ".table", ".tuning", ".scene", ".events", ".bindings",
     ".json", ".yml", ".yaml", ".gltf", ".cube", ".fx", ".gitignore", ".gitattributes")
 $engineMinor = ((Get-MealKitVersion) -replace '^(\d+\.\d+).*$', '$1')
+# A module's engine: "0.9" is every 0.9 engine, "0.9.74" is 0.9 engines from 0.9.74 on
+function Test-EngineFits([string]$needs) {
+    if ($needs -eq $engineMinor) { return $true }
+    return $needs -match '^(\d+\.\d+)\.\d+$' -and $Matches[1] -eq $engineMinor -and [version]$needs -le [version]((Get-MealKitVersion) -replace '^(\d+\.\d+\.\d+).*$', '$1')
+}
 $defaultIndex = "https://raw.githubusercontent.com/MealKit-Engine/MealKit-Modules/main/index.json"
 $registryNamePattern = '^[a-z][a-z0-9_]*(@\d+\.\d+\.\d+)?$'
 $engineNamePattern = '^[a-z][a-z0-9_-]*(@\d+\.\d+\.\d+)?$'
@@ -172,7 +177,7 @@ function Find-RegistryModule([string]$name) {
     return $m[0]
 }
 
-# Version to pick: the given version, otherwise the newest for this engine MINOR, failing that the newest version (warning)
+# Version to pick: the given version, otherwise the newest for this engine, failing that the newest version (warning)
 function Select-RegistryVersion($module, [string]$version) {
     $versions = @($module.versions) # build_index.py writes newest first
     if ($version) {
@@ -180,9 +185,9 @@ function Select-RegistryVersion($module, [string]$version) {
         if ($v.Count -eq 0) { throw "$($module.name) has no version $version (has $(($versions | ForEach-Object version) -join ', '))" }
         return $v[0]
     }
-    $fit = @($versions | Where-Object { $_.engine -eq $engineMinor })
+    $fit = @($versions | Where-Object { Test-EngineFits $_.engine })
     if ($fit.Count -gt 0) { return $fit[0] }
-    Write-Host "warning: no $($module.name) version is made for engine $engineMinor - taking $($versions[0].version) (engine $($versions[0].engine))" -ForegroundColor Yellow
+    Write-Host "warning: no $($module.name) version is made for engine $(Get-MealKitVersion) - taking $($versions[0].version) (engine $($versions[0].engine))" -ForegroundColor Yellow
     return $versions[0]
 }
 
@@ -304,7 +309,7 @@ function Test-HasModule([string]$name) {
 }
 
 function Test-ModuleWarnings([hashtable]$info) {
-    if ($info.engine -and $info.engine -ne $engineMinor) {
+    if ($info.engine -and -not (Test-EngineFits $info.engine)) {
         Write-Host "warning: $($info.name) $($info.version) is made for engine $($info.engine), this engine is $(Get-MealKitVersion)" -ForegroundColor Yellow
     }
     foreach ($r in $info.requires) {
@@ -341,8 +346,10 @@ function Get-NewerVersion([string]$dir) {
         $v = (Read-ModuleInfo $vendored).version
     } elseif ($record.source -match '^registry\s+(\S+)') {
         try { $m = Find-RegistryModule $Matches[1] } catch { return "" }
-        $fit = @($m.versions | Where-Object { $_.engine -eq $engineMinor })
+        $fit = @($m.versions | Where-Object { Test-EngineFits $_.engine })
         if ($fit.Count -eq 0) { return "" }
+        # Never an older one: the project may have a version the list no longer offers to this engine
+        if ($current -and [version]$fit[0].version -le [version]$current) { return "" }
         $v = $fit[0].version
     } else { return "" }
     if ($v -and $v -ne $current) { return $v }
@@ -379,7 +386,7 @@ switch ($Command) {
             }
             try { $registryList = @((Get-Registry).modules) } catch { Write-Output "error`t$(& $clean $_.Exception.Message)"; $registryList = @() }
             foreach ($m in $registryList) {
-                $fit = @($m.versions | Where-Object { $_.engine -eq $engineMinor })
+                $fit = @($m.versions | Where-Object { Test-EngineFits $_.engine })
                 $first = @($m.versions)[0]
                 Write-Output (@("module", $m.name, $(if ($fit.Count) { $fit[0].version } else { "-" }), $first.version, $first.engine,
                     (& $clean $m.title), (& $clean $m.summary), ($m.tags -join " "), (& $clean $m.author), $m.repo, (& $clean "$($m.icon)")) -join "`t")
@@ -403,11 +410,11 @@ switch ($Command) {
             (-not $Tag -or $m.tags -contains $Tag) -and -not ($words | Where-Object { -not $text.Contains($_) })
         })
         if ($hits.Count -eq 0) { break }
-        # Those with a version for this engine MINOR first
-        $hits = $hits | Sort-Object @{ Expression = { @($_.versions | Where-Object { $_.engine -eq $engineMinor }).Count -eq 0 } }, name
+        # Those with a version for this engine first
+        $hits = $hits | Sort-Object @{ Expression = { @($_.versions | Where-Object { Test-EngineFits $_.engine }).Count -eq 0 } }, name
         foreach ($m in $hits) {
-            $fit = @($m.versions | Where-Object { $_.engine -eq $engineMinor })
-            $ver = if ($fit.Count) { $fit[0].version } else { "$($m.latest) (engine $(@($m.versions)[0].engine), not $engineMinor)" }
+            $fit = @($m.versions | Where-Object { Test-EngineFits $_.engine })
+            $ver = if ($fit.Count) { $fit[0].version } else { "$($m.latest) (engine $(@($m.versions)[0].engine), not $(Get-MealKitVersion))" }
             $mark = if ($modulesDir -and (Test-Path (Join-Path $modulesDir "$($m.name)\module.txt"))) { "  [installed]" } else { "" }
             Write-Host ("{0} {1}  {2}{3}" -f $m.name, $ver, $m.title, $mark) -ForegroundColor $(if ($fit.Count) { "White" } else { "DarkGray" })
             Write-Host "    $($m.summary)"
@@ -483,7 +490,7 @@ switch ($Command) {
     "update" {
         if ($All) {
             $todo = @(Get-Installed | ForEach-Object { $v = Get-NewerVersion $_.FullName; if ($v) { @{ name = $_.Name; version = $v } } })
-            if ($todo.Count -eq 0) { Write-Host "Every module is at the newest version for engine $engineMinor"; break }
+            if ($todo.Count -eq 0) { Write-Host "Every module is at the newest version for engine $(Get-MealKitVersion)"; break }
             $failed = @()
             foreach ($t in $todo) {
                 & $PSCommandPath update $t.name -Project $Project -Index $Index -DryRun:$DryRun
@@ -666,7 +673,7 @@ switch ($Command) {
             } else { $lines += ,@((Read-ModuleInfo (Find-EngineModule $Target)).version, $engineMinor, "yes") }
         } else {
             $m = Find-RegistryModule $Target
-            foreach ($v in @($m.versions)) { $lines += ,@($v.version, $v.engine, $(if ($v.engine -eq $engineMinor) { "yes" } else { "no" })) }
+            foreach ($v in @($m.versions)) { $lines += ,@($v.version, $v.engine, $(if (Test-EngineFits $v.engine) { "yes" } else { "no" })) }
         }
         foreach ($l in $lines) {
             if ($Tsv) { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; Write-Output ((@("version") + $l) -join "`t") }

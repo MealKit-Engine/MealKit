@@ -11,8 +11,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <tuple>
 #include <system_error>
 
 namespace mealkit::editor {
@@ -24,6 +26,16 @@ bool containsNoCase(const std::string& text, const char* needle) {
     return std::search(text.begin(), text.end(), n.begin(), n.end(), [](char a, char b) {
                return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
            }) != text.end();
+}
+
+// MAJOR.MINOR.PATCH a comes after b
+bool isNewer(const std::string& a, const std::string& b) {
+    const auto parts = [](const std::string& v) {
+        int major = 0, minor = 0, patch = 0;
+        std::sscanf(v.c_str(), "%d.%d.%d", &major, &minor, &patch);
+        return std::make_tuple(major, minor, patch);
+    };
+    return parts(a) > parts(b);
 }
 
 // Every word of the search appears somewhere in the text
@@ -361,7 +373,8 @@ void ModulesPanel::rebuildItems() {
             item.author = item.registry->author;
             item.repo = item.registry->repo;
             const bool fromRegistry = m.source.rfind("registry ", 0) == 0;
-            item.update = (fromRegistry || item.engine) && !item.registry->version.empty() && item.registry->version != m.version;
+            // An engine module follows the engine; a source module never goes back to an older version
+            item.update = !item.registry->version.empty() && (item.engine ? item.registry->version != m.version : fromRegistry && isNewer(item.registry->version, m.version));
         }
         m_items.push_back(std::move(item));
     }
