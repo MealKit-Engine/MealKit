@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.84; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.85; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Frontend.h"
 
 #if MEALKIT_HAS_AUDIO
@@ -87,6 +87,8 @@ void Frontend::init(const FrontendConfig& config) {
     t.projectLanguage = config.language.empty() ? config.projectLanguage : config.language;
     t.lockQuality = config.lockQuality;
     m_settings.init(t, config.settingsFile);
+    m_moderation.init(config.userFolder);
+    m_moderation.setFilter(m_settings.values().gameplay.chatFilter);
 
     if (config.viewTuningType) m_viewTuning.open(*config.viewTuningType, config.viewTuningPath);
     else m_viewTuning.close();
@@ -102,7 +104,7 @@ GameContext Frontend::context(Window& window, render::Renderer& renderer, asset:
 #if MEALKIT_HAS_AUDIO
                        *m_config.audio,
 #endif
-                       *m_config.feedback, m_actions, m_strings, m_ui, m_settings};
+                       *m_config.feedback, m_actions, m_strings, m_ui, m_settings, m_moderation};
     for (u32 p = 1; p < kMaxLocalPlayers; ++p) ctx.guestActions[p] = &m_guests[p - 1];
     return ctx;
 }
@@ -156,6 +158,7 @@ void Frontend::update(f64 now, f64 dt, const Input& input, bool padAllowed, Game
     const PadState none;
     const auto padOf = [&](u32 p) -> const PadState& { return m_padOf[p] >= 0 ? m_pads.state(static_cast<u32>(m_padOf[p])) : none; };
     m_settings.update(&input, dt, &m_pads.first()); // settings screen actions (before game update)
+    m_moderation.setFilter(m_settings.values().gameplay.chatFilter);
     // Subtitles (accessibility): the standard subtitle screen while a sound with subtitles is playing
 #if MEALKIT_HAS_AUDIO
     const std::vector<audio::Subtitle>& subtitles = m_config.audio->subtitles();

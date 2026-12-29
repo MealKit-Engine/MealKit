@@ -1,4 +1,4 @@
-// Vendored copy of module-online v0.3.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online v0.4.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -35,6 +35,8 @@ enum class Backend : u8 { None, Steam, EOS };
 enum class LobbyState : u8 { None, Creating, Joining, InLobby, Failed };
 
 enum class LeaderboardState : u8 { None, Loading, Ready, Failed };
+
+enum class ReportReason : u8 { Harassment, Cheating, Name, Spam, Other }; // what players say, being offensive in chat or voice; an offensive name
 
 struct LeaderboardEntry {
     u64 userId = 0;
@@ -83,6 +85,10 @@ public:
     net::Address lobbyOwnerAddress() const;
     // Transfers lobby ownership (owner only, host migration: matches the new owner chosen by the platform with the lockstep successor)
     void setLobbyOwner(u64 userId);
+
+    // Tells the platform about a player of this lobby (EOS: the portal's player reports). text: what happened, up to 500 bytes. False when the platform
+    // takes none (Steam has no such call, no backend) or doesn't know the player: keep the report yourself (game::Moderation does)
+    bool reportPlayer(u64 userId, ReportReason reason, const std::string& text);
 
     // Lobby join request from accepting a friend invite. 0 if none.
     u64 takeJoinRequest();

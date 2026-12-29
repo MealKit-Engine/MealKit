@@ -1,4 +1,4 @@
-// Vendored copy of module-online v0.3.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online v0.4.0; change it in that repo (tools\module.ps1 update), not here.
 // No online backend: builds without the Steamworks SDK and Editor builds. No lobbies; connecting uses UDP (direct IP).
 // Extracting the SDK to third_party/steamworks/sdk builds OnlineSteam.cpp instead.
 #include "mealkit/online/Online.h"
@@ -39,6 +39,7 @@ u64 Service::lobbyId() const { return 0; }
 u32 Service::lobbyMemberCount() const { return 0; }
 net::Address Service::lobbyOwnerAddress() const { return {}; }
 void Service::setLobbyOwner(u64) {}
+bool Service::reportPlayer(u64, ReportReason, const std::string&) { return false; }
 u64 Service::takeJoinRequest() { return 0; }
 std::unique_ptr<net::Transport> Service::createTransport() { return nullptr; }
 

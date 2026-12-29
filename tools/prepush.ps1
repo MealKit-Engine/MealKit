@@ -52,7 +52,13 @@ if ($repoDir -eq $engine) {
     [void](Step "samples" { & "$PSScriptRoot/sample.ps1" sync })
     foreach ($check in "check_strings", "check_platform", "check_modules") { [void](Step $check { & pwsh -NoProfile -File "$PSScriptRoot/$check.ps1" }) }
     [void](Step "gen_notices -Check" { & pwsh -NoProfile -File "$PSScriptRoot/gen_notices.ps1" -Check })
-    if (-not (Step "build (headless, tests)" { & pwsh -NoProfile -Command "& '$engine/build.ps1' Headless -Target sandbox_headless, coop_headless, racing_headless, mealkit_tests; exit `$LASTEXITCODE" })) { Finish }
+    if (-not (Step "build (headless, tests)" { & pwsh -NoProfile -Command "& '$engine/build.ps1' Headless -Target sandbox_headless, coop_headless, racing_headless, mealkit_tests, mealkit_layoutcheck; exit `$LASTEXITCODE" })) { Finish }
+    # Export refuses a sample with files in the wrong folder, and only CI builds exports
+    [void](Step "check_layout (samples)" {
+        $bad = 0
+        foreach ($p in Get-ChildItem "$engine/samples/*/mealkit.project") { & pwsh -NoProfile -File "$PSScriptRoot/check_layout.ps1" -Project $p.DirectoryName; if ($LASTEXITCODE -ne 0) { $bad = 1 } }
+        $global:LASTEXITCODE = $bad
+    })
     [void](Step "tests, replays, multiplayer" { & pwsh -NoProfile -File "$PSScriptRoot/ci_test.ps1" -Config Headless -Name prepush -Out "$engine/build/prepush" })
     if ($Windows) {
         $build = "$engine/build/windows/prepush"

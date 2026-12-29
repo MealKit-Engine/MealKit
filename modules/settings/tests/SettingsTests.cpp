@@ -1,4 +1,4 @@
-// Vendored copy of module-settings v0.2.5; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-settings v0.3.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the settings module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only settings
 #include <limits>
@@ -115,6 +115,26 @@ TEST_CASE(settings, settings_audio_output) {
     // A line this version doesn't know is skipped, the ones around it are read
     TEST_CHECK(writeTextFile(file, "@format settings 1\naudio.output night\naudio.fromLater 3\ngameplay.subtitles false\n"));
     TEST_CHECK(read().audio.output == "night" && !read().gameplay.subtitles);
+}
+
+// HDR, the voice's speed and the chat filter: a file from before them gives the defaults
+TEST_CASE(settings, settings_new_rows) {
+    const std::string file = executableDirectory() + "/test_settings_rows/settings.ini";
+    createDirectories(parentDirectory(file));
+    TEST_CHECK(writeTextFile(file, "@format settings 1\naudio.master 0.5\n"));
+    settings::Service s;
+    s.init({}, file);
+    const settings::Settings& before = s.values(); // a file from before them
+    TEST_CHECK(!before.display.hdr && before.display.hdrPaperWhite == 200.0f && before.gameplay.chatFilter && before.gameplay.speechRate == 1.0f);
+    settings::Settings value = before;
+    value.display.hdr = true;
+    value.display.hdrPeak = 1000.0f;
+    value.gameplay.chatFilter = false;
+    value.gameplay.speechRate = 1.5f;
+    s.set(value);
+    settings::Service again;
+    again.init({}, file);
+    TEST_CHECK(again.values().display.hdr && again.values().display.hdrPeak == 1000.0f && !again.values().gameplay.chatFilter && again.values().gameplay.speechRate == 1.5f);
 }
 
 // Surround and 3D sound for headphones are off until the player turns them on, also with a file from before them

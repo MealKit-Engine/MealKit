@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.84; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.85; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/MatchService.h"
 
 #include "mealkit/core/Log.h"
@@ -344,6 +344,7 @@ void MatchService::update(f64 now) {
             if (online->lobbyState() == online::LobbyState::Failed) {
                 fail("The online lobby failed (see log)");
             } else if (online->lobbyState() == online::LobbyState::InLobby) { // lockstep session to the host's address (platform relay)
+                m_net.setUserId(online->localUserId());
                 if (online->isLobbyOwner()) {
                     m_net.hostWith(online->createTransport(), m_maxPlayers, m_config.inputDelay);
                     online->inviteFriends();

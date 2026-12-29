@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.15; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.16; change it in that repo (tools\module.ps1 update), not here.
 // LockstepSession::Impl, part of module-net Lockstep (LockstepImpl.h). Host migration: choosing the successor, handing over, filling missing ticks.
 #include "LockstepImpl.h"
 
@@ -176,6 +176,7 @@ void LockstepSession::Impl::becomeHost(u8 oldHost) {
             if (member.player == e.player) {
                 p.loadout = member.loadout;
                 p.input = member.input;
+                p.person = member.person;
             }
         next.push_back(std::move(p));
     }
