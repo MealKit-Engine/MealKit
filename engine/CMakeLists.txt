@@ -186,6 +186,10 @@ set(MEALKIT_CORE_SOURCES
     ../modules/scene/include/mealkit/scene/Scene.h
     ../modules/scene/src/mealkit/scene/Scene.cpp
     ../modules/asset/include/mealkit/asset/Budget.h
+    ../modules/asset/include/mealkit/asset/Cloth.h
+    ../modules/asset/src/mealkit/asset/Cloth.cpp
+    ../modules/asset/include/mealkit/asset/Deform.h
+    ../modules/asset/src/mealkit/asset/Deform.cpp
     ../modules/asset/include/mealkit/asset/MeshData.h
     ../modules/asset/src/mealkit/asset/MeshData.cpp
     ../modules/asset/include/mealkit/asset/ModelGpu.h # implemented by render::ModelUploader (front end)
@@ -272,7 +276,9 @@ set(MEALKIT_FRONT_SOURCES
     ../modules/game/src/mealkit/game/Benchmark.h
     ../modules/game/src/mealkit/game/Benchmark.cpp
     ../modules/game/include/mealkit/game/Frontend.h
+    ../modules/game/include/mealkit/game/PhotoMode.h
     ../modules/game/src/mealkit/game/Frontend.cpp
+    ../modules/game/src/mealkit/game/PhotoMode.cpp
     ../modules/game/include/mealkit/game/RenderStyle.h
     ../modules/game/src/mealkit/game/RenderStyle.cpp
     ../modules/game/include/mealkit/game/MatchService.h

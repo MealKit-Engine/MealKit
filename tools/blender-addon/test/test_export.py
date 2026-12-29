@@ -145,6 +145,36 @@ def main():
     bpy.ops.mealkit.export()
     expect(os.path.isfile(os.path.join(root, "assets", "models", "props", "heavy.glb")), "exported into models/props/")
 
+    # Shape keys (faces) and a cloth material: exported as morph targets with their names, the paint in the vertex colors' alpha
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1)
+    head = bpy.context.active_object
+    head.shape_key_add(name="Basis")
+    smile = head.shape_key_add(name="smile")
+    smile.data[0].co.z += 0.25
+    head.modifiers.new("Smooth", "SUBSURF")
+    flag_material = bpy.data.materials.new("Flag")
+    with bpy.context.temp_override(material=flag_material):
+        bpy.ops.mealkit.feature_add(key="mealkit_cloth", value="0.5", color=False)
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=8, y_subdivisions=8, size=2, location=(4, 0, 0))
+    flag = bpy.context.active_object
+    flag.data.materials.append(flag_material)
+    bpy.context.scene.mealkit.model_name = "characters/face"
+    bpy.ops.mealkit.check()
+    texts = [p.text for p in bpy.context.scene.mealkit.problems]
+    expect(any("Smooth" in t and "apply" in t for t in texts), "a modifier next to shape keys is warned about")
+    expect(any("top edge" in t for t in texts), "cloth without paint is explained")
+    expect(bpy.ops.mealkit.export() == {"FINISHED"}, "exported the face")
+    with open(os.path.join(root, "assets", "models", "characters", "face.glb"), "rb") as f:
+        data = f.read()
+    gltf = json.loads(data[20:20 + struct.unpack_from("<I", data, 12)[0]])
+    faces = [m for m in gltf["meshes"] if m.get("extras", {}).get("targetNames") == ["smile"]]
+    expect(len(faces) == 1 and "NORMAL" in faces[0]["primitives"][0]["targets"][0], "shape key exported with its name and normals")
+    expect(any("mealkit_cloth" in m.get("extras", {}) for m in gltf["materials"]), "cloth exported as an extra")
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+
     # Whole-scene export: kinds.txt from the project, collections by name rule, re-export keeps MkRender-added entities
     os.makedirs(os.path.join(root, "build", "editor"), exist_ok=True)
     with open(os.path.join(root, "build", "editor", "kinds.txt"), "w", encoding="utf-8") as f:

@@ -1579,3 +1579,20 @@ Also moves up and down, instead of gravity = 중력 대신 위아래로도 이�
 Voxel size on the ground (m); rounded to whole millimeters = 바닥 복셀 크기 (m), 밀리미터 단위로 반올림
 Voxel height (m); rounded to whole millimeters = 복셀 높이 (m), 밀리미터 단위로 반올림
 How far the mesh may be above or below the floor (m); hills get smaller polygons (0: no limit) = 메시가 바닥에서 위아래로 벗어나도 되는 거리 (m), 언덕은 폴리곤이 작아진다 (0: 제한 없음)
+
+# ---- 사진 모드
+Tilt (degrees) = 기울기 (도)
+Depth of field is on = 피사계 심도 켜짐
+Focus distance (m) = 초점 거리 (m)
+Exposure (stops, 0: the game's) = 노출 (스톱, 0: 게임의 값)
+Width of a picture (px) = 사진 너비 (px)
+Height of a picture (px) = 사진 높이 (px)
+The game stands still (solo play, replays) = 게임이 멈춰 있음 (혼자 하는 플레이, 리플레이)
+The camera is as far from the start as the game allows = 카메라가 게임이 허락하는 끝까지 갔음
+A picture is being saved = 사진을 저장하는 중
+The last picture was saved (for a few seconds) = 마지막 사진을 저장했음 (몇 초 동안)
+The last picture could not be saved (for a few seconds) = 마지막 사진을 저장하지 못했음 (몇 초 동안)
+File name of the last picture = 마지막 사진의 파일 이름
+Photo mode (the action photo.toggle stops solo games and replays and frees the camera) = 사진 모드 (photo.toggle 액션이 혼자 하는 게임과 리플레이를 멈추고 카메라를 자유롭게 한다)
+Photo mode: how far the camera may leave its start (m, 0: no limit) = 사진 모드: 카메라가 처음 자리에서 떠날 수 있는 거리 (m, 0: 제한 없음)
+Photo mode: size of a picture, times the window's (1-4) = 사진 모드: 사진 크기, 창의 몇 배 (1-4)

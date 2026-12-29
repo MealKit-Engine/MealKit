@@ -8,6 +8,7 @@
 #include <mkkit/Status.h>
 
 #include "mealkit/asset/Cutscene.h"
+#include "mealkit/asset/Deform.h"
 #include "mealkit/audio/Audio.h"
 #include "mealkit/feedback/Feedback.h"
 #include "mealkit/render/ModelDraw.h"
@@ -527,6 +528,7 @@ private:
     mutable std::vector<render::ReflectionProbe> m_probeList; // filled every frame by buildSceneView
     mutable std::vector<render::PointLight> m_lightList;      // scene point lights (buildSceneView/probe baking)
     f64 m_animTime = 0.0; // skinned model preview clock (runs in edit mode, 0 for graphics regression tests)
+    mutable asset::DeformStates m_deforms; // cloth and shape keys of the scene's objects, by id
     void addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) const; // gameView: only what the game shows, no highlight
     void fillEnvironment(render::FrameParams& frame) const;
     u32 probeMaxCount() const;

@@ -113,9 +113,10 @@
  platform/Pack.h:105 bool isFile(const std::string& path)
  platform/Pack.h:106 bool isDirectory(const std::string& path)
  platform/Pack.h:107 bool read(const std::string& path, std::string& out)
- platform/Pack.h:109 bool list(const std::string& directory, bool directories, const char* extension, std::vector<std::string>& out)  // Names directly in a pack folder (files or subfolders), sorted.
- platform/Pack.h:111 FILE* open(const std::string& path, const char* mode)  // Read modes only: a temporary FILE* holding the entry (std::tmpfile, gone on fclose) for...
- platform/Pack.h:112 unsigned long long writeTime(const std::string& path)
+ platform/Pack.h:109 bool readStart(const std::string& path, size_t bytes, std::string& out)  // The first bytes of an entry, at most `bytes` (a picture's header).
+ platform/Pack.h:111 bool list(const std::string& directory, bool directories, const char* extension, std::vector<std::string>& out)  // Names directly in a pack folder (files or subfolders), sorted.
+ platform/Pack.h:113 FILE* open(const std::string& path, const char* mode)  // Read modes only: a temporary FILE* holding the entry (std::tmpfile, gone on fclose) for...
+ platform/Pack.h:114 unsigned long long writeTime(const std::string& path)
 +platform/Paths.h:19 inline constexpr char kPathSeparator
 +platform/Paths.h:21 inline std::string nativePath(std::string path)  // Both '/' and '\\' turned into this OS's separator
 +platform/Paths.h:27 inline bool isAbsolutePath(const std::string& path)  // "C:\\x", "C:/x", "\\\\server\\x" on Windows; "/x" elsewhere
@@ -136,18 +137,19 @@
 +platform/Paths.h:74 std::string fileName(const std::string& path)
 +platform/Paths.h:75 std::string parentDirectory(const std::string& path)  // just the file name from a path
 +platform/Paths.h:78 bool readTextFile(const std::string& path, std::string& out)  // Reads/writes a whole file (UTF-8 paths).
-+platform/Paths.h:79 bool writeTextFile(const std::string& path, const std::string& text)
-+platform/Paths.h:80 bool createDirectories(const std::string& path)
-+platform/Paths.h:81 bool removeFile(const std::string& path)
-+platform/Paths.h:83 bool moveFile(const std::string& from, const std::string& to)  // Rename/move a file (to's folder must exist; fails if to exists)
-+platform/Paths.h:85 std::vector<std::string> listFiles(const std::string& directory, const char* extension = nullptr)  // File names in a folder (excluding subfolders, sorted by name).
-+platform/Paths.h:87 std::vector<std::string> listDirectories(const std::string& directory)  // Subfolder names in a folder (sorted by name)
-+platform/Paths.h:89 FILE* openFile(const std::string& path, const char* mode)  // fopen with a UTF-8 path (mode "rb", "wb" etc.).
-+platform/Paths.h:91 unsigned long long fileWriteTime(const std::string& path)  // Last modified/created time (OS units, for comparison and formatFileTime; 0 if missing)
-+platform/Paths.h:92 unsigned long long fileCreationTime(const std::string& path)
-+platform/Paths.h:94 std::string formatFileTime(unsigned long long time, bool withTime)  // The time above as local time "2026-10-18" or "2026-10-18 14:05".
-+platform/Paths.h:98 std::string userDataDirectory()  // Base of the per-user app data folder (Windows %LOCALAPPDATA%, Linux $XDG_DATA_HOME or ~...
-+platform/Paths.h:100 std::string documentsDirectory()  // User documents folder (default location for new projects).
++platform/Paths.h:80 bool readFileStart(const std::string& path, size_t bytes, std::string& out)  // Its first bytes, at most this many (what a picture's header says, without reading all o...
++platform/Paths.h:81 bool writeTextFile(const std::string& path, const std::string& text)
++platform/Paths.h:82 bool createDirectories(const std::string& path)
++platform/Paths.h:83 bool removeFile(const std::string& path)
++platform/Paths.h:85 bool moveFile(const std::string& from, const std::string& to)  // Rename/move a file (to's folder must exist; fails if to exists)
++platform/Paths.h:87 std::vector<std::string> listFiles(const std::string& directory, const char* extension = nullptr)  // File names in a folder (excluding subfolders, sorted by name).
++platform/Paths.h:89 std::vector<std::string> listDirectories(const std::string& directory)  // Subfolder names in a folder (sorted by name)
++platform/Paths.h:91 FILE* openFile(const std::string& path, const char* mode)  // fopen with a UTF-8 path (mode "rb", "wb" etc.).
++platform/Paths.h:93 unsigned long long fileWriteTime(const std::string& path)  // Last modified/created time (OS units, for comparison and formatFileTime; 0 if missing)
++platform/Paths.h:94 unsigned long long fileCreationTime(const std::string& path)
++platform/Paths.h:96 std::string formatFileTime(unsigned long long time, bool withTime)  // The time above as local time "2026-10-18" or "2026-10-18 14:05".
++platform/Paths.h:100 std::string userDataDirectory()  // Base of the per-user app data folder (Windows %LOCALAPPDATA%, Linux $XDG_DATA_HOME or ~...
++platform/Paths.h:102 std::string documentsDirectory()  // User documents folder (default location for new projects).
  platform/Process.h:9 class ChildProcess  // Runs a command without a window and collects stdout/stderr (for the editor's game builds).
  platform/Process.h:17 bool ChildProcess::start(const std::string& commandLine, const std::string& workingDirectory)  // commandLine runs via cmd.exe /c (UTF-8).
  platform/Process.h:19 bool ChildProcess::poll(std::string& out)  // Appends newly produced output to the end of out (line based, converted to UTF-8).

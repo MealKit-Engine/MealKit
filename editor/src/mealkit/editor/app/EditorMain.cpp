@@ -512,7 +512,7 @@ int main(int argc, char** argv) {
         }
 
         audio.update(dt);
-        feedback.update(dt);
+        feedback.update(playing && play.active() ? play.viewDt(dt) : dt);
 
         render::FrameParams frameParams;
         drawList.clear();
@@ -523,7 +523,7 @@ int main(int argc, char** argv) {
             feedback.screenTint(frameParams.tintColor, frameParams.tintAmount); // flash from the preview while editing
         }
         game::addEffects(feedback, renderer, frameParams, drawList); // particles from feedback during play and the [Feedback] panel preview
-        frameParams.time = static_cast<f32>(std::fmod(now, 4096.0)); // wind sway (moves while editing too)
+        frameParams.time = static_cast<f32>(std::fmod(playing && play.active() ? play.viewTime(now) : now, 4096.0)); // wind sway (moves while editing too)
 
         // Automated tests: --frames doesn't count while waiting for a build (so the build result can be checked on screen)
         const bool last = opt.frames && frame + 1 >= opt.frames;

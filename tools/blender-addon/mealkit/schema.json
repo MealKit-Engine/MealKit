@@ -11,7 +11,10 @@
                  "textureInputs": ["Base Color", "Normal", "Metallic", "Roughness", "Emission Color"], "alphaClip": true},
     "skinning": true,
     "maxJoints": 64,
-    "animation": true
+    "animation": true,
+    "morphTargets": true,
+    "maxMorphTargets": 256,
+    "maxMovedVertices": 16384
   },
   "materialFeatures": [
     {"key": "outline", "label": "Outline width (m)", "feature": "outline", "color": false, "default": 0.02},
@@ -35,7 +38,11 @@
     {"key": "waterNormalTiling", "label": "Water detail normal tiling (m)", "feature": "water", "color": false, "default": 6},
     {"key": "waterFlow", "label": "Water detail scroll (repeats per second)", "feature": "water", "color": false, "default": 0.02},
     {"key": "waterReflection", "label": "Water reflection strength", "feature": "water", "color": false, "default": 1},
-    {"key": "waterFoam", "label": "Water foam strength (0..1)", "feature": "water", "color": false, "default": 0.8}
+    {"key": "waterFoam", "label": "Water foam strength (0..1)", "feature": "water", "color": false, "default": 0.8},
+    {"key": "cloth", "label": "Cloth reach (m, vertex alpha)", "feature": "cloth", "color": false, "default": 1},
+    {"key": "clothStiffness", "label": "Cloth stiffness (0 silk .. 1 leather)", "feature": "cloth", "color": false, "default": 0.2},
+    {"key": "clothDamping", "label": "Cloth damping (per second)", "feature": "cloth", "color": false, "default": 1},
+    {"key": "clothWind", "label": "Cloth wind (1 = normal)", "feature": "cloth", "color": false, "default": 1}
   ],
   "modelKinds": {
     "kinds": [

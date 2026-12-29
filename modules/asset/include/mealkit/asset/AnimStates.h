@@ -1,7 +1,8 @@
-// Vendored copy of module-asset v0.18.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.19.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
+#include "mealkit/asset/Deform.h"
 #include "mealkit/core/Types.h"
 
 #include <string>
@@ -128,6 +129,9 @@ void updateAnim(const AnimStates& states, i32 set, const std::vector<AnimationCl
 // Current pose (rest pose if not started)
 void animPose(const AnimStates& states, const Skeleton& skeleton, const std::vector<AnimationClip>& clips,
               const AnimInstance& anim, std::vector<JointPose>& out);
+// Morph target weights of the same moment (faces: asset/Deform.h). Clips that move no targets count with the rest weights
+void animMorphs(const AnimStates& states, const std::vector<MorphTarget>& targets, const std::vector<AnimationClip>& clips,
+                const AnimInstance& anim, std::vector<f32>& out);
 
 // Root motion of the last updateAnim, as a visual offset (docs/DECISIONS.md 2026-11-25): the horizontal travel of the current state's
 // rootMotion joint over that update, in skeleton space, summed over the blended clips. The pose from animPose has this travel taken out

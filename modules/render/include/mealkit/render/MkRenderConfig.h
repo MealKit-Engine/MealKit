@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.20.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.21.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // MkRender host types (mkrender/Config.h): the engine's own math and mesh types are mkrender's, so engine and game code
@@ -44,5 +44,6 @@ using mealkit::asset::MeshData;
 using mealkit::asset::MeshId;
 using mealkit::asset::SkinWeights;
 using mealkit::asset::Vertex;
+using mealkit::asset::VertexOffset;
 
 } // namespace mkrender

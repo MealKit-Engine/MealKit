@@ -73,6 +73,9 @@ public:
     void update(f64 now, f64 dt, PlayHost& editor, Window& window, render::Renderer& renderer, asset::ModelCache& models);
     void buildFrame(f64 now, PlayHost& editor, Window& window, render::Renderer& renderer, asset::ModelCache& models,
                     render::FrameParams& frame, render::DrawList& out);
+    // The time feedback and wind get: photo mode stops them with the game
+    f64 viewDt(f64 dt) const { return m_front.photo().gameDt(dt); }
+    f64 viewTime(f64 now) const { return m_front.photo().gameTime(now); }
     // After 3D, before editor UI: game screen UI
     void renderUi(render::Renderer& renderer);
 

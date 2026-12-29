@@ -159,13 +159,14 @@ class MEALKIT_OT_export(bpy.types.Operator):
         path = target_path(context)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         model = schema()["model"]
-        # Only what the engine reads: position/normal/vertex color (COLOR_0)/material base color. The engine doesn't read textures/animation/skins yet
+        # Blender's exporter leaves shape keys out when it applies modifiers (checks.py warns about the ones that stay off then)
+        shape_keys = model.get("morphTargets", False) and checks.has_shape_keys(export_objects(context))
         bpy.ops.export_scene.gltf(
             filepath=path,
             export_format="GLB",
             use_selection=context.scene.mealkit.selection_only,
             use_visible=not context.scene.mealkit.selection_only,
-            export_apply=True,
+            export_apply=not shape_keys,
             export_yup=True,
             export_normals=True,
             export_texcoords=model["material"]["textures"],
@@ -175,7 +176,9 @@ class MEALKIT_OT_export(bpy.types.Operator):
             export_image_format="AUTO" if model["material"]["textures"] else "NONE",
             export_animations=model["animation"],
             export_skins=model["skinning"],
-            export_morph=False,
+            export_morph=shape_keys,
+            export_morph_normal=shape_keys,
+            export_morph_tangent=False,
             export_cameras=False,
             export_lights=False,
             export_extras=True,
