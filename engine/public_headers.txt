@@ -43,6 +43,7 @@ scene/Scene.h
 asset/ModelCache.h
 asset/AnimIk.h
 asset/AnimStates.h
+asset/Deform.h
 asset/Cutscene.h
 asset/NavMeshSettings.h
 asset/NavMeshBake.h

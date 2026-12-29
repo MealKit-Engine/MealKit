@@ -1,8 +1,9 @@
-// Vendored copy of module-asset v0.18.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.19.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
 #include "mealkit/asset/Budget.h"
+#include "mealkit/asset/Deform.h"
 #include "mealkit/asset/MeshData.h"
 #include "mealkit/asset/ModelGpu.h"
 #include "mealkit/asset/Scatter.h"
@@ -65,6 +66,11 @@ struct Model {
     Skeleton skeleton;
     std::vector<AnimationClip> clips;
     bool skinned() const { return skeleton.valid(); }
+    // Vertices that move on their own (asset/Deform.h): the first movedVertices of lods[0], which has no LODs then. render::addModel draws them
+    std::vector<MorphTarget> morphs;
+    std::vector<ClothPart> cloth;
+    u32 movedVertices = 0;
+    bool deforms() const { return movedVertices > 0; }
     u32 textureSize = 0; // longest side of the largest texture (when there is a renderer)
     u32 textures = 0;
 };

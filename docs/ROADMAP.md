@@ -266,14 +266,13 @@ Re-reviewed 2026-12-07 for features common in Unity and Unreal that appear nowhe
 
 - [ ] G12. **Vehicles, what is left** (M). Tracks (tanks): each side driven at its own speed. The rest of the source module `vehicle` is written (cars, motorbikes, the composed system `vehicle` for events and boosts: `docs/changelog/2026-12-29-quests-platforms-vehicles.md`). Wait for a game that wants a tank.
 - [ ] G13. **Water and buoyancy** (M). Built: CHANGELOG "Water material", "Water volumes, buoyancy and swimming", "Water refraction, ripples and the view from below" and "Currents, planar reflection, caustics, wet surfaces, underwater sound"; left: diving, ragdoll parts floating, and the DX12 check.
-- [ ] G16. **Cloth, view-side** (M). Capes, flags and banners as view-only Verlet or Jolt soft bodies outside the simulation world, so nothing is hashed. Open: Jolt soft body versus our own Verlet (size and cost), how the cloth is authored in Blender.
-- [ ] G17. **Photo mode** (S). Free camera, hidden UI, paused or stepped time and a high-resolution capture; mostly R3 (free camera in replays, waiting on its decision in `docs/ROADMAP_HUMAN.md`) shipped to players.
+- [ ] G16. **Cloth, what is left** (S). View-side cloth is built (CHANGELOG "Faces, cloth and photo mode", `docs/DECISIONS.md` 2026-12-29). Left, when a game asks: cloth against the level and other characters (now only its own body and the floor height the game gives), cloth against itself, wind from the scene.
 
 Re-reviewed 2026-12-07 for needs that appear nowhere in these documents (a keyword search of ROADMAP, ROADMAP_HUMAN, DECISIONS, CHANGELOG and CODING_MODEL, not a code audit: check the code before starting). Each needs a DECISIONS row decided with the user before code starts.
 
 - [ ] G18. **Mobile suspend and resume in a match** (M). A phone call or app switch stops one peer, and lockstep stops the whole match. Open: pause the match for everyone with a timeout, or drop the peer to an empty slot and let it rejoin through late join (`net` reconnect path); what the host does when it is the one suspended (host migration). No `APP_CMD_PAUSE`/`APP_CMD_STOP` handling was found in `platform/android/`.
 - [ ] G19. **Mobile frame cap, heat and battery** (S–M). A project setting and player setting for 30/60 fps on phones, a lower cap on low battery or when the device reports thermal throttling (Android thermal API), shown in the benchmark. Ties into the Android budget table (`docs/ROADMAP_HUMAN.md` "Android on a device"). View side only.
-- [ ] G20. **Morph targets (blend shapes)** (M). glTF morph targets for faces and lip sync, view side only, weights from animation clips or game code; pairs with `dialogue`. Open: GPU path (a delta buffer per mesh in the bindless shape, DX12 and Vulkan) and the vertex budget; whether the Blender add-on checks them.
+- [ ] G20. **Morph targets, what is left** (S). Shape keys are built (CHANGELOG "Faces, cloth and photo mode", `docs/DECISIONS.md` 2026-12-29). Left: mouth shapes from a voice line's sound (`asset::talkWeight` only opens and closes the mouth), the `dialogue` module moving the speaker's face, picking weights by hand in Look Dev, blending on the GPU when a game has more moving vertices than the budget.
 - [ ] G21. **HDR display output** (M). HDR10 / scRGB swap chains as an opt-in where the display supports it; the scene is already rendered in HDR, so the work is the output transform, a paper-white setting and the UI brightness. DX12 and Vulkan together; off by default.
 - [ ] G22. **Screen reader and text-to-speech for menus** (M). Reading focused MkUI widgets aloud through the platform's accessibility API, alongside the existing color-blind setting and subtitles. Open: one engine interface with per-OS backends in `platform/`, which widgets carry a spoken label. Console certification and some stores ask for it.
 - [ ] G23. **Chat filtering and reporting** (S–M). A word filter for lobby chat and player names (per-language lists in the project), block and report actions that call `online::Service` where the backend has them. Store and console review items; today chat has none.
@@ -341,7 +340,7 @@ A pass over every game development role, applying criterion ④ role by role. **
 | Localization | Per-language string files, font glyph check, pseudo-localization in the engine's `ui` module (not in MkUI Designer yet, MUI5) | R5 |
 | Build and release | D1 shared folder, Manager packages | R2 publishing, R6; D1's check on a real PC |
 | Data analysis | No telemetry | R7 |
-| Marketing | No capture mode | R3 |
+| Marketing | Photo mode (CHANGELOG "Faces, cloth and photo mode") | A free camera along a recorded path (video) |
 
 Gameplay, engine and network programming, concept art, modeling and rigging, cinematics (Blender, plus the small cutscene timeline of MkRender RD13), QA and production need nothing from us.
 

@@ -193,6 +193,7 @@ bool PlaySession::start(const PlayConfig& config, PlayHost& editor, GameModuleHo
 }
 
 void PlaySession::stop() {
+    m_front.photo().stop();
     if (m_audio) { // sounds made by the game (including background music loops), and its music, snapshots, occlusion world (deleted below)
         m_audio->stopAll();
         m_audio->resetMatch();
@@ -216,6 +217,7 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
         c.feedback = m_feedback;
         c.projectLanguage = editor.project().settings.language;
         c.settingsFile = game::userFolder(editor.project().settings) + "/" + settings::kSettingsFile;
+        c.photo = game::photoModeConfig(editor.project().settings, game::userFolder(editor.project().settings));
         m_front.init(c); // view tuning is passed by the editor (values edited in the panel)
         m_frontReady = true;
     }
@@ -311,7 +313,9 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
         if (t.paused) gameDt = t.view > m_shownTick ? static_cast<f64>(t.view - m_shownTick) * static_cast<f64>(game::tickDt()) : 0.0;
         m_shownTick = t.view;
     }
-    m_game->update(ctx, gameDt);
+    if (game::PhotoMode& photo = m_front.photo(); photo.frozen()) gameDt = photo.gameDt(dt);
+    if (!m_front.photo().frozen() || gameDt > 0.0) m_game->update(ctx, gameDt);
+    m_front.afterGameUpdate(window);
     if (m_match->takeQuit()) m_left = true; // the game's [Quit] stops play, not the editor
     if (m_audio) m_audio->setOcclusionWorld(m_game->started() ? m_game->physics() : nullptr);
     if (m_feedback) game::setEffectWorld(*m_feedback, m_game->started() ? m_game->physics() : nullptr); // particles bounce off the match's surfaces
@@ -340,7 +344,8 @@ void PlaySession::buildFrame(f64 now, PlayHost& editor, Window& window, render::
     ctx.viewport = editor.viewport();
     ctx.viewTuningData = editor.viewTuning();
     ctx.scene = &editor.scene();
-    m_game->buildFrame(ctx, now, frame, out);
+    m_game->buildFrame(ctx, m_front.photo().gameTime(now), frame, out);
+    m_front.photo().apply(frame);
     debug::flushDebugDraw(out, models.boxMesh(), frame, now, true); // game code's debug::line/box/text
     m_front.afterBuildFrame(frame);
 }
