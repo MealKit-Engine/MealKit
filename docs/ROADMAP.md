@@ -231,7 +231,7 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 |---|---|---|---|---|
 | 18 | **Text shaping** | HarfBuzz (MIT) plus a bidi pass as an opt-in module for projects whose languages need it (Arabic, Thai, Hindi); off for Korean, English, Japanese | MkUI font path check | M–L |
 | 20 | **MkAnim** | A separate repo: 2D skeletal runtime plus a DragonBones-compatible subset importer; view only | a 2D game that needs it | M–L |
-| 21 | **Genre templates** (racing) | A `sample-racing` repo and a genre list in "New Project", after the samples settle (the cost is upkeep) | none | M |
+| 21 | **Racing in New Project** | Built (`docs/changelog/2026-12-29-quests-platforms-vehicles.md`). Left: once `sample-racing` is public and tagged, its line in `samples.lock` (`tools\sample.ps1 bump racing`) offers it in New Project | `docs/ROADMAP_HUMAN.md` | S |
 
 ### Tier 5: network, online and content delivery
 | # | Item | Proposed approach | Needs | Size |

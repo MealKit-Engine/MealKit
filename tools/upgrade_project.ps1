@@ -192,7 +192,7 @@ if ($Source) {
     if ($template -eq "sample") {
         if (-not $from) { Write-Error "This project was made from another sample repo, but .mealkit-template does not say which"; exit 1 }
         $sampleInfo = Resolve-TemplateSample "sample" $from.Url
-    } elseif ($template -eq "arena" -or $template -eq "coop") { $sampleInfo = Resolve-TemplateSample $template }
+    } elseif (-not (Test-FolderTemplate $template)) { $sampleInfo = Resolve-TemplateSample $template }
     else { $sampleInfo = $null }
     if ($sampleInfo) {
         $was = if ($from) { "$($from.Tag) ($($from.Commit.Substring(0, [Math]::Min(9, $from.Commit.Length))))" } else { "(not recorded)" }
@@ -222,7 +222,7 @@ if ($Source) {
         $changed++
     }
     # Adds source modules used by the sample that the project lacks (existing modules are updated with tools\module.ps1 update)
-    $engineModules = if ($template -eq "arena" -or $template -eq "sample") { Join-Path (Get-TemplateSampleDir $template) "modules" } else { "" }
+    $engineModules = if (-not (Test-FolderTemplate $template)) { Join-Path (Get-TemplateSampleDir $template) "modules" } else { "" }
     if ($engineModules -and (Test-Path $engineModules)) {
         foreach ($m in Get-ChildItem $engineModules -Directory) {
             $target = Join-Path $Project "modules/$($m.Name)"

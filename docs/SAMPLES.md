@@ -1,6 +1,6 @@
 # Reference samples
 
-The reference samples (`sandbox`: physics party versus, also the `arena` template; `coop`: co-op third person) are projects in their own repos, `MealKit-Engine/sample-sandbox` and `sample-coop`. The engine repo pins one commit of each in `samples.lock` and fetches them into the git-ignored `samples/<name>`. Decided 2026-11-24 (`docs/DECISIONS.md` "The reference samples leave the engine repo"); implementation in `docs/CHANGELOG.md` ("The sample repos", "Build and checks fetch the locked samples", "Templates come from the lock").
+The reference samples (`sandbox`: physics party versus, also the `arena` template; `coop`: co-op third person; `racing`: laps against computer drivers) are projects in their own repos, `MealKit-Engine/sample-sandbox`, `sample-coop` and `sample-racing` (not in the lock yet). The engine repo pins one commit of each in `samples.lock` and fetches them into the git-ignored `samples/<name>`. Decided 2026-11-24 (`docs/DECISIONS.md` "The reference samples leave the engine repo"); implementation in `docs/CHANGELOG.md` ("The sample repos", "Build and checks fetch the locked samples", "Templates come from the lock").
 
 ## Lock and tool
 
@@ -18,7 +18,7 @@ The reference samples (`sandbox`: physics party versus, also the `arena` templat
 - **Build**: the root `CMakeLists.txt` adds a sample only when its folder is there; building the engine repo runs `sample.ps1 sync` for missing ones. CI syncs after checkout.
 - **Checks**: `check.ps1`, `ci_test.ps1`, `mp_test.ps1`, `record_replay.ps1` (and `live_probe.ps1` for its default project) stop at once when `sample.ps1 status` fails (`tools/assert_samples.ps1`). A change of `samples.lock` runs the groups a change under `samples/` runs.
 - **Unit tests** don't read samples: `engine/tests/data/` holds the few files they need, and `mealkit_tests` passes with no `samples/` folder.
-- **Templates**: `new_project.ps1 -Template arena|coop` and `upgrade_project.ps1 -Source` read the samples through `sample.ps1`. `-Template` also takes a git address or folder of another sample repo. `.mealkit-template` records `@sample <name> <url> <tag> <commit>`. The Manager's New Project cards come from `samples.lock` and `templates/previews/`.
+- **Templates**: `templates/templates.txt` lists them with their sample, genre and texts. `new_project.ps1 -Template arena|coop|racing` and `upgrade_project.ps1 -Source` read the samples through `sample.ps1`. `-Template` also takes a git address or folder of another sample repo. `.mealkit-template` records `@sample <name> <url> <tag> <commit>`. The Manager's New Project cards come from that list, `samples.lock` (a template whose sample isn't locked isn't offered) and `templates/previews/`.
 
 ## Changing a sample together with the engine
 

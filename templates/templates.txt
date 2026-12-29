@@ -1,0 +1,46 @@
+# Project templates of tools/new_project.ps1 -Template, in the order MkManager's New Project shows them. The first one is the default.
+# A new genre: its sample repo in samples.lock, a block here and a 640 x 360 picture templates/previews/<name>.png. MkManager needs no change.
+#   template <name>            what -Template takes. The name without a sample line is a folder here (templates/<name>)
+#     sample <name>            a copy of this sample (samples.lock); offered only once samples.lock has it
+#     genre <text>             New Project filters the sample games by it
+#     title, summary <text>    English; title.ko and so on for another language
+@format templates 1
+
+template arena
+  sample sandbox
+  genre Party
+  genre.ko 파티
+  title Arena versus
+  title.ko 아레나 대전
+  summary A copy of the sample game: physics party versus with AI, boxes, jump pads, a lift, buggies, quests and cutscenes.
+  summary.ko 예제 게임을 복사합니다: AI, 상자, 점프대, 승강기, 버기, 퀘스트, 컷신이 있는 물리 파티 대전.
+
+template empty
+  title Empty
+  title.ko 빈 프로젝트
+  summary One character per player on a floor. No menus or match flow: the match starts at once.
+  summary.ko 바닥 위에 플레이어마다 캐릭터 하나. 메뉴와 경기 흐름 없이 바로 시작합니다.
+
+template empty2d
+  title Empty 2D
+  title.ko 빈 2D 프로젝트
+  summary A 2D side view on the XY plane with a fixed orthographic camera and one character per player on a floor.
+  summary.ko XY 평면의 2D 측면 시점, 고정 직교 카메라, 바닥 위에 플레이어마다 캐릭터 하나.
+
+template coop
+  sample coop
+  genre Co-op
+  genre.ko 협동
+  title Co-op third person
+  title.ko 협동 3인칭
+  summary A copy of the co-op sample: third person characters, a camera rig and the match flow on hills.
+  summary.ko 협동 예제를 복사합니다: 3인칭 캐릭터, 카메라 리그, 언덕 위의 경기 흐름.
+
+template racing
+  sample racing
+  genre Racing
+  genre.ko 레이싱
+  title Racing
+  title.ko 레이싱
+  summary A copy of the racing sample: laps on a track drawn as a path, cars and a motorbike from a table, computer drivers and boost pads.
+  summary.ko 레이싱 예제를 복사합니다: 경로로 그린 트랙을 도는 경주, 표로 정하는 자동차와 오토바이, 컴퓨터 운전자, 가속 발판.

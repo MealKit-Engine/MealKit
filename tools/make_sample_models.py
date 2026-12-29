@@ -843,6 +843,88 @@ def make_buggy():
     write_glb(os.path.join(out, "buggy_wheel.glb"), "buggy_wheel", [tire, hub])
 
 
+def write_engine_facing(path, name, parts):
+    """Written with the nose toward +z as in the engine, glTF has z the other way."""
+    for part in parts:
+        part.positions = [(x, y, -z) for x, y, z in part.positions]
+        part.normals = [(x, y, -z) for x, y, z in part.normals]
+        part.indices.reverse()
+    write_glb(path, name, parts)
+
+
+def add_wheel(tire, hub, radius, half):
+    """A wheel around its axle, the x axis."""
+    for part, r, h, sides in ((tire, radius, half, 18), (hub, radius * 0.6, half + 0.012, 6)):
+        rim = [(r * math.cos(2 * math.pi * i / sides), r * math.sin(2 * math.pi * i / sides)) for i in range(sides)]
+        for i in range(sides):
+            (y0, z0), (y1, z1) = rim[i], rim[(i + 1) % sides]
+            part.flat_triangle((-h, y0, z0), (h, y0, z0), (h, y1, z1), (0, 0, 0))
+            part.flat_triangle((-h, y0, z0), (h, y1, z1), (-h, y1, z1), (0, 0, 0))
+            for x in (-h, h):
+                part.flat_triangle((x, 0, 0), (x, y0, z0), (x, y1, z1), (0, 0, 0))
+
+
+def make_racing():
+    # The racing sample's sports car and motorbike with its rider, around the middle of their physics boxes. Sizes match assets/tables/vehicles.table.
+    # The game's color tints them, so the paint is almost white
+    out = os.path.join(ROOT, "samples", "racing", "assets", "models", "props")
+    os.makedirs(out, exist_ok=True)
+    paint, dark, glass, light, red = Part((0.95, 0.95, 0.95)), Part((0.05, 0.05, 0.06)), Part((0.1, 0.14, 0.18)), Part((1.0, 0.95, 0.75)), Part((0.8, 0.05, 0.03))
+
+    def slab(part, half0, half1, z0, z1, y0, y1, inset0=0.0, inset1=0.0):  # a block whose top is narrower (half1) and pulled in at the back and front
+        add_block(part, [(-half0, y0, z0), (half0, y0, z0), (half0, y0, z1), (-half0, y0, z1),
+                         (-half1, y1, z0 + inset0), (half1, y1, z0 + inset0), (half1, y1, z1 - inset1), (-half1, y1, z1 - inset1)])
+
+    slab(paint, 0.84, 0.86, -0.82, 0.82, -0.26, 0.12)          # between the axles
+    slab(paint, 0.62, 0.8, 0.82, 2.0, -0.2, 0.14, 0.0, 0.25)   # nose
+    slab(paint, 0.62, 0.8, -2.0, -0.82, -0.2, 0.2, 0.12, 0.0)  # tail
+    for z in (1.25, -1.25):  # fenders over the wheels
+        add_box(paint, (-0.9, 0.1, z - 0.42), (0.9, 0.2, z + 0.42))
+    slab(glass, 0.72, 0.52, -1.0, 0.7, 0.12, 0.5, 0.45, 0.75)  # windows
+    slab(paint, 0.53, 0.5, -0.58, 0.0, 0.5, 0.55)              # roof
+    add_box(dark, (-0.7, -0.27, 1.85), (0.7, -0.2, 2.1))       # splitter
+    for x in (-0.6, 0.54):  # wing
+        add_box(dark, (x, 0.18, -1.9), (x + 0.06, 0.46, -1.78))
+    slab(dark, 0.8, 0.8, -2.05, -1.7, 0.46, 0.5)
+    for x in (-0.62, 0.36):
+        add_box(light, (x, -0.02, 1.86), (x + 0.26, 0.07, 1.96))
+        add_box(red, (x, 0.02, -2.02), (x + 0.26, 0.1, -1.94))
+    write_engine_facing(os.path.join(out, "coupe.glb"), "coupe", [paint, dark, glass, light, red])
+    tire, hub = Part((0.06, 0.06, 0.07)), Part((0.7, 0.7, 0.74))
+    add_wheel(tire, hub, 0.36, 0.13)
+    write_glb(os.path.join(out, "coupe_wheel.glb"), "coupe_wheel", [tire, hub])
+
+    paint, dark, metal, light = Part((0.95, 0.95, 0.95)), Part((0.07, 0.07, 0.08)), Part((0.5, 0.5, 0.54)), Part((1.0, 0.95, 0.75))
+    slab(metal, 0.13, 0.15, -0.35, 0.35, -0.22, 0.06)                 # engine
+    slab(paint, 0.12, 0.16, -0.05, 0.45, 0.06, 0.3, 0.05, 0.1)        # tank
+    slab(dark, 0.14, 0.12, -0.75, 0.0, 0.14, 0.24, 0.0, 0.05)         # seat
+    slab(paint, 0.12, 0.08, -0.95, -0.55, 0.2, 0.32, 0.1, 0.1)        # tail
+    slab(paint, 0.17, 0.12, 0.4, 0.8, 0.02, 0.42, 0.05, 0.2)          # fairing
+    add_box(light, (-0.08, 0.16, 0.74), (0.08, 0.26, 0.82))
+    add_box(dark, (-0.34, 0.4, 0.42), (0.34, 0.45, 0.48))             # handlebar
+    for x in (-0.09, 0.05):  # fork and swing arm
+        add_block(metal, [(x, -0.25, 0.68), (x + 0.04, -0.25, 0.68), (x + 0.04, -0.25, 0.75), (x, -0.25, 0.75),
+                          (x, 0.35, 0.48), (x + 0.04, 0.35, 0.48), (x + 0.04, 0.35, 0.55), (x, 0.35, 0.55)])
+        add_box(metal, (x, -0.24, -0.75), (x + 0.04, -0.17, -0.3))
+    # the rider, bent over the tank
+    slab(paint, 0.2, 0.17, -0.5, -0.15, 0.24, 0.45)                   # hips
+    add_block(paint, [(-0.2, 0.42, -0.5), (0.2, 0.42, -0.5), (0.2, 0.36, -0.2), (-0.2, 0.36, -0.2),
+                      (-0.23, 0.9, -0.1), (0.23, 0.9, -0.1), (0.21, 0.76, 0.14), (-0.21, 0.76, 0.14)])  # back
+    slab(dark, 0.11, 0.09, -0.02, 0.26, 0.86, 1.12, 0.03, 0.05)       # helmet
+    for s in (-1, 1):
+        x0, x1 = sorted((s * 0.18, s * 0.28))
+        add_block(paint, [(x0, 0.24, -0.4), (x1, 0.24, -0.4), (x1, 0.24, -0.22), (x0, 0.24, -0.22),
+                          (x0, 0.34, 0.14), (x1, 0.34, 0.14), (x1, 0.2, 0.2), (x0, 0.2, 0.2)])           # thigh
+        add_block(dark, [(x0, -0.16, -0.3), (x1, -0.16, -0.3), (x1, -0.16, -0.16), (x0, -0.16, -0.16),
+                         (x0, 0.26, 0.06), (x1, 0.26, 0.06), (x1, 0.22, 0.2), (x0, 0.22, 0.2)])          # shin
+        add_block(paint, [(x0, 0.42, 0.36), (x1, 0.42, 0.36), (x1, 0.42, 0.46), (x0, 0.42, 0.46),
+                          (x0, 0.8, 0.0), (x1, 0.8, 0.0), (x1, 0.8, 0.12), (x0, 0.8, 0.12)])            # arm
+    write_engine_facing(os.path.join(out, "motorbike.glb"), "motorbike", [paint, dark, metal, light])
+    tire, hub = Part((0.06, 0.06, 0.07)), Part((0.55, 0.55, 0.6))
+    add_wheel(tire, hub, 0.34, 0.06)
+    write_glb(os.path.join(out, "motorbike_wheel.glb"), "motorbike_wheel", [tire, hub])
+
+
 if __name__ == "__main__":
     os.makedirs(OUT_DIR, exist_ok=True)
     make_tree()
@@ -859,3 +941,4 @@ if __name__ == "__main__":
     make_rig(os.path.join(ROOT, "samples", "coop", "assets", "models"), lunge=True)
     make_intro_cutscene()
     make_buggy()
+    make_racing()

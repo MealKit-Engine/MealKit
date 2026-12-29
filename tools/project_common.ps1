@@ -119,7 +119,17 @@ function Rename-GameNamespace([string]$text, [string]$from, [string]$to) {
     return [regex]::Replace($text, '(?<![A-Za-z0-9_:])' + $f + '(?=::)', $to)
 }
 
-# ---- Samples (docs/DECISIONS.md 2026-11-24 "The reference samples leave the engine repo"): arena = samples/sandbox and coop = samples/coop come from
+# ---- Project templates (tools\new_project.ps1 -Template): templates/templates.txt lists them; its header says how to add one. A template with a sample
+# is a copy of samples/<sample>; one without is templates/<name> (source/ + assets/) plus the screens engine modules open ($MealKitSharedFlowAssets)
+$MealKitTemplateSamples = [ordered]@{} # template name -> its sample ("" for a folder under templates\)
+$templateRead = ""
+foreach ($line in [IO.File]::ReadAllLines((Join-Path $MealKitEngine "templates/templates.txt"), $MealKitUtf8)) {
+    if ($line -match '^template\s+(\S+)') { $templateRead = $Matches[1]; $MealKitTemplateSamples[$templateRead] = "" }
+    elseif ($templateRead -and $line -match '^\s+sample\s+(\S+)') { $MealKitTemplateSamples[$templateRead] = $Matches[1] }
+}
+$MealKitTemplates = @($MealKitTemplateSamples.Keys)
+
+# ---- Samples (docs/DECISIONS.md 2026-11-24 "The reference samples leave the engine repo"): a template's sample (arena: samples/sandbox) comes from
 # samples.lock through tools\sample.ps1 (synced when the folder is missing). -Template can also name another sample repo (a git address or a folder):
 # template "sample", described by $MealKitSample (Name = its project name, Dir, Url, Tag, Commit). The tag and commit go to .mealkit-template.
 $MealKitSample = $null
@@ -164,7 +174,7 @@ function Resolve-TemplateSample([string]$template, [string]$reference = "") {
             $commit = (& git -C $dir rev-parse HEAD).Trim()
         } else { throw "-Template '$reference' is neither a template name nor a sample folder or git address" }
     } else {
-        $sampleName = if ($template -eq "coop") { "coop" } else { "sandbox" }
+        $sampleName = Get-TemplateSample $template
         $dir = Get-EngineSampleDir $sampleName
         $lock = Get-LockedSample $sampleName
         $url = $lock.Url; $tag = $lock.Tag; $commit = $lock.Commit
@@ -180,19 +190,15 @@ function Get-TemplateSampleDir([string]$template) {
         if (-not $script:MealKitSample) { throw "no sample resolved for template 'sample'" }
         return $script:MealKitSample.Dir
     }
-    return Get-EngineSampleDir $(if ($template -eq "coop") { "coop" } else { "sandbox" })
+    return Get-EngineSampleDir (Get-TemplateSample $template)
 }
 
-# Project templates (tools\new_project.ps1 -Template): arena = the sample game (samples/sandbox + the engine's assets/),
-# empty = templates/empty (source/ + assets/) plus the screens engine modules open ($MealKitSharedFlowAssets: settings, subtitles, theme, fonts),
-# empty2d = templates/empty2d the same way (side view on the XY plane, mealkit.project view2d), coop = a copy of samples/coop.
-$MealKitTemplates = @("arena", "empty", "empty2d", "coop")
 # Templates made from a folder under templates\ (own source/ + assets/, the shared engine screens, generated strings)
-function Test-FolderTemplate([string]$template) { return $template -eq "empty" -or $template -eq "empty2d" }
+function Test-FolderTemplate([string]$template) { return $MealKitTemplateSamples.Contains($template) -and -not $MealKitTemplateSamples[$template] }
 # The sample a copied template comes from, and its C++ namespace
 function Get-TemplateSample([string]$template) {
     if ($template -eq "sample") { return $script:MealKitSample.Name }
-    if ($template -eq "coop") { return "coop" }
+    if ($MealKitTemplateSamples.Contains($template) -and $MealKitTemplateSamples[$template]) { return $MealKitTemplateSamples[$template] }
     return "sandbox"
 }
 # The screen flow (title, menu, lobby, results) is the screens source module since 2026-11-15 (docs/DECISIONS.md
@@ -208,7 +214,7 @@ function Get-ProjectTemplate([string]$project) {
 }
 
 function Convert-GameSource([string]$text, [string]$name, [string]$from = "sandbox") {
-    $text = $text.Replace("MealKit Sandbox", $name).Replace("MealKit Coop", $name).Replace("$from.exe", "$name.exe")
+    $text = $text.Replace("MealKit " + $from.Substring(0, 1).ToUpperInvariant() + $from.Substring(1), $name).Replace("$from.exe", "$name.exe")
     return Rename-GameNamespace $text $from (Get-GameNamespace $name)
 }
 
