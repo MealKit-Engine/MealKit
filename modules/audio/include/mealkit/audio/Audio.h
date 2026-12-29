@@ -361,8 +361,12 @@ public:
     void setListener(Vec3 position, Vec3 forward); // listener = camera (the engine calls this every frame via FrameParams)
     Vec3 listener() const;
     std::vector<ListenerPose> listeners() const; // the one, or those of setListeners
-    // Split screen: up to EngineDesc::maxListeners. A sound plays once, for the nearest one. The engine itself passes one (setListener)
+    // Split screen: up to EngineDesc::maxListeners. A sound plays once, for the nearest one. The engine passes one per view (game::Frontend)
     void setListeners(const std::vector<ListenerPose>& listeners);
+    // How many setListeners may pass from now on (1 to 4). A change opens the device again (see setSurround), so only when the number of views on this PC
+    // changes; with 1 the directions for headphones are back
+    void setMaxListeners(u32 count);
+    u32 maxListeners() const;
 
     // How the player listens (settings audio.surround and audio.headphones). Both stay through a match.
     // setSurround: the speakers of the device (5.1, 7.1) instead of stereo. A change opens the device again. Sounds that play end, and who listens to

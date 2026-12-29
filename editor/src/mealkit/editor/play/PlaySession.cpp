@@ -91,7 +91,7 @@ bool PlaySession::start(const PlayConfig& config, PlayHost& editor, GameModuleHo
     game::MatchServiceConfig matchConfig;
     matchConfig.gameName = editor.project().name();
     matchConfig.defaultPort = kEditorPlayPort;
-    matchConfig.defaultMaxPlayers = m_config.players;
+    matchConfig.defaultMaxPlayers = std::max(m_config.players, game::kMaxLocalPlayers); // the lobby can add players on this PC
     matchConfig.inputDelay = game::msToTicks(kInputDelayMs);
     matchConfig.loopbackOnly = true; // only join windows on the same PC (no firewall prompt)
     matchConfig.announceRooms = false;
@@ -337,17 +337,15 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
 }
 
 void PlaySession::buildFrame(f64 now, PlayHost& editor, Window& window, render::Renderer& renderer,
-                             asset::ModelCache& models, render::FrameParams& frame, render::DrawList& out) {
+                             asset::ModelCache& models, game::FrameViews& views, const game::FrameViews::Finish& finish) {
     if (!m_game || !m_match || !m_frontReady) return;
     game::GameContext ctx = m_front.context(window, renderer, models, *m_match);
     const game::ContextServices contextServices{ctx}; // services::get<T>() while the game code runs (core/Services.h)
     ctx.viewport = editor.viewport();
     ctx.viewTuningData = editor.viewTuning();
     ctx.scene = &editor.scene();
-    m_game->buildFrame(ctx, m_front.photo().gameTime(now), frame, out);
-    m_front.photo().apply(frame);
-    debug::flushDebugDraw(out, models.boxMesh(), frame, now, true); // game code's debug::line/box/text
-    m_front.afterBuildFrame(frame);
+    views.build(*m_game, ctx, m_front, m_front.photo().gameTime(now), finish);
+    debug::flushDebugDraw(views.list(), models.boxMesh(), views.frame(), now, true); // game code's debug::line/box/text, in the first view
 }
 
 void PlaySession::renderUi(render::Renderer& renderer) {

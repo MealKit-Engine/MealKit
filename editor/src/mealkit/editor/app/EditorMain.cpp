@@ -418,7 +418,7 @@ int main(int argc, char** argv) {
         play.stop();
     };
 
-    render::DrawList drawList;
+    game::FrameViews views;
     f64 lastTime = nowSeconds();
     f64 reloadTimer = 0.0;
     f64 fetchTimer = 0.0;
@@ -514,23 +514,29 @@ int main(int argc, char** argv) {
         audio.update(dt);
         feedback.update(playing && play.active() ? play.viewDt(dt) : dt);
 
-        render::FrameParams frameParams;
-        drawList.clear();
+        views.clear();
+        // Particles from feedback during play and the [Feedback] panel preview, and wind sway (moves while editing too)
+        u32 view = 0;
+        const auto finish = [&](render::FrameParams& frameParams, render::DrawList& drawList) {
+            game::addEffects(feedback, renderer, frameParams, drawList, view++);
+            frameParams.time = static_cast<f32>(std::fmod(playing && play.active() ? play.viewTime(now) : now, 4096.0));
+        };
         if (playing && play.active()) {
-            play.buildFrame(now, editor, window, renderer, models, frameParams, drawList);
-        } else {
-            editor.buildSceneView(frameParams, drawList);
-            feedback.screenTint(frameParams.tintColor, frameParams.tintAmount); // flash from the preview while editing
+            play.buildFrame(now, editor, window, renderer, models, views, finish);
         }
-        game::addEffects(feedback, renderer, frameParams, drawList); // particles from feedback during play and the [Feedback] panel preview
-        frameParams.time = static_cast<f32>(std::fmod(playing && play.active() ? play.viewTime(now) : now, 4096.0)); // wind sway (moves while editing too)
+        if (view == 0) { // editing, or play has nothing to show yet
+            if (!(playing && play.active())) {
+                editor.buildSceneView(views.frame(), views.list());
+                feedback.screenTint(views.frame().tintColor, views.frame().tintAmount); // flash from the preview while editing
+            }
+            finish(views.frame(), views.list());
+        }
 
         // Automated tests: --frames doesn't count while waiting for a build (so the build result can be checked on screen)
         const bool last = opt.frames && frame + 1 >= opt.frames;
         if (last && !opt.capturePath.empty()) renderer.requestCapture(opt.capturePath.c_str());
 
-        const bool active = !window.minimized() && renderer.beginFrame(frameParams);
-        if (active) drawList.submit(renderer);
+        const bool active = !window.minimized() && views.draw(renderer);
         if (active) editor.renderLookdev(renderer, dt); // offscreen: after the main screen 3D, before UI
         if (active && playing && play.active()) play.renderUi(renderer);
         editor.renderUi(active);

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.83; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.84; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // What particle effects see of a running match: the surfaces they bounce off (`collide world`), the models they start on and are drawn as, and the
@@ -46,9 +46,10 @@ inline void setEffectWorld(feedback::Player& feedback, const physics::PhysicsWor
 }
 
 // The particles of the frame: only plays the camera sees; what is born next is thinned by its distance and the player's graphics preset
-inline void addEffects(feedback::Player& feedback, const render::Renderer& renderer, const render::FrameParams& frame, render::DrawList& out) {
+// (split screen: by the distance to the first view)
+inline void addEffects(feedback::Player& feedback, const render::Renderer& renderer, const render::FrameParams& frame, render::DrawList& out, u32 view = 0) {
     constexpr f32 kShare[] = {0.4f, 0.7f, 1.0f}; // const-ok: Low, Medium, High
-    feedback.setEffectView(frame.cameraPos, kShare[std::min<u32>(renderer.qualityLevel(), 2)]);
+    if (view == 0) feedback.setEffectView(frame.cameraPos, kShare[std::min<u32>(renderer.qualityLevel(), 2)]);
     const render::Frustum frustum = render::Frustum::fromViewProj(frame.viewProj);
     feedback.addParticles(out, [&](Vec3 center, f32 radius) { return frustum.sphereVisible(center, radius); });
 }

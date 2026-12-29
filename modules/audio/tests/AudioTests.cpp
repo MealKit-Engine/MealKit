@@ -1484,6 +1484,25 @@ TEST_CASE(audio, audio_surround) {
     TEST_CHECK(engine.channels() == 2);
 }
 
+// Split screen turns several listeners on and off again: the device is opened again with what was set
+TEST_CASE(audio, audio_max_listeners) {
+    const AudioProject project("test_audio_max_listeners", kSpaceEvents, 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()) && engine.maxListeners() == 1);
+    engine.setBusVolume("sfx", 0.25f);
+    const std::vector<audio::ListenerPose> two{{{0.0f, 0.0f, 0.0f}}, {{50.0f, 0.0f, 0.0f}}};
+    engine.setListeners(two);
+    TEST_CHECK(engine.listeners().size() == 1);
+    engine.setMaxListeners(2);
+    engine.setListeners(two);
+    TEST_CHECK(engine.ready() && engine.maxListeners() == 2 && engine.listeners().size() == 2 && engine.busVolume("sfx") == 0.25f);
+    const audio::Handle far = engine.play("hum", {50.0f, 0.0f, 2.0f}); // beside the second one
+    play(engine, 0.1);
+    TEST_CHECK(engine.playing(far));
+    engine.setMaxListeners(1);
+    TEST_CHECK(engine.maxListeners() == 1 && engine.listeners().size() == 1 && engine.ready());
+}
+
 // Who listens to a sound hears that the device ended it, music goes on without a second start, and music that was stopped stays away
 TEST_CASE(audio, audio_restart_music) {
     const AudioProject project("test_audio_restart", "event hum\nclips sounds/a.wav\nloop true\n\nmusic song\nstems sounds/a.wav\n");

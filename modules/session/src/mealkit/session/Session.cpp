@@ -1,4 +1,4 @@
-// Vendored copy of module-session v0.1.7; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-session v0.1.8; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/session/Session.h"
 
 #include "mealkit/core/Hash.h"
@@ -22,6 +22,12 @@ std::string clampUtf8(const std::string& text, u32 maxBytes) {
     size_t end = maxBytes;
     while (end > 0 && (static_cast<u8>(text[end]) & 0xC0) == 0x80) --end; // don't cut in the middle of a character
     return text.substr(0, end);
+}
+
+std::string guestName(const std::string& own, const std::string& name, u32 localIndex) {
+    if (!own.empty() || name.empty()) return own;
+    const std::string number = " (" + std::to_string(localIndex + 1) + ")";
+    return clampUtf8(name, kMaxNameBytes - static_cast<u32>(number.size())) + number;
 }
 
 const char* platformName() {

@@ -201,7 +201,7 @@ jobs:
         run: |
           tools/mp_test.ps1 -Headless -Clients 3 -Ticks 900
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          tools/mp_test.ps1 -Headless -Clients 1 -LocalPlayers 2 -Ticks 900 # two players on each peer (split screen)
+          tools/mp_test.ps1 -Headless -Clients 1 -LocalPlayers 2 -LateJoin # two players on each peer (split screen), and peers that join a running match
       - name: Shipping export of both samples
         shell: pwsh
         run: ./build.ps1 Export
