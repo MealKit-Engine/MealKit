@@ -6,7 +6,7 @@ project(MealKit LANGUAGES CXX)
 include(cmake/MealKit.cmake)
 
 # Samples are fetched by tools/sample.ps1 (samples.lock): only the folders present are built
-foreach(mealkit_sample sandbox coop)
+foreach(mealkit_sample sandbox coop racing)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/samples/${mealkit_sample}/CMakeLists.txt")
         add_subdirectory(samples/${mealkit_sample})
     else()

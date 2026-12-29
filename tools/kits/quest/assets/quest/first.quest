@@ -1,0 +1,11 @@
+@format quest 1
+# A first quest (modules/quest/docs/index.md "Writing quests"). Text can be written here or be a key of assets/strings/<language>.txt.
+
+quest first_quest
+  title A small favor
+  about The guide wants to see a whole round.
+  inOrder true
+  objective[0].text Talk to the guide
+  objective[0].count 1
+  objective[1].text Finish the round
+  objective[1].count 1

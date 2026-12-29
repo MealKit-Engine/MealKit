@@ -37,7 +37,8 @@
 namespace mealkit::systems {
 
 // Who a flow row's action is for: the object that reported the event, the other object in it (who entered a zone),
-// every visitor of this tick (Runner::setVisitors), or the visitors inside the reporting object's area (Info::members)
+// every visitor of this tick (Runner::setVisitors), or the visitors inside the reporting object's area (Info::members).
+// A row whose action belongs to a system that only the match has (kind Match) is for the match, whatever it says
 MEALKIT_ENUM(FlowTarget, mealkit::u8, Self, Other, All, Inside);
 
 // One row of the event -> action table
@@ -48,6 +49,7 @@ MEALKIT_STRUCT(FlowRow) {
     MEALKIT_FIELD(std::string, run, "", "Action|system.action|pick=list:flow.run");
     MEALKIT_FIELD(std::string, with, "", "Which one, for actions that need it (the conversation dialogue.start opens)|pick=list:flow.with");
     MEALKIT_FIELD(FlowTarget, target, FlowTarget::Self, "For (the object, the other one, all visitors, those inside)");
+    MEALKIT_FIELD(std::string, to, "", "For the objects with this tag instead (a door, a lift; empty: Target decides)|pick=list:flow.from");
     MEALKIT_FIELD(mealkit::f32, amount, 1.0f, "Amount (times the event's value, 1 for most)");
     MEALKIT_FIELD(mealkit::Ticks, duration, {}, "Lasts (s, 0: until stopped)");
 };
@@ -256,10 +258,11 @@ public:
     // Performs a system's action on one object (id: its Pool id, still alive). An object made this tick, which Pool iteration
     // doesn't show yet, gets its component first. false if the kind doesn't use the system or nothing happened.
     template <class IdT>
-    bool act(ComponentStore& store, const char* kind, IdT id, const char* system, const char* action, f32 amount, u32 tick) {
-        return actOn(store, kind, id.slot, id.generation, system, action, amount, tick, nullptr);
+    bool act(ComponentStore& store, const char* kind, IdT id, const char* system, const char* action, f32 amount, u32 tick,
+             const char* name = nullptr) { // name: which one, for actions that need it (the quest of quest.start)
+        return actOn(store, kind, id.slot, id.generation, system, action, amount, tick, name);
     }
-    // The same for a match system. name: which one, for actions that need it (the conversation of dialogue.start)
+    // The same for a system of the match itself (kind Match)
     bool actMatch(ComponentStore& store, const char* system, const char* action, f32 amount, u32 tick, const char* name = nullptr) {
         return actOn(store, kMatchKind, 0, 1, system, action, amount, tick, name);
     }
@@ -345,6 +348,7 @@ private:
         u32 action = 0;
         FlowTarget target = FlowTarget::Self;
         std::string from;
+        std::string to;   // tag of the objects it is for ("" = target decides)
         std::string with; // which one, for actions in Info::named
         std::string row; // its id, for the trace
         f32 amount = 0;

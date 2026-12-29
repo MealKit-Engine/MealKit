@@ -1,0 +1,14 @@
+@format dialogue 1
+# The guide gives a quest: "<<event accept_first>>" is what a row of tables/flow.table listens to (when dialogue.event, from accept_first).
+
+=== guide.offer
+Guide: Can you do me a small favor?
+-> Of course.
+    Guide: Stay until the round is over, then come back. <<event accept_first>>
+-> I already did. <<if first_quest_done>>
+    Guide: So you did. Thank you again!
+-> Not now.
+    Guide: Maybe next time.
+
+=== guide.thanks
+Guide: You did it. Thank you!

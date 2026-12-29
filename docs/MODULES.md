@@ -127,7 +127,7 @@ void World::step(...) {
 
 A module may also describe itself to the engine with `MEALKIT_SYSTEM` (`mealkit/core/SystemRegistry.h`) in a `sim/*System.cpp`: component type, tuning type, event names, action names, and `init`/`step`/`act` functions that see only their own state and the context. Composition data will pick systems by name (`health`, `objects.itemSpawn`; a module's names start with the module name). `health`, `cooldown` and `objects` register today.
 
-Two other sorts, written under the reserved kind `Match` (the match itself; `docs/DECISIONS.md` 2026-12-06): `system.match = true` for a component the whole match has (one, in slot 0, attached by `Runner::setup`; the game lists no kind for it and writes its inputs with `parts.edit<T>("Match", 0, "name")`), and `system.view = true` for settings only (no component and no step, nothing in the hash; view code reads them with `Runner::viewSettings<T>(name)`). `matchflow` is the first, `screens` and `camrig` are the other kind. The game's own rules and its view read a match system's settings with `Runner::matchSettings<T>(name)` (the same on every peer). `dialogue` (0.4.0) is a match system that reads files of its own.
+Two other sorts, written under the reserved kind `Match` (the match itself; `docs/DECISIONS.md` 2026-12-06): `system.match = true` for a component the whole match has (one, in slot 0, attached by `Runner::setup`; the game lists no kind for it and writes its inputs with `parts.edit<T>("Match", 0, "name")`), and `system.view = true` for settings only (no component and no step, nothing in the hash; view code reads them with `Runner::viewSettings<T>(name)`). `matchflow` is the first, `screens` and `camrig` are the other kind. The game's own rules and its view read a match system's settings with `Runner::matchSettings<T>(name)` (the same on every peer). `dialogue` (0.4.0) and `quest` (0.2.0) are match systems that read files of their own.
 
 **Files and names** (`docs/DECISIONS.md` 2026-12-28): `system.files<T, &build>("dialogue", ".dialogue")` gives a system the project's files of one kind folder; `build` turns their text into `T` once per match and lists the names a designer may write (`FileNames`: `with` for actions, `events` for events). Functions read it with `Context::dataAs<T>()`, view code with `Runner::fileData<T>(name)`. An action listed in `Info::named` needs a name (`with` in a flow row, `Context::name`), and an event can carry one (`emit(..., name)`; a row's `from` then matches it). Such names are checked like the names of systems. The files must be in the content hash (`game::hashSimFiles` covers the kind folders the engine knows).
 
@@ -198,6 +198,8 @@ duration 0
 - `when` is `<system>.<event>`, `run` is `<system>.<action>`, both of systems the composition uses (checked in `setFlow`).
 - `from` limits the row to objects the game named with `runner.tag(kind, slot, name)` (a zone's scene field). Rows with the same `from` act as one source, so a start and a stop match.
 - `from` also names an event that carries a name (`dialogue.event`, `from give_tough`: the script's `<<event give_tough>>`), and `with` names what an action is about (`dialogue.start`, `with host.hello`).
+- A row whose action belongs to a system only `Match` has is for the match, whatever object reported the event: a zone can count for a shared quest.
+- `to` (a `from` tag) names other objects than the reporting one: `when objects.trigger.enter`, `from button`, `run objects.platform.go`, `to lift`. Every placed object with that tag gets the action; empty leaves it to `target`.
 - `target`: `Self` (the object that reported), `Other` (the second object of the event), `All` (every visitor), `Inside` (the visitors inside the reporting object's area: a system with `Info::members`, such as `objects.trigger` from `objects` 0.4.0). Visitors are what `runner.setVisitors(kind, slots, points, count)` passed this tick; zone systems see the same list. The target must already have the component.
 - Rows run in table order over the tick's events so far; events their actions report run in the next wave, at most `kMaxFlowWaves` (4) deep. Events reported after the `flow` step are not handled.
 - `amount` and `duration` reach the action (`Context::duration`, `Context::source`). The amount is the row's times the event's value (`Event::value`: 1 for most, the points of a periodic tick).
@@ -234,6 +236,7 @@ pwsh tools/kit.ps1 list
 pwsh tools/kit.ps1 add combat -Project <folder> -Kind <object kind>
 pwsh tools/kit.ps1 add match -Project <folder>
 pwsh tools/kit.ps1 add dialogue -Project <folder>
+pwsh tools/kit.ps1 add quest -Project <folder>
 ```
 
 In the editor the same is a button under "Kits" on the [Data] > Composition page (it runs the script, reads the composition and the flow table again and builds the game code). It waits for unsaved flow table edits, because the kit writes that file.
@@ -243,11 +246,12 @@ In the editor the same is a button under "Kits" on the [Data] > Composition page
 - **combat** (`tags`, `stats`, `effects`, `health`): four effects (1 slow, 2 vulnerable, 3 poison, 4 tough) whose changes to max health and damage taken feed `health`; poison ticks damage; death clears effects and respawns after the tuned wait. Something has to apply an effect or damage: add a flow row such as `when objects.trigger.enter` → `run effects.apply`, `amount 3`, `target Other`, or call `runner.act`. The game's movement reads the output `speed`, and its health bar `healthRatio` ("Output names" above); the sandbox and projects from the `arena` template do.
 - **match** (`matchflow`, `screens`, `camrig`; always on `Match`): the match phases and rounds as a match system, the screen flow and camera controls as view systems. The game writes `present`, `alive` and `score` of the `matchflow::Match` component before each step and reads `flow`.
 - **dialogue** (`matchflow`, `dialogue`; always on `Match`): conversations everyone in the match sees, a first one in `assets/dialogue/welcome.dialogue`, and the row that starts it with the round. The game hands the players' presses to the system and shows `dialogue::Box` (the module's docs, "Designer surface").
+- **quest** (`matchflow`, `quest`, `dialogue`; always on `Match`): a guide offers `assets/quest/first.quest` in a conversation, rows count for it and thank the players when it is done. The game shows the tracker (`quest::fill` with `quest::questsOf`, the module's docs) and the conversations as above. Take this kit or **dialogue**, not both: each starts its first conversation with the round.
 - A new kit is a folder with `kit.txt` (`title`, `summary`, `modules`, and `kind Match` when it holds match and view systems: other kinds are refused then, and `Match` is refused for the rest), `game.compose` with `kind @`, `flow.table`, and optionally `assets/` with files to copy (a file the project has is kept).
 
 ## Code-free task tests
 
-`tools/codefree_test.ps1` does what a designer does by editing data only (shorter rounds, a system taken off, a flow row, a conversation with a choice that does something, a kit, five typical mistakes) on a copy of the sandbox's data, and checks the result with an exe that isn't rebuilt (`<game>_headless --project <folder>`). It runs in CI (`tools/ci_test.ps1`) and in `check.ps1` (`det`). A new designer task that composition should allow gets a task there.
+`tools/codefree_test.ps1` does what a designer does by editing data only (shorter rounds, a system taken off, a flow row, a conversation with a choice that does something, two kits, a lift called by a row, five typical mistakes) on a copy of the sandbox's data, and checks the result with an exe that isn't rebuilt (`<game>_headless --project <folder>`). It runs in CI (`tools/ci_test.ps1`) and in `check.ps1` (`det`). A new designer task that composition should allow gets a task there.
 
 ## Designer surface
 

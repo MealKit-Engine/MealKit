@@ -1,0 +1,39 @@
+# Quest kit rows: a guide offers assets/quest/first.quest, the round counts for it, the guide says thank you.
+# To count something else, listen to its event. A zone of the scene named flag: when objects.trigger.enter, from flag, run quest.count
+@format table 1
+
+row guide_offer
+when matchflow.roundStart
+run dialogue.start
+with guide.offer
+
+row guide_accepted
+when dialogue.event
+from accept_first
+run quest.start
+with first_quest
+
+# .1 is the first objective, .2 the second: without a number it is the first that isn't done
+row guide_talked
+when quest.started
+from first_quest
+run quest.count
+with first_quest.1
+
+row guide_round
+when matchflow.roundEnd
+run quest.count
+with first_quest.2
+
+# conversations can ask for this flag: <<if first_quest_done>>
+row guide_done
+when quest.completed
+from first_quest
+run dialogue.set
+with first_quest_done
+
+row guide_thanks
+when quest.completed
+from first_quest
+run dialogue.start
+with guide.thanks

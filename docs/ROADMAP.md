@@ -231,7 +231,7 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 |---|---|---|---|---|
 | 18 | **Text shaping** | HarfBuzz (MIT) plus a bidi pass as an opt-in module for projects whose languages need it (Arabic, Thai, Hindi); off for Korean, English, Japanese | MkUI font path check | M–L |
 | 20 | **MkAnim** | A separate repo: 2D skeletal runtime plus a DragonBones-compatible subset importer; view only | a 2D game that needs it | M–L |
-| 21 | **Genre templates** (racing) | A `sample-racing` repo and a genre list in "New Project", after the samples settle (the cost is upkeep) | none | M |
+| 21 | **Racing in New Project** | Built (`docs/changelog/2026-12-29-quests-platforms-vehicles.md`). Left: once `sample-racing` is public and tagged, its line in `samples.lock` (`tools\sample.ps1 bump racing`) offers it in New Project | `docs/ROADMAP_HUMAN.md` | S |
 
 ### Tier 5: network, online and content delivery
 | # | Item | Proposed approach | Needs | Size |
@@ -264,10 +264,8 @@ Re-reviewed 2026-11-25 against a second term list (Unreal 5, Unity 6, GAS, Niaga
 
 Re-reviewed 2026-12-07 for features common in Unity and Unreal that appear nowhere in this roadmap or in `docs/DECISIONS.md`. Each needs a DECISIONS row decided with the user before code starts. Looked at and left out: level streaming / World Partition (every lockstep peer holds the full simulation state; view-side streaming is planned #22), visual scripting and a general sequencer (decided not to build, "Roles and tools review"; a small cutscene timeline is planned, MkRender RD13). Occlusion culling is part of planned #10 (Hi-Z, gated).
 
-- [ ] G12. **Vehicles, what is left** (S–M). The source module `vehicle` 0.1.0 is written (CHANGELOG "Quests and vehicles", `docs/DECISIONS.md` 2026-12-28): cars on ray wheels, base for the racing template (planned #21), driven in the `sandbox` sample (its scene object `CarSpawn`). Left: composition (a composed system can't reach the physics world), motorbikes and tracks (tanks).
+- [ ] G12. **Vehicles, what is left** (M). Tracks (tanks): each side driven at its own speed. The rest of the source module `vehicle` is written (cars, motorbikes, the composed system `vehicle` for events and boosts: `docs/changelog/2026-12-29-quests-platforms-vehicles.md`). Wait for a game that wants a tank.
 - [ ] G13. **Water and buoyancy** (M). Built: CHANGELOG "Water material", "Water volumes, buoyancy and swimming", "Water refraction, ripples and the view from below" and "Currents, planar reflection, caustics, wet surfaces, underwater sound"; left: diving, ragdoll parts floating, and the DX12 check.
-- [ ] G14. **`objects` platforms following a path** (S). What is left of "Splines for `path`" (smooth paths and the camera Rail are done: `docs/CHANGELOG.md` "Splines for `path`"): moving platforms that walk a `path` object by its integer-millimeter distance, with the distance in `WorldState`. Wait for a game or sample that has a moving platform.
-- [ ] G15. **Quests, what is left** (S). The source module `quest` 0.1.0 is written (CHANGELOG "Quests and vehicles", `docs/DECISIONS.md` 2026-12-28): state in the simulation, saved through `SaveData`, composed as system `quest`, a tracker `.ui`, used by the `sandbox` sample. Left: a kit, starting and finishing quests from a `dialogue` script.
 - [ ] G16. **Cloth, what is left** (S). View-side cloth is built (CHANGELOG "Faces, cloth and photo mode", `docs/DECISIONS.md` 2026-12-29). Left, when a game asks: cloth against the level and other characters (now only its own body and the floor height the game gives), cloth against itself, wind from the scene.
 
 Re-reviewed 2026-12-07 for needs that appear nowhere in these documents (a keyword search of ROADMAP, ROADMAP_HUMAN, DECISIONS, CHANGELOG and CODING_MODEL, not a code audit: check the code before starting). Each needs a DECISIONS row decided with the user before code starts.

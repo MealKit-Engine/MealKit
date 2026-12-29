@@ -664,6 +664,17 @@ TEST_CASE(core, composition_flow) {
     const std::string source = "kind A\n  use x\norder\n  # first\n  x\n  flow\n";
     TEST_CHECK(systems::withOrder(source, {"flow", "x"}) == "kind A\n  use x\norder\n  flow\n  # first\n  x\n");
 
+    // "to": the action is for the objects with that tag, not for who the target says
+    rows.rows[0].to = "lift";
+    TEST_CHECK(runner.setFlow(rows, errors) && runner.listens("lift"));
+    runner.tag("Thing", 0, "lift");
+    runner.clearEvents();
+    runner.step(state.parts, 1);
+    TEST_CHECK(std::any_of(trace.begin(), trace.end(), [](const systems::FlowTrace& l) {
+        return l.tick == 1 && l.text == "in: test.area.entered Zone #1 -> test.count.add Thing #0";
+    }));
+    rows.rows[0].to.clear();
+
     add("bad", "test.area.left", "", "test.none.add", systems::FlowTarget::All);
     TEST_CHECK(!runner.setFlow(rows, errors) && errors.size() == 2);
 }
@@ -745,6 +756,24 @@ TEST_CASE(core, composition_files) {
     TEST_CHECK(talk && talk->line == 2 && talk->starts == 1);
     TEST_CHECK(systems::flowTrace().size() == 2); // greet once, gate once
     TEST_CHECK(runner.actMatch(state.parts, "test.talk", "start", 0.0f, 0, "hello") && talk->line == 1);
+
+    // Shared by the match: test.count is only under Match here, so a row whose event comes from another object still finds it
+    {
+        PartsState shared;
+        systems::Composition matchOnly;
+        systems::Runner one;
+        TEST_CHECK(systems::parseComposition("kind Match\n  use test.count\nkind Zone\n  use test.area\norder\n  test.area\n  test.count\n  flow\n", "t", matchOnly, errors));
+        TEST_CHECK(one.setup(matchOnly, {"Zone"}, shared.parts, errors));
+        FlowRows shareRows;
+        shareRows.add("in", "test.area.entered", "test.count.add");
+        TEST_CHECK(one.setFlow(shareRows, errors));
+        const u32 slots[] = {0};
+        const Vec3 points[] = {{}};
+        one.setVisitors("Thing", slots, points, 1);
+        one.place(shared.parts, "Zone", 0, 0);
+        one.step(shared.parts, 0);
+        TEST_CHECK(systems::flowTrace().back().text == "in: test.area.entered Zone #0 -> test.count.add Match #0");
+    }
 
     rows.rows[0].with = "byee";
     rows.add("none", "test.talk.said", "test.talk.start");                       // which one is missing
