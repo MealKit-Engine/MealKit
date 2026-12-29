@@ -3,3 +3,4 @@
 @format sample-lock 1
 sample sandbox https://github.com/MealKit-Engine/sample-sandbox v0.3.24 a1f854ac59e7c9a1e89ab761d804f805c11ca604
 sample coop https://github.com/MealKit-Engine/sample-coop v0.1.18 c79c732a7e0a8f51eeec28cc492c889b56e1e988
+sample racing https://github.com/MealKit-Engine/sample-racing v0.1.0 33ac90d620dd735db0450ee9eddf50f3e2de93e9

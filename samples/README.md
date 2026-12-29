@@ -1,6 +1,6 @@
 # Reference samples
 
-The reference samples (`sandbox`, `coop`) live in their own repos (`MealKit-Engine/sample-<name>`), pinned by `samples.lock` and fetched into `samples/<name>` (git-ignored; only this README is tracked here) by `tools\sample.ps1` (`docs/SAMPLES.md`).
+The reference samples (`sandbox`, `coop`, `racing`) live in their own repos (`MealKit-Engine/sample-<name>`), pinned by `samples.lock` and fetched into `samples/<name>` (git-ignored; only this README is tracked here) by `tools\sample.ps1` (`docs/SAMPLES.md`).
 
 ```
 pwsh -NoProfile -File tools/sample.ps1 status               # folders vs samples.lock (exit 1 when one is missing or differs)
