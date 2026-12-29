@@ -292,6 +292,8 @@ set(MEALKIT_FRONT_SOURCES
     ../modules/game/src/mealkit/game/Cook.h
     ../modules/game/src/mealkit/game/Cook.cpp
     ../modules/game/include/mealkit/game/ModPack.h
+    ../modules/game/src/mealkit/game/Moderation.cpp
+    ../modules/game/src/mealkit/game/WordFilter.cpp
     ../modules/game/src/mealkit/game/ModPack.cpp
     ../modules/render/src/mealkit/render/Renderer.cpp
     ../modules/render/include/mealkit/render/TextureCache.h

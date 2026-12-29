@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.15; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.16; change it in that repo (tools\module.ps1 update), not here.
 // LockstepSession::Impl, part of module-net Lockstep (LockstepImpl.h). Host side: lobby, accepting and rejecting peers, bundles, chat relay, late join snapshots.
 #include "LockstepImpl.h"
 
@@ -116,6 +116,8 @@ void LockstepSession::Impl::rebuildMembers() {
         self.input = localInput;
         self.loadout = localLoadout;
         self.owner = localPlayer;
+        self.person = personOf(userId, installId);
+        const u64 person = self.person;
         members.push_back(std::move(self));
         for (size_t i = 0; i < guests.size(); ++i) {
             if (guests[i].player >= kMaxPlayers) continue;
@@ -126,6 +128,7 @@ void LockstepSession::Impl::rebuildMembers() {
             entry.input = InputKind::Gamepad;
             entry.loadout = guestLoadout(guests[i]);
             entry.owner = localPlayer;
+            entry.person = person;
             members.push_back(std::move(entry));
         }
     }
@@ -138,6 +141,7 @@ void LockstepSession::Impl::rebuildMembers() {
         entry.pingMs = static_cast<u32>(p.rttMs + 0.5f);
         entry.loadout = p.loadout;
         entry.owner = p.playerId;
+        entry.person = p.person;
         const u32 ping = entry.pingMs;
         members.push_back(std::move(entry));
         for (const Guest& g : p.guests) {
@@ -150,6 +154,7 @@ void LockstepSession::Impl::rebuildMembers() {
             guest.loadout = g.loadout;
             guest.guest = true;
             guest.owner = p.playerId;
+            guest.person = p.person;
             members.push_back(std::move(guest));
         }
     }
@@ -193,11 +198,12 @@ void LockstepSession::Impl::sendLobby(const Peer& p, Packet type) {
     const u32 countAt = w.size;
     w.put(static_cast<u8>(0));
     u8 written = 0;
-    std::vector<u8> owners; // of the guests written
+    std::vector<u8> owners;   // of the guests written
+    std::vector<u64> persons; // of everyone written
     for (u32 k = 0; k < members.size(); ++k) {
         const LobbyMember& entry = members[(memberCursor + k) % members.size()];
-        const u32 need = 6 + static_cast<u32>(entry.name.size()) + static_cast<u32>(entry.loadout.size()) + 1;
-        if (w.size + need + owners.size() + (entry.guest ? 1 : 0) > kMaxPacket) break;
+        const u32 need = 6 + static_cast<u32>(entry.name.size()) + static_cast<u32>(entry.loadout.size()) + 1 + static_cast<u32>(sizeof(u64));
+        if (w.size + need + owners.size() + persons.size() * sizeof(u64) + (entry.guest ? 1 : 0) > kMaxPacket) break;
         w.put(entry.player);
         w.put(static_cast<u16>(std::min<u32>(entry.pingMs, 0xFFFF)));
         w.put(static_cast<u8>((entry.ready ? kMemberReady : 0) | (entry.host ? kMemberHost : 0) | (seated ? kMemberSeated : 0) | (entry.guest ? kMemberGuest : 0) | inputBits(entry.input)));
@@ -205,10 +211,12 @@ void LockstepSession::Impl::sendLobby(const Peer& p, Packet type) {
         w.put(static_cast<u8>(entry.loadout.size()));
         w.bytes(entry.loadout.data(), static_cast<u32>(entry.loadout.size()));
         if (entry.guest) owners.push_back(entry.owner);
+        persons.push_back(entry.person);
         ++written;
     }
     w.data[countAt] = written;
     w.bytes(owners.data(), static_cast<u32>(owners.size()));
+    for (const u64 person : persons) w.put(person);
     send(p.address, w);
 }
 
@@ -489,6 +497,7 @@ void LockstepSession::Impl::hostReceive(const Address& from, Reader& r, Packet t
             MEALKIT_INFO("Player joined from %s (%u/%u)", from.toString().c_str(), seatCount(), maxPlayers);
         }
         peer->install = install;
+        peer->person = personOf(from.userId, install);
         rttSample(*peer, hostEcho);
         if (state == SessionState::Lobby) { // new values every lobby signal
             peer->loadout = std::move(loadout);

@@ -1,4 +1,4 @@
-// Vendored copy of module-online-eos v0.3.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online-eos v0.4.0; change it in that repo (tools\module.ps1 update), not here.
 // EOS backend (game builds with the EOS SDK and third_party/eos/credentials.txt, MEALKIT_EOS=1).
 // Login is EOS Connect (no Epic account). Builds that also have the Steam SDK (MEALKIT_EOS_STEAM=1) log in with a Steam web API ticket and
 // friend invites carry the lobby code through the Steam overlay (+connect_lobby <code>). Without Steam or without a Steam ID provider in the portal, device ID.
@@ -25,6 +25,7 @@
 #include <eos_lobby.h>
 #include <eos_logging.h>
 #include <eos_p2p.h>
+#include <eos_reports.h>
 #include <eos_sdk.h>
 #include <eos_stats.h>
 #if MEALKIT_EOS_STEAM
@@ -633,6 +634,32 @@ void Service::setLobbyOwner(u64 userId) {
             MEALKIT_WARN("EOS: lobby owner change failed (%s)", EOS_EResult_ToString(info->ResultCode));
     });
     MEALKIT_INFO("EOS lobby owner -> %llu (host migration)", static_cast<unsigned long long>(userId));
+}
+
+// Seen in the portal under Player Reports. The policy there has to allow the Reports feature
+bool Service::reportPlayer(u64 userId, ReportReason reason, const std::string& text) {
+    const EOS_ProductUserId target = m->find(userId);
+    const EOS_HReports reports = m->available && target ? EOS_Platform_GetReportsInterface(m->platform) : nullptr;
+    if (!reports || target == m->localUser) return false;
+    static constexpr EOS_EPlayerReportsCategory kCategories[] = {
+        EOS_EPlayerReportsCategory::EOS_PRC_VerbalAbuse, EOS_EPlayerReportsCategory::EOS_PRC_Cheating, EOS_EPlayerReportsCategory::EOS_PRC_OffensiveProfile,
+        EOS_EPlayerReportsCategory::EOS_PRC_Spamming, EOS_EPlayerReportsCategory::EOS_PRC_Other};
+    std::string message = text;
+    if (message.size() > 500) { // the SDK takes 512; not in the middle of a character
+        size_t end = 500;
+        while (end > 0 && (static_cast<u8>(message[end]) & 0xC0) == 0x80) --end;
+        message.resize(end);
+    }
+    EOS_Reports_SendPlayerBehaviorReportOptions o = {};
+    o.ApiVersion = EOS_REPORTS_SENDPLAYERBEHAVIORREPORT_API_LATEST;
+    o.ReporterUserId = m->localUser;
+    o.ReportedUserId = target;
+    o.Category = kCategories[std::min<size_t>(static_cast<size_t>(reason), std::size(kCategories) - 1)];
+    o.Message = message.c_str();
+    EOS_Reports_SendPlayerBehaviorReport(reports, &o, nullptr, [](const auto* info) {
+        if (info->ResultCode != EOS_EResult::EOS_Success) MEALKIT_WARN("EOS: could not send a player report (%s)", EOS_EResult_ToString(info->ResultCode));
+    });
+    return true;
 }
 
 u64 Service::takeJoinRequest() {

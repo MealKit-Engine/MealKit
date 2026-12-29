@@ -1,4 +1,4 @@
-// Vendored copy of module-online-steam v0.3.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online-steam v0.4.0; change it in that repo (tools\module.ps1 update), not here.
 // Steam backend (compiled only in game builds with the Steamworks SDK, MEALKIT_STEAM=1).
 #include "mealkit/online/Online.h"
 #include "mealkit/online/Workshop.h"
@@ -403,6 +403,8 @@ void Service::setLobbyOwner(u64 userId) {
     if (SteamMatchmaking()->SetLobbyOwner(m->lobby, CSteamID(static_cast<uint64>(userId))))
         MEALKIT_INFO("Steam lobby owner -> %llu (host migration)", static_cast<unsigned long long>(userId));
 }
+
+bool Service::reportPlayer(u64, ReportReason, const std::string&) { return false; } // Steamworks has no call for it: Steam's own report is on the person's profile
 
 u64 Service::takeJoinRequest() {
     const u64 id = m->pendingJoin;
