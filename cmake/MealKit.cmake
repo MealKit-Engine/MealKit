@@ -235,6 +235,20 @@ else()
     elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND NOT ANDROID AND NOT EMSCRIPTEN
             AND ((CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MEALKIT_LLD_PROGRAM) OR (WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")))
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            # ThinLTO cache: a relink optimizes only what changed. In the build tree, so it goes when the tree is deleted; lld prunes it to the size limit
+            option(MEALKIT_THINLTO_CACHE "Keep link-time optimization results in the build tree for faster relinks (Linux, lld)" ON)
+            if(MEALKIT_THINLTO_CACHE)
+                add_link_options("-Wl,--thinlto-cache-dir=${CMAKE_BINARY_DIR}/lto-cache" "-Wl,--thinlto-cache-policy=cache_size_bytes=2g")
+            endif()
+            # Each ThinLTO link uses every core, whatever the build's job count. On a PC that limits its builds (CMAKE_BUILD_PARALLEL_LEVEL
+            # in the environment), keep to that limit: one link at a time, with that many threads
+            if("$ENV{CMAKE_BUILD_PARALLEL_LEVEL}" MATCHES "^[1-9][0-9]*$")
+                add_link_options("-Wl,--thinlto-jobs=$ENV{CMAKE_BUILD_PARALLEL_LEVEL}")
+                set_property(GLOBAL APPEND PROPERTY JOB_POOLS mealkit_link=1)
+                set(CMAKE_JOB_POOL_LINK mealkit_link)
+            endif()
+        endif()
     endif()
     if(NOT MSVC)
         # Linux/macOS shipping exe: drop unused functions and data (MSVC's /OPT:REF); the symbol table goes in Export builds
