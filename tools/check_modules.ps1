@@ -67,7 +67,9 @@ foreach ($dir in Get-EngineModules $root | ForEach-Object { Get-Item $_.Dir }) {
     if ($layers -notcontains $m.layer) { $problems += "${rel}: layer '$($m.layer)' must be one of $($layers -join ', ')" }
     if ($m.version -notmatch '^\d+\.\d+\.\d+$') { $problems += "${rel}: version '$($m.version)' isn't semver" }
     if ($m.type -ne "engine") { $problems += "${rel}: type must be 'engine' (a module.txt without it is a source module)" }
-    if ($m.engine -ne $engineMinor) { $problems += "${rel}: engine '$($m.engine)' doesn't match the engine $engineMinor (VERSION)" }
+    # "0.9" is every 0.9 engine, "0.9.75" is 0.9 engines from 0.9.75 on (tools/module.ps1 Test-EngineFits)
+    $fits = $m.engine -eq $engineMinor -or ($m.engine -match '^(\d+\.\d+)\.\d+$' -and $Matches[1] -eq $engineMinor -and [version]$m.engine -le [version]($version -replace '^(\d+\.\d+\.\d+).*$', '$1'))
+    if (-not $fits) { $problems += "${rel}: engine '$($m.engine)' doesn't match the engine $engineMinor (VERSION)" }
     $mods[$dir.Name] = $m
 }
 
