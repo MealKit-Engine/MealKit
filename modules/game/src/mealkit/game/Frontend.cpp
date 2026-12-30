@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.85; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.86; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Frontend.h"
 
 #if MEALKIT_HAS_AUDIO
@@ -136,6 +136,9 @@ void Frontend::update(f64 now, f64 dt, const Input& input, bool padAllowed, Game
     who[0] = {&input, &m_actions, uiMouse, ctx.keyboardAllowed};
     for (u32 p = 1; p < players; ++p) who[p] = {nullptr, &m_guests[p - 1], false, ctx.keyboardAllowed};
     m_ui.update(who, players, ctx.viewport, dt);
+#if MEALKIT_HAS_AUDIO
+    for (const ui::SoundCue& s : m_ui.sounds()) m_config.audio->play2D(s.event);
+#endif
     if (uiMouse && m_ui.wantsMouse()) ctx.mouseAllowed = false;
     if (players > 1 ? m_ui.wantsKeyboard(0) : m_ui.wantsKeyboard()) ctx.keyboardAllowed = false;
     // Typing in a text field: a window with no keyboard (Android) asks for the text itself (Window::setTextInput)
