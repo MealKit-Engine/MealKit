@@ -28,7 +28,14 @@ function Read-Dump([string]$path) {
             "head" { $i = $line.IndexOf(" "); if ($i -gt 0) { $d.Head[$line.Substring(0, $i)] = $line.Substring($i + 1) } }
             "hashes" { $p = $line.Split(" "); $d.Hashes[$p[0]] = $p[1] }
             "state" { $i = $line.IndexOf(" = "); if ($i -gt 0) { $d.State[$line.Substring(0, $i)] = $line.Substring($i + 3) } }
-            "bodies" { $p = $line.Split(" ", 4); $d.Bodies[$p[1]] = @{ Id = $p[2]; Rest = $p[3] } }
+            # "body 3 <id> p ...", "character 3 p ...", "joint 3 <id> <id> ...": the kind belongs to the key, each kind counts from 0
+            "bodies" {
+                $p = $line.Split(" ", 3)
+                $id = ""
+                $rest = $p[2]
+                if ($p[0] -eq "body") { $id, $rest = $p[2].Split(" ", 2) }
+                $d.Bodies["$($p[0]) $($p[1])"] = @{ Id = $id; Rest = $rest }
+            }
         }
     }
     if (-not $format) { throw "$path has no '@format desync' line" }
@@ -37,8 +44,8 @@ function Read-Dump([string]$path) {
 
 # Body line "p x y z q x y z w v x y z w x y z" → values per attribute
 function Split-Body([string]$rest) {
-    $parts = [ordered]@{}
-    $name = ""
+    $parts = [ordered]@{ "id" = @() } # the bodies a joint holds
+    $name = "id"
     foreach ($t in $rest.Split(" ")) {
         if ($t -match '^[a-z]$') { $name = $t; $parts[$name] = @() } else { $parts[$name] += $t }
     }
@@ -91,7 +98,7 @@ function Compare-Dumps($a, $b) {
         if (-not $b.Bodies.Contains($i)) { continue }
         $x = $a.Bodies[$i]
         $y = $b.Bodies[$i]
-        if ($x.Id -ne $y.Id) { $bodies += "  body $i id $($x.Id) vs $($y.Id)"; continue }
+        if ($x.Id -ne $y.Id) { $bodies += "  $i id $($x.Id) vs $($y.Id)"; continue }
         if ($x.Rest -eq $y.Rest) { continue }
         $px = Split-Body $x.Rest
         $py = Split-Body $y.Rest
@@ -99,7 +106,7 @@ function Compare-Dumps($a, $b) {
         foreach ($n in $px.Keys) {
             if (($px[$n] -join " ") -ne ($py[$n] -join " ")) { $what += "$n ($($px[$n] -join ' ') vs $($py[$n] -join ' '))" }
         }
-        $bodies += "  body $i [$($x.Id)]: $($what -join ', ')"
+        $bodies += "  $i$(if ($x.Id) { " [$($x.Id)]" }): $($what -join ', ')"
     }
     Write-Output "  bodies that differ at tick $($a.Head['tick']): $($bodies.Count) of $($a.Bodies.Count)"
     $bodies | Select-Object -First $Max | ForEach-Object { Write-Output "  $_" }
