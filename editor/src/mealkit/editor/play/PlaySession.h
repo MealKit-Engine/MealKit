@@ -49,6 +49,7 @@ struct PlayConfig {
     u32 bodies = 0;         // match data (decided by the game. sandbox: 0 = number of boxes in the scene, otherwise that number)
     std::string projectDir;
     std::string replayPath; // if not empty, plays this replay (solo, input from the recording. game/InputRecord.h)
+    u32 replayTick = 0;     // with replayPath: runs to this tick as fast as it can and pauses there (0: from the start, in real time)
 };
 
 // Content hash computed with the same values by host and join windows (scene + models + tuning files + saved project settings)
