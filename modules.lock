@@ -22,5 +22,5 @@ module script https://github.com/MealKit-Engine/module-script v0.1.1 1dc6579daf8
 module session https://github.com/MealKit-Engine/module-session v0.1.9 4c5305ad9931f7ce569e6aeb356824fe141ab43f .
 module settings https://github.com/MealKit-Engine/module-settings v0.3.1 020235b25c342b547ce68a3a9febb3fb8e8a05f5 .
 module sim https://github.com/MealKit-Engine/module-sim v0.9.0 689373f13b9a7da07558070da6b943963b38f3fc .
-module ui https://github.com/MealKit-Engine/module-ui v0.9.1 97dfb1b6c387260d6656c471f71e7bc7af93c290 .
+module ui https://github.com/MealKit-Engine/module-ui v0.10.0 3ed7608d3441cb65ed27a2420a0d18981730b543 .
 module voice https://github.com/MealKit-Engine/module-voice v0.8.6 14ba47ee383c079cf1758cb3362ce8bce14d874a .
