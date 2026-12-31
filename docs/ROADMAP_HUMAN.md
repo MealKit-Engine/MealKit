@@ -78,6 +78,8 @@ Each line says **what is needed** (device, account, eyes, clean PC, decision) an
 - [ ] **Glass, layouts and the new timeline by hand** (changelog "MkUI: drawing, layout and motion"): a panel with `backdropBlur` and a menu with `blur` over a running game on DX12 and on an integrated card, with their cost in [Debug] > [Cost]; two fingers on two buttons on an Android phone, and whether `at device` tells a phone from a tablet; a tree, a table and a minimap with a gamepad; dragging bars, actions and path points in the Timeline.
 - [ ] **[Debug] > [Cost] page by hand** (CHANGELOG "Technical artist T5"): open it in the editor, run A against B on a project and check the table, colors and the different-GPU warning.
 - [ ] **A screenshot or play GIF for the README** (`MkEditor --capture`): the user picks the shot. A **short demo video**: 4 players and 8,000 physics boxes on integrated graphics.
+- [ ] **MkUI 0.38.0 (MUI4 to MUI7)**: in the co-op sample, buttons click and a disabled one gives the back sound, and neither is too loud or too often. In the Designer: record a test by clicking through a screen, drag a guide out of a ruler, hide and lock a node in the Tree, drag a picture out of Assets, and with the game running turn on "Show unsaved edits in the game" and watch it follow.
+
 
 ## Clean machines
 

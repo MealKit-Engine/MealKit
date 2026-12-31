@@ -145,10 +145,6 @@ Items, in suggested order:
   - [ ] **QA9. Wider runs**: sanitizer builds, saves of older versions, strings and overflowing text of every language, Android and Steam Deck over the network (devices: `docs/ROADMAP_HUMAN.md`).
 - [ ] **MkUI features** (the UMG / NoesisGUI / Coherent list; the runtime and the Designer already cover most of it; adds to "UI features" above).
   - [ ] **MUI1 leftovers**: shaders on nodes (T14), a 3D model, a video and `.fx` particles inside a screen (each needs its own picture drawn into the screen; `docs/DECISIONS.md` 2026-12-28 "Screen drawing").
-  - [ ] **MUI4. Sound on widgets** (engine): a sound event on press, focus and open written in the `.ui`, a default in the theme. Haptics wait for rumble (E2, `docs/ROADMAP_HUMAN.md`).
-  - [ ] **MUI5. Languages**: pseudo-localization in the Designer (only the engine's `ui` module has it), a font order per language, text shaping (planned #18).
-  - [ ] **MUI6. Designer workflow**: find and replace across screens, copy and paste of a style, own guides and rulers, hide and lock in the tree, forward and back, an asset browser with thumbnails, unsaved edits shown in the running game (CON3).
-  - [ ] **MUI7. Tests and cost**: clicks recorded and replayed as a test, layout time and real draw calls in [Runtime], a diff and merge that understand `.ui` nodes, tests that drive the Designer itself.
 - [ ] **MkKit features** (shared by every tool; taking MkAudio's own version of a part into the kit waits until its current work is done).
   - [ ] **KIT2 leftovers**: MkAudio's curve editor moves onto `mkkit/Curve.h` (it waits until MkAudio's current work is done), and MkManager writes a crash report of itself (`mkkit/Crash.h`; it has no notices to show one).
   - [ ] **KIT3, KIT4 and KIT6 leftovers** (built 2026-12-30, `docs/CHANGELOG.md` "Asset picker, themes and help in the tools"): MkUI takes the Help menu, and MkUI and MkQA the asset picker and dragging between tools; golden window pictures of MkRender, MkUI, MkQA and MkEditor (the ones that draw with a GPU need a software Vulkan device in CI); a native Wayland window for MkEditor.
@@ -337,7 +333,7 @@ A pass over every game development role, applying criterion ④ role by role. **
 | VFX | Own particle runtime, MkFx | Built (`docs/CHANGELOG.md` "Effects of the MkFx list") |
 | UI/UX | MkUI Designer; Penpot optional | Nothing (Figma when designers can only use Figma) |
 | Sound and music | DAW → MkAudio | "Audio features" |
-| Localization | Per-language string files, font glyph check, pseudo-localization in the engine's `ui` module (not in MkUI Designer yet, MUI5) | R5 |
+| Localization | Per-language string files, font glyph check, pseudo-localization in the engine's `ui` module and the MkUI Designer | R5 |
 | Build and release | D1 shared folder, Manager packages | R2 publishing, R6; D1's check on a real PC |
 | Data analysis | No telemetry | R7 |
 | Marketing | Photo mode (CHANGELOG "Faces, cloth and photo mode") | A free camera along a recorded path (video) |
