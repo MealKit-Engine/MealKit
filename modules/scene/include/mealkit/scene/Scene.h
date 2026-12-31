@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.8.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.9.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -43,7 +43,7 @@ inline constexpr const char* kTypeSprite = "sprite"; // image in the world (view
 inline constexpr const char* kTypePath = "path"; // ordered points an `ai` patrol follows (invisible in the game, fields are PathFields, readPath); enters the content hash
 inline constexpr const char* kTypeJoint = "joint"; // physics joint between two named solids (fields are JointFields, readJoint); enters the content hash
 inline constexpr const char* kTypeTilemap = "tilemap"; // painted grid of sheet cells (fields are TilemapFields); solid tiles collide as merged boxes (tilemapBoxes)
-inline constexpr const char* kTypeWater = "water"; // water volume (size = box, fields are WaterFields; not drawn: mealkit/sim/Water.h reads it); enters the content hash
+inline constexpr const char* kTypeWater = "water"; // water volume (size = box, fields are WaterFields; mealkit/sim/Water.h reads it, render/SceneWater.h draws its surface); enters the content hash
 
 // Fields of point light objects (a built-in kind, but edited with inspector/field lines like game kinds). Read with readObject<PointLightFields>(e)
 MEALKIT_STRUCT(PointLightFields) {
@@ -118,12 +118,24 @@ MEALKIT_STRUCT(SoundPortalFields) {
 };
 
 // Fields of water volumes (docs/DECISIONS.md 2026-12-21 "Water"): an axis-aligned box whose top face is the flat water surface (rotation
-// ignored). It doesn't collide or draw: put a mesh with a water material at the surface for the look. Read with sim::readWaterVolumes
+// ignored). It doesn't collide. Read with sim::readWaterVolumes. With `surface` on the engine draws it, a pond or a sea to the horizon
+// (render/SceneWater.h); off, a mesh with a water material at the surface gives the look
 MEALKIT_STRUCT(WaterFields) {
     MEALKIT_FIELD(f32, buoyancy, 1.5f, "Lift compared with weight (above 1 floats, below 1 sinks)");
     MEALKIT_FIELD(f32, linearDrag, 0.5f, "Water drag on moving");
     MEALKIT_FIELD(f32, angularDrag, 0.05f, "Water drag on turning");
     MEALKIT_FIELD(Vec3, flow, {}, "Current: velocity of the water (m/s, x and z)"); // rivers and sea currents: several boxes make a bend
+    // Look (view only). Off by default: scenes from before have a model there. The scene editor turns it on in a new object
+    MEALKIT_VIEW_FIELD(bool, surface, false, "Draw the water surface (off: put a model with a water material there)|group=Look");
+    MEALKIT_VIEW_FIELD(Color, shallowColor, (Color::rgb(89, 153, 149)), "Color of shallow water");
+    MEALKIT_VIEW_FIELD(Color, deepColor, (Color::rgb(25, 63, 75)), "Color of deep water");
+    MEALKIT_VIEW_FIELD(f32, clearness, 2.0f, "How far you see into it (m)");
+    MEALKIT_VIEW_FIELD(f32, waveHeight, 0.12f, "Wave height (m)");
+    MEALKIT_VIEW_FIELD(f32, waveLength, 9.0f, "Length of the longest waves (m)");
+    MEALKIT_VIEW_FIELD(f32, foamWidth, 0.6f, "Foam where the water is shallower than this (m, 0: none)");
+    MEALKIT_VIEW_FIELD(f32, caustics, 0.5f, "Moving sunlight on the ground under water (0..1)");
+    MEALKIT_VIEW_FIELD(f32, wetBand, 0.2f, "Wet look of the shore up to this height (m)");
+    MEALKIT_VIEW_FIELD(bool, mirror, false, "Mirrors the scene (draws the scene once more, one water at a time)");
 };
 
 // Fields of terrain objects. The heightmap is a 16-bit grayscale PNG relative to assets (square, any size from 2 samples per side):
