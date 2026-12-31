@@ -141,7 +141,7 @@ Items, in suggested order:
   - [ ] **MUI1 leftovers**: shaders on nodes (T14), a 3D model, a video and `.fx` particles inside a screen (each needs its own picture drawn into the screen; `docs/DECISIONS.md` 2026-12-28 "Screen drawing").
   - [ ] **MUI4. Sound on widgets** (engine): a sound event on press, focus and open written in the `.ui`, a default in the theme. Haptics wait for rumble (E2, `docs/ROADMAP_HUMAN.md`).
   - [ ] **MUI5. Languages**: pseudo-localization in the Designer (only the engine's `ui` module has it), a font order per language, text shaping (planned #18).
-  - [ ] **MUI6. Designer workflow**: find and replace across screens, copy and paste of a style, own guides and rulers, hide and lock in the tree, forward and back, an asset browser with thumbnails, unsaved edits shown in the running game (CON3).
+  - [ ] **MUI6. Designer workflow**: find and replace across screens, copy and paste of a style, own guides and rulers, hide and lock in the tree, forward and back, an asset browser with thumbnails.
   - [ ] **MUI7. Tests and cost**: clicks recorded and replayed as a test, layout time and real draw calls in [Runtime], a diff and merge that understand `.ui` nodes, tests that drive the Designer itself.
 - [ ] **MkKit features** (shared by every tool; taking MkAudio's own version of a part into the kit waits until its current work is done).
   - [ ] **KIT2 leftovers**: MkAudio's curve editor moves onto `mkkit/Curve.h` (it waits until MkAudio's current work is done), and MkManager writes a crash report of itself (`mkkit/Crash.h`; it has no notices to show one).
@@ -153,8 +153,7 @@ Items, in suggested order:
   - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
   - [ ] **HUB6. Support**: a diagnostics zip, settings export and import, a proxy setting, a page with samples, news and tutorials.
 - [ ] **Contract and MCP features**.
-  - [ ] **CON1. Formats written down**: `.fx`, `.ui`, `.scenario`, `.rec`, sound events, tables and the report zips in the contract, one `check` command for all of them, fuzzing of every parser.
-  - [ ] **CON3. Live link**: reconnecting, a client for the event stream, and one way to send unsaved edits to a running game (MkUI; engine; MkFx has its own since `effects/preview`).
+  - [ ] **CON1 leftovers**: fuzzing of the network messages and of the late-join snapshot reader (`physics::PhysicsSnapshot::read` crashes on damaged bytes, inside Jolt's shape restore; only a host sends them), and a `check` of the engine's `.bindings`, `.feedback`, `.anim`, `.cutscene` and `.compose` files.
 
 ---
 

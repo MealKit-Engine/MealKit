@@ -155,7 +155,9 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ninja-build clang
       - name: Build (sample headless exes, mealkit_tests)
         shell: pwsh
-        run: ./build.ps1 Headless -Target sandbox_headless, coop_headless, racing_headless, mealkit_tests # the same build script as Windows (tools/build.ps1, clang)
+        run: ./build.ps1 Headless -Target sandbox_headless, coop_headless, racing_headless, mealkit_tests, mealkit_fuzz # the same build script as Windows (tools/build.ps1, clang)
+      - name: Fuzz the engine's file readers (engine/tests/FuzzTests.cpp)
+        run: mkdir -p "$RUNNER_TEMP/fuzz" && cd "$RUNNER_TEMP/fuzz" && "$GITHUB_WORKSPACE/build/linux/Headless/bin/mealkit_fuzz"
       - name: Test
         shell: pwsh
         run: tools/ci_test.ps1 -Config Headless -Name linux-x64-clang -Out ci-out/linux-x64-clang

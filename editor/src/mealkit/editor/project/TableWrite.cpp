@@ -15,11 +15,12 @@
 
 namespace mealkit::editor {
 
-int writeTable(const mkcontract::WriteJob& job, const std::string& engineDirectory) {
+int writeTable(mkcontract::WriteJob& job, const std::string& engineDirectory) {
     ProjectInfo project;
     std::string error;
     if (!loadProject(job.project, project, &error)) {
-        std::printf("WRITE FAIL %s: cannot open the project: %s\n", job.file.c_str(), error.c_str());
+        if (job.file.empty()) std::printf("CHECK FAIL %s\n  error: cannot open the project: %s\n", job.project.c_str(), error.c_str());
+        else std::printf("WRITE FAIL %s: cannot open the project: %s\n", job.file.c_str(), error.c_str());
         return 1;
     }
     setProjectRoot(project.directory);
@@ -31,16 +32,16 @@ int writeTable(const mkcontract::WriteJob& job, const std::string& engineDirecto
         const std::string dll = project.gameDllPath();
         reflect::TableList list;
         if (!project.settings.view2d) list = asset::engineTables();
-        const bool engineTable = std::any_of(list.begin(), list.end(), [&](const reflect::TableInfo& t) { return job.file == t.path; });
         if (host.load(dll, error)) {
             const reflect::TableList* game = host.module()->tables ? host.module()->tables() : nullptr;
             if (game) list.insert(list.end(), game->begin(), game->end());
             if (GameModuleHost::olderThanSources(dll, project.directory) || GameModuleHost::olderThanEngine(dll, engineDirectory))
                 unchecked = "the game code was changed after its last build: new fields and tables aren't known to this check until it is built";
-        } else if (!engineTable) unchecked = "the fields weren't checked, because the game code isn't built for the editor (" + error + ")";
-        if (host.loaded() || engineTable) tables = readProjectTables(list, project.directory);
+        } else unchecked = "the fields weren't checked, because the game code isn't built for the editor (" + error + ")";
+        tables = readProjectTables(list, project.directory);
     }
 
+    bool linesOnly = false; // a table that only the game's code knows, without that code
     const auto check = [&](const std::string& text) {
         std::vector<mkcontract::Finding> out;
         // The reader takes a file
@@ -53,9 +54,12 @@ int writeTable(const mkcontract::WriteJob& job, const std::string& engineDirecto
         std::filesystem::remove(temp, ec);
         if (!read) return std::vector<mkcontract::Finding>{{true, 0, "cannot read it through " + path}};
         out = tableLineFindings(warnings);
-        if (tables.empty() && !host.loaded()) return out;
         const auto at = std::find_if(tables.begin(), tables.end(), [&](const ProjectTable& t) { return job.file == t.info.path; });
         if (at == tables.end()) {
+            if (!host.loaded()) {
+                linesOnly = true;
+                return out;
+            }
             std::string names;
             for (const ProjectTable& t : tables) names += (names.empty() ? "" : ", ") + std::string(t.info.path);
             out.push_back({true, 0, "the game has no table " + job.file + (names.empty() ? "" : ", it has " + names)});
@@ -72,7 +76,7 @@ int writeTable(const mkcontract::WriteJob& job, const std::string& engineDirecto
         return out;
     };
     const int code = mkcontract::runWrite(job, {{".table"}, check});
-    if (!unchecked.empty()) std::printf("  note: %s\n", unchecked.c_str());
+    if (!unchecked.empty() && (host.loaded() || linesOnly)) std::printf("  note: %s\n", unchecked.c_str());
     std::fflush(stdout);
     return code;
 }
