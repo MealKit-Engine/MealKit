@@ -26,11 +26,12 @@ Since 2026-12-31 changes are only compiled on Linux while features are written, 
 
 - [ ] **Light and materials** (MkRender 0.41.0): physical shading, four shadow cascades, automatic exposure, the procedural sky. All are off by default: turn each on, on DX12. Do shadow edges shimmer while walking, does exposure settle without pumping, does the sky light the scene from dawn to night?
 - [ ] **Upscaling and reflections** (0.43.0): `upscaler` at `Edge` and `Temporal` while moving (ghosts, flicker), reflection probes fading with `probeBlendDistance`.
-- [ ] **Area lights, occlusion culling, probe light that leaks less** (0.46.0): their DX12 shaders have not been compiled. Does anything vanish at the edge of a wall, does light still come through walls?
+- [ ] **Area lights, occlusion culling, probe light that leaks less** (0.46.0): their DX12 shaders have not been compiled. Place an area light and an occluder with MkRender's **Add** and play the scene: is the light a glowing rectangle, does anything vanish at the edge of a wall, does light still come through walls?
 - [ ] **Flat particles, size and color by speed** (MkFx 0.15.0 and 0.16.0): a ring with **Facing** at `Flat`, on the ground and on a slope, on DX12.
 - [ ] **Multiplayer after the hardening** (session 0.1.10, physics 0.6.1, net 0.1.17): join a running match late, between two PCs.
 - [ ] **The sample level** with all of it on: frame time in [Debug] > [Cost].
 - [ ] **The scene editor by hand**: Animation and Cutscene windows, blockout stairs and rooms, placing along a path, collision shapes per model, a material per object, the terrain hole brush, Look Dev comparing two looks.
+- [ ] **Object glow, import settings, project settings, merging a scene** (MkRender 0.47.0 to 0.50.0): how strong the glow is with bloom, a model's scale and texture size in the game, each graphics setting from the panel, two people's changes merged with the Git driver.
 - [ ] **MkManager 0.17.0**: import a folder of games, own templates, Play, engine verify and repair.
 - [ ] **MkQA 0.15.0 to 0.17.0**: `--schedule` with the Task Scheduler, build first, `--bisect`, hitches of a real game. (`--coverage` is for Linux and macOS.)
 - [ ] **MkUI 0.40.0 to 0.43.0**: editing words on the preview, screen tabs, live pictures and particles in a screen.
