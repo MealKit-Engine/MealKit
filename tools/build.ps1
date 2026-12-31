@@ -64,6 +64,22 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
     $code = $LASTEXITCODE # Restore-BuildCodePage runs a program too, and a failed build then ended with 0
     if ($code -ne 0) { Restore-BuildCodePage; exit $code }
 }
+# The build of an export: its output is shown as it comes, and what the cook left out is kept for the end (Show-LeftOut)
+$script:leftOut = @()
+function Invoke-ExportBuild([string[]]$arguments) {
+    & cmake @arguments | ForEach-Object {
+        if ($_ -match 'Cook: (.+) names (assets/.+), which nothing else references - not packed') { $script:leftOut += "$($Matches[2])  (named in $($Matches[1]))" }
+        Write-Host $_
+    }
+    $code = $LASTEXITCODE
+    if ($code -ne 0) { Restore-BuildCodePage; exit $code }
+}
+function Show-LeftOut {
+    if (-not $script:leftOut.Count) { return }
+    Write-Host "[MealKit] WARNING: the game's code names $($script:leftOut.Count) file(s) that are not in the export:" -ForegroundColor Yellow
+    foreach ($line in $script:leftOut) { Write-Host "  $line" -ForegroundColor Yellow }
+    Write-Host "  If the game uses them, add them to packInclude in Project Settings (mealkit.project) and export again." -ForegroundColor Yellow
+}
 # Runs this script again for another configuration (engine editor build, Release for cooking)
 function Invoke-Self([string]$dir, [string]$config, [string]$failMessage) {
     $shell = (Get-Process -Id $PID).Path # the same PowerShell (5.1 or 7)
@@ -333,7 +349,7 @@ try {
     }
     $buildArgs = @("--build", $buildDir)
     if ($Target.Count) { $buildArgs += @("--target") + $Target }
-    Invoke-Native "cmake" $buildArgs
+    if ($Target -contains "game_export") { Invoke-ExportBuild $buildArgs } else { Invoke-Native "cmake" $buildArgs }
     # Objects that lost their header dependencies (stale after a header or class layout change) are deleted and rebuilt once
     $zeroDeps = @(Get-ZeroDepObjects $buildDir)
     if ($zeroDeps.Count) {
@@ -359,6 +375,7 @@ if ($IsLinux) { & bash (Join-Path $PSScriptRoot "build_cache.sh") auto }
 if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) {
     $exportOs = switch ($Config) { "WebExport" { "web" } "WindowsExport" { "windows" } "AndroidExport" { "android" } default { $MealKitBuildOs } }
     Write-Host "[MealKit] Export OK: $(if ($exportOut) { $exportOut } else { Join-Path (Join-Path $projectDir 'export') $exportOs })"
+    Show-LeftOut
 } else {
     Write-Host "[MealKit] Build OK: $(Join-Path $buildDir 'bin')"
 }
