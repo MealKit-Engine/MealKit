@@ -301,27 +301,27 @@
 +core/SystemRegistry.h:199 inline bool registerSystem(const char* name, void (*describe)(Info&))
 +core/SystemRegistry.h:216 inline void registerElsewhere(const char* names)  // The view systems of the game's modules in a binary built without view code ("screens,ca...
 +core/TextFormat.h:18 struct Format
-+core/TextFormat.h:43 std::string formatLine(const Format& format)  // "@format <kind> <N>" (no newline)
-+core/TextFormat.h:47 bool readFormatLine(std::string_view line, const Format& expected, const std::string& path, u32& version)  // If line (trimmed) starts with "@", reads it as a format line and returns true.
-+core/TextFormat.h:51 char* writeFloats(char* out, size_t capacity, const f32* values, u32 count)  // Floats written to text files: the shortest representation that reads back to the same f...
-+core/TextFormat.h:52 inline char* writeFloat(char* out, size_t capacity, f32 value)
-+core/TextFormat.h:59 struct Line  // Reader for the line formats (bindings, feedback, anim, cutscene, dialogue): one stateme...
-+core/TextFormat.h:65 class LineReader
-+core/TextFormat.h:67 LineReader::LineReader(std::string_view source, const Format& format, std::string path)
-+core/TextFormat.h:69 bool LineReader::next(Line& out)  // Next statement line; false at the end
-+core/TextFormat.h:71 bool LineReader::peek(Line& out)  // Looks at the next statement line without taking it
-+core/TextFormat.h:72 u32 LineReader::version() const
-+core/TextFormat.h:73 const std::string& LineReader::path() const
-+core/TextFormat.h:74 void LineReader::error(const Line& line, const std::string& message)
-+core/TextFormat.h:75 void LineReader::error(u32 lineNumber, const std::string& message)
-+core/TextFormat.h:76 std::vector<std::string>& LineReader::errors()
-+core/TextFormat.h:93 struct Block  // Named blocks, the shape of bindings and feedback files: <keyword> <name> [args] <field>...
-+core/TextFormat.h:99 bool readBlocks(std::string_view source, const Format& format, const std::string& path, std::string_view keyword, std::vector<Block>& out...
-+core/TextFormat.h:102 std::string writeBlocks(const std::vector<Block>& blocks, const Format& format, std::string_view keyword, std::string_view header)  // header: comment lines written before the format line ("" for none).
-+core/TextFormat.h:105 std::string_view firstWord(std::string_view text, std::string_view& rest)  // First word of text (split at spaces); rest gets what follows, trimmed
-+core/TextFormat.h:107 void splitWords(std::string_view text, std::vector<std::string_view>& out)  // Words split at spaces
-+core/TextFormat.h:108 bool parseNumber(std::string_view text, f32& out)
-+core/TextFormat.h:109 std::string_view trim(std::string_view text)
++core/TextFormat.h:44 std::string formatLine(const Format& format)  // "@format <kind> <N>" (no newline)
++core/TextFormat.h:48 bool readFormatLine(std::string_view line, const Format& expected, const std::string& path, u32& version)  // If line (trimmed) starts with "@", reads it as a format line and returns true.
++core/TextFormat.h:52 char* writeFloats(char* out, size_t capacity, const f32* values, u32 count)  // Floats written to text files: the shortest representation that reads back to the same f...
++core/TextFormat.h:53 inline char* writeFloat(char* out, size_t capacity, f32 value)
++core/TextFormat.h:60 struct Line  // Reader for the line formats (bindings, feedback, anim, cutscene, dialogue): one stateme...
++core/TextFormat.h:66 class LineReader
++core/TextFormat.h:68 LineReader::LineReader(std::string_view source, const Format& format, std::string path)
++core/TextFormat.h:70 bool LineReader::next(Line& out)  // Next statement line; false at the end
++core/TextFormat.h:72 bool LineReader::peek(Line& out)  // Looks at the next statement line without taking it
++core/TextFormat.h:73 u32 LineReader::version() const
++core/TextFormat.h:74 const std::string& LineReader::path() const
++core/TextFormat.h:75 void LineReader::error(const Line& line, const std::string& message)
++core/TextFormat.h:76 void LineReader::error(u32 lineNumber, const std::string& message)
++core/TextFormat.h:77 std::vector<std::string>& LineReader::errors()
++core/TextFormat.h:94 struct Block  // Named blocks, the shape of bindings and feedback files: <keyword> <name> [args] <field>...
++core/TextFormat.h:100 bool readBlocks(std::string_view source, const Format& format, const std::string& path, std::string_view keyword, std::vector<Block>& out...
++core/TextFormat.h:103 std::string writeBlocks(const std::vector<Block>& blocks, const Format& format, std::string_view keyword, std::string_view header)  // header: comment lines written before the format line ("" for none).
++core/TextFormat.h:106 std::string_view firstWord(std::string_view text, std::string_view& rest)  // First word of text (split at spaces); rest gets what follows, trimmed
++core/TextFormat.h:108 void splitWords(std::string_view text, std::vector<std::string_view>& out)  // Words split at spaces
++core/TextFormat.h:109 bool parseNumber(std::string_view text, f32& out)
++core/TextFormat.h:110 std::string_view trim(std::string_view text)
 +core/Types.h:8 using u8 = std::uint8_t
 +core/Types.h:9 using u16 = std::uint16_t
 +core/Types.h:10 using u32 = std::uint32_t

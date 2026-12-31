@@ -3,6 +3,15 @@
 Implementation details of finished roadmap items (what was built, why, how, and what's left). Future plans and order are in `docs/ROADMAP.md`, design answers in `docs/CODING_MODEL.md`. Reasons for decisions and features not included or deferred are in `docs/DECISIONS.md`.
 When a roadmap item is done, it is removed from ROADMAP, which lists only work that is left, and its details become a file in `docs/changelog/`; a release moves those files here (`tools/changelog.ps1`), so don't add entries here by hand. Newest version on top.
 
+## Collision shapes per model (2026-12-31; ROADMAP RD8 of MkRender; asset, physics and game modules; not released)
+
+- **Import settings**: a text file next to a model, `<model file>.import` (`@format import 1`), says what objects with it collide with: `collision hull` (the default), `box`, `sphere`, `capsule`, `mesh` or `none`, or `box`, `sphere` and `capsule` lines placed by hand, which replace the choice. The format is in `asset/CollisionImport.h`. MkRender writes it.
+- **One helper for the body**: `asset::createModelBody(physics, model, scale, desc)` (`asset/ModelCollision.h`); both empty templates use it. Its body's origin is the model's origin. A triangle mesh can't move, so a body that isn't static gets the hull. Several shapes are one body (`PhysicsWorld::createCompound`).
+- **Without a sidecar** nothing changes: the same hull, the same content hash. With one, the hash has the choice and the shapes, fitted to the model.
+- **Cooking**: the settings are baked into the cooked model (format 8: cook again), so packs have no `.import` files. The mod cook redoes a model when its sidecar changes or goes away.
+
+Not here: games made before this and the samples still build the hull themselves (they ignore the sidecar until they call the helper); pieces of a breakable model keep their hulls; MkEditor's asset rename doesn't take the sidecar along (MkRender's does).
+
 ## Quests from dialogue, lifts and motorbikes (2026-12-29; ROADMAP G12, G14, G15 and #21; engine 0.9.74, sim 0.8.0; source modules `quest` 0.2.0, `dialogue` 0.5.0, `objects` 0.6.0, `vehicle` 0.2.0; MkManager 0.15.0; not released)
 
 - **Quests without code**: the composed system `quest` reads `assets/quest/*.quest`. A conversation gives a quest (`when dialogue.event` → `run quest.start`, `with gather_wood`), any event counts for it (`quest.count`, `with gather_wood.2` for the second objective), and its end can open the next conversation or set a story flag (`dialogue.set`, `dialogue.clear`). Names are checked like the names of systems.

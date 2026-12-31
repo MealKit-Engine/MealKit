@@ -38,6 +38,7 @@ inline constexpr Format kAnim{"anim", 1};         // assets/animation/<set>.anim
 inline constexpr Format kCutscene{"cutscene", 1}; // assets/cutscenes/<name>.cutscene (asset/Cutscene.h)
 inline constexpr Format kDialogue{"dialogue", 1}; // assets/dialogue/*.dialogue (the dialogue source module reads them)
 inline constexpr Format kCompose{"compose", 1};   // assets/game.compose (core/Composition.h)
+inline constexpr Format kModelImport{"import", 1}; // <model file>.import (asset/CollisionImport.h; written by MkRender)
 
 // "@format <kind> <N>" (no newline)
 std::string formatLine(const Format& format);
