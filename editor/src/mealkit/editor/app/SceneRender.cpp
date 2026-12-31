@@ -78,6 +78,7 @@ void Editor::fillEnvironment(render::FrameParams& frame) const {
     frame.environmentRotation = env.hdriRotation * (3.14159265f / 180.0f);
     frame.post = render::postParams(*m_models, env.post);
     render::heightFog(frame, env.post);
+    applyViewStyle(frame);
     m_lightList.clear();
     render::addSceneLights(m_scene, m_lightList, m_sprites.get());
     frame.lights = m_lightList.data();

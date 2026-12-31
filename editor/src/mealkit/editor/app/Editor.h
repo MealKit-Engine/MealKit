@@ -261,6 +261,8 @@ public:
 
     void openPalette(const std::string& text) { m_palette.open(text); } // for automated tests/screenshots (--palette)
     void queueCommand(const std::string& name) { m_commands.queue(name); } // --command
+    // The open project's per frame settings (procedural sky, automatic exposure), for frames the editor did not fill itself (play)
+    void applyViewStyle(render::FrameParams& frame) const { game::applyViewStyle(m_project.settings, frame); }
 
 private:
     void applyRenderStyle(const game::ProjectSettings& settings);

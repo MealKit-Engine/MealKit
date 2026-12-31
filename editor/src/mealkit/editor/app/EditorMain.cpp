@@ -527,6 +527,7 @@ int main(int argc, char** argv) {
         u32 view = 0;
         const auto finish = [&](render::FrameParams& frameParams, render::DrawList& drawList) {
             game::addEffects(feedback, renderer, frameParams, drawList, view++);
+            editor.applyViewStyle(frameParams);
             frameParams.time = static_cast<f32>(std::fmod(playing && play.active() ? play.viewTime(now) : now, 4096.0));
         };
         if (playing && play.active()) {
