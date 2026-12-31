@@ -35,6 +35,7 @@ void applyProbes(const scene::Scene& scene, asset::ModelCache& models, std::vect
 }
 
 void drawScene(const scene::Scene& scene, asset::ModelCache& models, const Vec3& eye, f64 viewTime, render::DrawList& out) {
+    render::addSceneOccluders(scene, out); // boxes that hide what is behind them
     const render::MeshId box = models.boxMesh();
     for (const scene::Entity& e : scene.entities) {
         if (!scene::visibleInGame(e, &reflect::moduleObjectTypes())) continue; // spawn points/areas are invisible in the game
