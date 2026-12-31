@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.25.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.26.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
@@ -110,6 +110,10 @@ struct Terrain {
     // Look (scene::TerrainFields layers/splatmap/..., ModelCache::applyTerrainLook): layer weights and the kMaterialTerrain material
     Splatmap splat;
     unsigned long long splatTime = 0;
+    // Layers 4..7 (TerrainFields::splatmap2): their weights as a texture. Kept while the texels stay the same
+    u32 splat2Texture = kNoTexture;
+    u32 splat2Size = 0;
+    u64 splat2Hash = 0;
     u32 material = 0;  // renderer material (0 = none: one color)
     u64 lookHash = 0;  // fields + files the look was built from
 };

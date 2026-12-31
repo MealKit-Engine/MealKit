@@ -67,11 +67,11 @@ foreach ($entry in (Get-RenderedTemplate $Name).GetEnumerator()) {
     Write-TextFile (Join-Rel $dest $entry.Key) $text
     if ($entry.Key -ne "mealkit.project") { $manifest[$entry.Key] = Get-TextHash $text }
 }
-Write-TemplateManifest $dest $manifest $sampleInfo
 
 # 2) Game code: the template's sim/ view/ app/ into source/ (namespace sandbox becomes the project name in lower case)
 $source = Get-SampleSource $Name $Template
-foreach ($entry in $source.GetEnumerator()) { Write-TextFile (Join-Rel $dest $entry.Key) $entry.Value }
+foreach ($entry in $source.GetEnumerator()) { Write-TextFile (Join-Rel $dest $entry.Key) $entry.Value; $manifest[$entry.Key] = Get-TextHash $entry.Value }
+Write-TemplateManifest $dest $manifest $sampleInfo
 
 # 3) Assets: scenes, models, tuning, screens (excluding autosave files)
 $assets = Get-SampleAssets $Template

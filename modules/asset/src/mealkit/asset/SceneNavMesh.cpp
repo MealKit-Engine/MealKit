@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.25.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.26.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/SceneNavMesh.h"
 
 #include "mealkit/asset/Cooked.h" // MEALKIT_ASSET_IMPORT
