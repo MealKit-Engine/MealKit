@@ -16,7 +16,7 @@ local_dir="$(ccache -k cache_dir)"
 pack="$shared/ccache-$(uname -m).tar"
 restored="$local_dir/mealkit-restored" # name and time of the pack last taken
 saved="$local_dir/mealkit-saved"       # objects compiled here at the last save
-days=7                                 # objects nobody used for this long leave the shared file
+days=3                                 # objects nobody used for this long leave the shared file
 min_new=20                             # auto: how many new objects are worth a save
 
 misses() { ccache --print-stats | awk '$1 == "cache_miss" { print $2 }'; }
