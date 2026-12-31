@@ -1,5 +1,6 @@
 #include "mealkit/editor/play/PlaySession.h"
 
+#include "mealkit/debug/DebugDraw.h"
 #include "mealkit/debug/DebugDrawRender.h"
 
 #include "mealkit/render/ModelDraw.h" // asset::ModelCache + its drawing
@@ -348,6 +349,25 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
     }
 }
 
+namespace {
+// Three circles at the light's range in its color (as bright as it can be: a fading light stays readable), and a cross at its place
+void drawLightRange(const render::PointLight& light) {
+    const f32 peak = std::max({light.color.x, light.color.y, light.color.z});
+    if (peak <= 0.0f || light.range <= 0.0f) return;
+    const auto channel = [&](f32 v) { return static_cast<u8>(std::pow(std::clamp(v / peak, 0.0f, 1.0f), 1.0f / 2.2f) * 255.0f); };
+    const u32 color = render::rgba(channel(light.color.x), channel(light.color.y), channel(light.color.z));
+    constexpr u32 kSteps = 32;
+    const auto point = [&](u32 axis, u32 i) {
+        const f32 a = 6.2831853f * static_cast<f32>(i) / kSteps, c = std::cos(a) * light.range, s = std::sin(a) * light.range;
+        return light.position + (axis == 0 ? Vec3{0.0f, c, s} : axis == 1 ? Vec3{c, 0.0f, s} : Vec3{c, s, 0.0f});
+    };
+    for (u32 axis = 0; axis < 3; ++axis)
+        for (u32 i = 0; i < kSteps; ++i) debug::line(point(axis, i), point(axis, i + 1), color);
+    const f32 arm = light.range * 0.05f;
+    for (const Vec3& d : {Vec3{arm, 0.0f, 0.0f}, Vec3{0.0f, arm, 0.0f}, Vec3{0.0f, 0.0f, arm}}) debug::line(light.position - d, light.position + d, color);
+}
+} // namespace
+
 void PlaySession::buildFrame(f64 now, PlayHost& editor, Window& window, render::Renderer& renderer,
                              asset::ModelCache& models, game::FrameViews& views, const game::FrameViews::Finish& finish) {
     if (!m_game || !m_match || !m_frontReady) return;
@@ -357,6 +377,11 @@ void PlaySession::buildFrame(f64 now, PlayHost& editor, Window& window, render::
     ctx.viewTuningData = editor.viewTuning();
     ctx.scene = &editor.scene();
     views.build(*m_game, ctx, m_front, m_front.photo().gameTime(now), finish);
+    if (editor.showEventLights() && m_feedback) {
+        m_eventLights.clear();
+        m_feedback->addLights(m_eventLights); // event lights and lights of particles
+        for (const render::PointLight& light : m_eventLights) drawLightRange(light);
+    }
     debug::flushDebugDraw(views.list(), models.boxMesh(), views.frame(), now, true); // game code's debug::line/box/text, in the first view
 }
 
