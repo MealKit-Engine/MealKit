@@ -188,6 +188,7 @@ struct Engine::Impl {
         std::vector<std::pair<std::string, bool>> banks; // whether it was loaded: one that still loaded in the background does so again
     };
     std::optional<Kept> kept;
+    std::map<std::string, f32> vcas; // setVcaVolume
     std::unique_ptr<mkaudio::SessionRecorder> recording; // startRecording
     bool profiling = false;
     f64 profileUntil = 0.0;
@@ -439,6 +440,7 @@ struct Engine::Impl {
         send();
         for (const auto& [bank, ready] : k.banks) load(bank, ready);
         for (const BusInfo& b : k.buses) mixer.setBusVolume(b.name, b.volume);
+        for (const auto& [name, volume] : vcas) mixer.setVcaVolume(name, volume);
         for (const EffectValue& v : values) mixer.setEffect(v.bus, v.effect, v.key, v.value);
         effects = values;
         for (const SnapshotInfo& s : snapshots) {
@@ -870,6 +872,14 @@ Handle Engine::play(std::string_view event, Vec3 position, std::initializer_list
 }
 
 Handle Engine::play2D(std::string_view event, std::initializer_list<Param> params) { return m->mixer.play2D(event, params); }
+
+Handle Engine::playWith(std::string_view event, const std::string& file, Vec3 position, std::initializer_list<Param> params) {
+    const Handle h = m->mixer.playWith(event, file, toMk(position), params);
+    if (!m->surfaces.empty()) m->giveSurface(h, event, position, params);
+    return h;
+}
+
+Handle Engine::play2DWith(std::string_view event, const std::string& file, std::initializer_list<Param> params) { return m->mixer.play2DWith(event, file, params); }
 
 void Engine::setParam(Handle h, std::string_view name, f32 value) { m->mixer.setParam(h, name, value); }
 
@@ -1312,6 +1322,11 @@ void Engine::setBusVolume(std::string_view name, f32 volume) {
         for (BusInfo& b : m->kept->buses)
             if (b.name == name) b.volume = volume;
     m->mixer.setBusVolume(name, volume);
+}
+
+void Engine::setVcaVolume(std::string_view name, f32 volume) {
+    m->vcas.insert_or_assign(std::string(name), volume); // for when the device is opened again
+    m->mixer.setVcaVolume(name, volume);
 }
 
 f32 Engine::busVolume(std::string_view name) const { return m->mixer.busVolume(name); }
