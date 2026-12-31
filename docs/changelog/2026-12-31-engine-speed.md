@@ -1,0 +1,9 @@
+## Faster frames, start and input, quieter in the background (2026-12-31)
+
+- **Measured first**: with a Vulkan driver that draws nothing (the processor's part of a frame only, no graphics card) on a four-core cloud machine. The scattered costs were searching all scene objects every frame, culling once per shadow cascade, posing every character every frame, and building one pipeline after another at the start.
+- **`render::SceneDraw`** (module-render 0.26.0): draws a scene sorted once at load instead of comparing every object's type each frame. Moving and hidden objects, scatter, and skinned characters go through it; characters small on the screen update their pose less often (`poseRate`, view only) and are posed on several cores. Used by `samples/sandbox`, `coop`, `racing` and the `empty` template; games keep their own `drawScene` if they have one. This was ROADMAP optimization #7.
+- `scene::undrawnObjects` (module-scene 0.10.0): the markers and areas of a scene, which decals and water look through each frame (module-game 0.2.104).
+- **MkRender 0.58.0**: one pass over the instances for up to eight views at once, shadow casters that can't reach the picture left out, pipelines built on several cores, `Renderer::waitForFrame` before the input is read (an action shows a wait sooner), `RenderStats::waitMs`.
+- **In the background**: a game without focus draws 30 frames a second at most, minimized 15, 60 with other players; the editor 15 while nothing plays. Automated runs aren't slowed. MkKit 0.21.0 lets a tool's window rest at 10 frames a second while its picture stays the same (`SdlAppHooks::still`).
+- `--benchmark` says what the processor needs without its waits (`processor` in the report, `cpu=` at the end of the `BENCHMARK` line), also in the performance line and the live `stats` topic.
+- **Unchecked**: Windows was only cross-compiled, WebGPU not built. Nothing was timed on a real graphics card; that list is in `docs/ROADMAP_HUMAN.md`.

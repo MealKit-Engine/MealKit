@@ -34,27 +34,6 @@ void applyProbes(const scene::Scene& scene, asset::ModelCache& models, std::vect
     frame.probeCount = static_cast<u32>(probes.size());
 }
 
-void drawScene(const scene::Scene& scene, asset::ModelCache& models, const Vec3& eye, f64 viewTime, render::DrawList& out) {
-    render::addSceneOccluders(scene, out); // boxes that hide what is behind them
-    const render::MeshId box = models.boxMesh();
-    for (const scene::Entity& e : scene.entities) {
-        if (!scene::visibleInGame(e, &reflect::moduleObjectTypes())) continue; // spawn points/areas are invisible in the game
-        if (e.is(scene::kTypeScatter)) { // view-only instances painted in the editor
-            render::addScatter(out, models, e, eye);
-            continue;
-        }
-        if (e.is(scene::kTypeTerrain)) {
-            if (asset::Terrain* terrain = models.terrain(scene::terrainFile(e)))
-                render::addTerrain(out, models, *terrain, e.position, e.scale, e.color, e.flags, eye);
-            continue;
-        }
-        const asset::Model* model = e.model.empty() ? nullptr : models.withMaterial(e.model, scene::materialField(e));
-        const render::MeshId mesh = model ? models.pickLod(*model, eye, e.position, e.scale) : box;
-        if (model) render::addModel(out, *model, mesh, {e.position, e.color, e.rotation, e.scale, e.flags}, scene::animField(e), viewTime);
-        else out.add(mesh, {e.position, e.color, e.rotation, e.scale, e.flags});
-    }
-}
-
 void drawWorld(const WorldState& previous, const WorldState& current, f32 alpha, const ViewTuning& look, asset::ModelCache& models,
                render::DrawList& out) {
     const render::MeshId box = models.boxMesh();

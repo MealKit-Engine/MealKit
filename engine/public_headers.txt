@@ -82,6 +82,7 @@ render/Renderer.h
 render/DrawList.h
 render/Sprites.h
 render/ModelDraw.h
+render/SceneDraw.h
 render/SceneLights.h
 camera/Brain.h
 input/Actions.h
