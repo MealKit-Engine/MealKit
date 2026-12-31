@@ -162,7 +162,7 @@ Items, in suggested order:
 - [ ] **Manager features** (the Unity Hub / Epic launcher list; module browsing stays in the editor's modules panel).
   - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
 - [ ] **Contract and MCP features**.
-  - [ ] **CON1 leftovers**: a `check` of `.tuning` files against the game's struct, and of `.compose` files against the systems in the game's code (only the text is checked).
+  - [ ] **CON1 leftovers**: a check of `view.tuning` against the game's struct (the headless game, which checks `game.tuning`, is built without view code).
 
 ---
 
