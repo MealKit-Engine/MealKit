@@ -1,0 +1,5 @@
+## Forged handshakes, damaged pools and tuning files that keep their notes (2026-12-31; ROADMAP "Network trust leftovers", "First hour leftovers"; not released)
+
+- **A forged handshake no longer replaces a player's connection** (module net 0.1.19). In an open encrypted room anyone can make a valid first packet and send it with a player's address. The session in use now stays until a packet encrypted with the new keys arrives, which only the real other side can make.
+- **`sim::Pool` checks a snapshot before using it** (module sim 0.9.1): no memory is allocated for a count the data can't hold, and lists that don't describe the same slots are refused. A pool that fails to load is empty.
+- **Saving a tuning keeps the file** (`reflect::updateTextFile`): only the lines of changed values change, comments and order stay, and values at their default are not added. Before, the first save of a hand-written `game.tuning` dropped its comments and wrote every default, so later defaults no longer reached the game. Presets for A and B still hold every value.

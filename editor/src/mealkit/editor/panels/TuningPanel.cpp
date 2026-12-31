@@ -90,7 +90,7 @@ bool TuningPanel::save(Doc& doc) {
     if (!doc.value.type() || path.empty()) return false;
     const std::string header =
         std::string("MealKit tuning (") + doc.value.type()->name + "). Edit it in the editor's [Tuning] panel.";
-    if (!reflect::saveTextFile(*doc.value.type(), doc.value.data(), path, text::kTuning, header.c_str())) {
+    if (!reflect::updateTextFile(*doc.value.type(), doc.value.data(), path, text::kTuning, header.c_str())) {
         m_status = trf("Could not save tuning: %s", path.c_str());
         return false;
     }
