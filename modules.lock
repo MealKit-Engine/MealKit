@@ -6,7 +6,7 @@ module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f214
 module data https://github.com/MealKit-Engine/module-data v0.1.26 2f4457c8ab0fd79e571e3dc51a67f28705e70c94 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.8.1 71ba0c3ad87c530073ed76f073bc2a0886ed0c7b .
-module game https://github.com/MealKit-Engine/module-game v0.2.85 6a2a5708538b67876d027025a08faa661e9ee538 .
+module game https://github.com/MealKit-Engine/module-game v0.2.86 33b9a4e3989e68208d796d1afcc594de90b67ff3 .
 module input https://github.com/MealKit-Engine/module-input v0.3.0 2a9aca8f91bb58bea75178a098842a5be2737fcc .
 module live https://github.com/MealKit-Engine/module-live v0.1.4 234d2e6269561cebda10a57678e25e1cd6ef5e03 .
 module loc https://github.com/MealKit-Engine/module-loc v0.2.4 8f88bbbfc5f8d69b382382610cfc3fb37bfa35ad .

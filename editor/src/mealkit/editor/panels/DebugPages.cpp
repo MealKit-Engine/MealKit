@@ -229,13 +229,27 @@ void Editor::drawDebugPageBody(DebugPage page) {
         if (m_audio && m_soundPanel) m_soundPanel->drawMonitor(*m_audio);
         break;
     case DebugPage::State: drawState(); break;
-    case DebugPage::Tests: m_testsPanel.drawContent(m_project); break;
+    case DebugPage::Tests:
+        m_testsPanel.drawContent(m_project);
+        drawLookTests();
+        break;
     case DebugPage::Balance: m_balancePanel.drawContent(m_project); break;
     case DebugPage::Cost:
         drawSurfaceShaders(); // first: it is short, and the run below is long
         m_costPanel.drawContent(m_project);
         break;
     }
+}
+
+// What the game and its scenes look like (tests/golden) and how fast it is (qa/performance.txt): MkQA draws, compares and approves
+void Editor::drawLookTests() {
+    ImGui::Separator();
+    const auto qa = std::find_if(m_tools.begin(), m_tools.end(), [](const ToolInfo& t) { return t.name == "MkQA" && t.problem == ToolInfo::Problem::None; });
+    ImGui::BeginDisabled(qa == m_tools.end() || m_project.directory.empty());
+    if (iconButton(icon::kLaunch, tr("Picture and Performance Tests"))) launchTool(*qa, m_project.directory, {}, "--tests");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", qa == m_tools.end() ? tr("MkQA runs the picture and performance tests. Get it in [Tools].") : tr("Picture and performance tests: run, compare and approve them in MkQA."));
 }
 
 // One debug window. A layout file from before it existed puts it beside the console, or beside [Assets]

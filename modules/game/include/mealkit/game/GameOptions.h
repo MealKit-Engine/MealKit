@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.85; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.86; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -61,6 +61,7 @@ using HeadlessOptions = MatchOptions; // old name (defaults of game headless cla
 struct WindowOptions {
     bool vsync = true;
     f64 fpsCap = 0.0;
+    f64 fixedFps = 0.0; // --fixed-fps: every frame is 1/n s of game time, however long it took, so two runs draw the same frames (picture tests)
     u32 width = 1280, height = 720;
     bool vsyncGiven = false;  // --vsync given (--benchmark turns vsync off unless it is)
     bool windowGiven = false; // --size/--vsync/--fps given: for this run the command line wins over display items in player settings

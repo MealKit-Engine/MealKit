@@ -133,9 +133,9 @@ Items, in suggested order:
   - **Suggested order**: MkUI → Manager, Contract and MCP → the rest.
   - **Left out because it is decided** (`docs/DECISIONS.md`): a general sequencer, visual scripting, binary plugins, asset GUIDs, crash report libraries and a collection server, the deferred co-edit steps (host migration, internet relay).
 - [ ] **MkQA features** (the Backtrace / TestRail / Gauntlet list).
-  - [ ] **QA6. Performance tests**: budgets for frame time, tick time, memory and load time on top of `--benchmark`, a chart over builds, a failure on a regression.
-  - [ ] **QA7. Picture tests**: a game's own shots against approved ones with a difference view and tolerance (together with T10).
-  - [ ] **QA8. Desyncs**: desync dumps in the list, the first tick and field that differ (`tools/desync_diff.ps1`), the replay opened at a chosen tick.
+  - [x] **QA6. Performance tests**: budgets for frame time, tick time, memory and load time on top of `--benchmark`, a chart over builds, a failure on a regression.
+  - [x] **QA7. Picture tests**: a game's own shots against approved ones with a difference view and tolerance (together with T10).
+  - [x] **QA8. Desyncs**: desync dumps in the list, the first tick and field that differ (`tools/desync_diff.ps1`), the replay opened at a chosen tick.
   - [ ] **QA9. Wider runs**: sanitizer builds, saves of older versions, strings and overflowing text of every language, Android and Steam Deck over the network (devices: `docs/ROADMAP_HUMAN.md`).
 - [ ] **MkUI features** (the UMG / NoesisGUI / Coherent list; the runtime and the Designer already cover most of it; adds to "UI features" above).
   - [ ] **MUI1 leftovers**: shaders on nodes (T14), a 3D model, a video and `.fx` particles inside a screen (each needs its own picture drawn into the screen; `docs/DECISIONS.md` 2026-12-28 "Screen drawing").
@@ -172,12 +172,12 @@ Aimed at a technical artist (TA) who owns a game's look: writing shaders, checki
 
 **Principle**: shaders are text edited in an external editor or generated from a MkRender material graph, and looks are checked and tuned in MkEditor.
 
-**Suggested order**: T3 when a TA is comparing looks (T10 if an engine upgrade breaks a game's look). All are editor or tool work or debug-only shader paths, view-side.
+**Suggested order**: T3 when a TA is comparing looks. All are editor or tool work or debug-only shader paths, view-side.
 ### Checking a look (no project shaders needed)
 - [ ] T3. **[Look Dev] references and comparison** (M). A grey ball, a chrome ball and a color chart beside the model; a split view of two states (lighting model, HDRI, LUT or a saved image).
 
 ### Keeping a look under control
-- [ ] T10. **Project look tests** (M). `--render-golden` for a game project's own shots (`tests/golden/`, `shots.txt`, an update button in [Debug] > [Tests]) on both backends. Works with style presets alone.
+- [x] T10. **Project look tests** (M). `--render-golden` for a game project's own shots (`tests/golden/`, `shots.txt`, an update button in [Debug] > [Tests]) on both backends. Works with style presets alone.
 
 ### Later, when a game asks
 - T12. Project post effects: one full-screen function in the same form as surface functions, an opt-in pass with no cost when off.
@@ -327,7 +327,7 @@ A pass over every game development role, applying criterion ④ role by role. **
 | Narrative | `dialogue` source module 0.2.0 (`.dialogue` scripts, choices, flags, typewriter reveal, a dialogue box; its state is in the simulation) | R4 (a DECISIONS row for where dialogue state lives), the composition system |
 | Texture art | Texture cache, [Look Dev] [Materials] page | — |
 | Animation | State table, animation events, 2D blend spaces, two-bone IK, visual and simulation root motion, motion warping | — |
-| Technical art | [Look Dev] [Materials] page, pixel inspector, project surface shaders, material graph | T3, T10 |
+| Technical art | [Look Dev] [Materials] page, pixel inspector, project surface shaders, material graph | T3 |
 | VFX | Own particle runtime, MkFx | Built (`docs/CHANGELOG.md` "Effects of the MkFx list") |
 | UI/UX | MkUI Designer; Penpot optional | Nothing (Figma when designers can only use Figma) |
 | Sound and music | DAW → MkAudio | "Audio features" |
