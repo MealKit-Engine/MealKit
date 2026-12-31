@@ -43,6 +43,9 @@ set_source_files_properties(${MEALKIT_THIRD_PARTY}/zstd/zstd.c PROPERTIES LANGUA
 add_library(mealkit_zstd STATIC ${MEALKIT_THIRD_PARTY}/zstd/zstd.c)
 set_target_properties(mealkit_zstd PROPERTIES LINKER_LANGUAGE CXX)
 target_include_directories(mealkit_zstd SYSTEM PUBLIC ${MEALKIT_THIRD_PARTY}/zstd)
+if(MEALKIT_SANITIZE) # compiled as C++, its own calls into AddressSanitizer don't link; it is still checked like the rest
+    target_compile_definitions(mealkit_zstd PRIVATE ZSTD_ADDRESS_SANITIZER=0)
+endif()
 if(MSVC)
     target_compile_options(mealkit_zstd PRIVATE /W0)
 else()

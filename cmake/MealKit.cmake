@@ -270,6 +270,24 @@ if(MEALKIT_RHI STREQUAL "WebGPU" AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" AND 
 endif()
 
 option(MEALKIT_PROFILE "Enable Tracy profiling markers (build.bat Profile)" OFF)
+# Memory checkers, for test runs (build.ps1 Sanitize; MkQA "Memory check"): a bad read, write or free stops the program with a
+# report, and so does undefined behavior with clang and GCC. Never for a build that ships
+option(MEALKIT_SANITIZE "Build with AddressSanitizer (and UndefinedBehaviorSanitizer with clang and GCC)" OFF)
+if(MEALKIT_SANITIZE)
+    if(MSVC)
+        add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:/fsanitize=address> $<$<COMPILE_LANGUAGE:C,CXX>:/Zi>)
+        # MSVC's runtime is a DLL beside the compiler: a copy goes beside the programs, so they start outside a developer prompt too
+        get_filename_component(mealkit_compiler_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+        file(GLOB mealkit_asan_dll "${mealkit_compiler_dir}/clang_rt.asan*dynamic-x86_64.dll")
+        file(COPY ${mealkit_asan_dll} DESTINATION "${CMAKE_BINARY_DIR}/bin")
+    else()
+        # Left out: memcpy of 0 bytes from an empty container's null pointer and unaligned stores (the script interpreter does
+        # them), which run as written on every processor the engine targets
+        set(mealkit_sanitize -fsanitize=address,undefined -fno-sanitize=nonnull-attribute,alignment -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g)
+        add_compile_options(${mealkit_sanitize})
+        add_link_options(-fsanitize=address,undefined)
+    endif()
+endif()
 # Debug UI (Dear ImGui): included in dev builds (build/<os>/Release, Debug, Profile) and the editor, excluded from shipping builds (build.bat Export → build/<os>/Export).
 # When on, the engine target passes MEALKIT_DEBUG_UI=1 and the imgui.h path to the game. Game code wraps it in #if MEALKIT_DEBUG_UI.
 option(MEALKIT_DEBUG_UI "Include the debug UI (Dear ImGui) (OFF for build.bat Export)" ON)

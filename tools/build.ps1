@@ -29,6 +29,8 @@
 #     Presets   Release plus every engine preset (engine repository: also <sample>_solo.exe without net and <sample>_noaudio.exe without audio, docs/ENGINE_MODULES.md "Presets")
 #     EOS       Release with the EOS online backend (build/<os>/EOS, needs third_party/eos)
 #     Headless  Linux/macOS: headless game + tests in <project>/build/<os>/Headless/bin
+#     Sanitize  with memory checkers, for test runs (MkQA "Memory check"), in <project>/build/<os>/Sanitize/bin: Linux/macOS the
+#               headless game + tests with AddressSanitizer and UndefinedBehaviorSanitizer, Windows everything with AddressSanitizer
 #     Linux: every configuration but Headless builds the X11 front end with the Vulkan backend (Editor = VulkanEditor, Release = the Linux game exe)
 #     Editor    editor build in <project>/build/<os>/Editor/bin:
 #                 engine repository: mealkit.dll + MkEditor.exe + sample game DLL
@@ -146,12 +148,17 @@ switch ($Config) {
     "EOS" { $buildType = "Release"; $extra = @("-DMEALKIT_ONLINE=EOS") }
     "Presets" { $buildType = "Release"; $extra = @("-DMEALKIT_EXTRA_PRESETS=solo;standard/audio") }
     "Headless" { $buildType = "Release" }
+    "Sanitize" {
+        $buildType = "RelWithDebInfo" # no link-time optimization, and call stacks with lines
+        $extra = @("-DMEALKIT_SANITIZE=ON")
+        if (-not $onWindows) { $extra += "-DMEALKIT_FORCE_HEADLESS_ONLY=ON" }
+    }
     "HeadlessOnly" { $buildType = "Release"; $extra = @("-DMEALKIT_FORCE_HEADLESS_ONLY=ON") }
     "VulkanEditor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor", "-DMEALKIT_RHI=Vulkan"); $isEditor = $true }
     "WebGPU" { $buildType = "Release"; $extra = @("-DMEALKIT_RHI=WebGPU") } # Linux: Dawn (MkRender's WebGPU backend)
     "WebGPUEditor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor", "-DMEALKIT_RHI=WebGPU"); $isEditor = $true }
     "Editor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor"); $isEditor = $true }
-    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, HeadlessOnly, WebHeadless, AndroidHeadless, AndroidExport)" }
+    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, Sanitize, HeadlessOnly, WebHeadless, AndroidHeadless, AndroidExport)" }
 }
 
 if ($onWindows) {
@@ -214,7 +221,7 @@ if ($onWindows) {
         $extra += @("-DCMAKE_TOOLCHAIN_FILE=$engineDir/cmake/toolchains/android-ndk.cmake", "-DMEALKIT_ANDROID_NDK=$ndk")
         # SimCheck and the other build tools: the Linux ones of the Headless build (AndroidExport: the Release build that cooks) made below
         $env:MEALKIT_HOST_TOOLS = Join-Path (Get-NewBuildDir $projectDir $(if ($Config -eq "AndroidExport") { "Release" } else { "Headless" })) "tools"
-    } elseif ($Config -notin @("Headless", "HeadlessOnly")) { # every other configuration is a front end build here (Release, Export ... = the Linux game exe)
+    } elseif ($Config -notin @("Headless", "HeadlessOnly", "Sanitize")) { # every other configuration is a front end build here (Release, Export ... = the Linux game exe)
         if ($IsMacOS) {
             if ($Config -match "Editor") { Fail "${Config}: the macOS front end is the game only for now (no editor)" }
             $extra += "-DMEALKIT_MACOS_FRONTEND=ON" # Cocoa window + Vulkan on MoltenVK (the Vulkan SDK: set VULKAN_SDK)
