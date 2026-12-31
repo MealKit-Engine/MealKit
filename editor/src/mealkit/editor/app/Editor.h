@@ -263,6 +263,8 @@ public:
     void openPalette(const std::string& text) { m_palette.open(text); } // for automated tests/screenshots (--palette)
     void queueCommand(const std::string& name) { m_commands.queue(name); } // --command
     // The open project's per frame settings (procedural sky, automatic exposure), for frames the editor did not fill itself (play)
+    // Decal objects of the scene and decals of feedback rows, while editing and playing (outside a frame)
+    void addDecals(feedback::Player& feedback, Vec3 eye, render::DrawList& out) const;
     void applyViewStyle(render::FrameParams& frame) const { game::applyViewStyle(m_project.settings, frame); }
 
 private:

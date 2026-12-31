@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.5.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.7.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -27,6 +27,7 @@ inline constexpr const char* kTypeProbe = "reflection_probe"; // reflection prob
 inline constexpr const char* kProbeFileField = "bake";        // a reflection probe's baked file (relative to assets, stored as field text)
 inline constexpr const char* kAnimField = "anim";             // looping view clip of a skinned model "<clip> [seconds offset]" (on any kind, excluded from the content hash)
 inline constexpr const char* kSurfaceField = "surface";      // floor material for footstep sounds, a word of the game's own ("wood"), view only (on any kind, excluded from the content hash unless the object's kind declares its own `surface`)
+inline constexpr const char* kMaterialField = "material";    // "<model file>.glb#<material name>": that material replaces the object's model's materials, view only (excluded like `surface`)
 inline constexpr const char* kTypePointLight = "point_light"; // point light (view only, only the light is visible in the game, fields are PointLightFields)
 inline constexpr const char* kTypeVirtualCamera = "virtual_camera"; // virtual camera (view only, invisible in the game, fields are VirtualCameraFields, camera/Brain.h)
 inline constexpr const char* kTypeScatter = "scatter"; // scatter brush layer (view only, fields are ScatterFields, asset/Scatter.h; the object's own transform isn't used)
@@ -34,6 +35,8 @@ inline constexpr const char* kTypeReverbZone = "reverb_zone"; // reverb area (vi
 inline constexpr const char* kTypeSoundPortal = "sound_portal"; // door or window between two rooms of sound (view only, size = box, SoundPortalFields)
 inline constexpr const char* kTypePostArea = "post_area"; // post settings inside a box (view only, size = box, fields are PostAreaFields, render/SceneLights.h addPostAreas)
 inline constexpr const char* kTypeOccluder = "occluder"; // solid box inside a wall or building: what is wholly behind it isn't drawn (view only, size = box, render/SceneLights.h addSceneOccluders)
+inline constexpr const char* kTypeGiVolume = "gi_volume"; // bounced light in a box (view only, size = box, rotation ignored, fields are GiVolumeFields, render/SceneLights.h applyGiVolumes)
+inline constexpr const char* kTypeDecal = "decal"; // picture projected onto the surfaces inside its box, along its y axis (view only, size = box, fields are DecalFields, render/SceneDecals.h)
 inline constexpr const char* kTypeTerrain = "terrain"; // heightmap terrain (colliding, fields are TerrainFields, asset/Terrain.h). size = the box the heights fill
 inline constexpr const char* kTypeSprite = "sprite"; // image in the world (view only, fields are SpriteFields, render/Sprites.h). color = tint
 
@@ -81,6 +84,21 @@ MEALKIT_STRUCT(PostAreaFields) {
     MEALKIT_FIELD(f32, heightFogBase, 0.0f, "Height fog base height (m)");
     MEALKIT_FIELD(f32, heightFogFalloff, 0.5f, "Height fog falloff (per m above the base)");
     MEALKIT_FIELD(f32, heightFogMaxOpacity, 0.92f, "Height fog max opacity (0..1)");
+};
+
+// Fields of global illumination volumes: inside the box light bounces off surfaces (colored walls tint what is near them). The renderer lights one box at a
+// time, the smallest around the camera, else the nearest (High quality only)
+MEALKIT_STRUCT(GiVolumeFields) {
+    MEALKIT_FIELD(f32, intensity, 1.0f, "Strength of the bounced light (0-4)");
+};
+
+// Fields of decals: the picture lies on the box's x/z plane and lands on every solid surface the box holds. Unlit, premultiplied alpha
+MEALKIT_STRUCT(DecalFields) {
+    MEALKIT_FIELD(std::string, image, {}, "Picture (PNG relative to assets)");
+    MEALKIT_FIELD(Color, tint, (Color::rgb(255, 255, 255)), "Tint");
+    MEALKIT_FIELD(f32, opacity, 1.0f, "Opacity (0..1)");
+    MEALKIT_FIELD(i32, order, 0, "Order (where decals overlap the higher one is on top)");
+    MEALKIT_FIELD(f32, fadeDistance, 0.0f, "Fades out at this distance from the camera (m, 0: never)");
 };
 
 // Fields of reverb zones: while the listener is inside the box (the smallest one if several), buses with reverb use these values
@@ -365,6 +383,8 @@ std::string probeFileFor(const std::string& sceneName, const Entity& probe);
 std::string animField(const Entity& e);
 // Floor material field (kSurfaceField, empty string if absent)
 std::string surfaceField(const Entity& e);
+// Chosen material field (kMaterialField, empty string if absent)
+std::string materialField(const Entity& e);
 // Heightmap file of a terrain object (TerrainFields::heightmap, empty string if not set) / path the editor gives new terrains: terrain/<scene name>_<object id>.png
 std::string terrainFile(const Entity& terrain);
 std::string scatterFileFor(const std::string& sceneName, const Entity& scatter); // terrain/<scene name>_<object id>.scatter
@@ -425,7 +445,7 @@ u32 pathClosest(const ScenePath& path, Vec3 p);
 // Logs "<file>:<line>: object 'name' (id, kind): <warnings>" once per object and text (readObject may run every frame)
 void warnObject(const Entity& e, const std::string& warnings);
 
-// Whether a field may stand on any kind without its declaration (kAnimField, kSurfaceField)
+// Whether a field may stand on any kind without its declaration (kAnimField, kSurfaceField, kMaterialField)
 bool isCommonField(const std::string& name);
 
 // Reads the fields of a game kind. Fields not in the scene get the declaration's defaults.

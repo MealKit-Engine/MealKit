@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.95; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.96; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -58,6 +58,7 @@
 #include "mealkit/render/DrawList.h"
 #include "mealkit/rhi/GpuCapture.h"
 #include "mealkit/render/Renderer.h"
+#include "mealkit/render/SceneDecals.h"
 #include "mealkit/render/Sprites.h"
 #include "mealkit/scene/Scene.h"
 
@@ -1018,10 +1019,12 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
 #if MEALKIT_DEBUG_UI
             const u64 allocsBefore = alloc::threadCount();
 #endif
+            renderer.setDecals(project.settings.decals || (ctx.scene && render::hasDecals(*ctx.scene))); // decal objects need no project setting
             views.build(*game, ctx, front, photo.gameTime(now), [&](render::FrameParams& frame, render::DrawList& list) {
                 addEffects(feedback, renderer, frame, list, ctx.view); // effects from the feedback table (drawn after opaque 3D)
                 feedback.addDistortions(list); // rings from `shockwave` rows: only while one is alive
                 if (project.settings.decals) feedback.addDecals(list); // pictures left by `decal` rows (needs Renderer::setDecals, applyRenderStyle)
+                if (ctx.scene) render::addSceneDecals(*ctx.scene, decalTextures, frame.cameraPos, list); // decal objects
                 frame.time = static_cast<f32>(std::fmod(photo.gameTime(now), 4096.0)); // wind sway (wraps within f32 precision)
                 applyViewStyle(project.settings, frame); // procedural sky, automatic exposure
             });

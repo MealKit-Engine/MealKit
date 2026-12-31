@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.5.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.7.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/scene/Scene.h"
 
 #include "mealkit/core/Hash.h"
@@ -178,8 +178,24 @@ const std::vector<const reflect::TypeInfo*>& builtinTypes() {
         t.flags = b.flags;
         return t;
     }();
+    static const reflect::TypeInfo giVolume = [] {
+        reflect::TypeInfo t = reflect::typeOf<GiVolumeFields>();
+        const reflect::TypeInfo b = makeBuiltin(kTypeGiVolume, "Global illumination volume", reflect::kObjectArea | reflect::kObjectCosmetic); // size = box
+        t.name = b.name;
+        t.label = b.label;
+        t.flags = b.flags;
+        return t;
+    }();
+    static const reflect::TypeInfo decal = [] {
+        reflect::TypeInfo t = reflect::typeOf<DecalFields>();
+        const reflect::TypeInfo b = makeBuiltin(kTypeDecal, "Decal", reflect::kObjectArea | reflect::kObjectCosmetic); // size = box
+        t.name = b.name;
+        t.label = b.label;
+        t.flags = b.flags;
+        return t;
+    }();
     static const std::vector<const reflect::TypeInfo*> list{&solid,      &decoration,    &spawn,   &probe,   &pointLight, &water,
-                                                            &reverbZone, &soundPortal, &virtualCamera, &terrain, &scatter, &sprite, &tilemap, &path, &joint, &postArea, &occluder};
+                                                            &reverbZone, &soundPortal, &virtualCamera, &terrain, &scatter, &sprite, &tilemap, &path, &joint, &postArea, &occluder, &decal, &giVolume};
     return list;
 }
 
@@ -201,7 +217,13 @@ std::string surfaceField(const Entity& e) {
     return {};
 }
 
-bool isCommonField(const std::string& name) { return name == kAnimField || name == kSurfaceField; }
+std::string materialField(const Entity& e) {
+    for (const auto& [key, value] : e.fields)
+        if (key == kMaterialField) return value;
+    return {};
+}
+
+bool isCommonField(const std::string& name) { return name == kAnimField || name == kSurfaceField || name == kMaterialField; }
 
 std::string terrainFile(const Entity& terrain) {
     for (const auto& [key, value] : terrain.fields)
@@ -504,7 +526,8 @@ u64 Scene::contentHash(const TypeList* gameTypes) const {
                 const std::string top = path.substr(0, path.find_first_of(".["));
                 const reflect::FieldInfo* f = type->field(top.c_str());
                 if (f && (f->flags & reflect::kFieldView)) continue;
-                if (!f && path == kSurfaceField) continue; // floor material for sound. A kind that declares the name means its own field
+                // floor material for sound, chosen material for drawing. A kind that declares the name means its own field
+                if (!f && (path == kSurfaceField || path == kMaterialField)) continue;
             }
             h.bytes(path.data(), path.size() + 1);
             h.bytes(value.data(), value.size() + 1);

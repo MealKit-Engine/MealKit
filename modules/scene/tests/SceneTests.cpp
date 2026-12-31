@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.5.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.7.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the scene module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only scene
 #include <limits>
@@ -362,6 +362,22 @@ TEST_CASE(scene, scene_surface) {
     const std::vector<u32> placed = scene::placePrefab(target, prefab, {});
     TEST_CHECK(placed.size() == 1 && target.entities.size() == 2 && scene::surfaceField(target.entities[0]) == "wood" &&
                scene::surfaceField(target.entities[1]).empty());
+}
+
+// The chosen material is view only, like the floor material
+TEST_CASE(scene, scene_material) {
+    reflect::TypeInfo plain = reflect::typeOf<PlainKind>();
+    plain.name = "plain";
+    const scene::TypeList types{&plain};
+    scene::Scene s;
+    scene::Entity& e = s.add("plain", "crate");
+    e.fields = {{"weight", "2"}};
+    const u64 before = s.contentHash(&types);
+    e.fields.emplace_back("material", "models/props/paint.glb#red");
+    TEST_CHECK(s.contentHash(&types) == before && scene::materialField(e) == "models/props/paint.glb#red" && scene::isCommonField("material"));
+    TEST_CHECK(scene::readObject<PlainKind>(e).weight == 2.0f);
+    TEST_CHECK(log::recentLines().find("unknown field 'material'") == std::string::npos);
+    TEST_CHECK(scene::materialField(scene::Entity{}).empty());
 }
 
 MEALKIT_STRUCT(SceneKind) { MEALKIT_FIELD(f32, weight, 1.0f, "weight"); }; // object kind of the source line test
