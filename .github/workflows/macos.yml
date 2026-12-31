@@ -111,8 +111,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/VulkanSDK/macOS
-          key: vulkan-sdk-${{ runner.os }}-${{ runner.arch }}-${{ steps.vulkan.outputs.version }}
-          restore-keys: ${{ steps.vulkan.outputs.version == 'unknown' && format('vulkan-sdk-{0}-{1}-', runner.os, runner.arch) || '' }}
+          key: vulkan-sdk-moltenvk-${{ runner.os }}-${{ runner.arch }}-${{ steps.vulkan.outputs.version }}
+          restore-keys: ${{ steps.vulkan.outputs.version == 'unknown' && format('vulkan-sdk-moltenvk-{0}-{1}-', runner.os, runner.arch) || '' }}
       - name: The Vulkan SDK site and the cache are both empty-handed
         if: steps.vulkan.outputs.version == 'unknown' && steps.vulkan-cache.outputs.cache-matched-key == ''
         run: |
@@ -128,6 +128,13 @@ jobs:
           sudo "$exe" --root "$HOME/VulkanSDK" --accept-licenses --default-answer --confirm-command install
           sudo chown -R "$(id -u)" "$HOME/VulkanSDK"
           rm -rf sdk sdk.zip
+          # SDK 1.4.370: its own driver folder has only KosmicKrisp, which finds no GPU on macOS 15; MoltenVK comes inside its programs
+          icd=$(find "$HOME/VulkanSDK" -name MoltenVK_icd.json | head -1)
+          lib=$(find "$HOME/VulkanSDK" -name libMoltenVK.dylib | head -1)
+          if [ -z "$icd" ] || [ -z "$lib" ]; then echo "::error::This Vulkan SDK has no MoltenVK"; exit 1; fi
+          mkdir -p "$HOME/VulkanSDK/macOS/moltenvk"
+          cp -L "$lib" "$HOME/VulkanSDK/macOS/moltenvk/libMoltenVK.dylib"
+          jq '.ICD.library_path = "./libMoltenVK.dylib"' "$icd" > "$HOME/VulkanSDK/macOS/moltenvk/MoltenVK_icd.json"
       - name: Save the Vulkan SDK to the cache # here, so a failed build or test keeps it
         if: steps.vulkan.outputs.version != 'unknown' && steps.vulkan-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
@@ -140,7 +147,7 @@ jobs:
           echo "VULKAN_SDK=$HOME/VulkanSDK/macOS" >> $GITHUB_ENV
           echo "$HOME/VulkanSDK/macOS/bin" >> $GITHUB_PATH
           echo "DYLD_FALLBACK_LIBRARY_PATH=$HOME/VulkanSDK/macOS/lib:/usr/local/lib:/usr/lib" >> $GITHUB_ENV
-          echo "VK_ICD_FILENAMES=$HOME/VulkanSDK/macOS/share/vulkan/icd.d/MoltenVK_icd.json" >> $GITHUB_ENV
+          echo "VK_ICD_FILENAMES=$HOME/VulkanSDK/macOS/moltenvk/MoltenVK_icd.json" >> $GITHUB_ENV
       - name: Compiler cache (ccache)
         uses: actions/cache/restore@v4
         with:
@@ -163,7 +170,6 @@ jobs:
         run: tools/ci_test.ps1 -Config Release -Name macos-arm64-frontend -Out ci-out/macos-arm64-frontend
       - name: Run the game (menu screenshot)
         if: ${{ !cancelled() }}
-        continue-on-error: true
         run: |
           mkdir -p ci-out/macos-arm64-frontend
           status=0
