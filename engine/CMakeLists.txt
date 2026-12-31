@@ -24,7 +24,7 @@ target_include_directories(mealkit_recast SYSTEM PUBLIC ${MEALKIT_THIRD_PARTY}/r
 if(MSVC)
     target_compile_options(mealkit_recast PRIVATE /W0)
 else()
-    target_compile_options(mealkit_recast PRIVATE -w)
+    target_compile_options(mealkit_recast PRIVATE -w -ffp-contract=off) # ARM compilers fuse multiply-adds by default: a Mac baked other polygons than a PC
 endif()
 
 # --- LZ4 (late-join snapshot compression) ---
