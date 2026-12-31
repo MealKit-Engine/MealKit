@@ -38,6 +38,11 @@ Since 2026-12-31 changes are only compiled on Linux while features are written, 
 - [ ] **MkUI 0.40.0 to 0.43.0**: editing words on the preview, screen tabs, live pictures and particles in a screen.
 - [ ] **MkAudio 0.26.0 to 0.28.0**: listen to filter, gate, phaser, crusher, the parametric and multiband effects, VCA faders and events inside events, for clicks and steps.
 
+**The small game, Last Lantern (made 2026-12-31 to find what blocks a game maker)**
+
+- [ ] Play it from title screen to ending with keyboard, mouse and a gamepad on a real graphics card, **with sound**. In the cloud an autopilot finishes it, menus and dialogue were tried with a keyboard, and nothing has been heard. Judge the walking and camera feel, how dark the dusk is, and whether 5 to 10 minutes holds up.
+- [ ] Export it on Windows (`build.bat Export`) and run the exported folder on the PC.
+
 Older Windows and graphics card checks are in the sections below. A release waits for green Windows and Mac tests and the user's yes.
 
 ## Live edits (2026-12-30)
