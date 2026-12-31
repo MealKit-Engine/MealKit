@@ -47,6 +47,8 @@ asset/AnimIk.h
 asset/AnimStates.h
 asset/Deform.h
 asset/Fracture.h
+asset/CollisionImport.h
+asset/ModelCollision.h
 asset/Cutscene.h
 asset/NavMeshSettings.h
 asset/NavMeshBake.h

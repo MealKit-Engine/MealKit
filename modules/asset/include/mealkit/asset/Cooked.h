@@ -1,7 +1,8 @@
-// Vendored copy of module-asset v0.21.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.22.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
+#include "mealkit/asset/CollisionImport.h"
 #include "mealkit/asset/Cutscene.h"
 #include "mealkit/asset/Deform.h"
 #include "mealkit/asset/MeshData.h"
@@ -36,6 +37,7 @@ struct CookedModel {
     u64 fileHash = 0; // hash of the source file (content hash: the same in the editor and the shipping game)
     Vec3 boundsMin, boundsMax;
     std::vector<Vec3> hullPoints; // from the source vertices before optimization (determinism)
+    ModelCollision collision;     // the sidecar's, resolved: the pack has no .import files
     u32 bones = 0;                // skin joint count, also when the skin was dropped (budget)
     Skeleton skeleton;
     std::vector<AnimationClip> clips;

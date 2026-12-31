@@ -1,0 +1,8 @@
+## Collision shapes per model (2026-12-31; ROADMAP RD8 of MkRender; engine 0.9.80, asset 0.22.0, physics 0.6.0, game 0.2.93; not released)
+
+- **Import settings**: a text file next to a model, `<model file>.import` (`@format import 1`), says what objects with it collide with: `collision hull` (the default), `box`, `sphere`, `capsule`, `mesh` or `none`, or `box`, `sphere` and `capsule` lines placed by hand, which replace the choice. The format is in `asset/CollisionImport.h`. MkRender writes it: **Collision** in the Inspector (hand-placed shapes edited with numbers, with their own undo), **View > Collision shapes** draws it, and renaming, moving, deleting and bringing back a model in the Assets window take the file along.
+- **One helper for the body**: `asset::createModelBody(physics, model, scale, desc)` (`asset/ModelCollision.h`); both empty templates use it. Its body's origin is the model's origin. A triangle mesh can't move, so a body that isn't static gets the hull. Several shapes are one body (`PhysicsWorld::createCompound`).
+- **Without a sidecar** nothing changes: the same hull, the same content hash. With one, the hash has the choice and the shapes, fitted to the model.
+- **Cooking**: the settings are baked into the cooked model (format 8: cook again), so packs have no `.import` files. The mod cook redoes a model when its sidecar changes or goes away.
+
+Not here: games made before this and the samples still build the hull themselves (they ignore the sidecar until they call the helper); pieces of a breakable model keep their hulls; MkEditor's asset rename doesn't take the sidecar along (MkRender's does).

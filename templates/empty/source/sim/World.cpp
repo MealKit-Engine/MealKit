@@ -2,6 +2,7 @@
 
 #include "sim/Systems.h"
 
+#include "mealkit/asset/ModelCollision.h"
 #include "mealkit/core/Hash.h"
 #include "mealkit/core/Profile.h"
 
@@ -14,7 +15,7 @@ using mealkit::physics::BodyDesc;
 using mealkit::physics::Motion;
 namespace scene = mealkit::scene;
 
-// The scene's collision objects (static: box, or the model's convex hull), terrain, spawn points.
+// The scene's collision objects (static: box, or what the model's import settings say, the convex hull by default), terrain, spawn points.
 // Game object kinds (sim/Objects.h) are read here with scene::readObject<T>(entity).
 void loadScene(World& world, const scene::Scene& scene, mealkit::asset::ModelCache& models) {
     for (const scene::Entity& e : scene.entities) {
@@ -25,15 +26,7 @@ void loadScene(World& world, const scene::Scene& scene, mealkit::asset::ModelCac
             d.rotation = e.rotation;
             d.friction = world.tuning.solidFriction;
             const mealkit::asset::Model* model = e.model.empty() ? nullptr : models.get(e.model);
-            if (model) {
-                std::vector<Vec3> points;
-                points.reserve(model->hullPoints.size());
-                for (const Vec3& p : model->hullPoints)
-                    points.push_back({p.x * e.scale.x, p.y * e.scale.y, p.z * e.scale.z});
-                world.physics.createConvexHull(points.data(), static_cast<u32>(points.size()), d);
-            } else {
-                world.physics.createBox(e.scale * 0.5f, d);
-            }
+            mealkit::asset::createModelBody(world.physics, model, e.scale, d);
         } else if (e.is(scene::kTypeTerrain)) { // heightmap (rotation ignored: terrain is axis-aligned)
             const mealkit::asset::Terrain* terrain = models.terrain(scene::terrainFile(e));
             if (!terrain) continue;

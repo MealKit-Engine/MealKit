@@ -199,6 +199,9 @@ set(MEALKIT_CORE_SOURCES
     ../modules/asset/include/mealkit/asset/ModelCache.h
     ../modules/asset/src/mealkit/asset/ModelCache.cpp
     ../modules/asset/include/mealkit/asset/Cooked.h
+    ../modules/asset/include/mealkit/asset/CollisionImport.h
+    ../modules/asset/src/mealkit/asset/CollisionImport.cpp
+    ../modules/asset/include/mealkit/asset/ModelCollision.h # inline: the body of a model
     ../modules/asset/src/mealkit/asset/Cooked.cpp
     ../modules/asset/src/mealkit/asset/ModelImport.cpp # glTF import, only with MEALKIT_ASSET_IMPORT (empty in shipping builds)
     ../modules/asset/include/mealkit/asset/NavMeshSettings.h

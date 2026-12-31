@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.92; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.93; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Cook.h"
 
 #include "mealkit/game/ModPack.h"
@@ -1296,6 +1296,16 @@ int runCookMod(const std::string& folderIn) {
         bool upToDate = false; // a model has a .mkmodel, camera clips a .mkcam, a glTF with both has both
         for (const char* suffix : {asset::kCookedEnvironmentSuffix, asset::kCookedModelSuffix, asset::kCookedCameraSuffix})
             if (fileExists(file + suffix) && fileWriteTime(file + suffix) >= fileWriteTime(file)) upToDate = true;
+        // Import settings are baked into the cooked model: newer ones, or ones deleted since, cook it again
+        if (const std::string cookedModel = file + asset::kCookedModelSuffix; upToDate && fileExists(cookedModel)) {
+            const std::string settings = file + asset::kImportSuffix;
+            std::string bytes, ignored;
+            asset::CookedModel model;
+            if (fileExists(settings)) upToDate = fileWriteTime(cookedModel) >= fileWriteTime(settings);
+            else if (readTextFile(cookedModel, bytes) && asset::readCookedModel(bytes, model, ignored))
+                upToDate = model.collision.kind == asset::CollisionKind::Hull;
+            else upToDate = false;
+        }
         if (upToDate) {
             ++current;
             continue;
