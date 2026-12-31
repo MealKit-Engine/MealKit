@@ -1,4 +1,4 @@
-// Vendored copy of module-physics v0.6.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-physics v0.6.2; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/physics/PhysicsWorld.h"
 
 #include "mealkit/core/Hash.h"
