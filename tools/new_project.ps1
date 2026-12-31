@@ -55,7 +55,12 @@ foreach ($entry in (Get-RenderedTemplate $Name).GetEnumerator()) {
     $text = $entry.Value
     if ($entry.Key -eq "mealkit.project") { # the start scene and the template (tools\upgrade_project.ps1 -Source reads it)
         if (Test-FolderTemplate $Template) { $text = $text.Replace("scene scenes/arena.scene", "scene scenes/main.scene") }
-        else { $text = $text.Replace("scene scenes/arena.scene", "scene " + (Read-ProjectFile (Get-TemplateSampleDir $Template))["scene"]) }
+        else {
+            $sampleProject = Read-ProjectFile (Get-TemplateSampleDir $Template)
+            $text = $text.Replace("scene scenes/arena.scene", "scene " + $sampleProject["scene"])
+            # Files only the code names (the car models): the export leaves them out without this line
+            if ($sampleProject["packInclude"]) { $text = $text -replace '(\r?\n)created ', "`$1packInclude $($sampleProject["packInclude"])`$1created " }
+        }
         if ($Template -eq "empty2d") { $text = $text -replace '(\r?\n)created ', "`$1view2d true`$1lightingModel Unlit`$1created " }
         $text = $text -replace '(\r?\n)created ', "`$1templateName $Template`$1created "
     }
