@@ -64,18 +64,48 @@ function Get-LockedFiles($e, $dir, [scriptblock]$skip) {
     return $files
 }
 
-# Writes one blob's bytes to $dest
-function Copy-GitBlob($dir, [string]$blob, [string]$dest) {
-    # git's bytes as they are: PowerShell 7 rewrites redirected output line by line and drops empty lines, and Windows PowerShell's
-    # Start-Process -PassThru -Wait can fail when git exits before it gets the process handle ("the process has exited")
-    $psi = New-Object Diagnostics.ProcessStartInfo "git", "-C `"$dir`" cat-file blob $blob"
+# Writes blobs' bytes to files: $files is full path -> blob id. One git process for all of them (one per file took a minute for a sample)
+function Copy-GitBlobs($dir, [hashtable]$files) {
+    if (-not $files.Count) { return }
+    # git's bytes as they are: PowerShell 7 rewrites redirected output line by line and drops empty lines
+    $psi = New-Object Diagnostics.ProcessStartInfo "git", "-C `"$dir`" cat-file --batch"
     $psi.UseShellExecute = $false
+    $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true
     $proc = [Diagnostics.Process]::Start($psi)
-    $stream = [IO.File]::Create($dest)
-    try { $proc.StandardOutput.BaseStream.CopyTo($stream) } finally { $stream.Close() }
-    $proc.WaitForExit()
-    if ($proc.ExitCode -ne 0) { throw "could not read blob $blob from $dir" }
+    $in = $proc.StandardInput.BaseStream
+    $out = New-Object IO.BufferedStream $proc.StandardOutput.BaseStream, 65536
+    $buffer = New-Object byte[] 65536
+    $ask = {
+        param($id)
+        $bytes = [Text.Encoding]::ASCII.GetBytes("$id`n")
+        $in.Write($bytes, 0, $bytes.Length)
+        $in.Flush()
+        $line = New-Object Text.StringBuilder
+        while (($c = $out.ReadByte()) -ge 0 -and $c -ne 10) { [void]$line.Append([char]$c) }
+        return $line.ToString()
+    }
+    try {
+        [void](& $ask "") # Windows PowerShell may have sent a byte order mark first: this line takes it, git answers "missing"
+        foreach ($full in $files.Keys) {
+            $answer = & $ask $files[$full] # "<id> blob <size>", the bytes, a line feed
+            if ($answer -notmatch ' blob (\d+)$') { throw "could not read blob $($files[$full]) from $dir ($answer)" }
+            $left = [long]$Matches[1]
+            $stream = [IO.File]::Create($full)
+            try {
+                while ($left -gt 0) {
+                    $got = $out.Read($buffer, 0, [int][Math]::Min($left, $buffer.Length))
+                    if ($got -le 0) { throw "git stopped while reading blob $($files[$full]) from $dir" }
+                    $stream.Write($buffer, 0, $got)
+                    $left -= $got
+                }
+            } finally { $stream.Close() }
+            [void]$out.ReadByte()
+        }
+    } finally {
+        $in.Close()
+        $proc.WaitForExit()
+    }
 }
 
 function Remove-EmptyDirectories([string]$root) {

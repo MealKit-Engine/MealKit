@@ -75,12 +75,14 @@ function Sync-Entry($e, [string]$into = "") {
             if ($f.Name -ne "CLAUDE.md") { Remove-Item -LiteralPath $f.FullName -Force }
         }
     }
+    $files = @{}
     foreach ($rel in $locked.Keys) {
         $full = Join-Path $target $rel
         New-Item -ItemType Directory -Force (Split-Path -Parent $full) | Out-Null
-        Copy-GitBlob $dir $locked[$rel] $full
-        Set-VendorHeader $full $e.Name $e.Tag # "vendored copy of module-<name>" first line of C/C++ files (tools\vendor_header.ps1)
+        $files[$full] = $locked[$rel]
     }
+    Copy-GitBlobs $dir $files
+    foreach ($full in $files.Keys) { Set-VendorHeader $full $e.Name $e.Tag } # "vendored copy of module-<name>" first line of C/C++ files (tools\vendor_header.ps1)
     # Empty folders left by removed files
     Remove-EmptyDirectories $target
     Write-Host "synced $($e.Name) $($e.Tag) ($($e.Commit.Substring(0, 9))) -> $target"

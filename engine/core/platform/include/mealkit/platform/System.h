@@ -3,6 +3,7 @@
 #include "mealkit/core/Types.h"
 
 #include <string>
+#include <vector>
 
 namespace mealkit {
 
@@ -51,6 +52,9 @@ std::string environmentVariable(const char* name);
 
 // This computer's user name (default player name). Empty string if unknown.
 std::string userName();
+
+// Languages the person set in their system, the wanted one first: "ko-KR", "en-US". Empty when unknown (a "C" locale, a server)
+std::vector<std::string> systemLanguages();
 
 // Microphone permission. Android asks the person once (RECORD_AUDIO, through MealKitActivity) when request is true and the answer is
 // not known yet; Pending until they answer, then Granted or Denied for the rest of the run. Everywhere else Granted: Windows and

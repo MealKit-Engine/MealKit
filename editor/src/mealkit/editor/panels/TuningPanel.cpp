@@ -96,7 +96,7 @@ bool TuningPanel::save(Doc& doc) {
     }
     doc.dirty = false;
     copyValues(doc.value, doc.saved);
-    m_status = trf("Tuning saved: %s", (std::string("assets\\") + doc.file).c_str());
+    m_status = trf("Tuning saved: %s", (std::string("assets/") + doc.file).c_str());
     return true;
 }
 

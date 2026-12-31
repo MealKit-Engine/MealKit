@@ -65,11 +65,13 @@ function Sync-Entry($e) {
             if (-not (Is-Local-File $rel)) { Remove-Item -LiteralPath $f.FullName -Force }
         }
     }
+    $files = @{}
     foreach ($rel in $locked.Keys) {
         $full = Join-Path $target $rel
         New-Item -ItemType Directory -Force (Split-Path -Parent $full) | Out-Null
-        Copy-GitBlob $dir $locked[$rel] $full
+        $files[$full] = $locked[$rel]
     }
+    Copy-GitBlobs $dir $files
     Remove-EmptyDirectories $target
     Write-Host "synced $($e.Name) $($e.Tag) ($($e.Commit.Substring(0, 9))) -> $target"
 }
