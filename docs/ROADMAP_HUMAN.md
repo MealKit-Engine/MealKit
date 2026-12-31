@@ -32,6 +32,7 @@ Since 2026-12-31 changes are only compiled on Linux while features are written, 
 - [ ] **The sample level** with all of it on: frame time in [Debug] > [Cost].
 - [ ] **The scene editor by hand**: Animation and Cutscene windows, blockout stairs and rooms, placing along a path, collision shapes per model, a material per object, the terrain hole brush, Look Dev comparing two looks.
 - [ ] **Object glow, import settings, project settings, merging a scene** (MkRender 0.47.0 to 0.50.0): how strong the glow is with bloom, a model's scale and texture size in the game, each graphics setting from the panel, two people's changes merged with the Git driver.
+- [ ] **Decals, light volumes, terrain holes, a material per object, attach points in a game** (engine 0.9.84): place each in MkRender, play, and compare the two pictures on DX12. Walk over a terrain hole: do you fall through? Look at a decal on a slope and from a flat angle.
 - [ ] **MkManager 0.17.0**: import a folder of games, own templates, Play, engine verify and repair.
 - [ ] **MkQA 0.15.0 to 0.17.0**: `--schedule` with the Task Scheduler, build first, `--bisect`, hitches of a real game. (`--coverage` is for Linux and macOS.)
 - [ ] **MkUI 0.40.0 to 0.43.0**: editing words on the preview, screen tabs, live pictures and particles in a screen.
