@@ -7,13 +7,12 @@
 #include <string>
 
 // Editor preferences: per user (%LOCALAPPDATA%\MealKit\editor_settings.txt, "key value" lines). Independent of projects.
-// Other lines in the same file (language, toolPath) are read and written by those features and not touched here.
+// Other lines in the same file (language, theme, sizes, toolPath) are read and written by those features and not touched here.
 namespace mealkit::editor {
 
 struct Preferences {
     f32 cameraSpeed = 15.0f;          // camera fly speed when the editor starts (values changed with the wheel aren't saved)
     bool compact = false;             // tighter rows, so more fits on small screens
-    f32 uiScale = 1.0f;               // text size scale (multiplied on top of the DPI scale)
     u32 autosaveSeconds = 90;         // interval for writing unsaved changes to <scene>.autosave (0 = off)
     std::string externalEditor = "code"; // editor used for opening code (VS Code style "-g file:line")
     bool textInCodeEditor = false;    // double-click on a text asset opens it in the code editor above instead of the [Text] window
@@ -41,6 +40,7 @@ public:
 
 private:
     char m_editor[260] = {}; // editor path being edited
+    bool m_sharedFailed = false; // the suite's settings couldn't be written
     char m_newExt[32] = {};  // file type being added to [Open files with]
 };
 

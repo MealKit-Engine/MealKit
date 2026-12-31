@@ -8,6 +8,7 @@
 #include "mealkit/platform/Paths.h"
 
 #include <imgui.h>
+#include <mkkit/Style.h>
 
 #include <algorithm>
 #include <cmath>
@@ -177,7 +178,7 @@ void BalancePanel::drawContent(const ProjectInfo& project) {
         ImGui::Text("%d / %d", m_done + 1, m_matches * (m_compare.empty() ? 1 : 2));
     }
     if (!m_status.empty()) ImGui::TextUnformatted(m_status.c_str());
-    if (m_failed > 0) ImGui::TextColored(ImVec4(1.0f, 0.38f, 0.38f, 1.0f), "%s", trf("%d match(es) failed", m_failed).c_str());
+    if (m_failed > 0) ImGui::TextColored(mkkit::danger(), "%s", trf("%d match(es) failed", m_failed).c_str());
     if (m_failed > 0 && !m_lastError.empty()) ImGui::TextWrapped("%s", m_lastError.c_str());
     if (m_stage == Stage::Building || (!m_status.empty() && !m_output.empty())) ImGui::TextWrapped("%s", m_output.c_str());
     if (m_stats.empty()) return;

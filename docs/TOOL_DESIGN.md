@@ -213,6 +213,11 @@ The editor, the suite tools and the Manager take the tokens, theme, fonts, widge
 - **Long jobs**: show a turning arc with the job name and the seconds so far (MkKit `jobLine`), with the bytes and a bar when the job says how far it is, and a Stop button when it can be stopped. A stopped or failed job that can be done again offers that in the same line. A failed job leaves a short status line and an output button with Copy.
 - **Destructive actions** ask first in a small dialog that says what stays (`the folder is kept`, `undo with version control`). Taking a row off a list doesn't ask.
 
+- **Appearance** (`mkkit/Appearance.h`; DECISIONS 2026-12-30): theme (dark, the default; light; high contrast; same as the system), size of everything, size of text and, on Linux, the kind of window are one set for the whole suite, in `editor_settings.txt`. Draw with the style's colors and `mkkit::warning/danger/good/focus`, never a fixed color, so every theme reads. `mkkit::sharedSettings()` draws the rows: the kit's Settings window (Ctrl+,) has them, and the editor's Preferences and the Manager's Settings put them on their own page.
+- **Help** (`Shell::help`): a tool names its manual page; the Help menu and Shift+F1 open it online in the user's language, at the part about the panel with the focus.
+- **Assets**: pick with `mkkit/AssetPicker.h` (thumbnails), files with `mkkit/FileDialog.h`, long lists with `mkkit/Table.h`, and offer and accept drags between programs with `mkkit/AssetDrag.h`.
+- **Window pictures**: `mkkit_golden_test` (`cmake/Golden.cmake`) compares a tool's window with an approved PNG under `tests/window`.
+
 ## 5. App identity
 
 Every suite app is recognisable on the taskbar, in the Start menu and on the desktop, not only once it is open.

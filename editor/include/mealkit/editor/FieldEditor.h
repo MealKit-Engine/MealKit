@@ -61,6 +61,8 @@ void setSoundEventSource(std::function<std::vector<std::string>()> source);
 void setPickLists(std::function<std::vector<std::string>(const std::string& name)> source);
 // The play button next to a pick= field: (pick, value). Empty function = no button.
 void setPickPreview(std::function<void(const std::string&, const std::string&)> preview);
+// A file under assets dragged here from another tool of the suite (Editor::takeToolDrop): the pick= field under the mouse takes it
+std::string& droppedAsset();
 // Field right-click "Find in Code": (type name, field name) opens the declaration. Empty function = no menu item.
 void setFindInCode(std::function<void(const char* typeName, const char* fieldName)> find);
 // Adds a line to out for each required field that is empty and not hidden by showIf, and for each problem the type's validate finds

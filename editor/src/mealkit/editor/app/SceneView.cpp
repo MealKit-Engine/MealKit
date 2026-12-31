@@ -284,16 +284,17 @@ void Editor::drawViewportToolbar() {
             else startBuild(BuildKind::GameCode);
         }
         ImGui::EndDisabled();
-        ImVec4 dot = ImVec4(0.45f, 0.85f, 0.5f, 1.0f);
+        ImVec4 dot = color::kGood;
         const char* dotTip = tr("Game code is up to date");
         if (building) {
-            dot = ImVec4(0.95f, 0.80f, 0.35f, 0.5f + 0.5f * std::sin(static_cast<f32>(m_time) * 6.0f));
+            dot = color::kWarning;
+            dot.w = 0.5f + 0.5f * std::sin(static_cast<f32>(m_time) * 6.0f);
             dotTip = tr("Building game code...");
         } else if (m_codeBuildFailed) {
-            dot = ImVec4(1.0f, 0.45f, 0.4f, 1.0f);
+            dot = color::kDanger;
             dotTip = tr("Game code build failed");
         } else if (m_codeStale) {
-            dot = ImVec4(0.95f, 0.80f, 0.35f, 1.0f);
+            dot = color::kWarning;
             dotTip = tr("Sources are newer than the game code: build needed");
         }
         ImGui::SameLine(0, 4);

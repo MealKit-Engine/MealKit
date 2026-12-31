@@ -8,6 +8,7 @@
 #include "mealkit/platform/Paths.h"
 
 #include <imgui.h>
+#include <mkkit/Style.h>
 
 #include <algorithm>
 
@@ -165,8 +166,8 @@ void TestsPanel::drawContent(const ProjectInfo& project) {
         const char* state = tr("Not run");
         if (r.state == State::Queued) state = tr("Waiting");
         if (r.state == State::Running) state = tr("Running...");
-        if (r.state == State::Passed) { state = tr("Passed"); color = ImVec4(0.4f, 0.85f, 0.45f, 1.0f); }
-        if (r.state == State::Failed) { state = tr("Failed"); color = ImVec4(1.0f, 0.38f, 0.38f, 1.0f); }
+        if (r.state == State::Passed) { state = tr("Passed"); color = mkkit::good(); }
+        if (r.state == State::Failed) { state = tr("Failed"); color = mkkit::danger(); }
         ImGui::TextColored(color, "%s", state);
         sameLineAt(ImGui::GetFontSize() * 6.0f);
         ImGui::TextUnformatted(r.file.c_str());
