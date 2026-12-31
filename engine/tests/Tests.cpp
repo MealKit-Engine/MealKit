@@ -1439,6 +1439,17 @@ TEST_CASE(core, text_format) {
     TEST_CHECK(readTextFile(dir + "/test_format.tuning", body) && body.rfind("# test\n@format tuning 1\n", 0) == 0);
     FormatKind back;
     TEST_CHECK(reflect::loadTextFile(reflect::typeOf<FormatKind>(), &back, dir + "/test_format.tuning", text::kTuning) && back.weight == 3.5f);
+    // An update keeps comments and order, changes the line of a changed value, and leaves other defaults out
+    TEST_CHECK(writeTextFile(dir + "/test_format.tuning", "# mine\n@format tuning 1\n  weight 3.5 \n# end\n"));
+    TEST_CHECK(reflect::updateTextFile(reflect::typeOf<FormatKind>(), &kind, dir + "/test_format.tuning", text::kTuning, "test"));
+    TEST_CHECK(readTextFile(dir + "/test_format.tuning", body) && body == "# mine\n@format tuning 1\n  weight 3.5 \n# end\n");
+    kind.weight = 4.0f;
+    TEST_CHECK(reflect::updateTextFile(reflect::typeOf<FormatKind>(), &kind, dir + "/test_format.tuning", text::kTuning, "test"));
+    TEST_CHECK(readTextFile(dir + "/test_format.tuning", body) && body == "# mine\n@format tuning 1\nweight 4\n# end\n");
+    removeFile(dir + "/test_format.tuning");
+    const FormatKind plain;
+    TEST_CHECK(reflect::updateTextFile(reflect::typeOf<FormatKind>(), &plain, dir + "/test_format.tuning", text::kTuning, "test"));
+    TEST_CHECK(readTextFile(dir + "/test_format.tuning", body) && body == "# test\n@format tuning 1\n");
     removeFile(dir + "/test_format.tuning");
 
     // Old files without a format line read as version 1; the project file header gets no format line

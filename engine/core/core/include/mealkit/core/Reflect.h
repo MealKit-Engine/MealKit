@@ -280,6 +280,9 @@ std::string formatScalar(const ValueInfo& value, const void* data); // for debug
 
 // Text files like .tuning ("# comment", format line "@format <kind> <N>", "path value")
 bool saveTextFile(const TypeInfo& type, const void* data, const std::string& path, const text::Format& format, const char* header);
+// Changes only the lines of values that differ from what the file says now, and adds lines for values it doesn't have. Comments, order and values
+// left at their default stay as they are. A new file gets the values that differ from the defaults.
+bool updateTextFile(const TypeInfo& type, const void* data, const std::string& path, const text::Format& format, const char* header);
 bool loadTextFile(const TypeInfo& type, void* data, const std::string& path, const text::Format& format, std::string* error = nullptr);
 
 // Fields that differ between two values as "path: a -> b" lines (shadow simulation desync reports). At most maxLines lines.

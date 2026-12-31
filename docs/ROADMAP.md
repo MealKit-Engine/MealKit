@@ -73,7 +73,6 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 ### [ ] First hour leftovers (found 2026-12-29 by using the 0.9.74 preview as a new user; the fixes are in the changelog "The first hour with an installed engine")
 
 - **Ship the engine's libraries built** (the worst wait left): a first export compiles the whole engine twice (about 900 and 540 files, 12 minutes on 4 cores), and the first [Bake Navigation Mesh], Tests and Balance run compile it once more for the headless game. Packages could carry the static libraries for each configuration and module set, or a compiler cache to start from.
-- **Saving a tuning writes every field**: the first save of a hand-written `game.tuning` adds every default to the file, so its diff hides the one value that changed, and later engine defaults no longer reach the game.
 - The line "Saved tables/..." pushes the table down when it appears; the status corner says the same.
 
 ### [ ] External library review follow-ups (reviewed 2026-10-29)
@@ -103,8 +102,6 @@ None touches `sim/`.
 ### [ ] Network trust leftovers (found 2026-12-31 while fuzzing the network code; what is fixed: changelog "Damaged multiplayer data" and "places in a room can't be taken")
 
 - A host is trusted: a forged join snapshot with a matching checksum reaches Jolt's readers, which don't check what they read.
-- In an encrypted room without a secret, a forged first packet from a player's address replaces their connection (`net/Secure.cpp` `onHello`): the old one should stay until the new one has proved itself.
-- `sim::Pool` sizes its arrays by the numbers in a snapshot before it checks them (the checksum catches damage first).
 
 ## Module composition: designers compose games without code (decided 2026-12-03)
 
