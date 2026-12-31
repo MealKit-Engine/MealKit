@@ -144,7 +144,7 @@ Items, in suggested order:
   - [x] **QA7. Picture tests**: a game's own shots against approved ones with a difference view and tolerance (together with T10).
   - [x] **QA8. Desyncs**: desync dumps in the list, the first tick and field that differ (`tools/desync_diff.ps1`), the replay opened at a chosen tick.
   - [x] **QA10. Daily use** (MkQA 0.16.0): build before testing, find the commit that broke a test, mute known failures, crash health by version, shards and notifications for CI.
-  - [ ] **QA11. What is left** next to commercial tools: a frame-by-frame time chart of a performance run to find hitches (needs per-frame output from `--benchmark`), code coverage of a test run, bisecting a change in the engine.
+  - [x] **QA11. Deeper tools** (MkQA 0.17.0, module game 0.2.94): search the engine's commits for a breaking change, code coverage of a test run, every frame of a performance run with its hitches.
   - [ ] **QA9. Wider runs**: sanitizer builds, saves of older versions, strings and overflowing text of every language, Android and Steam Deck over the network (devices: `docs/ROADMAP_HUMAN.md`).
 - [ ] **MkUI features** (the UMG / NoesisGUI / Coherent list; the runtime and the Designer already cover most of it; adds to "UI features" above).
   - [ ] **MUI1 leftovers**: shaders on nodes (T14), a 3D model, a video and `.fx` particles inside a screen (each needs its own picture drawn into the screen; `docs/DECISIONS.md` 2026-12-28 "Screen drawing").
