@@ -162,7 +162,19 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 # ccache, when installed: rebuilds after a branch switch, a module or sample bump, or a fresh build tree come from the cache.
 # Settings go on the command line (ccache 4.8+): PCH files are reused across compiles (pch_defines, time_macros, with clang's
 # -fno-pch-timestamp below). No base_dir: it would make __FILE__ and debug info paths relative.
+# MEALKIT_CCACHE_ANY_FOLDER (default: where tools/build_cache.sh has a shared folder, so cloud machines) takes that so that a second checkout
+# (a git worktree) finds what the first one compiled. No precompiled headers then: they hold the full paths of the checkout that made them.
 option(MEALKIT_CCACHE "Compile through ccache when it is installed (clang/GCC)" ON)
+set(mealkit_shared_cache "$ENV{MEALKIT_SHARED_CACHE}")
+if(NOT mealkit_shared_cache)
+    set(mealkit_shared_cache /mnt/project-files/build-cache)
+endif()
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux" AND IS_DIRECTORY "${mealkit_shared_cache}/")
+    set(mealkit_any_folder ON)
+else()
+    set(mealkit_any_folder OFF)
+endif()
+option(MEALKIT_CCACHE_ANY_FOLDER "Objects in ccache fit any folder this repository is checked out to" ${mealkit_any_folder})
 if(MEALKIT_CCACHE AND NOT MSVC AND NOT EMSCRIPTEN AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
     find_program(MEALKIT_CCACHE_PROGRAM ccache)
     if(MEALKIT_CCACHE_PROGRAM)
@@ -170,6 +182,10 @@ if(MEALKIT_CCACHE AND NOT MSVC AND NOT EMSCRIPTEN AND NOT CMAKE_CXX_COMPILER_LAU
         string(REGEX MATCH "version ([0-9]+\\.[0-9]+)" ccache_version_match "${ccache_version_text}")
         if(CMAKE_MATCH_1 VERSION_GREATER_EQUAL 4.8)
             set(ccache_launcher "${MEALKIT_CCACHE_PROGRAM}" "sloppiness=pch_defines,time_macros")
+            if(MEALKIT_CCACHE_ANY_FOLDER)
+                list(APPEND ccache_launcher "base_dir=${MEALKIT_ENGINE_DIR}" "hash_dir=false")
+                set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
+            endif()
             set(CMAKE_C_COMPILER_LAUNCHER ${ccache_launcher})
             set(CMAKE_CXX_COMPILER_LAUNCHER ${ccache_launcher})
             if(CMAKE_CXX_COMPILER_ID MATCHES "Clang") # AppleClang too

@@ -252,6 +252,9 @@ $extra += "-DMEALKIT_SCCACHE=$(if ($env:MEALKIT_SCCACHE -eq '1') { 'ON' } else {
 # The console's code page must be the one CMake detects msvc_deps_prefix in (Windows only; a UTF-8 console loses every header dependency)
 Set-BuildCodePage
 
+# Compiled objects shared between cloud machines (tools/build_cache.sh; does nothing without a shared folder)
+if ($IsLinux) { & bash (Join-Path $PSScriptRoot "build_cache.sh") restore }
+
 # The engine repository builds its reference samples: fetch the ones samples.lock pins and samples/ lacks (tools\sample.ps1 sync), so a
 # first build after cloning never meets a missing folder. A sample that is there is left alone (tools\sample.ps1 status compares it).
 $sampleLock = Join-Path $engineDir "samples.lock"
@@ -339,6 +342,7 @@ try {
 } finally {
     foreach ($lock in $locks) { $lock.Dispose() }
 }
+if ($IsLinux) { & bash (Join-Path $PSScriptRoot "build_cache.sh") auto }
 if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) {
     $exportOs = switch ($Config) { "WebExport" { "web" } "WindowsExport" { "windows" } "AndroidExport" { "android" } default { $MealKitBuildOs } }
     Write-Host "[MealKit] Export OK: $(if ($exportOut) { $exportOut } else { Join-Path (Join-Path $projectDir 'export') $exportOs })"

@@ -4,11 +4,15 @@
 #   pwsh -NoProfile -File <MealKit>/tools/prepush.ps1 -Repo .    a suite repository (MkKit, MkAudio, MkUI, MkRender, MkFx, MkQA, MkManager, MealKit-Contract, MealKit-MCP)
 #   ... -Windows    also builds for Windows with clang-cl and runs the tests under Wine (tools/prepush_setup.sh installs both). For changes to
 #                   files, threads, processes, windows or text. It isn't MSVC: CI still decides
+#   ... -All        every test. Without it: the tests of what changed since main (tools/changed_areas.ps1, in a tool tools/affected_tests.py)
+#   ... -BuildOnly  compiles and stops
 #   ... -Force      builds even when only text changed
-# Text-only changes (*.md, docs/) build nothing, as in CI. Uses ccache when it is installed. Build trees: <repo>/build/prepush*, the engine's own.
+# Text-only changes (*.md, docs/) build nothing, as in CI. Uses ccache when it is installed, and what other machines compiled (tools/build_cache.sh). Build trees: <repo>/build/prepush*, the engine's own.
 param(
     [string]$Repo = "",
     [switch]$Windows,
+    [switch]$All,
+    [switch]$BuildOnly,
     [switch]$Force
 )
 $ErrorActionPreference = "Stop"
@@ -59,7 +63,20 @@ if ($repoDir -eq $engine) {
         foreach ($p in Get-ChildItem "$engine/samples/*/mealkit.project") { & pwsh -NoProfile -File "$PSScriptRoot/check_layout.ps1" -Project $p.DirectoryName; if ($LASTEXITCODE -ne 0) { $bad = 1 } }
         $global:LASTEXITCODE = $bad
     })
-    [void](Step "tests, replays, multiplayer" { & pwsh -NoProfile -File "$PSScriptRoot/ci_test.ps1" -Config Headless -Name prepush -Out "$engine/build/prepush" })
+    $testArgs = @("-Config", "Headless", "-Name", "prepush", "-Out", "$engine/build/prepush")
+    $title = "tests, replays, multiplayer"
+    if ($BuildOnly) { $title = "" }
+    elseif (-not $All) {
+        . (Join-Path $PSScriptRoot "changed_areas.ps1")
+        $need = Get-ChangedChecks $engine $changed
+        $areas = if ($null -eq $need.UnitAreas) { "all areas" } elseif ($need.UnitAreas.Count) { $need.UnitAreas -join "," } else { "" }
+        $det = $need.Groups -contains "det" # replays, scenarios, multiplayer
+        $title = (@($(if ($areas) { "tests ($areas)" }), $(if ($det) { "replays, multiplayer" })) | Where-Object { $_ }) -join ", "
+        if ($areas -ne "all areas") { $testArgs += @("-UnitAreas", $(if ($areas) { $areas } else { "none" })) }
+        if (-not $det) { $testArgs += "-NoHeadless" }
+        Write-Host $(if ($title) { "Tests of what changed: $title (-All runs every test)" } else { "No test belongs to what changed (-All runs every test)" })
+    }
+    if ($title) { [void](Step $title { & pwsh -NoProfile -File "$PSScriptRoot/ci_test.ps1" @testArgs }) }
     if ($Windows) {
         $build = "$engine/build/windows/prepush"
         $env:MEALKIT_HOST_TOOLS = "$engine/build/linux/Headless/tools"
@@ -68,9 +85,10 @@ if ($repoDir -eq $engine) {
             if ($LASTEXITCODE -eq 0) { & cmake --build $build --target mealkit_tests }
         }
         # Areas Wine can't run: script (WAMR gives VirtualProtect no place for the old protection, which stops Wine), net (net_encryption fails)
-        $areas = @(Get-ChildItem "$engine/engine", "$engine/modules" -Recurse -Filter *Tests.cpp | Select-String -Pattern '^TEST_CASE\((\w+),' |
+        $wineAreas = @(Get-ChildItem "$engine/engine", "$engine/modules" -Recurse -Filter *Tests.cpp | Select-String -Pattern '^TEST_CASE\((\w+),' |
             ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique | Where-Object { $_ -notin "script", "net" })
-        if ($ok) { [void](Step "Windows unit tests (Wine)" { & $wine "$build/bin/mealkit_tests.exe" --only ($areas -join ",") > "$build/tests.log" 2>&1; $code = $LASTEXITCODE; Select-String -Path "$build/tests.log" -Pattern "^FAIL|^ran" | ForEach-Object { $_.Line }; $global:LASTEXITCODE = $code }) }
+        if ($areas -and $areas -ne "all areas") { $wineAreas = @($wineAreas | Where-Object { $_ -in $need.UnitAreas }) }
+        if ($ok -and -not $BuildOnly -and $wineAreas.Count) { [void](Step "Windows unit tests (Wine)" { & $wine "$build/bin/mealkit_tests.exe" --only ($wineAreas -join ",") > "$build/tests.log" 2>&1; $code = $LASTEXITCODE; Select-String -Path "$build/tests.log" -Pattern "^FAIL|^ran" | ForEach-Object { $_.Line }; $global:LASTEXITCODE = $code }) }
     }
     Finish
 }
@@ -90,19 +108,34 @@ if ((Split-Path -Leaf $repoDir) -eq "MkRender") {
 }
 function Build-Tool([string]$title, [string]$build, [string[]]$extra) {
     return Step $title {
+        & bash "$PSScriptRoot/build_cache.sh" restore
         & cmake -S $repoDir -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release @launcher @options @extra
         if ($LASTEXITCODE -eq 0) { & cmake --build $build }
+        $code = $LASTEXITCODE
+        & bash "$PSScriptRoot/build_cache.sh" auto
+        $global:LASTEXITCODE = $code
     }
 }
 $linux = @()
 if ($options) { $linux += "-DMKRHI_BACKEND=Vulkan" } # MkRender's default is DX12
 if (-not $env:CC) { $linux += @("-DCMAKE_C_COMPILER=clang", "-DCMAKE_CXX_COMPILER=clang++") }
-if (Build-Tool "build" "$repoDir/build/prepush" $linux) { [void](Step "tests" { & ctest --test-dir "$repoDir/build/prepush" --output-on-failure }) }
-if (Test-Path "$repoDir/penpot-plugin/package.json") {
+# The tests of a build tree: those a changed file can affect, all with -All
+function Test-Tool([string]$title, [string]$build, [string[]]$extra) {
+    if ($BuildOnly) { return }
+    $pick = @()
+    if (-not $All) {
+        $names = $changed | & python3 "$PSScriptRoot/affected_tests.py" $build $repoDir # says why on stderr
+        if ($LASTEXITCODE -eq 0 -and $names -eq "none") { return }
+        if ($LASTEXITCODE -eq 0 -and $names -ne "all") { $pick = @("--tests-regex", $names) }
+    }
+    [void](Step $title { & ctest --test-dir $build --output-on-failure @pick @extra })
+}
+if (Build-Tool "build" "$repoDir/build/prepush" $linux) { Test-Tool "tests" "$repoDir/build/prepush" @() }
+if (-not $BuildOnly -and (Test-Path "$repoDir/penpot-plugin/package.json")) {
     [void](Step "Penpot plugin" { Push-Location "$repoDir/penpot-plugin"; & npm ci --no-fund --no-audit; if ($LASTEXITCODE -eq 0) { & npm test }; if ($LASTEXITCODE -eq 0) { & npm run check }; Pop-Location })
 }
 if ($Windows -and (Build-Tool "Windows build (clang-cl)" "$repoDir/build/prepush-windows" @("-DCMAKE_TOOLCHAIN_FILE=$toolchain", "-DCMAKE_CROSSCOMPILING_EMULATOR=$wine"))) {
     # Wine has no Korean font, which is what mkkit_font_tests looks for, and no PowerShell, which MkManager's install script tests run
-    [void](Step "Windows tests (Wine)" { & ctest --test-dir "$repoDir/build/prepush-windows" --output-on-failure --exclude-regex "^(mkkit_font_tests|mkmanager_install.*_test)$" })
+    Test-Tool "Windows tests (Wine)" "$repoDir/build/prepush-windows" @("--exclude-regex", "^(mkkit_font_tests|mkmanager_install.*_test)$")
 }
 Finish
