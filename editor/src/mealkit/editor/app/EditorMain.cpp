@@ -20,6 +20,7 @@
 #include "mealkit/core/Log.h"
 #include "mealkit/core/Profile.h"
 #include "mealkit/editor/app/Editor.h"
+#include "mealkit/editor/app/Look.h"
 #include "mealkit/editor/app/Preferences.h"
 #include "mealkit/editor/app/StartScreen.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -101,6 +102,7 @@ struct Options {
     std::vector<std::string> commands; // --command "<English name>": run a command from the command table right after start (can be given multiple times)
     bool uiTab = false;           // --ui: bring the [UI] tab to the front (screens are edited in the MkUI Designer)
     std::string language; // --lang: this language for this run only (docs screenshots)
+    std::string theme;    // --theme dark|light|contrast: for this run only
     std::vector<std::string> toolPaths; // --tool-path: extra folders for the [Tools] menu to search (build folder of a tool in development)
     bool listTools = false;             // --list-tools: print found tools and exit (no window)
     u32 windowWidth = 1600;             // --window WxH: window size (checking layouts at other sizes)
@@ -166,6 +168,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else if (a == "--ui") o.uiTab = true;
         else if (a == "--scene" && next(v)) o.scenePath = v;
         else if (a == "--lang" && next(v)) o.language = v;
+        else if (a == "--theme" && next(v)) o.theme = v;
         else if (a == "--tool-path" && next(v)) o.toolPaths.push_back(v);
         else if (a == "--list-tools") o.listTools = true;
         else if (a == "--window" && next(v)) {
@@ -263,6 +266,7 @@ int main(int argc, char** argv) {
         return ui->runCheck(project.directory, language);
     }
 
+    editor::startLook(opt.frames > 0, opt.theme);
     Window window;
     if (!window.create({"MkEditor", opt.windowWidth, opt.windowHeight, editor::kEditorCaptionColor})) return 1;
     if (!opt.frames) window.setPlacement(editor::loadPreferences().window); // automated runs keep a fixed size

@@ -6,6 +6,7 @@
 #include "mealkit/editor/Strings.h"
 
 #include <imgui.h>
+#include <mkkit/Style.h>
 
 #include <algorithm>
 #include <cctype>
@@ -20,8 +21,7 @@ namespace {
 constexpr size_t kMaxEntries = 5000;
 LogPanel* g_panel = nullptr; // the log sink is a function pointer, so one window is held globally
 
-const ImVec4 kColors[3] = {ImVec4(0.80f, 0.80f, 0.80f, 1.0f), ImVec4(0.95f, 0.80f, 0.35f, 1.0f),
-                           ImVec4(1.0f, 0.45f, 0.40f, 1.0f)};
+ImVec4 levelColor(int level) { return level == 2 ? mkkit::danger() : level == 1 ? mkkit::warning() : ImGui::GetStyleColorVec4(ImGuiCol_Text); }
 
 bool contains(const std::string& text, const char* needle) {
     if (!needle[0]) return true;
@@ -67,7 +67,7 @@ void LogPanel::drawFilters() {
     const char* glyphs[3] = {icon::kInfo, icon::kWarning, icon::kError};
     for (int i = 0; i < 3; ++i) {
         if (i > 0) ImGui::SameLine(0.0f, 2.0f);
-        ImVec4 text = kColors[i];
+        ImVec4 text = levelColor(i);
         if (!m_show[i]) text.w = 0.45f;
         ImGui::PushStyleColor(ImGuiCol_Text, text);
         ImGui::PushStyleColor(ImGuiCol_Button, m_show[i] ? ImGui::GetStyleColorVec4(ImGuiCol_FrameBg) : ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
@@ -164,7 +164,7 @@ void LogPanel::drawLines() {
                 if (overRow && ImGui::IsMouseClicked(ImGuiMouseButton_Right) && !(id >= selMin && id <= selMax && m_selAnchor >= 0)) m_selAnchor = m_selEnd = id;
                 ImGui::TextDisabled("%8.3f", e.seconds);
                 ImGui::SameLine();
-                ImGui::PushStyleColor(ImGuiCol_Text, kColors[static_cast<int>(e.level)]);
+                ImGui::PushStyleColor(ImGuiCol_Text, levelColor(static_cast<int>(e.level)));
                 ImGui::TextUnformatted(e.message.c_str());
                 ImGui::PopStyleColor();
                 if (m_group && counts[static_cast<size_t>(r)] > 1) {

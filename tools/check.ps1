@@ -889,6 +889,18 @@ if (-not $Quick) {
         $ok = $ok -and (Mod remove cool -Force) -eq 0 -and (Mod search timer -Index $index) -eq 0 -and ($modOut -match "^cool 0\.2\.0").Count -ge 1
         $ok = $ok -and (Mod add cool -Index $index) -eq 0 -and
             ((Get-Content "$proj/modules/cool/module.files") -match "^source registry cool 0\.2\.0 $commit ").Count -eq 1
+        # A version for a later engine patch isn't offered, one for this patch is, and -All never goes back to an older version
+        $version = (Get-Content "$root/VERSION").Trim() -replace '^(\d+\.\d+\.\d+).*$', '$1'
+        $later = $version -replace '\d+$', "$([int]($version -split '\.')[-1] + 1)"
+        $one = { param($v, $e) @{ version = $v; tag = "v$v"; commit = $commit; engine = $e; requires = @() } }
+        $writeVersions = { param($list) [IO.File]::WriteAllText($index, (@{ format = 1; modules = @(@{ name = "cool"; repo = $repo; author = "check"; title = "Cool";
+            summary = "check module"; tags = @("timer"); latest = $list[0].version; versions = $list }) } | ConvertTo-Json -Depth 6)) }
+        & $writeVersions @((& $one "0.3.0" $later), (& $one "0.2.0" $version))
+        $modOut.Clear()
+        $ok = $ok -and (Mod search timer -Index $index) -eq 0 -and ($modOut -match "^cool 0\.2\.0").Count -eq 1
+        & $writeVersions @((& $one "0.2.0" $later), (& $one "0.1.0" $version))
+        $modOut.Clear()
+        $ok = $ok -and (Mod update -All -Index $index) -eq 0 -and ($modOut -match "^Every module is at the newest").Count -eq 1
         & $writeIndex ("0" * 40)
         $ok = $ok -and (Mod remove cool -Force) -eq 0 -and (Mod add cool -Index $index) -ne 0 -and -not (Test-Path "$proj/modules/cool")
         $modOut | Out-File -Encoding utf8 $log

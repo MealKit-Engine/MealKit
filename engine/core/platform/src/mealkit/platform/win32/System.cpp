@@ -271,4 +271,21 @@ std::string userName() {
     return out;
 }
 
+std::vector<std::string> systemLanguages() {
+    std::vector<std::string> out;
+    ULONG count = 0, size = 0;
+    if (!GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, nullptr, &size) || size == 0) return out;
+    std::wstring names(size, L'\0'); // each ends with a zero, an empty one ends the list
+    if (!GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &count, names.data(), &size)) return out;
+    std::string name;
+    for (const wchar_t c : names) {
+        if (c) name += static_cast<char>(c); // language names are ASCII
+        else if (!name.empty()) {
+            out.push_back(name);
+            name.clear();
+        }
+    }
+    return out;
+}
+
 } // namespace mealkit

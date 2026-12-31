@@ -70,6 +70,12 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 - From FuseTag's look overhaul (`notes/archive/ENGINE_PROPOSALS_FROM_FUSETAG_2026-12-10.md`, not decided): a `sound_emitter` scene object that repeats a sound event at its place (P9; now only `reverb_zone`, so ambience is played by game code); `--capture-views <folder>`, one picture per saved viewpoint for before and after comparisons (P5; the editor has camera bookmarks, the game has no such option); terrain and mesh materials with a baked texture per chunk plus a detail normal, or two layers blended by vertex color (P11).
 - 2D, when a game asks: 2D shadows (occluders) and sprite normal maps. Sprites stay view only (`docs/DECISIONS.md` "2D games run on the 3D engine").
 
+### [ ] First hour leftovers (found 2026-12-29 by using the 0.9.74 preview as a new user; the fixes are in the changelog "The first hour with an installed engine")
+
+- **Ship the engine's libraries built** (the worst wait left): a first export compiles the whole engine twice (about 900 and 540 files, 12 minutes on 4 cores), and the first [Bake Navigation Mesh], Tests and Balance run compile it once more for the headless game. Packages could carry the static libraries for each configuration and module set, or a compiler cache to start from.
+- **Saving a tuning writes every field**: the first save of a hand-written `game.tuning` adds every default to the file, so its diff hides the one value that changed, and later engine defaults no longer reach the game.
+- The line "Saved tables/..." pushes the table down when it appears; the status corner says the same.
+
 ### [ ] External library review follow-ups (reviewed 2026-10-29)
 - **Tool repo library rules**: MkAudio, MkUI and Manager have only a README table. Align them with the engine's `mealkit.txt` + generated notices. The full SDL3 source (33 MB) lives in two repos: see whether only what the build needs can be kept.
 - **Line endings**: pin `third_party/` with `.gitattributes` in the tool repos so diffs are clean when bumping versions (the ImGui backends differ only in LF/CRLF).
@@ -141,13 +147,10 @@ Items, in suggested order:
   - [ ] **MUI1 leftovers**: shaders on nodes (T14), a 3D model, a video and `.fx` particles inside a screen (each needs its own picture drawn into the screen; `docs/DECISIONS.md` 2026-12-28 "Screen drawing").
 - [ ] **MkKit features** (shared by every tool; taking MkAudio's own version of a part into the kit waits until its current work is done).
   - [ ] **KIT2 leftovers**: MkAudio's curve editor moves onto `mkkit/Curve.h` (it waits until MkAudio's current work is done), and MkManager writes a crash report of itself (`mkkit/Crash.h`; it has no notices to show one).
-  - [ ] **KIT3. Assets**: a picker with thumbnails, file dialogs, large tables and trees that draw only what is visible, assets dragged from one tool to another.
-  - [ ] **KIT4. Look and access** (row first: the suite has one dark theme): a UI scale setting in every tool (the kit has `hooks.uiScale` and `--ui-scale`, only the Manager has the setting) and a scale per monitor (now read once at start), text size, light and high contrast themes, named panel layouts, native Wayland windows.
+  - [ ] **KIT3, KIT4 and KIT6 leftovers** (built 2026-12-30, `docs/CHANGELOG.md` "Asset picker, themes and help in the tools"): MkUI takes the Help menu, and MkUI and MkQA the asset picker and dragging between tools; golden window pictures of MkRender, MkUI, MkQA and MkEditor (the ones that draw with a GPU need a software Vulkan device in CI); a native Wayland window for MkEditor.
   - [ ] **KIT5 leftovers** (language files and the system's language are built, `docs/CHANGELOG.md` "Tool languages from files"): fonts for scripts beyond Latin and Hangul in `mkkit/Fonts.h` (Japanese, Chinese, Cyrillic show what the merged system fonts have), checked with the first pack that needs one.
-  - [ ] **KIT6. Tests and help**: golden pictures of the tools' windows in CTest, the kit's tests without a MkAudio checkout beside it, one settings window, help pages opened from the tool.
 - [ ] **Manager features** (the Unity Hub / Epic launcher list; module browsing stays in the editor's modules panel).
   - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
-  - [ ] **HUB6. Support**: a diagnostics zip, settings export and import, a proxy setting, a page with samples, news and tutorials.
 - [ ] **Contract and MCP features**.
   - [ ] **CON1. Formats written down**: `.fx`, `.ui`, `.scenario`, `.rec`, sound events, tables and the report zips in the contract, one `check` command for all of them, fuzzing of every parser.
   - [ ] **CON3. Live link**: reconnecting, a client for the event stream, and one way to send unsaved edits to a running game (MkUI; engine; MkFx has its own since `effects/preview`).

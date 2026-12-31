@@ -38,6 +38,8 @@ const CommandHint kCommandHints[] = {
     {"Project Settings...", mkkit::trn("Edit the project's settings")},
     {"Preferences...", mkkit::trn("Editor look, language and behavior")},
     {"Keyboard Shortcuts", mkkit::trn("See and change the keyboard shortcuts")},
+    {"Manual", mkkit::trn("Open the manual in the browser")},
+    {"Report a Problem...", mkkit::trn("Open the page where problems with MealKit are reported (needs a GitHub account)")},
     {"Command Palette", mkkit::trn("Find commands, objects, scenes and assets by name")},
     {"Undo", mkkit::trn("Undo the last change in the focused data window")},
     {"Redo", mkkit::trn("Redo the change that was undone")},
@@ -111,6 +113,9 @@ void Editor::buildCommands() {
          }},
         {"Preferences...", 0, 0, always, [this] { openSettingsPage(SettingsPage::Preferences); }},
         {"Keyboard Shortcuts", ImGuiKey_F1, 0, always, [this] { openSettingsPage(SettingsPage::Shortcuts); }},
+        {"Manual", 0, 0, always, [this] { openManual(false); }},
+        {"Help for This Window", ImGuiMod_Shift | ImGuiKey_F1, 0, always, [this] { openManual(true); }},
+        {"Report a Problem...", 0, 0, always, [this] { openWebPage("https://github.com/MealKit-Engine/MealKit/issues/new"); }},
         {"Command Palette", ImGuiMod_Ctrl | ImGuiKey_P, 0, always, [this] { m_palette.open(); }},
         {"Inspector", ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_4, 0, always, [this] { m_dataOpen = !m_dataOpen; }},
         {"Tests", 0, 0, always, [this] { toggleDebugPage(DebugPage::Tests); }},
@@ -179,7 +184,7 @@ void Editor::buildCommands() {
     };
     section("File", {"Open...", "Save", "Bake Navigation Mesh", "Open Replay...", "Settings...", "Project Settings...", "Preferences...", "Open Another Project...", "Open Project Folder",
                      "Open Release Folder"});
-    section("Edit", {"Undo", "Redo", "Undo Asset Rename", "Command Palette", "Keyboard Shortcuts"});
+    section("Edit", {"Undo", "Redo", "Undo Asset Rename", "Command Palette", "Keyboard Shortcuts", "Manual", "Help for This Window", "Report a Problem..."});
     section("Play", {"Play", "Play From Here", "Toggle Orthographic"});
     section("Build", {"Build Game Code (Hot Reload)", "Publish Game Code", "Get Latest Game Code", "Build Active Profile", "Build and Run",
                       "Cancel Build", "Build Profiles...", "Run All Tests", "Run Bot Matches"});

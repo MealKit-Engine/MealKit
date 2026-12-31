@@ -783,6 +783,14 @@ private:
     size_t m_noticeRead = 0;
     void drawMemoryPage();
     bool m_compactApplied = false;
+    bool m_mouseInside = false;
+    void followLook();   // before each ImGui frame
+    void takeToolDrop(); // after it began
+    void openWebPage(const std::string& url);
+    std::string m_helpTitle;
+    std::string m_helpPanel; // the panel with the focus, before a menu took it (Help menu)
+    void drawHelpMenu();
+    void openManual(bool panel); // the manual's start, or the page about m_helpPanel
     u32 m_handleEntity = 0;
     std::string m_handleField;
     struct Badge {

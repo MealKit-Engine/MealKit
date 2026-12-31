@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -274,6 +275,28 @@ f32 imguiDpiScale(Window& window) {
     }
     if (db) XrmDestroyDatabase(db);
     return scale;
+}
+
+void imguiSetCaption(Window& window, u32, bool light) {
+    const auto* handle = static_cast<const XlibWindowHandle*>(window.nativeHandle());
+    if (!handle || !handle->display) return;
+    auto* display = static_cast<Display*>(handle->display);
+    const char* variant = light ? "light" : "dark"; // GTK window managers; the color itself isn't settable on X11
+    XChangeProperty(display, handle->window, XInternAtom(display, "_GTK_THEME_VARIANT", False), XInternAtom(display, "UTF8_STRING", False), 8, PropModeReplace,
+                    reinterpret_cast<const unsigned char*>(variant), static_cast<int>(std::strlen(variant)));
+}
+
+bool imguiSystemLight() {
+    static const bool light = [] {
+        // The setting GNOME, KDE and the others share through the desktop portal; no gsettings, no preference
+        FILE* pipe = popen("gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null", "r");
+        if (!pipe) return false;
+        char text[64] = {};
+        const bool read = std::fgets(text, sizeof(text), pipe) != nullptr;
+        pclose(pipe);
+        return read && std::strstr(text, "prefer-light") != nullptr;
+    }();
+    return light;
 }
 
 } // namespace mealkit

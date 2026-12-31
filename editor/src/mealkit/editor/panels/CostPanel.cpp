@@ -8,6 +8,7 @@
 #include "mealkit/platform/Paths.h"
 
 #include <imgui.h>
+#include <mkkit/Style.h>
 
 #include <algorithm>
 #include <cmath>
@@ -148,7 +149,7 @@ void CostPanel::drawContent(const ProjectInfo& project) {
     const Report& b = m_report[1];
     ImGui::TextWrapped("%s", trf("GPU: %s (%s)", a.adapter.c_str(), a.api.c_str()).c_str());
     if (a.adapter != b.adapter)
-        ImGui::TextColored(ImVec4(1.0f, 0.38f, 0.38f, 1.0f), "%s", trf("Run B used a different GPU: %s", b.adapter.c_str()).c_str());
+        ImGui::TextColored(mkkit::danger(), "%s", trf("Run B used a different GPU: %s", b.adapter.c_str()).c_str());
     if (!ImGui::BeginTable("##cost", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_ScrollY)) return;
     ImGui::TableSetupScrollFreeze(0, 1);
     ImGui::TableSetupColumn(tr("Value"));
@@ -171,7 +172,7 @@ void CostPanel::drawContent(const ProjectInfo& project) {
         lastGroup = row.group;
         const f64 diff = other->value - row.value;
         // Lower is better for every row here: green when B is cheaper, red when it costs more
-        const ImVec4 color = std::fabs(diff) < 0.005 ? ImVec4(0.7f, 0.7f, 0.7f, 1.0f) : diff < 0 ? ImVec4(0.4f, 0.85f, 0.4f, 1.0f) : ImVec4(1.0f, 0.38f, 0.38f, 1.0f);
+        const ImVec4 color = std::fabs(diff) < 0.005 ? ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled) : diff < 0 ? mkkit::good() : mkkit::danger();
         const char* fmt = row.unit.empty() ? "%.0f" : "%.2f";
         ImGui::TableNextRow();
         ImGui::TableNextColumn();

@@ -166,6 +166,12 @@ void drawReadOnlyValue(const char* label, const char* name, const ValueInfo& v, 
 std::function<std::vector<std::string>()> g_soundEvents;
 std::function<std::vector<std::string>(const std::string&)> g_lists;
 std::function<void(const std::string&, const std::string&)> g_pickPreview;
+std::string g_droppedAsset;
+
+ImVec4 tinted(ImVec4 c) { // behind a field: the text on it stays readable in every theme
+    const ImVec4 under = ImGui::GetStyleColorVec4(ImGuiCol_FrameBg);
+    return ImVec4(under.x + (c.x - under.x) * 0.25f, under.y + (c.y - under.y) * 0.25f, under.z + (c.z - under.z) * 0.25f, 1.0f);
+}
 std::function<void(const char*, const char*)> g_findInCode;
 
 bool containsText(const std::string& text, const char* needle) {
@@ -268,17 +274,24 @@ bool drawPicker(const char* label, std::string& value, const std::string& pick) 
     const std::string preview = value.empty() ? std::string(tr("(none)")) : value + (found ? "" : " (?)");
     const bool open = beginCombo(label, preview.c_str());
     if (!found) ImGui::PopStyleColor();
-    if (ImGui::BeginDragDropTarget()) { // a file dragged from [Assets], when it is in this field's folder
+    const auto take = [&](const std::string& file) { // when it is in this field's folder
+        const size_t colon = pick.find(':');
+        const std::string lead = pick.substr(0, colon) + "/", extension = colon == std::string::npos ? std::string() : pick.substr(colon + 1);
+        if (colon == std::string::npos || file.rfind(lead, 0) != 0 || file.size() <= lead.size() + extension.size() ||
+            file.compare(file.size() - extension.size(), extension.size(), extension) != 0)
+            return false;
+        value = file.substr(lead.size(), file.size() - lead.size() - extension.size());
+        return true;
+    };
+    if (ImGui::BeginDragDropTarget()) { // a file dragged from [Assets]
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("MK_ASSET")) {
-            const std::string file = static_cast<const char*>(payload->Data);
-            const size_t colon = pick.find(':');
-            const std::string lead = pick.substr(0, colon) + "/", extension = colon == std::string::npos ? std::string() : pick.substr(colon + 1);
-            if (colon != std::string::npos && file.rfind(lead, 0) == 0 && file.size() > extension.size() && file.compare(file.size() - extension.size(), extension.size(), extension) == 0) {
-                value = file.substr(lead.size(), file.size() - lead.size() - extension.size());
-                dropped = true;
-            }
+            dropped = take(static_cast<const char*>(payload->Data));
         }
         ImGui::EndDragDropTarget();
+    }
+    if (!g_droppedAsset.empty() && ImGui::IsItemHovered()) { // from another tool of the suite
+        dropped |= take(g_droppedAsset);
+        if (dropped) g_droppedAsset.clear();
     }
     const auto previewButton = [&] {
         if (!previews) return;
@@ -634,6 +647,7 @@ FieldLabel splitFieldLabel(const char* label) {
 }
 
 void setSoundEventSource(std::function<std::vector<std::string>()> source) { g_soundEvents = std::move(source); }
+std::string& droppedAsset() { return g_droppedAsset; }
 void setPickPreview(std::function<void(const std::string&, const std::string&)> preview) { g_pickPreview = std::move(preview); }
 void setPickLists(std::function<std::vector<std::string>(const std::string&)> source) { g_lists = std::move(source); }
 void setFindInCode(std::function<void(const char*, const char*)> find) { g_findInCode = std::move(find); }
@@ -718,8 +732,8 @@ bool drawFields(const TypeInfo& type, void* data, const FieldContext* context) {
         for (const reflect::Problem& p : problems)
             if (p.field && std::strcmp(p.field, f.name) == 0) problem += (problem.empty() ? "" : "\n") + p.text;
         const bool missing = !problem.empty() || (label.required && f.value->kind == Kind::String && static_cast<const std::string*>(static_cast<const void*>(at(data, f.offset)))->empty());
-        if (mixedValue) ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.30f, 0.26f, 0.16f, 1.0f));
-        if (missing) ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4(0.40f, 0.16f, 0.15f, 1.0f));
+        if (mixedValue) ImGui::PushStyleColor(ImGuiCol_FrameBg, tinted(mkkit::warning()));
+        if (missing) ImGui::PushStyleColor(ImGuiCol_FrameBg, tinted(mkkit::danger()));
         if (isList) changed |= drawList(shown.c_str(), f.name, *f.value, at(data, f.offset), *static_cast<u32*>(static_cast<void*>(at(data, countField->offset))), context ? &inner : nullptr);
         else changed |= drawValue(shown.c_str(), f.name, *f.value, at(data, f.offset), context ? &inner : nullptr, description, &label);
         if (missing) ImGui::PopStyleColor();
@@ -1033,7 +1047,7 @@ bool colorEdit(const char* label, f32* color, bool alpha, int flags) {
     const ImVec4 shown(color[0], color[1], color[2], alpha ? color[3] : 1.0f);
     // A faint border, so even a dark color doesn't read as an empty checkbox
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.0f, 1.0f, 1.0f, 0.2f));
+    ImGui::PushStyleColor(ImGuiCol_Border, ImGui::GetStyleColorVec4(ImGuiCol_Separator));
     const bool swatchPressed = ImGui::ColorButton("##swatch", shown, (flags & ImGuiColorEditFlags_HDR) | (alpha ? ImGuiColorEditFlags_AlphaPreviewHalf : ImGuiColorEditFlags_NoAlpha), ImVec2(side, side));
     ImGui::PopStyleColor();
     ImGui::PopStyleVar();

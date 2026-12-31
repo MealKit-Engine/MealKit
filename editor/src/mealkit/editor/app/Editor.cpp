@@ -1,5 +1,7 @@
+#include <mkkit/AssetDrag.h>
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
+#include "mealkit/editor/app/Look.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
 #include "mealkit/core/Composition.h"
@@ -156,6 +158,28 @@ void Editor::savePanelState() const {
     writeTextFile(m_panelStatePath, text);
 }
 
+void Editor::followLook() {
+    if (updateLook(*m_window)) m_compactApplied = false;
+}
+
+// An asset dragged here from another tool of the suite: into the field under the mouse when it takes that file, else it is shown in [Assets]
+void Editor::takeToolDrop() {
+    const bool inside = ImGui::IsMousePosValid();
+    if (inside && !m_mouseInside) mkkit::expectAssetDrop();
+    m_mouseInside = inside;
+    std::string& dropped = droppedAsset();
+    if (!dropped.empty()) { // last frame's: no field took it
+        m_assetsOpen = true;
+        m_assetSelected = std::exchange(dropped, std::string());
+        m_inspect = Inspect::Asset;
+    }
+    for (std::string file : mkkit::takeAssetDrop()) {
+        std::replace(file.begin(), file.end(), '/', MEALKIT_SEP[0]);
+        dropped = relativeTo(asset::ModelCache::assetsRoot(), file);
+        if (dropped.empty()) setStatus(trf("%s is not in this project", fileName(file).c_str()), true);
+    }
+}
+
 void Editor::update(f64 dt) {
     m_animTime += dt;
     MEALKIT_ZONE("Editor UI");
@@ -204,10 +228,12 @@ void Editor::update(f64 dt) {
         ImGui::LoadIniSettingsFromDisk(m_layoutLoad.c_str());
         m_layoutLoad.clear();
     }
+    followLook();
     m_imgui.newFrame([this] { runTestInput(); });
+    mkkit::updateAssetDrag();
+    takeToolDrop();
     ImGuizmo::BeginFrame();
 
-    ImGui::GetStyle().FontScaleMain = m_prefs.uiScale;
     if (m_prefs.compact != m_compactApplied) { // spacing from the normal style, so turning it off restores it exactly
         ImGuiStyle& style = ImGui::GetStyle();
         const f32 scale = m_prefs.compact ? 0.5f : 2.0f;
@@ -386,7 +412,7 @@ void Editor::drawPlayControls() {
     const game::ShadowStatus& shadow = m_simDebug->shadow();
     if (shadow.enabled) {
         if (shadow.desynced)
-            ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.35f, 1.0f), tr("Shadow: diverged at tick %u"), shadow.tick);
+            ImGui::TextColored(color::kDanger, tr("Shadow: diverged at tick %u"), shadow.tick);
         else ImGui::TextColored(color::kGood, "%s", tr("Shadow: in sync"));
     }
 }
@@ -730,7 +756,9 @@ void Editor::rulesReloaded(bool applied, const std::vector<std::string>& errors)
 // Simulation state during play (shows the state field declarations as is)
 void Editor::drawState() {
     if (m_mode != Mode::Play || !m_stateView.type || !m_stateView.data) {
-        ImGui::TextDisabled("%s", tr("The simulation state (values declared with MEALKIT_FIELD) appears during play."));
+        ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+        ImGui::TextWrapped("%s", tr("The simulation state (values declared with MEALKIT_FIELD) appears during play."));
+        ImGui::PopStyleColor();
         return;
     }
     ImGui::TextDisabled(tr("%s (read-only)"), m_stateView.type->name);
@@ -756,7 +784,7 @@ void Editor::bakeNavMesh() {
         if (c == '\\') c = '/';
     std::string status;
     if (scene.empty()) setStatus(tr("The scene isn't in the project's assets folder"), true);
-    else if (m_navMeshBaker.run(m_project, scene, status)) setStatus(tr("Baking the navigation mesh..."));
+    else if (m_navMeshBaker.run(m_project, scene, status)) setStatus(status.empty() ? tr("Baking the navigation mesh...") : status);
     else setStatus(status, true);
 }
 

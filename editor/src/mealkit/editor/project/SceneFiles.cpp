@@ -164,7 +164,8 @@ bool Editor::isMarker(const Entity& e) const {
 
 bool Editor::isArea(const Entity& e) const {
     const reflect::TypeInfo* type = entityType(e);
-    return type && (type->flags & reflect::kObjectArea);
+    // A kind of the game's own whose code isn't loaded yet: often a big zone, which would fill the picture as a solid box
+    return type ? (type->flags & reflect::kObjectArea) != 0 : e.model.empty();
 }
 
 bool Editor::isCollisionOnly(const Entity& e) const { return e.is(scene::kTypeSolid) && e.model.empty() && (e.color >> 24) == 0; }

@@ -1,6 +1,7 @@
 // POSIX part of system features (Linux/macOS headless, Android). No dialogs (log only; on Android the log is logcat).
 #include "mealkit/platform/System.h"
 
+#include <algorithm>
 #include <cerrno>
 #include <csignal>
 #include <cstdio>
@@ -26,6 +27,11 @@
 #endif
 #if defined(__ANDROID__)
 #include <android/log.h>
+#include <sys/system_properties.h>
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#elif defined(__APPLE__)
+#include <CoreFoundation/CoreFoundation.h>
 #endif
 
 namespace mealkit {
@@ -257,6 +263,54 @@ std::string environmentVariable(const char* name) {
 std::string userName() {
     const char* name = std::getenv("USER");
     return name ? std::string(name) : std::string();
+}
+
+std::vector<std::string> systemLanguages() {
+    std::vector<std::string> out;
+    const auto add = [&out](std::string name) { // "ko_KR.UTF-8", "sr_RS@latin"
+        name.resize(std::min(name.find_first_of(".@"), name.size()));
+        for (char& c : name)
+            if (c == '_') c = '-';
+        if (!name.empty() && name != "C" && name != "POSIX") out.push_back(std::move(name));
+    };
+    const auto addList = [&add](const std::string& list, char separator) {
+        for (size_t at = 0; at < list.size();) {
+            const size_t end = std::min(list.find(separator, at), list.size());
+            add(list.substr(at, end - at));
+            at = end + 1;
+        }
+    };
+#if defined(__ANDROID__)
+    char value[PROP_VALUE_MAX] = {};
+    if (__system_property_get("persist.sys.locale", value) <= 0) __system_property_get("ro.product.locale", value);
+    add(value);
+#elif defined(__EMSCRIPTEN__)
+    char* list = static_cast<char*>(EM_ASM_PTR({
+        const all = typeof navigator !== "undefined" && typeof document !== "undefined" && navigator.languages || [];
+        return stringToNewUTF8(Array.from(all).join(":"));
+    }));
+    addList(list, ':');
+    std::free(list);
+#elif defined(__APPLE__)
+    if (const CFArrayRef list = CFLocaleCopyPreferredLanguages()) {
+        for (CFIndex i = 0; i < CFArrayGetCount(list); ++i) {
+            char name[64];
+            if (CFStringGetCString(static_cast<CFStringRef>(CFArrayGetValueAtIndex(list, i)), name, sizeof(name), kCFStringEncodingUTF8)) add(name);
+        }
+        CFRelease(list);
+    }
+#else
+    std::string locale;
+    for (const char* name : {"LC_ALL", "LC_MESSAGES", "LANG"})
+        if (locale.empty()) locale = environmentVariable(name);
+    add(locale);
+    if (out.empty()) return out; // gettext's rule: LANGUAGE doesn't count in a "C" locale
+    const std::string own = out[0];
+    out.clear();
+    addList(environmentVariable("LANGUAGE"), ':'); // comes before the locale's own
+    out.push_back(own);
+#endif
+    return out;
 }
 
 } // namespace mealkit
