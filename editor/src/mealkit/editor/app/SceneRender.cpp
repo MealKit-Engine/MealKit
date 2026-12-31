@@ -17,8 +17,10 @@
 #include "mealkit/platform/Process.h"
 #include "mealkit/platform/System.h"
 #include "mealkit/platform/Window.h"
+#include "mealkit/feedback/Feedback.h"
 #include "mealkit/render/Environment.h"
 #include "mealkit/render/ModelDraw.h"
+#include "mealkit/render/SceneDecals.h"
 #include "mealkit/render/SceneLights.h"
 #include "mealkit/rhi/GpuCapture.h"
 #include "mealkit/render/ModelDraw.h" // asset::ModelCache + its drawing
@@ -83,6 +85,14 @@ void Editor::fillEnvironment(render::FrameParams& frame) const {
     render::addSceneLights(m_scene, m_lightList, m_sprites.get());
     frame.lights = m_lightList.data();
     frame.lightCount = static_cast<u32>(m_lightList.size());
+}
+
+void Editor::addDecals(feedback::Player& feedback, Vec3 eye, render::DrawList& out) const {
+    if (!m_renderer || !m_sprites) return;
+    m_renderer->setDecals(m_project.settings.decals || render::hasDecals(m_scene)); // decal objects need no project setting
+    if (m_project.settings.decals) feedback.addDecals(out);
+    const bool editing = m_mode == Mode::Edit;
+    render::addSceneDecals(m_scene, *m_sprites, eye, out, [&](const Entity& e) { return editing && isHidden(e); });
 }
 
 u32 Editor::probeMaxCount() const { return std::clamp<u32>(m_project.settings.probeMaxCount, 1, render::kMaxReflectionProbes); }
