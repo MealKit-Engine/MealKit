@@ -66,7 +66,6 @@ foreach ($key in $newRender.Keys) {
     }
     if ($unmodified) { $manifest[$key] = Get-TextHash $newText }
 }
-if ($manifest.Count -gt 0) { Write-TemplateManifest $Project $manifest }
 
 # 3) Game code: names inserted by new_project (window title, help, comments). Only inside strings and comments so code identifiers aren't touched
 $source = Join-Path $Project "source"
@@ -79,11 +78,14 @@ if (Test-Path $source) {
         $newText = [regex]::Replace($text, $stringOrComment, { param($m) [regex]::Replace($m.Value, $wordInCode, $Name) })
         $newText = Rename-GameNamespace $newText (Get-GameNamespace $old) (Get-GameNamespace $Name)
         if ($newText -ne $text) {
+            $key = "source\" + (ConvertTo-RelKey $_.FullName.Substring($source.Length + 1))
+            if ($manifest.ContainsKey($key) -and $manifest[$key] -eq (Get-TextHash $text)) { $manifest[$key] = Get-TextHash $newText }
             Write-TextFile $_.FullName $newText
-            Write-Host ("  source\" + (ConvertTo-RelKey $_.FullName.Substring($source.Length + 1)))
+            Write-Host "  $key"
         }
     }
 }
+if ($manifest.Count -gt 0) { Write-TemplateManifest $Project $manifest (Read-TemplateSample $Project) }
 
 # 4a) IDE files that tools\ide.ps1 wrote carry the game's exe name: write them again (files you edited are left alone)
 $launchFile = Join-Path $Project ".vscode/launch.json"

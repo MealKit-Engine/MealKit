@@ -1,12 +1,12 @@
 # Engine modules vendored into modules/<name> (tools\module.ps1 engine). One engine version = VERSION + this file.
 # module <name> <repo url> <tag> <commit> <path in the repo>
 @format module-lock 1
-module asset https://github.com/MealKit-Engine/module-asset v0.25.0 0583e6b39f5fac2b83eaa1b7454f8ba568145ff0 .
+module asset https://github.com/MealKit-Engine/module-asset v0.26.0 a601616faf00b94e8fcdc1b785e045302617d419 .
 module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
 module data https://github.com/MealKit-Engine/module-data v0.1.26 2f4457c8ab0fd79e571e3dc51a67f28705e70c94 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.9.0 acb7a197844ab5106bb8c8bc8206b819d1b15741 .
-module game https://github.com/MealKit-Engine/module-game v0.2.98 c0b7efdfdd5e66fb698a20db88a9b95e958664f9 .
+module game https://github.com/MealKit-Engine/module-game v0.2.100 c2e23203837ef9335e4dfb7ea20d4aa55aafae15 .
 module input https://github.com/MealKit-Engine/module-input v0.3.1 f66efb211f7fd8741a329ca885c2abb81b8ea5cd .
 module live https://github.com/MealKit-Engine/module-live v0.2.0 20655bacf5dd4f2c1919a288f0fdf6d91d82cb89 .
 module loc https://github.com/MealKit-Engine/module-loc v0.2.5 7ae4127d976dc373fa24a2ac21106b20b241088b .
@@ -17,7 +17,7 @@ module online-steam https://github.com/MealKit-Engine/module-online v0.4.0 87909
 module physics https://github.com/MealKit-Engine/module-physics v0.6.1 05afe5c43caab5984506c3367d1b46ce1988152d .
 module render https://github.com/MealKit-Engine/module-render v0.24.1 6aee2626a7ca3d3cefebcd62656a87480496b688 .
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.2 bb891474769bc9ef91222e159291cb6a0741c89b .
-module scene https://github.com/MealKit-Engine/module-scene v0.7.0 adc8356ba1a1b1fd093f30e8e39a74e9ce756824 .
+module scene https://github.com/MealKit-Engine/module-scene v0.8.1 80d98f46b57babb76843df5f42e52ead2dd8b82a .
 module script https://github.com/MealKit-Engine/module-script v0.1.1 1dc6579daf8abeb51ea168978cdd111b9695b0f6 .
 module session https://github.com/MealKit-Engine/module-session v0.1.10 002a28e19de18d84640cbcf1a20ec8be96645734 .
 module settings https://github.com/MealKit-Engine/module-settings v0.3.1 020235b25c342b547ce68a3a9febb3fb8e8a05f5 .

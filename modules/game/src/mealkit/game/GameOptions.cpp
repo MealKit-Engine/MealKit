@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.98; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.100; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/GameOptions.h"
 
 #include "mealkit/game/ProjectSettings.h"
@@ -26,7 +26,7 @@ void printGameUsage(const char* name, bool headless) {
     std::printf("  --local                host on 127.0.0.1 only (same-PC testing)\n"
                 "  --players <n>          max players when hosting (default: the game's default, max 8)\n"
                 "  --local-players <n>    players on this PC, 1 to 4 (split screen; each further one plays with a gamepad)\n"
-                "  --auto-start <n>       host: start when n players are in the lobby%s\n"
+                "  --auto-start <n>       host: start when n players are in the lobby, once%s\n"
                 "%s"
                 "  --match-data <n>       match setting chosen by the host and sent to everyone (the game decides; alias --bodies)\n"
                 "  --delay <ms>           fixed input delay in milliseconds (default: automatic from the players' ping, mealkit.project)\n"

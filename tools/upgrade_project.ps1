@@ -11,7 +11,10 @@
 #   project. From 0.9.2 on, none in modules/ means only the kernel, so it is left alone.
 # - Files from before the change are kept in .upgrade_backup\<time>\.
 # - -Source: replaces source/ game code with the code of the template the project was made from (mealkit.project "templateName": arena = samples/sandbox (fetched by tools\sample.ps1), sample = the repo recorded in .mealkit-template,
-#   empty = templates/empty). Used to move projects that didn't edit the template code to a new engine structure. source/sim/view/app files not in the sample are deleted (backed up). Only missing files are added to assets/ (no overwriting).
+#   empty = templates/empty). Files you edited or added stay, like the template files above (<file>.new next to an edited one); template files that left the
+#   sample are deleted (backed up). A project from before 0.9.89 has no record of its game code, so every file that differs counts as edited.
+#   -Force takes the sample's code everywhere and deletes your own source/sim, view and app files too (backed up). Only missing files are added to assets/ (no overwriting).
+# - Engine modules in modules/ aren't updated here; the last lines say when they are older than this engine's (tools\module.ps1 update -All).
 param(
     [Parameter(Mandatory = $true)][string]$Project,
     [switch]$DryRun,
@@ -34,9 +37,11 @@ Write-Host "Upgrading '$name' ($Project): engine $fromVersion -> $version$(if ($
 
 $manifest = Read-TemplateManifest $Project
 $newManifest = @{}
+foreach ($k in @($manifest.Keys)) { if ($k -like "source\*") { $newManifest[$k] = $manifest[$k] } } # game code: only -Source changes it
 $backup = Join-Path $Project (".upgrade_backup/" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 $changed = 0
 $kept = 0
+$merge = 0 # game code to merge by hand
 
 function Backup([string]$rel) {
     $src = Join-Rel $Project $rel
@@ -205,21 +210,43 @@ if ($Source) {
         $base = (Get-Item $folder).FullName # long form: TEMP paths may be 8.3 short paths, FullName below is always long
         Get-ChildItem $folder -Recurse -File | ForEach-Object {
             $rel = "source\$dir\" + (ConvertTo-RelKey $_.FullName.Substring($base.Length + 1))
-            if (-not $sample.Contains($rel)) {
+            if ($sample.Contains($rel) -or $_.Extension -eq ".new") { return }
+            if ($Force -or ($manifest.Contains($rel) -and $manifest[$rel] -eq (Get-TextHash ([IO.File]::ReadAllText($_.FullName, $MealKitUtf8))))) {
                 Report "removed" $rel Yellow
                 if (-not $DryRun) { Backup $rel; Remove-Item $_.FullName -Force }
+                $newManifest.Remove($rel)
                 $changed++
+            } else {
+                Report "yours" "$rel  (kept; not in the sample)"
+                $kept++
             }
         }
     }
     foreach ($entry in $sample.GetEnumerator()) {
         $target = Join-Rel $Project $entry.Key
-        if ((Test-Path $target) -and (Get-TextHash ([IO.File]::ReadAllText($target, $MealKitUtf8))) -eq (Get-TextHash $entry.Value)) {
-            continue
+        $rel = $entry.Key
+        $newHash = Get-TextHash $entry.Value
+        $recorded = if ($manifest.Contains($rel)) { $manifest[$rel] } else { "" }
+        $exists = Test-Path $target
+        $currentHash = if ($exists) { Get-TextHash ([IO.File]::ReadAllText($target, $MealKitUtf8)) } else { "" }
+        if ($currentHash -eq $newHash) {
+            $newManifest[$rel] = $newHash
+        } elseif ($Force -or $currentHash -eq $recorded) { # not edited, or new in the sample
+            Report $(if ($exists) { "updated" } else { "added" }) $rel Green
+            if (-not $DryRun) { Backup $rel; Write-TextFile $target $entry.Value }
+            $newManifest[$rel] = $newHash
+            $changed++
+        } elseif (-not $exists) {
+            Report "deleted" "$rel  (by you; not added again. -Force to add it)"
+        } elseif ($recorded -eq $newHash) {
+            Report "custom" $rel # only you changed it: nothing to merge
+            $kept++
+        } else {
+            Report "modified" "$rel  (kept; the sample's version in $rel.new. -Force to replace)" Yellow
+            if (-not $DryRun) { Write-TextFile "$target.new" $entry.Value }
+            $merge++
+            $kept++
         }
-        Report $(if (Test-Path $target) { "updated" } else { "added" }) $entry.Key Green
-        if (-not $DryRun) { Backup $entry.Key; Write-TextFile $target $entry.Value }
-        $changed++
     }
     # Adds source modules used by the sample that the project lacks (existing modules are updated with tools\module.ps1 update)
     $engineModules = if (-not (Test-FolderTemplate $template)) { Join-Path (Get-TemplateSampleDir $template) "modules" } else { "" }
@@ -249,5 +276,17 @@ if ($Source) {
 
 if (-not $DryRun) { Write-TemplateManifest $Project $newManifest $(if ($Source -and $sampleInfo) { $sampleInfo } else { Read-TemplateSample $Project }) }
 Write-Host "Done: $changed change(s), $kept locally modified file(s) kept$(if ((-not $DryRun) -and $changed -gt 0) { ". Backup: $backup" })"
+if ($merge -gt 0) { Write-Host "$merge game code file(s) you edited also changed in the sample: merge the .new files by hand, the code may not build until then" -ForegroundColor Yellow }
+# Engine modules are copies in the project, so a fix in one arrives only with its own update
+$older = @(foreach ($d in @(Get-ChildItem (Join-Path $Project "modules") -Directory -ErrorAction SilentlyContinue)) {
+        $versions = @(foreach ($file in (Join-Path $d.FullName "module.txt"), (Join-Path $MealKitEngine "modules/$($d.Name)/module.txt")) {
+                if ((Test-Path $file) -and ([IO.File]::ReadAllText($file, $MealKitUtf8) -match '(?m)^\s*version\s+(\d+(?:\.\d+)+)')) { [version]$Matches[1] }
+            })
+        if ($versions.Count -eq 2 -and $versions[0] -lt $versions[1]) { "$($d.Name) $($versions[0]) -> $($versions[1])" }
+    })
+if ($older.Count -gt 0) {
+    Write-Host "$($older.Count) engine module(s) in modules/ are older than this engine's: $($older -join ', ')" -ForegroundColor Yellow
+    Write-Host "Update them too: tools$($MealKitSep)module.ps1 update -Project `"$Project`" -All"
+}
 if ($changed -gt 0 -and -not $DryRun) { Write-Host "Rebuild the game code: $(if ($MealKitSep -eq "\") { "$Project\build.bat Editor" } else { "pwsh $Project/build.ps1 Editor" })" }
 exit 0
