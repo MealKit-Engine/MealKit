@@ -27,10 +27,10 @@ std::vector<ToolInfo> findTools(const std::vector<std::string>& extraFolders) {
     return out;
 }
 
-bool launchTool(const ToolInfo& tool, const std::string& projectDirectory, const std::string& file) {
+bool launchTool(const ToolInfo& tool, const std::string& projectDirectory, const std::string& file, const std::string& options) {
     if (tool.problem != ToolInfo::Problem::None) return false;
     MEALKIT_INFO("Opening tool %s %s: %s %s", tool.name.c_str(), tool.version.c_str(), tool.exe.c_str(), file.c_str());
-    return launchDetached(tool.exe, "--project \"" + projectDirectory + "\"" + (file.empty() ? "" : " --file \"" + file + "\""), tool.folder);
+    return launchDetached(tool.exe, "--project \"" + projectDirectory + "\"" + (file.empty() ? "" : " --file \"" + file + "\"") + (options.empty() ? "" : " " + options), tool.folder);
 }
 
 std::vector<mkcontract::AvailableTool> notInstalledTools(const std::vector<ToolInfo>& found) {

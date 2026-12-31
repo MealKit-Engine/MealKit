@@ -12,7 +12,7 @@ namespace sandbox {
 
 // assets/ui/hud.ui
 MEALKIT_VIEWMODEL(HudVm) {
-    MEALKIT_FIELD(mealkit::f32, time, 0.0f, "지난 경기 시간 (초)");
+    MEALKIT_FIELD(mealkit::f32, time, 0.0f, "Match time played (s)");
 };
 
 // State → HUD (every frame)
