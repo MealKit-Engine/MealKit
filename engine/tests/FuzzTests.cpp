@@ -15,11 +15,13 @@
 #include <mealkit/game/Scenario.h>
 #include <mealkit/loc/Strings.h>
 #include <mealkit/platform/Pack.h>
+#include <mealkit/platform/System.h>
 
 #include <mkcontract/Files.h>
 #include <mkcontract/Fuzz.h>
 
 #include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -29,7 +31,16 @@ namespace {
 
 // For the readers that only take a path
 std::string onDisk(std::string_view in, const char* name) {
-    const std::string path = std::string("fuzz_") + name;
+    static const std::filesystem::path folder = [] { // not where it was started, which can be the repository
+        const std::filesystem::path f = std::filesystem::temp_directory_path() / ("mealkit_fuzz_" + std::to_string(processId()));
+        std::filesystem::create_directories(f);
+        std::atexit([] {
+            std::error_code ec;
+            std::filesystem::remove_all(std::filesystem::temp_directory_path() / ("mealkit_fuzz_" + std::to_string(processId())), ec);
+        });
+        return f;
+    }();
+    const std::string path = mkcontract::utf8Of(folder / name);
     if (!mkcontract::writeFile(path, in)) std::abort();
     return path;
 }
