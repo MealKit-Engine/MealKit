@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.101; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.103; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Frontend.h"
 
 #if MEALKIT_HAS_AUDIO
@@ -206,7 +206,7 @@ void Frontend::update(f64 now, f64 dt, const Input& input, bool padAllowed, Game
     for (size_t i = first; i < subtitles.size(); ++i) m_subtitleVm.lines[m_subtitleVm.linesCount++].text = subtitleText(m_strings, subtitles[i]);
     const PadState pad = padAllowed ? padOf(0) : none;
     // With the focus on a screen the game gets no keys, but the ui.* actions that move the focus do, except while typing
-    m_actions.update(input, photo ? none : pad, ctx.keyboardAllowed, ctx.mouseAllowed, dt, menuKeys && !wasTyping && !m_ui.editingText());
+    m_actions.update(input, photo ? none : pad, ctx.keyboardAllowed, ctx.mouseAllowed, dt, menuKeys && !wasTyping && !m_ui.editingText(), m_ui.takesConfirm());
     for (u32 p = 1; p < players; ++p) {
         const settings::ControlSettings& c = m_settings.values().controls; // one set of look settings and keys for this PC
         input::Actions& a = m_guests[p - 1];

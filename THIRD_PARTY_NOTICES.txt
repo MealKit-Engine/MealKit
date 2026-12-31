@@ -397,7 +397,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.54.0 (10dad22)
+mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.57.0 (8626137)
 ==============================================================================
 MIT License
 
@@ -422,7 +422,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkui (MkUI runtime) v0.43.1 (ca8ceee)
+mkui (MkUI runtime) v0.44.0 (ac11de7)
 ==============================================================================
 MIT License
 
