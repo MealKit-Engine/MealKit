@@ -384,6 +384,8 @@ void Mixer::Impl::freeUnused() {
     for (const EventInfo& e : events)
         if (inMemory(e.def) || (!e.def.stream && isLoading(e.def.bank)))
             eachClip(e, [&](uint32_t c) { used[c] = true; });
+    for (uint32_t i = 0; voices && i < kVoiceSlots; ++i)
+        if (voices[i].used && voices[i].given < used.size()) used[voices[i].given] = true;
     for (size_t i = 0; i < clips.size(); ++i) {
         Clip& c = *clips[i];
         if (used[i] || !c.decoded) continue;
@@ -762,6 +764,22 @@ Handle Mixer::play(std::string_view event, Vec3 position, std::initializer_list<
 
 Handle Mixer::play2D(std::string_view event, std::initializer_list<Param> params) { return m->request(event, false, {}, params); }
 
+Handle Mixer::playWith(std::string_view event, const std::string& file, Vec3 position, std::initializer_list<Param> params) {
+    return m->give(m->request(event, true, position, params), file);
+}
+
+Handle Mixer::play2DWith(std::string_view event, const std::string& file, std::initializer_list<Param> params) {
+    return m->give(m->request(event, false, {}, params), file);
+}
+
+Handle Mixer::Impl::give(Handle h, const std::string& file) {
+    Voice* const v = voiceOf(h);
+    if (!v || file.empty()) return h;
+    freeUnused(); // of earlier ones
+    v->given = clip(file, !inMemory(events[v->event].def));
+    return h;
+}
+
 void Mixer::setParam(Handle h, std::string_view name, float value) {
     if (Voice* v = m->voiceOf(h)) m->give(v, name, value);
 }
@@ -862,6 +880,13 @@ void Mixer::setBusVolume(std::string_view name, float volume) {
     Bus& b = *m->buses[m->bus(name)];
     b.volume = std::max(volume, 0.0f);
     m->applyBusVolume(b);
+}
+
+void Mixer::setVcaVolume(std::string_view name, float volume) {
+    if (!m->ready || !std::isfinite(volume)) return;
+    m->vcaLevels[std::string(name)] = std::max(volume, 0.0f);
+    for (auto& b : m->buses)
+        if (b->def.vca == name) m->applyBusVolume(*b);
 }
 
 float Mixer::busVolume(std::string_view name) const {

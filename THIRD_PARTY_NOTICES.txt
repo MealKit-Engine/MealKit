@@ -297,7 +297,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkaudio (MkAudio runtime) v0.26.0+f929b6c (f929b6c)
+mkaudio (MkAudio runtime) v0.28.0+3ce89f7 (3ce89f7)
 ==============================================================================
 MIT License
 
@@ -422,7 +422,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkui (MkUI runtime) v0.39.0+2b3eb41 (2b3eb41)
+mkui (MkUI runtime) v0.43.0+6fe5a5c (6fe5a5c)
 ==============================================================================
 MIT License
 

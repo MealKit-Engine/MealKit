@@ -31,6 +31,7 @@
 #     Headless  Linux/macOS: headless game + tests in <project>/build/<os>/Headless/bin
 #     Sanitize  with memory checkers, for test runs (MkQA "Memory check"), in <project>/build/<os>/Sanitize/bin: Linux/macOS the
 #               headless game + tests with AddressSanitizer and UndefinedBehaviorSanitizer, Windows everything with AddressSanitizer
+#     Coverage  Linux/macOS: the headless game with clang line counters, for MkQA --coverage, in <project>/build/<os>/Coverage/bin
 #     Linux: every configuration but Headless builds the X11 front end with the Vulkan backend (Editor = VulkanEditor, Release = the Linux game exe)
 #     Editor    editor build in <project>/build/<os>/Editor/bin:
 #                 engine repository: mealkit.dll + MkEditor.exe + sample game DLL
@@ -153,12 +154,18 @@ switch ($Config) {
         $extra = @("-DMEALKIT_SANITIZE=ON")
         if (-not $onWindows) { $extra += "-DMEALKIT_FORCE_HEADLESS_ONLY=ON" }
     }
+    "Coverage" { # line counters in the headless game, for MkQA --coverage
+        if ($onWindows) { Fail "Coverage is built with clang on Linux and macOS" }
+        $buildType = "RelWithDebInfo"
+        $flags = "-fprofile-instr-generate -fcoverage-mapping"
+        $extra = @("-DMEALKIT_FORCE_HEADLESS_ONLY=ON", "-DCMAKE_C_FLAGS=$flags", "-DCMAKE_CXX_FLAGS=$flags", "-DCMAKE_EXE_LINKER_FLAGS=-fprofile-instr-generate", "-DCMAKE_SHARED_LINKER_FLAGS=-fprofile-instr-generate")
+    }
     "HeadlessOnly" { $buildType = "Release"; $extra = @("-DMEALKIT_FORCE_HEADLESS_ONLY=ON") }
     "VulkanEditor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor", "-DMEALKIT_RHI=Vulkan"); $isEditor = $true }
     "WebGPU" { $buildType = "Release"; $extra = @("-DMEALKIT_RHI=WebGPU") } # Linux: Dawn (MkRender's WebGPU backend)
     "WebGPUEditor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor", "-DMEALKIT_RHI=WebGPU"); $isEditor = $true }
     "Editor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor"); $isEditor = $true }
-    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, Sanitize, HeadlessOnly, WebHeadless, AndroidHeadless, AndroidExport)" }
+    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, Sanitize, Coverage, HeadlessOnly, WebHeadless, AndroidHeadless, AndroidExport)" }
 }
 
 if ($onWindows) {
@@ -221,7 +228,7 @@ if ($onWindows) {
         $extra += @("-DCMAKE_TOOLCHAIN_FILE=$engineDir/cmake/toolchains/android-ndk.cmake", "-DMEALKIT_ANDROID_NDK=$ndk")
         # SimCheck and the other build tools: the Linux ones of the Headless build (AndroidExport: the Release build that cooks) made below
         $env:MEALKIT_HOST_TOOLS = Join-Path (Get-NewBuildDir $projectDir $(if ($Config -eq "AndroidExport") { "Release" } else { "Headless" })) "tools"
-    } elseif ($Config -notin @("Headless", "HeadlessOnly", "Sanitize")) { # every other configuration is a front end build here (Release, Export ... = the Linux game exe)
+    } elseif ($Config -notin @("Headless", "HeadlessOnly", "Sanitize", "Coverage")) { # every other configuration is a front end build here (Release, Export ... = the Linux game exe)
         if ($IsMacOS) {
             if ($Config -match "Editor") { Fail "${Config}: the macOS front end is the game only for now (no editor)" }
             $extra += "-DMEALKIT_MACOS_FRONTEND=ON" # Cocoa window + Vulkan on MoltenVK (the Vulkan SDK: set VULKAN_SDK)

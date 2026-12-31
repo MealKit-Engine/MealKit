@@ -58,6 +58,10 @@ float lfoValue(LfoShape shape, double cycles, uint32_t seed) {
     case LfoShape::Triangle: return 1.0f - std::fabs(2.0f * at - 1.0f);
     case LfoShape::Square: return at < 0.5f ? 1.0f : 0.0f;
     case LfoShape::Saw: return at;
+    case LfoShape::Noise: {
+        const float a = lfoValue(LfoShape::Random, cycle, seed), b = lfoValue(LfoShape::Random, cycle + 1.0, seed), t = at * at * (3.0f - 2.0f * at);
+        return a + (b - a) * t;
+    }
     case LfoShape::Random: { // the cycle's number, mixed (splitmix64)
         uint64_t x = (static_cast<uint64_t>(seed) << 32) + static_cast<uint64_t>(static_cast<int64_t>(cycle)) + 0x9e3779b97f4a7c15ull;
         x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9ull;
@@ -68,7 +72,9 @@ float lfoValue(LfoShape shape, double cycles, uint32_t seed) {
     return 0.0f;
 }
 
-bool needsProgram(const EventDef& d) { return !d.params.empty() || !d.modulators.empty() || !d.curves.empty() || !d.nodes.empty() || d.length > 0.0f; }
+bool needsProgram(const EventDef& d) {
+    return !d.params.empty() || !d.modulators.empty() || !d.curves.empty() || !d.nodes.empty() || d.length > 0.0f || std::any_of(d.clips.begin(), d.clips.end(), isEventClip);
+}
 
 uint32_t programsCompiled() { return g_compiled.load(std::memory_order_relaxed); }
 
@@ -115,10 +121,12 @@ std::unique_ptr<Program> compile(const EventDef& d, const std::vector<uint32_t>&
     setParam(p.holders[0], d, nullptr);
     // A blend and a layer leave missing clips out (what is left is spaced evenly); the others may pick one, which is dropped as a missing clip
     const auto together = [](Container c) { return c == Container::Blend || c == Container::Layer; };
-    const auto plain = [&](Program::Holder& h, const std::vector<uint32_t>& clips, const std::vector<float>& weights) {
+    const auto plain = [&](Program::Holder& h, const std::vector<uint32_t>& clips, const std::vector<float>& weights, const std::vector<ClipRef>& refs) {
         for (size_t i = 0; i < clips.size(); ++i) {
-            if (clips[i] == kMissing && together(h.container)) continue;
+            const ClipRef* const event = i < refs.size() && isEventClip(refs[i]) ? &refs[i] : nullptr;
+            if (clips[i] == kMissing && !event && together(h.container)) continue;
             Program::Child c;
+            c.event = event;
             c.clip = clips[i];
             c.ref = static_cast<uint32_t>(i);
             h.children.push_back(c);
@@ -128,7 +136,7 @@ std::unique_ptr<Program> compile(const EventDef& d, const std::vector<uint32_t>&
             h.weights.resize(clips.size(), 1.0f);
         }
     };
-    plain(p.holders[0], own, d.weights);
+    plain(p.holders[0], own, d.weights, d.clips);
     std::vector<uint32_t> clips(d.nodes.size(), kMissing); // of clip parts
     for (size_t i = 0; i < d.nodes.size(); ++i) {
         const NodeDef& n = d.nodes[i];
@@ -148,7 +156,7 @@ std::unique_ptr<Program> compile(const EventDef& d, const std::vector<uint32_t>&
                 list.push_back(clip(c));
                 if (list.back() != kMissing) p.clips.push_back(list.back());
             }
-            plain(h, list, n.weights);
+            plain(h, list, n.weights, n.clips);
         }
     }
     const auto leaf = [](const NodeDef& n) { return n.kind == NodeKind::Clip || n.kind == NodeKind::Synth; };
@@ -167,11 +175,13 @@ std::unique_ptr<Program> compile(const EventDef& d, const std::vector<uint32_t>&
         if (parent == 0) parent = n.part == Part::Start ? p.starts : n.part == Part::End ? p.ends : n.kind == NodeKind::Track ? p.tracks : 0u;
         Program::Holder& h = p.holders[parent];
         const SynthDef* const synth = n.kind == NodeKind::Synth && n.synth.other.empty() ? &n.synth : nullptr;
-        if (leaf(n) && clips[i] == kMissing && !synth && together(h.container)) continue;
+        const ClipRef* const event = n.kind == NodeKind::Clip && isEventClip(n.clip) ? &n.clip : nullptr;
+        if (leaf(n) && clips[i] == kMissing && !synth && !event && together(h.container)) continue;
         Program::Child c;
         c.holder = static_cast<uint32_t>(i + 1);
         c.group = !leaf(n);
         c.synth = synth;
+        c.event = event;
         c.clip = clips[i];
         c.hasWhen = !n.when.empty();
         if (c.hasWhen && !parseFinite(n.when, c.when)) {

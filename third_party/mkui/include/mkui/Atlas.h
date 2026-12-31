@@ -48,6 +48,12 @@ struct Glyph {
 
 inline constexpr u32 kGlyphCode = 0x80000000u; // a "code point" that is a glyph's number (Atlas::sequence)
 
+// One glyph of shape(): which, the code point (index) its cluster starts at, and per em how far the pen goes and where it is drawn from
+struct ShapedPiece {
+    u32 glyph = 0, cluster = 0;
+    f32 advance = 0.0f, x = 0.0f, y = 0.0f; // y: up
+};
+
 struct FontMetrics {
     f32 ascent = 0.8f, descent = 0.2f, lineGap = 0.0f; // per em (descent is positive)
 };
@@ -92,9 +98,19 @@ public:
     // used: how many of them it takes
     u32 sequence(i32& fontInOut, const u32* codepoints, size_t count, size_t& used);
 
+    // Built with HarfBuzz (MKUI_HARFBUZZ): Indic, Thai and other scripts that shape() joins and reorders are drawn right
+    static bool shapes();
+    i32 fontWith(i32 font, u32 codepoint); // the font glyph() takes this letter from
+    // The glyphs that font draws these code points with, from left to right. false: built without HarfBuzz, or no such font
+    bool shape(i32 font, const u32* codepoints, size_t count, std::vector<ShapedPiece>& out);
+
     ImageInfo image(const std::string& assetPath);
     // image() with its size known, also while it loads
     ImageInfo measured(const std::string& assetPath);
+    // A picture of the program's own, drawn as "live:<name>" (a video's frame, a portrait, a minimap): straight alpha RGBA8, w * h * 4
+    // bytes. Given again in the same size it keeps its place in the atlas. A width or height of 0 takes it away
+    void setLive(const std::string& name, u32 w, u32 h, const u8* rgba);
+
     // The picture for a place of w x h pixels: an .svg is drawn at that size (0: only its own size is asked for), anything else is image()
     ImageInfo picture(const std::string& assetPath, f32 w, f32 h);
 
