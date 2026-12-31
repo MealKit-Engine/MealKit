@@ -8,4 +8,6 @@
 
 Measured on a 4-core cloud machine, engine editor build in a new build tree: 468 s before; 10 s from the shared cache in the same folder, 28 s in another folder. Unit tests, replays and multiplayer: 79 s; a UI change: 7 s, a network change's unit tests: 37 s.
 
+**Combined source files ("unity builds") were tried and left out.** They only speed up compiling everything, which the shared cache now covers, and make everyday edits slower: in batches of 8, an edit of MkRender's `App.cpp` took 17 s instead of 7 s, one of the editor's `MenuBar.cpp` 12 s instead of 5 s, and a header many files include gained nothing or lost (20 s against 23 s, 12 s against 9 s). Several files in both also define helpers of the same name (`pathOf`, `utf8Of`, `hexDigit`), so those batches didn't compile and the real times are higher still.
+
 Not tried: Windows (the changed PowerShell scripts ran on Linux with pwsh only) and macOS.
