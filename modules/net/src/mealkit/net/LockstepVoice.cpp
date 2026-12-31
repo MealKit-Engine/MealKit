@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.19; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.20; change it in that repo (tools\module.ps1 update), not here.
 // LockstepSession::Impl, part of module-net Lockstep (LockstepImpl.h). Voice channel: packets queued after the match traffic, muting and groups.
 #include "LockstepImpl.h"
 
