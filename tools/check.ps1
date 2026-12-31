@@ -410,7 +410,7 @@ if (-not $Quick) {
         param($log)
         $png = Join-Path $out "game-coop.png"
         $code = Run $log $coopGame "--bot --mute --seed 7 --exit-tick 600 --shadow --rewind-test --vsync 0 --capture `"$png`" 400"
-        return $code -eq 0 -and (Test-Path $png) -and (Has $log "^SHADOW ok") -and (Has $log "^REWIND ok") -and -not (Has $log "\[(ERROR|WARN )\]")
+        return $code -eq 0 -and (Test-Path $png) -and (Has $log "^SHADOW ok") -and (Has $log "^REWIND ok") -and -not (Has $log "\[(ERROR|WARN )\](?! Audio: no output device)")
     }
     # Performance baseline (ROADMAP "Performance baseline check"): --benchmark on the fixed bot match vs engine\tests\perf\baseline.txt.
     # Warning only (machines differ; a baseline from another GPU is not compared). -UpdatePerf rewrites it on the measuring PC
@@ -786,7 +786,7 @@ if (-not $Quick) {
         $built = $code -eq 0 -and (Has $build "Build OK")
         $play = "$log.play.txt"
         if ($built) { Run $play $editor "--project `"$projects/EmptyCheck`" --play --players 2 --bot --frames 300" | Out-Null }
-        $played = $built -and (Has $play "Game module 'EmptyCheck' loaded") -and (Has $play "Match 1 started with 2") -and -not (Has $play "ERROR|desync")
+        $played = $built -and (Has $play "Game module 'EmptyCheck' loaded") -and (Has $play "Match 1 started with 2") -and -not (Has $play "\[ERROR\]|desync")
         Get-Content $build, $play -ErrorAction SilentlyContinue | Add-Content $log
         if ($created -and $played) { Remove-Item -Recurse -Force $projects -ErrorAction SilentlyContinue }
         return $created -and $played

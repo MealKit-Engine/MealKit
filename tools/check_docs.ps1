@@ -14,8 +14,8 @@ $docs += Get-ChildItem (Join-Path $engine "docs") -Filter *.md -File | Where-Obj
 foreach ($f in @("CLAUDE.md", "README.md", "CONTRIBUTING.md")) { $p = Join-Path $engine $f; if (Test-Path $p) { $docs += Get-Item $p } }
 $roots = "docs|tools|engine|modules|cmake|templates"
 $pattern = '`((?:' + $roots + ')/[A-Za-z0-9_./+-]+)`'
-# Paths that belong to other repositories or are examples (module repos' docs/index.md, MealKit-Contract's docs/CONTRACT.md, the registry's check_module.ps1)
-$otherRepo = '^(docs/index(\.ko)?\.md|docs/CONTRACT\.md|tools/check_module\.ps1|modules/health/)'
+# Paths that belong to other repositories or are examples (module repos' docs/index.md, MealKit-Contract's docs/CONTRACT.md and docs/FORMATS.md, MkKit's cmake/Golden.cmake, the tools' own repositories, the registry's check_module.ps1)
+$otherRepo = '^(docs/index(\.ko)?\.md|docs/CONTRACT\.md|tools/check_module\.ps1|modules/health/|docs/FORMATS\.md|cmake/Golden\.cmake|tools/Mk(UI|Render|Audio|Fx|QA|Kit|Manager)(/|$))'
 foreach ($doc in $docs) {
     $text = [System.IO.File]::ReadAllText($doc.FullName)
     foreach ($m in [regex]::Matches($text, $pattern)) {
