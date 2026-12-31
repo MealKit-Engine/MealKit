@@ -1571,6 +1571,9 @@ Each particle lights what is around it in its color (0: no). The game takes the 
 Light range = 빛 거리
 How far the light reaches (m) = 빛이 닿는 거리 (m)
 Picture the light shines through (PNG relative to assets, spots only) = 빛이 통과하는 그림 (assets 기준 PNG, 스포트만)
+Area light width (m, with a height above 0 the light is a glowing rectangle facing its +z; the spot angle is ignored) = 면 조명 너비 (m, 높이도 0보다 크면 +z 방향을 비추는 빛나는 사각형이 됨. 스폿 각도는 무시)
+Area light height (m) = 면 조명 높이 (m)
+Occluder = 가림 상자
 Post area = 후처리 구역
 Area = 구역
 Priority (where areas overlap the higher one wins) = 우선순위 (구역이 겹치면 높은 쪽이 이김)

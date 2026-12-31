@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.4.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.5.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -33,6 +33,7 @@ inline constexpr const char* kTypeScatter = "scatter"; // scatter brush layer (v
 inline constexpr const char* kTypeReverbZone = "reverb_zone"; // reverb area (view only, size = box, fields are ReverbZoneFields; audio::Engine::setReverbZones)
 inline constexpr const char* kTypeSoundPortal = "sound_portal"; // door or window between two rooms of sound (view only, size = box, SoundPortalFields)
 inline constexpr const char* kTypePostArea = "post_area"; // post settings inside a box (view only, size = box, fields are PostAreaFields, render/SceneLights.h addPostAreas)
+inline constexpr const char* kTypeOccluder = "occluder"; // solid box inside a wall or building: what is wholly behind it isn't drawn (view only, size = box, render/SceneLights.h addSceneOccluders)
 inline constexpr const char* kTypeTerrain = "terrain"; // heightmap terrain (colliding, fields are TerrainFields, asset/Terrain.h). size = the box the heights fill
 inline constexpr const char* kTypeSprite = "sprite"; // image in the world (view only, fields are SpriteFields, render/Sprites.h). color = tint
 
@@ -51,6 +52,8 @@ MEALKIT_STRUCT(PointLightFields) {
     MEALKIT_FIELD(f32, lightSize, 0.0f, "Light radius for soft shadow edges (m, 0 = fixed filter; costs more per lit pixel)");
     MEALKIT_FIELD(bool, castShadow, false, "Casts shadows (needs shadowLocalSlots > 0 in the project settings; a spot takes 1 shadow tile, a point light 6)");
     MEALKIT_FIELD(std::string, cookie, {}, "Picture the light shines through (PNG relative to assets, spots only)");
+    MEALKIT_FIELD(f32, areaWidth, 0.0f, "Area light width (m, with a height above 0 the light is a glowing rectangle facing its +z; the spot angle is ignored)");
+    MEALKIT_FIELD(f32, areaHeight, 0.0f, "Area light height (m)");
 };
 
 // Fields of post areas (docs/DECISIONS.md 2026-12-28 "Post settings per area"): while the camera is inside the box, and fading in over `blend` meters

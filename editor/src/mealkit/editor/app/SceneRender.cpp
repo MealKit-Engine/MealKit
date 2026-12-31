@@ -103,6 +103,7 @@ void Editor::buildSceneView(render::FrameParams& frame, render::DrawList& out) c
 }
 
 void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) const {
+    if (gameView) render::addSceneOccluders(m_scene, out); // while editing everything stays drawn
     const render::MeshId box = m_models->boxMesh();
     if (m_deforms.seconds() != m_animTime) m_deforms.begin(m_animTime, asset::windVelocity(render::FrameParams{}.windDirection, 1.0f));
     for (const Entity& e : m_scene.entities) {
