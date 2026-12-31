@@ -183,7 +183,8 @@ if(MEALKIT_CCACHE AND NOT MSVC AND NOT EMSCRIPTEN AND NOT CMAKE_CXX_COMPILER_LAU
         if(CMAKE_MATCH_1 VERSION_GREATER_EQUAL 4.8)
             set(ccache_launcher "${MEALKIT_CCACHE_PROGRAM}" "sloppiness=pch_defines,time_macros")
             if(MEALKIT_CCACHE_ANY_FOLDER)
-                list(APPEND ccache_launcher "base_dir=${MEALKIT_ENGINE_DIR}" "hash_dir=false")
+                # The project being built: a game finds the engine's objects by the engine's full path, wherever the game itself is
+                list(APPEND ccache_launcher "base_dir=${CMAKE_SOURCE_DIR}" "hash_dir=false")
                 set(CMAKE_DISABLE_PRECOMPILE_HEADERS ON)
             endif()
             set(CMAKE_C_COMPILER_LAUNCHER ${ccache_launcher})
