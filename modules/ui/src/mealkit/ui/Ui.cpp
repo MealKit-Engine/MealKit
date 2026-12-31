@@ -14,6 +14,7 @@
 #include "mealkit/render/Sprites.h"
 #include "mealkit/ui/Document.h"
 
+#include "mkui/Pseudo.h"
 #include "stb_image.h"
 
 #include <algorithm>
