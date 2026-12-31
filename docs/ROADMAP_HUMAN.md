@@ -4,6 +4,10 @@ Items from `docs/ROADMAP.md` that an agent cannot finish alone: a real device, a
 
 Each line says **what is needed** (device, account, eyes, clean PC, decision) and which ROADMAP item it belongs to.
 
+## Live edits (2026-12-30)
+
+- [ ] **Eyes and ears on Windows**: with a game running, change a screen in the MkUI Designer and an effect in MkFx without saving; both show within a second, and go back when the tool closes.
+
 ## Hardware (devices the user has to own and run on)
 
 - [ ] **Intel↔AMD determinism run**: not run yet (assumed passed, 2026-10-18). (The minimum spec PC re-measurement is gone: no minimum spec since `docs/DECISIONS.md` 2026-11-25; costs are measured on the reference PC.)

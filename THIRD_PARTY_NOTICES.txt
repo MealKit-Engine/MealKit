@@ -297,7 +297,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkaudio (MkAudio runtime) v0.24.0+4c1844d (4c1844d)
+mkaudio (MkAudio runtime) v0.25.0+6243659 (6243659)
 ==============================================================================
 MIT License
 
@@ -322,7 +322,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkcontract (MealKit tool contract) v0.19.0+dda36e4 (dda36e4)
+mkcontract (MealKit tool contract) v0.21.0+1cf2c17 (1cf2c17)
 ==============================================================================
 MIT License
 
@@ -347,7 +347,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkfx (MkFx effect library) v0.6.0+13db619 (13db619)
+mkfx (MkFx effect library) v0.11.0+c733853 (c733853)
 ==============================================================================
 MIT License
 
@@ -397,7 +397,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.34.0+2e9850d (2e9850d)
+mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.35.0+676b621 (676b621)
 ==============================================================================
 MIT License
 
@@ -422,7 +422,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkui (MkUI runtime) v0.38.0+4d7c309 (4d7c309)
+mkui (MkUI runtime) v0.39.0+2b3eb41 (2b3eb41)
 ==============================================================================
 MIT License
 

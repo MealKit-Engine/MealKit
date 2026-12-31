@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.88; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.89; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // What particle effects see of a running match: the surfaces they bounce off (`collide world`), the models they start on and are drawn as, and the
@@ -87,6 +87,11 @@ inline void addEffectService(live::Server& server, feedback::Player& feedback, s
         return fail(404, "unknown request");
     };
     server.addService(std::move(s));
+    server.addPreview({".fx", [&feedback](const std::string& path, const std::string* text, std::string& error) { // the same for every tool: assets/preview
+        const std::string folder = "effects/";
+        if (path.rfind(folder, 0) != 0) return error = "effects are in assets/effects", 400;
+        return feedback.previewEffect(path.substr(folder.size(), path.size() - folder.size() - 3), text ? *text : std::string(), error) ? 200 : 400;
+    }});
 }
 #endif
 

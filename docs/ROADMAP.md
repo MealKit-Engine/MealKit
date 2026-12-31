@@ -152,8 +152,7 @@ Items, in suggested order:
 - [ ] **Manager features** (the Unity Hub / Epic launcher list; module browsing stays in the editor's modules panel).
   - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
 - [ ] **Contract and MCP features**.
-  - [ ] **CON1. Formats written down**: `.fx`, `.ui`, `.scenario`, `.rec`, sound events, tables and the report zips in the contract, one `check` command for all of them, fuzzing of every parser.
-  - [ ] **CON3. Live link**: reconnecting, a client for the event stream, and one way to send unsaved edits to a running game (MkUI; engine; MkFx has its own since `effects/preview`).
+  - [ ] **CON1 leftovers**: fuzzing of the network messages and of the late-join snapshot reader (`physics::PhysicsSnapshot::read` crashes on damaged bytes, inside Jolt's shape restore; only a host sends them), and a `check` of the engine's `.bindings`, `.feedback`, `.anim`, `.cutscene` and `.compose` files.
 
 ---
 

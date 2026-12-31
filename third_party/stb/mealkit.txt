@@ -8,4 +8,4 @@ source https://github.com/nothings/stb
 usedIn engine (Ogg Vorbis music, UI fonts and images, terrain heightmaps; MkRender's mkterrain through MKTERRAIN_STB_DIR)
 inGame yes
 kept stb_vorbis.c, stb_truetype.h, stb_image.h, stb_image_write.h
-why single-file public domain / MIT decoders: Ogg Vorbis for streamed music (through miniaudio), TrueType glyphs baked at run time for UI text, PNG for UI images and terrain heightmaps (decoded in the core for headless too); stb_image_write only for its deflate when the editor saves 16-bit heightmaps.
+why single-file public domain / MIT decoders: Ogg Vorbis for streamed music (through miniaudio), TrueType glyphs baked at run time for UI text, PNG for UI images and terrain heightmaps (decoded in the core for headless too); stb_image_write only for its deflate when the editor saves 16-bit heightmaps. stb_vorbis.c is patched for broken files (from MkAudio; lines marked "MealKit:").
