@@ -167,8 +167,9 @@ switch ($Config) {
     # Export and (Linux) Headless builds
     { $_ -in @("LibsRelease", "LibsExport", "LibsHeadless") } {
         if ($projectDir -ne $engineDir) { Fail "$Config is built in the engine repository" }
+        # MSVC: without debug info in the objects, which made the Windows package 468 MB. Crash reports keep the engine's function names, not its lines
         $buildType = "Release"
-        $extra = @("-DMEALKIT_LIBS=ON", "-DMEALKIT_LTO=OFF", "-DMEALKIT_SYMBOLS=ON", "-DMEALKIT_ONLINE=None")
+        $extra = @("-DMEALKIT_LIBS=ON", "-DMEALKIT_LTO=OFF", "-DMEALKIT_SYMBOLS=$(if ($onWindows) { 'OFF' } else { 'ON' })", "-DMEALKIT_ONLINE=None")
         if ($Config -eq "LibsHeadless" -and $onWindows) { Fail "LibsHeadless is built on Linux (on Windows the headless game is part of Release)" }
         if ($Config -eq "LibsExport") { $extra += @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") }
         if ($Target.Count -eq 0) { $Target = @("mealkit_libs") }
