@@ -1691,3 +1691,4 @@ Color by speed = 속력별 색
 Color times this, from standing still (left) to the speed range (right) = 색에 곱해요. 왼쪽은 멈춰 있을 때, 오른쪽은 속력 범위일 때예요
 Speed range = 속력 범위
 The speed at which size and color by speed reach their right end (m/s) = 속력별 크기와 색이 오른쪽 끝에 닿는 속력이에요 (m/s)
+Event lights while playing: a wire sphere for the range of each feedback light and particle light = 플레이 중 이벤트 조명: 피드백 조명과 파티클 조명마다 닿는 범위를 선으로 된 구로 보여줍니다

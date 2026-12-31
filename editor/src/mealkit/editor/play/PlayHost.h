@@ -30,6 +30,7 @@ public:
     virtual const ProjectInfo& project() const = 0;
     virtual const scene::Scene& scene() const = 0;
     virtual render::Viewport viewport() const = 0;
+    virtual bool showEventLights() const = 0; // draw the feedback lights' ranges over the game
 
     // Tuning: copies the game reads at start, and edits made while playing
     virtual std::string writePlayTuning() = 0;

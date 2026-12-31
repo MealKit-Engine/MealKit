@@ -255,6 +255,7 @@ public:
 
     const scene::Scene& scene() const override { return m_scene; }
     render::Viewport viewport() const override { return m_viewport; }
+    bool showEventLights() const override { return m_showEventLights; }
     bool gameKeyboardAllowed() const override; // whether the UI isn't using the keyboard during play
     bool gameMouseAllowed() const override;    // whether the mouse is over the viewport during play
     bool quitRequested() const { return m_quit; }
@@ -478,6 +479,7 @@ private:
     bool m_showStats = false; // viewport statistics overlay
     bool m_showGrid = true;  // edit screen floor grid (spaced by the snap move unit)
     bool m_showCollision = false; // edit screen: collision-only boxes (isCollisionOnly) as edges
+    bool m_showEventLights = false; // play: a wire sphere for the range of each live feedback light
     bool m_showNavMesh = false;   // edit screen: the scene's baked navigation mesh
     void bakeNavMesh();
     void pollNavMeshBake();
