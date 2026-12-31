@@ -140,7 +140,7 @@ class ByteReader {
 public:
     ByteReader(const u8* data, size_t size) : m_data(data), m_size(size) {}
     bool bytes(void* out, size_t size) {
-        if (m_pos + size > m_size) return false;
+        if (size > remaining()) return false;
         std::memcpy(out, m_data + m_pos, size);
         m_pos += size;
         return true;
@@ -151,6 +151,7 @@ public:
         return bytes(&v, sizeof(T));
     }
     bool atEnd() const { return m_pos == m_size; }
+    size_t remaining() const { return m_size - m_pos; } // check a count against this before allocating for it
 
 private:
     const u8* m_data;

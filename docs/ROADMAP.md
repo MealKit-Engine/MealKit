@@ -100,6 +100,12 @@ None touches `sim/`.
 
 ---
 
+### [ ] Network trust leftovers (found 2026-12-31 while fuzzing the network code; damaged data is handled, see the changelog "Damaged multiplayer data")
+
+- Every client learns every other client's session token from the succession list, so a modified client can rejoin as someone else and take their place.
+- A host is trusted: a forged join snapshot with a matching checksum reaches Jolt's readers, which don't check what they read.
+- A client's chat rate is only limited by the client itself.
+
 ## Module composition: designers compose games without code (decided 2026-12-03)
 
 Design: workspace `notes/MODULE_COMPOSITION_PROPOSAL_2026-12-03.md`; decisions in `docs/DECISIONS.md` 2026-12-03 and 2026-12-06; how it works in `docs/MODULES.md` "Composition". Stages 1~5, the feedback loop and the smaller parts are built (`docs/CHANGELOG.md` "Module composition …"; `docs/CHANGELOG.md` "Module composition: games without writing code"). Left:
@@ -159,7 +165,7 @@ Items, in suggested order:
 - [ ] **Manager features** (the Unity Hub / Epic launcher list; module browsing stays in the editor's modules panel).
   - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
 - [ ] **Contract and MCP features**.
-  - [ ] **CON1 leftovers**: fuzzing of the network messages and of the late-join snapshot reader (`physics::PhysicsSnapshot::read` crashes on damaged bytes, inside Jolt's shape restore; only a host sends them), and a `check` of the engine's `.bindings`, `.feedback`, `.anim`, `.cutscene` and `.compose` files.
+  - [ ] **CON1 leftovers**: a `check` of the engine's `.bindings`, `.feedback`, `.anim`, `.cutscene` and `.compose` files.
 
 ---
 
