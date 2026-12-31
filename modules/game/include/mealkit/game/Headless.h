@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.96; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.97; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/ModelCache.h"
@@ -6,6 +6,7 @@
 #include "mealkit/core/Log.h"
 #include "mealkit/core/Reflect.h"
 #include "mealkit/game/BuildInfo.h"
+#include "mealkit/game/DataCheck.h"
 #include "mealkit/game/GameData.h"
 #include "mealkit/game/GameOptions.h"
 #include "mealkit/game/Gym.h"
@@ -272,6 +273,7 @@ int runHeadless(int argc, char** argv) {
     types.tuningType = &reflect::typeOf<Tuning>();
     if constexpr (kHasGameProject) types.projectSettingsType = &reflect::typeOf<GameProject>();
     types.tables = &reflect::moduleTables();
+    if (options.checkFiles) return checkDataFiles(types, systems::moduleSystems());
     asset::ModelCache models; // CPU data only (no renderer)
     Scenario scenarioFile;
     if (!options.testPath.empty()) {

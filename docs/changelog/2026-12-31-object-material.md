@@ -1,4 +1,4 @@
-## A material chosen per object (2026-12-31; ROADMAP RD6 of MkRender; engine 0.9.85, scene 0.5.1, asset 0.24.0, render 0.23.1; not released)
+## A material chosen per object (2026-12-31; ROADMAP RD6 of MkRender; engine 0.9.86, scene 0.5.1, asset 0.24.0, render 0.23.1; not released)
 
 - **The `material` field**: any object may have `field material <model file>.glb#<material name>`. That material replaces all materials of the object's model (and of a scatter layer's model). It is view only like `anim`: not in the content hash, and the scene format is unchanged. A game kind that declares its own `material` field keeps it, as with `surface`.
 - **Drawing**: `models.withMaterial(e.model, scene::materialField(e))` instead of `models.get(e.model)`; both empty templates and MkEditor's scene view do. Mesh data isn't kept after upload, so the first request reads the model's file again and uploads a second set of meshes, which are kept. A changed model or material file rebuilds them.
