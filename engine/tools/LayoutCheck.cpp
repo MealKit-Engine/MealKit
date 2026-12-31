@@ -41,6 +41,7 @@ const std::vector<Kind> kKinds = {
     {"scenes", {".scene"}},
     {"prefabs", {".prefab"}},
     {"models", {".glb", ".gltf", ".bin"}},
+    {"materials", {".material"}}, // material instances (asset/MaterialInstance.h): a glTF material with factors of its own
     {"textures", {".png", ".jpg", ".jpeg", ".hdr", ".dds", ".ktx2"}},
     {"sounds", {".wav", ".ogg"}},
     {"voices", {".wav", ".ogg", ".txt"}}, // <language>/...; placeholders.txt is MkAudio's list
@@ -72,7 +73,7 @@ const std::vector<std::string> kModuleTop = {"module.txt", "module.files", "sim"
                                              "tests", ".github", ".gitignore", ".gitattributes", "license", "license.md",
                                              "license.txt", "readme.md"};
 const std::vector<std::string> kTextExts = {".scene", ".prefab", ".ui", ".table", ".tuning", ".bindings", ".events",
-                                            ".feedback", ".anim", ".cutscene", ".dialogue", ".compose", ".cpp", ".h", ".hpp"};
+                                            ".feedback", ".anim", ".cutscene", ".dialogue", ".compose", ".material", ".cpp", ".h", ".hpp"};
 const std::vector<std::string> kVendorHeaderExts = {".h", ".hpp", ".cpp", ".c", ".inl"}; // tools/vendor_header.ps1
 
 // ---------------------------------------------------------------- Strings

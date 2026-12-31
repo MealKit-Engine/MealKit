@@ -198,6 +198,7 @@ set(MEALKIT_CORE_SOURCES
     ../modules/asset/include/mealkit/asset/MeshData.h
     ../modules/asset/src/mealkit/asset/MeshData.cpp
     ../modules/asset/include/mealkit/asset/ModelGpu.h # implemented by render::ModelUploader (front end)
+    ../modules/asset/include/mealkit/asset/MaterialInstance.h
     ../modules/asset/include/mealkit/asset/ModelCache.h
     ../modules/asset/src/mealkit/asset/ModelCache.cpp
     ../modules/asset/include/mealkit/asset/Cooked.h
