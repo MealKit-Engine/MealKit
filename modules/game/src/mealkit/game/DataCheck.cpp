@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.97; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.98; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/DataCheck.h"
 
 #include "mealkit/core/Composition.h"
