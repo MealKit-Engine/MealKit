@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <unordered_map>
 #include <vector>
 
 namespace mealkit {
@@ -535,6 +536,51 @@ bool saveTextFile(const TypeInfo& type, const void* data, const std::string& pat
     if (header && header[0]) out += std::string("# ") + header + "\n";
     out += text::formatLine(format) + "\n";
     for (const auto& [key, value] : fields) out += key + " " + value + "\n";
+    if (!writeTextFile(path, out)) {
+        MEALKIT_ERROR("Cannot write %s", path.c_str());
+        return false;
+    }
+    return true;
+}
+
+bool updateTextFile(const TypeInfo& type, const void* data, const std::string& path, const text::Format& format, const char* header) {
+    std::string content;
+    Instance inFile(type);
+    if (fileExists(path)) {
+        // One that can't be read must not be taken for an empty one
+        if (!readTextFile(path, content) || !loadTextFile(type, inFile.data(), path, format)) {
+            MEALKIT_ERROR("Cannot read %s, so it was not changed", path.c_str());
+            return false;
+        }
+    } else {
+        if (header && header[0]) content = std::string("# ") + header + "\n";
+        content += text::formatLine(format) + "\n";
+    }
+    std::vector<std::string> lines;
+    std::unordered_map<std::string, size_t> lineOf; // the last one counts, as when loading
+    for (size_t start = 0; start < content.size();) {
+        const size_t end = std::min(content.find('\n', start), content.size());
+        std::string line = content.substr(start, end - start);
+        start = end + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        const size_t first = line.find_first_not_of(" \t");
+        if (first != std::string::npos && line[first] != '#' && line[first] != '@')
+            lineOf[line.substr(first, line.find_first_of(" \t", first) - first)] = lines.size();
+        lines.push_back(std::move(line));
+    }
+    TextFields before, now;
+    toText(type, inFile.data(), before);
+    toText(type, data, now);
+    const std::unordered_map<std::string, std::string> old(before.begin(), before.end());
+    for (const auto& [key, value] : now) {
+        const auto was = old.find(key);
+        if (was != old.end() && was->second == value) continue;
+        const std::string line = key + " " + value;
+        if (const auto at = lineOf.find(key); at != lineOf.end()) lines[at->second] = line;
+        else lines.push_back(line);
+    }
+    std::string out;
+    for (const std::string& line : lines) out += line + "\n";
     if (!writeTextFile(path, out)) {
         MEALKIT_ERROR("Cannot write %s", path.c_str());
         return false;
