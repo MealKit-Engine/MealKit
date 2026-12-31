@@ -10,7 +10,8 @@ param(
     [string]$Config = "", # instead of -Bin: the bin folder of build/<os>/<Config> (tools/build_dirs.ps1)
     [Parameter(Mandatory = $true)][string]$Name,
     [string]$Out = "",
-    [switch]$NoHeadless # Editor build: no headless target (unit tests only)
+    [switch]$NoHeadless, # Editor build: no headless target (unit tests only)
+    [string]$UnitAreas = "" # only the unit tests of these areas ("net,physics"), "none" = no unit tests (tools/prepush.ps1); default: all
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -41,7 +42,9 @@ $tests = Join-Path $Bin "mealkit_tests$exeSuffix"
 $log = Join-Path $Out "unit-tests.log"
 # Redirected to files and killed after 10 minutes: a hung test then shows the last ones that ran instead of holding the job
 $errLog = "$log.err"
-$proc = Start-Process -FilePath $tests -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError $errLog
+$unitArgs = @{}
+if ($UnitAreas) { $unitArgs.ArgumentList = @("--only", $UnitAreas) } # no area is called "none"
+$proc = Start-Process -FilePath $tests @unitArgs -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError $errLog
 $null = $proc.Handle # keeps ExitCode readable on Windows PowerShell 5.1
 if ($proc.WaitForExit(600000)) { $code = $proc.ExitCode }
 else {
@@ -51,7 +54,8 @@ else {
     Get-Content $log, $errLog -Tail 40 | Write-Host
 }
 $bits = Select-String -Path $log -Pattern "^detmath-bits (\w+)" | Select-Object -First 1
-if ($code -ne 0 -or -not $bits) {
+if ($code -eq 0 -and $UnitAreas) { Write-Host "unit tests: PASS ($UnitAreas)" } # the detmath-bits line belongs to the area core
+elseif ($code -ne 0 -or -not $bits) {
     $failed += "unit tests (exit $code)"
     # The job log is all there is without the artifacts: what failed, and where a crash stopped
     if ($code -ne "timeout") {

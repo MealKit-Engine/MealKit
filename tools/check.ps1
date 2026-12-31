@@ -37,43 +37,12 @@ $detKeyFile = Join-Path $stateDir "det.key"
 
 $allGroups = @("static", "unit", "det", "game", "tools", "render", "editor", "project", "export")
 
-# Groups that run when an engine folder (engine/core/<module> or modules/<module>) is modified. core/platform (and folders not in the table) run everything except export.
-# Unit tests run only the area with the same name (TEST_CASE(area, ...)). "det!" = the determinism group regardless of the determinism key
-$folderGroups = @{
-    jobs = "unit det game editor render"; net = "unit det game editor"; physics = "unit det game editor"; sim = "unit det game editor"; data = "unit det game editor"
-    scene = "unit det game editor render"; asset = "unit det game render"; game = "unit det! game editor project"
-    live = "unit game tools"; loc = "unit game editor"; input = "unit game editor"; settings = "unit game"; ui = "unit game tools editor"
-    rhi = "unit game render"; render = "unit game render"; online = "game"; debug = "game editor"; audio = "game"; feedback = "game editor"
-    editor = "editor tools render"
-}
-# Path rules (first match from the top). Values: group name, "folder:<engine folder>", "unit-all", "det!", "full" (everything except export), "" = no checks
-$pathRules = @(
-    @('^docs/[^/]+\.md$', 'static'), @('\.md$', 'static'), @('^docs/', ''), @('^\.github/', ''), @('^\.claude/', ''), @('^\.git(ignore|attributes)$', ''),
-    @('^samples/[^/]+/art/ui/preview/', 'tools'), @('^samples/[^/]+/art/', ''),
-    @('^engine/public_headers\.txt$', 'static'), @('^(engine/core|modules)/[^/]+/module\.txt$', 'static'), @('^(?:engine/core|modules)/([^/]+)/', 'folder:$1'), @('^editor/module\.txt$', 'static'), @('^editor/', 'folder:editor'), @('^third_party/mkui/', 'folder:ui'), @('^third_party/mkfx/', 'folder:feedback'), @('^third_party/mkrender/', 'folder:render'),
-    @('^engine/tests/golden/', 'render'), @('^engine/tests/perf/', 'game'), @('^engine/tests/', 'unit-all'),
-    @('^engine/tools/SimCheck', 'editor project'), @('^engine/tools/ImageCompare', 'render tools'), @('^engine/tools/', 'game'), @('^engine/res/', 'editor'),
-    @('^third_party/mkaudio/', 'folder:audio'), @('^third_party/mkkit/', 'static editor'), @('^third_party/', 'full'),
-    @('^samples/[^/]+/(sim|replays|tests)/', 'det! static game editor'), @('^samples/sandbox/app/(Flow|Screens)', 'static game editor project'),
-    @('^samples/[^/]+/assets/sounds', 'folder:audio'), @('^samples/[^/]+/assets/ui/', 'folder:ui project'),
-    @('^samples/[^/]+/assets/strings/', 'folder:loc project'),
-    @('^samples/[^/]+/assets/(game\.tuning|scenes/|models/|tables/)', 'det game editor render'),
-    @('^samples/[^/]+/mealkit\.project$', 'det game editor'),
-    @('^samples/[^/]+/(view|app|modules)/', 'static game editor'), @('^samples/', 'game editor'),
-    @('^samples\.lock$', 'det! static game tools render editor project folder:audio folder:ui folder:loc'), # a new sample version: what a change under samples/ runs together
-    @('^templates/', 'static project'),
-    @('^(VERSION$|tools/(new|upgrade|rename)_project|tools/project_common|tools/module\.ps1$)', 'project'),
-    @('^tools/blender-addon/', 'tools'),
-    @('^tools/(mp_test|record_replay|ci_|desync_diff)', 'det!'), @('^tools/(live_probe|compare_images)', 'game render tools'),
-    @('^tools/(check_|gen_notices|assert_samples|sample\.ps1|lock_repo)', 'static'), @('^tools/(check\.ps1$|prepush|changelog\.ps1$|windows-wine\.sh$)', ''), @('^tools/update_mkaudio', 'folder:audio'), @('^tools/update_mkrender', 'folder:render'),
-    @('^(cmake/|CMakeLists\.txt$|engine/CMakeLists\.txt$|build\.bat$|editor\.bat$|tools/build_project)', 'full')
-)
+. (Join-Path $PSScriptRoot "changed_areas.ps1") # which groups and unit test areas a changed file needs
 
 # Chosen groups: $groups[name] = $true, $unitAreas = $null (all) or a list of areas, $detForced = determinism regardless of the key
 $groups = @{}
 $unitAreas = $null
 $detForced = $false
-function Add-All { $allGroups | Where-Object { $_ -ne "export" } | ForEach-Object { $script:groups[$_] = $true } }
 if ($Only.Count -gt 0) {
     $mode = "only"
     foreach ($g in ($Only -join ",").Split(",")) {
@@ -87,34 +56,10 @@ if ($Only.Count -gt 0) {
     if ($Base) { $files += @(& git -C $root diff --name-only $Base) }
     $files += @(& git -C $root status --porcelain --untracked-files=all | ForEach-Object { ($_.Substring(3) -replace '^.* -> ', '').Trim('"') })
     $files = @($files | Where-Object { $_ } | Sort-Object -Unique)
-    $areas = @{}
-    $allUnit = $false
-    foreach ($f in $files) {
-        $tokens = $null
-        foreach ($rule in $pathRules) {
-            $m = [regex]::Match($f, $rule[0])
-            if ($m.Success) { $tokens = $m.Result($rule[1]); break }
-        }
-        if ($null -eq $tokens) { Write-Host "  $f -> full (no rule in check.ps1)" -ForegroundColor Yellow; $tokens = "full" }
-        foreach ($t in $tokens.Split(" ", [StringSplitOptions]::RemoveEmptyEntries)) {
-            if ($t -eq "full") { Add-All; $allUnit = $true; $detForced = $true }
-            elseif ($t -eq "unit-all") { $groups["unit"] = $true; $allUnit = $true }
-            elseif ($t -eq "det!") { $groups["det"] = $true; $detForced = $true }
-            elseif ($t.StartsWith("folder:")) {
-                $folder = $t.Substring(7)
-                if (-not $folderGroups.ContainsKey($folder)) { Add-All; $allUnit = $true } # core, platform
-                else {
-                    foreach ($g in $folderGroups[$folder].Split(" ")) {
-                        if ($g -eq "det!") { $groups["det"] = $true; $detForced = $true } else { $groups[$g] = $true }
-                    }
-                    $areas[$folder] = $true
-                }
-            } else { $groups[$t] = $true }
-        }
-    }
-    # Only areas that have unit tests (first argument of TEST_CASE in engine/tests/Tests.cpp)
-    $testAreas = @(Select-String -Path (Join-Path $root "engine\tests\Tests.cpp") -Pattern '^TEST_CASE\((\w+),' | ForEach-Object { $_.Matches[0].Groups[1].Value })
-    if ($groups["unit"] -and -not $allUnit) { $unitAreas = @($areas.Keys | Where-Object { $testAreas -contains $_ } | Sort-Object) }
+    $picked = Get-ChangedChecks $root $files
+    foreach ($g in $picked.Groups) { $groups[$g] = $true }
+    $unitAreas = $picked.UnitAreas
+    $detForced = $picked.DetForced
     if ($groups.Count -gt 0) { $groups["static"] = $true }
     Write-Host ("changed: {0} file(s)" -f $files.Count)
 } elseif ($Quick) {

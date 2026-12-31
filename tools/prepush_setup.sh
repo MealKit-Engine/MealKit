@@ -17,6 +17,7 @@ $sudo apt-get update -qq
 $sudo apt-get install -y -qq powershell ccache clang lld ninja-build cmake fonts-nanum \
     libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev libwayland-dev libdecor-0-dev libxkbcommon-dev \
     wayland-protocols libegl1-mesa-dev libgl1-mesa-dev libdbus-1-dev libudev-dev >/dev/null
+bash "$(dirname "$0")/build_cache.sh" restore # what other machines compiled, where there is a shared folder
 [ "${1:-}" = "--linux" ] && exit 0
 $sudo apt-get install -y -qq clang-19 clang-tools-19 lld-19 llvm-19 wine wine64 >/dev/null
 sdk="$HOME/.local/share/MealKit/tools/xwin/sdk" # where cmake/toolchains/windows-clang-cl.cmake looks

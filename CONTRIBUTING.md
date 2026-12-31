@@ -44,9 +44,11 @@ Other configurations: `Debug`, `Profile` (Tracy), `ClangCL`, `Vulkan`, `VulkanEd
 **Before every push**, on Linux (the first time: `bash tools/prepush_setup.sh`):
 
 ```sh
-pwsh -NoProfile -File tools/prepush.ps1              # the engine: static checks, headless build, tests, replays, multiplayer (3 minutes, less with a warm ccache)
-pwsh -NoProfile -File tools/prepush.ps1 -Repo ../MkAudio   # a suite repository: its build and tests
+pwsh -NoProfile -File tools/prepush.ps1              # the engine: static checks, headless build, the tests of what changed since main
+pwsh -NoProfile -File tools/prepush.ps1 -Repo ../MkAudio   # a suite repository: its build, and the tests a changed file can affect
 ```
+
+`-All` runs every test (before a release), `-BuildOnly` none. On machines with a shared folder (`/mnt/project-files/build-cache` or `MEALKIT_SHARED_CACHE`) the build scripts take what other machines compiled and share what they compiled themselves; before calling `cmake` yourself in a suite repository run `bash tools/build_cache.sh restore`, and `save` after it.
 
 Add `-Windows` when the change touches files, threads, processes, windows or text: it also builds with clang-cl and runs the tests under Wine. Push finished work, not every step; each push starts CI again.
 
