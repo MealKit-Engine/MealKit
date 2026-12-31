@@ -1,4 +1,4 @@
-// Vendored copy of module-ui v0.9.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-ui v0.10.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/render/Fwd.h"
@@ -74,6 +74,9 @@ public:
     void preload(const std::string& uiPath);
     void preloadImage(const std::string& assetPath);
     u32 imagesLoading() const;
+    // A picture the game makes, drawn where a screen says "src live:<name>" or a bound field holds that: a video's frame, a portrait, a minimap.
+    // Straight alpha RGBA8, width * height * 4 bytes (copied). Give it again for each new frame; 0 x 0 takes it away. Main thread
+    void setPicture(const std::string& name, u32 width, u32 height, const u8* rgba);
 
     // Open/close screens. Screens with a larger layer draw on top and receive input first
     ScreenId open(const std::string& uiPath, i32 layer = 0);
