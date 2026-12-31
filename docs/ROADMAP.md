@@ -148,7 +148,7 @@ Items, in suggested order:
   - [ ] **QA9. Wider runs**: sanitizer builds, saves of older versions, strings and overflowing text of every language, Android and Steam Deck over the network (devices: `docs/ROADMAP_HUMAN.md`).
 - [ ] **MkUI features** (the UMG / NoesisGUI / Coherent list; the runtime and the Designer already cover most of it; adds to "UI features" above).
   - [ ] **MUI1 leftovers**: shaders on nodes (T14) and a 3D model drawn by the renderer into a screen (a render target bound beside the atlas, without a copy through the CPU; with the graphics work, `docs/DECISIONS.md` 2026-12-28 "Screen drawing"), `.fx` particles of MkFx inside a screen. Video, portraits and minimaps come as pictures the game gives (`src live:<name>`), confetti and sparkles as the screen's own `particles`.
-  - [ ] **MUI8. Text shaping** (= #18): Indic and Thai scripts through HarfBuzz, opt-in.
+  - [x] **MUI8. Text shaping** (= #18): Indic and Thai scripts through HarfBuzz, opt-in (`MKUI_HARFBUZZ`). Thai wraps between clusters; wrapping between words needs a dictionary.
 - [ ] **MkFx features** (the Niagara / Unity Particle System / PopcornFX list; templates, built-in pictures, resize/retime, baking and the emitter's offset, arc, shell, speed over life, orbit and radial speed are built, `docs/CHANGELOG.md` and `docs/changelog/`).
   - [ ] **Flat particles**: lying on the ground or across a direction (shockwave rings, decal-like marks); needs a look flag in MkRender's particle shader.
   - [ ] **The new motion on the graphics card** (today such an emitter is moved by the processor).
