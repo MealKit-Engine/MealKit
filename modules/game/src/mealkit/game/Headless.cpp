@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.91; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.92; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Headless.h"
 
 #include "mealkit/asset/NavMeshBake.h"
