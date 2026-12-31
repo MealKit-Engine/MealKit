@@ -72,7 +72,7 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 
 ### [ ] First hour leftovers (found 2026-12-29 by using the 0.9.74 preview as a new user; the fixes are in the changelog "The first hour with an installed engine")
 
-- **Ship the engine's libraries built** (the worst wait left): a first export compiles the whole engine twice (about 900 and 540 files, 12 minutes on 4 cores), and the first [Bake Navigation Mesh], Tests and Balance run compile it once more for the headless game. Packages could carry the static libraries for each configuration and module set, or a compiler cache to start from.
+- **Built libraries, what is left** (they ship since the changelog entry "Built engine libraries in the package"): Windows is untried (the release workflow makes them there, MSVC); a project without some engine module, or with Steam or EOS, still compiles the engine; Debug, Profile, browser and Android builds do too.
 - The line "Saved tables/..." pushes the table down when it appears; the status corner says the same.
 
 ### [ ] External library review follow-ups (reviewed 2026-10-29)
