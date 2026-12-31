@@ -6,7 +6,9 @@
 #include <mealkit/core/TextFormat.h>
 #include <mealkit/core/Zip.h>
 #include <mealkit/data/Tables.h>
+#if MEALKIT_FUZZ_FRONT // not in the headless build (the blocks target still reads .feedback blocks there)
 #include <mealkit/feedback/Feedback.h>
+#endif
 #include <mealkit/game/Gym.h>
 #include <mealkit/game/InputRecord.h>
 #include <mealkit/game/ProjectSettings.h>
@@ -40,11 +42,13 @@ void blocks(std::string_view in) {
     }
 }
 
+#if MEALKIT_FUZZ_FRONT
 void feedbackFile(std::string_view in) {
     std::vector<std::string> names, errors;
     std::vector<feedback::Reaction> reactions;
     feedback::readFeedback(in, "a.feedback", names, reactions, errors);
 }
+#endif
 
 void compose(std::string_view in) {
     systems::Composition out;
@@ -117,7 +121,9 @@ void gym(std::string_view in) {
 
 std::vector<mkcontract::fuzz::Target> mkcontract::fuzz::targets() {
     return {{"blocks", blocks, {"@format bindings 1\naction jump button\n    key Space\n    pad A\naction move axis2\n    keys W S A D\n"}},
+#if MEALKIT_FUZZ_FRONT
             {"feedback", feedbackFile, {"@format feedback 1\nreaction Hit\n    sound hit\n    shake 0.2 0.1\n    particles 8\n        color 0 #FFFFFF 1 #FF000000\n        size 0 1 1 0\n"}},
+#endif
             {"compose", compose, {"@format compose 1\nkind Crate\n    use health\n        max 5\norder health\nflow door\n    when opened\n        do say hello\n"}},
             {"anim", anim, {"@format anim 1\nstate idle\n    clip Idle\n    loop\n    to run when speed > 0.1 blend 0.2\nstate run\n    clip Run\n    to idle when speed <= 0.1\n"}},
             {"cutscene", cutscene, {"@format cutscene 1\nlength 4\ncamera 0 pos 0 1 2 look 0 0 0\ncamera 4 pos 2 1 2 look 0 0 0\nat 1 sound door\nat 2 caption hello 1.5\n"}},

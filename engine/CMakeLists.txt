@@ -933,6 +933,10 @@ if(MEALKIT_IS_ENGINE)
     # Broken files into the readers (tests/FuzzTests.cpp): mealkit_fuzz, --fuzz-seconds 600 for a longer run
     add_executable(mealkit_fuzz tests/FuzzTests.cpp)
     target_link_libraries(mealkit_fuzz PRIVATE ${mealkit_core_target} mkcontract)
+    if(TARGET mealkit) # the .feedback reader is front end, like feedback::Player
+        target_link_libraries(mealkit_fuzz PRIVATE mealkit)
+        target_compile_definitions(mealkit_fuzz PRIVATE MEALKIT_FUZZ_FRONT=1)
+    endif()
 endif()
 
 
