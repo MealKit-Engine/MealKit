@@ -36,6 +36,7 @@ add_library(mealkit_editor STATIC
     src/mealkit/editor/play/PlaySession.h
     src/mealkit/editor/play/PlaySession.cpp
     src/mealkit/editor/project/TableWrite.h
+    src/mealkit/editor/project/FileCheck.cpp
     src/mealkit/editor/project/TableWrite.cpp
     include/mealkit/editor/TableFindings.h
     src/mealkit/editor/project/Tools.h

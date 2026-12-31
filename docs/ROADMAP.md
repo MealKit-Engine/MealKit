@@ -100,11 +100,11 @@ None touches `sim/`.
 
 ---
 
-### [ ] Network trust leftovers (found 2026-12-31 while fuzzing the network code; damaged data is handled, see the changelog "Damaged multiplayer data")
+### [ ] Network trust leftovers (found 2026-12-31 while fuzzing the network code; what is fixed: changelog "Damaged multiplayer data" and "places in a room can't be taken")
 
-- Every client learns every other client's session token from the succession list, so a modified client can rejoin as someone else and take their place.
 - A host is trusted: a forged join snapshot with a matching checksum reaches Jolt's readers, which don't check what they read.
-- A client's chat rate is only limited by the client itself.
+- In an encrypted room without a secret, a forged first packet from a player's address replaces their connection (`net/Secure.cpp` `onHello`): the old one should stay until the new one has proved itself.
+- `sim::Pool` sizes its arrays by the numbers in a snapshot before it checks them (the checksum catches damage first).
 
 ## Module composition: designers compose games without code (decided 2026-12-03)
 
@@ -165,7 +165,7 @@ Items, in suggested order:
 - [ ] **Manager features** (the Unity Hub / Epic launcher list; module browsing stays in the editor's modules panel).
   - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
 - [ ] **Contract and MCP features**.
-  - [ ] **CON1 leftovers**: a `check` of the engine's `.bindings`, `.feedback`, `.anim`, `.cutscene` and `.compose` files.
+  - [ ] **CON1 leftovers**: a `check` of `.tuning` files against the game's struct, and of `.compose` files against the systems in the game's code (only the text is checked).
 
 ---
 
