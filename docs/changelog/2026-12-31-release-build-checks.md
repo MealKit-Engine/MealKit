@@ -1,0 +1,4 @@
+## Release builds: one state for both systems, packages tried, a smaller Windows package (2026-12-31; not released)
+
+- **The Windows engine package leaves out debug info in the built libraries** (`build.ps1 LibsRelease`, `LibsExport` with MSVC): with it the package was 468 MB, against 55 MB before the libraries. Crash reports of a Windows game keep the engine's function names but not its line numbers; `MEALKIT_PREBUILT=0` brings them back. Linux keeps its line tables (168 MB in all).
+- **MealKit-Releases, release workflow**: every job takes the same commits. Before, each job took `main` when it got a runner, and a test build had engine 0.9.92 on Windows and 0.9.93 on Linux. Each build now also makes a new project with the engine package and builds it (Release, Export, on Linux Headless), and on Linux starts MkManager and every tool. The run fails when one of them does, or when the built libraries aren't used.
