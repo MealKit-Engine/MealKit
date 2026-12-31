@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.90; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.91; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/game/ProjectSettings.h"
@@ -20,5 +20,8 @@ struct RenderStyleState {
 
 // If something changed, passes it and returns true. If the ramp image is missing or unreadable, warns and uses the engine default 3 steps
 bool applyRenderStyle(const ProjectSettings& settings, render::Renderer& renderer, RenderStyleState& state);
+
+// The settings that live in each frame (procedural sky, automatic exposure): call after the scene's environment and post values are set
+void applyViewStyle(const ProjectSettings& settings, render::FrameParams& frame);
 
 } // namespace mealkit::game
