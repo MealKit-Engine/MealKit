@@ -5,7 +5,8 @@
 *.sh text eol=lf
 
 # MealKit text formats: one key per line, so Git merges them like source code
-*.scene text
+# mkscene: MkRender merges two people's scene changes by object once the driver is set up (manual: "Scene editor"); without it Git merges as text
+*.scene text merge=mkscene
 *.prefab text
 *.table text
 *.tuning text

@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.22.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.23.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the asset module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only asset
 #include <limits>
@@ -327,6 +327,16 @@ TEST_CASE(asset, model_collision) {
         TEST_CHECK(writeTextFile(sidecar, "collision none\n"));
         TEST_CHECK(models.reloadChanged().size() == 1 && models.get(root)->collision.kind == asset::CollisionKind::None);
     }
+
+    // Import lines: a scale changes every length, the bounds with it
+    problems.clear();
+    TEST_CHECK(asset::readImportOptions("scale 2\nlods off\ntexturesize 512\n", "x.import", problems).textureSize == 512 && problems.empty());
+    problems.clear();
+    TEST_CHECK(asset::readImportOptions("scale 0\nlods maybe\n", "x.import", problems).isDefault() && problems.size() == 2);
+    TEST_CHECK(writeTextFile(sidecar, "scale 2\ncollision box\n"));
+    TEST_CHECK(asset::importModel(file, cooked, nullptr, error) && cooked.boundsMax.x == 2.0f * plain.boundsMax.x &&
+               cooked.collision.primitives.size() == 1 && cooked.collision.primitives[0].size.x == 2.0f);
+    removeFile(sidecar);
 
     // Bodies. The model is 2 x 1 x 1 m with its corner at the origin (z mirrored by the import)
     physics::PhysicsWorld world;

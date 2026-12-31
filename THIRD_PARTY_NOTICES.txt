@@ -322,7 +322,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkcontract (MealKit tool contract) v0.21.0+1cf2c17 (1cf2c17)
+mkcontract (MealKit tool contract) v0.21.1 (e0891c4)
 ==============================================================================
 MIT License
 
@@ -397,7 +397,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.46.0+4181b9a (4181b9a)
+mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.50.0+3de418b (3de418b)
 ==============================================================================
 MIT License
 
