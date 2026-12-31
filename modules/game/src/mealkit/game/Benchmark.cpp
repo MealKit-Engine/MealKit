@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.103; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.104; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Benchmark.h"
 #include "mealkit/game/BenchmarkExtras.h"
 
@@ -46,6 +46,10 @@ bool Benchmark::frame(f64 dt, bool running, const FrameSample* sample, i64 alloc
         m_sampleSeconds += w;
         m_draws += sample->drawCalls * w;
         m_instances += sample->instances * w;
+        if (sample->hasCpuTime) {
+            m_cpu += sample->cpuMs * w;
+            m_cpuSeconds += w;
+        }
         if (sample->hasGame) {
             m_sim += sample->simMsPerTick * w;
             m_simSeconds += w;
@@ -88,6 +92,10 @@ BenchmarkResult Benchmark::result() const {
     if (m_sampleSeconds > 0.0) {
         r.drawCalls = m_draws / m_sampleSeconds;
         r.instances = m_instances / m_sampleSeconds;
+    }
+    if (m_cpuSeconds > 0.0) {
+        r.hasCpuTime = true;
+        r.cpuMs = m_cpu / m_cpuSeconds;
     }
     if (m_simSeconds > 0.0) {
         r.hasSim = true;
@@ -138,6 +146,9 @@ std::string Benchmark::report(const BenchmarkInfo& info, const BenchmarkResult& 
 
     appendf(out, "frame       %.2f ms avg (%.0f fps) | 1%% worst %.2f ms | worst %.2f ms\n", r.frameMs, r.fps, r.p99FrameMs,
             r.worstFrameMs);
+    if (r.hasCpuTime)
+        appendf(out, "processor   %.2f ms avg (main thread, without waiting for the graphics card or the screen)%s\n", r.cpuMs,
+                !r.hasGpuTime ? "" : r.cpuMs > r.gpuMs ? " | limits this run" : " | the graphics card limits this run");
     if (info.loadSeconds > 0.0) appendf(out, "load        %.2f s from the start of the program to the match\n", info.loadSeconds);
     if (r.hasSim) appendf(out, "simulation  %.3f ms/tick\n", r.simMsPerTick);
     appendf(out, "draws       %.0f draw calls, %.0f instances (avg)\n", r.drawCalls, r.instances);
@@ -184,6 +195,7 @@ std::string Benchmark::summaryLine(const BenchmarkResult& r, f64 loadSeconds) {
             mb(r.processMemoryPeak), mb(r.gpuMemoryPeak));
     if (r.hasAllocations) appendf(out, " allocs=%.2f/%llu", r.allocationsPerFrame, static_cast<unsigned long long>(r.allocationsMax));
     if (loadSeconds > 0.0) appendf(out, " load=%.0fms", loadSeconds * 1000.0);
+    if (r.hasCpuTime) appendf(out, " cpu=%.2fms", r.cpuMs);
     return out;
 }
 

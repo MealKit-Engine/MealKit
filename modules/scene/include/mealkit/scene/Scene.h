@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.9.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.10.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -388,6 +388,9 @@ Scene flattened(const Scene& scene);
 const reflect::TypeInfo* findType(const std::string& name, const TypeList* gameTypes);
 // Whether an object is drawn on the game screen: markers (kObjectMarker: spawn points) and areas (kObjectArea) aren't drawn
 bool visibleInGame(const Entity& e, const TypeList* gameTypes);
+// The other ones: the scene's markers and areas (lights, probes, decals, water, ...), in world coordinates. Make it once when a match starts and give it to
+// what looks for them every frame (render::addSceneLights, probes, applyPostAreas, ...): with thousands of objects, the search costs more than the lights
+Scene undrawnObjects(const Scene& scene, const TypeList* gameTypes);
 // World coordinate box of an area object (kObjectArea) (rotation ignored: axis-aligned, objects of a flattened() scene)
 struct Bounds {
     Vec3 min, max;

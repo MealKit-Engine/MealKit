@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.9.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.10.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the scene module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only scene
 #include <limits>
@@ -382,6 +382,26 @@ TEST_CASE(scene, scene_material) {
     TEST_CHECK(scene::readObject<PlainKind>(e).weight == 2.0f);
     TEST_CHECK(log::recentLines().find("unknown field 'material'") == std::string::npos);
     TEST_CHECK(scene::materialField(scene::Entity{}).empty());
+}
+
+// What views search every frame: markers and areas only, in world coordinates
+TEST_CASE(scene, undrawn_objects) {
+    scene::Scene s;
+    s.name = "arena";
+    s.environment.fogDensity = 0.5f;
+    scene::Entity& parent = s.add(scene::kTypeSolid, "Post");
+    parent.position = {10, 0, 0};
+    const u32 parentId = parent.id;
+    scene::Entity& lamp = s.add(scene::kTypePointLight, "Lamp");
+    lamp.parent = parentId;
+    lamp.position = {0, 2, 0};
+    const u32 lampId = lamp.id;
+    s.add(scene::kTypeDecoration, "Bush");
+    s.add(scene::kTypeProbe, "Probe");
+    const scene::Scene areas = scene::undrawnObjects(s, nullptr);
+    TEST_CHECK(areas.entities.size() == 2 && areas.name == "arena" && areas.environment.fogDensity == 0.5f);
+    TEST_CHECK(areas.entities[0].id == lampId && areas.entities[0].parent == 0);
+    TEST_CHECK(areas.entities[0].position.x == 10.0f && areas.entities[0].position.y == 2.0f);
 }
 
 MEALKIT_STRUCT(SceneKind) { MEALKIT_FIELD(f32, weight, 1.0f, "weight"); }; // object kind of the source line test

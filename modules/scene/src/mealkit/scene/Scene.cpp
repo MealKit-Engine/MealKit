@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.9.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.10.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/scene/Scene.h"
 
 #include "mealkit/core/Hash.h"
@@ -469,6 +469,23 @@ const reflect::TypeInfo* findType(const std::string& name, const TypeList* gameT
 bool visibleInGame(const Entity& e, const TypeList* gameTypes) {
     const reflect::TypeInfo* type = findType(e.type, gameTypes);
     return !type || !(type->flags & (reflect::kObjectMarker | reflect::kObjectArea));
+}
+
+Scene undrawnObjects(const Scene& scene, const TypeList* gameTypes) {
+    Scene out;
+    out.environment = scene.environment;
+    out.nextId = scene.nextId;
+    out.name = scene.name;
+    for (const Entity& e : scene.entities) {
+        if (visibleInGame(e, gameTypes)) continue;
+        const Transform world = worldTransform(scene, e);
+        Entity& copy = out.entities.emplace_back(e);
+        copy.parent = 0;
+        copy.position = world.position;
+        copy.rotation = world.rotation;
+        copy.scale = world.scale;
+    }
+    return out;
 }
 
 Bounds areaBounds(const Entity& e) {
