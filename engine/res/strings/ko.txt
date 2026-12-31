@@ -1661,3 +1661,17 @@ Open the manual in the browser = 브라우저에서 매뉴얼 열기
 Open the page where problems with MealKit are reported (needs a GitHub account) = MealKit의 문제를 신고하는 페이지 열기 (GitHub 계정이 필요해요)
 Could not open %s = %s을(를) 열 수 없어요
 %s is not in this project = %s은(는) 이 프로젝트에 없는 파일이에요
+
+# Particle emitters: offset, arc, shell and motion over life
+Offset = 위치 옮기기
+Where this emitter is, from the effect's place (m) = 이펙트 위치에서 이 방출기가 있는 곳이에요(m)
+Arc = 호 각도
+Degrees around the main direction that particles start in (sphere, cone, ring) = 주 방향 둘레에서 파티클이 생기는 각도예요(구, 원뿔, 고리)
+Shell = 겉면
+0: anywhere inside the sphere or the cone's disc. 1: only on its surface or rim = 0: 구나 원뿔 밑면 안 어디서나, 1: 겉면이나 테두리에서만 생겨요
+Speed over life = 수명에 따른 속도
+Share of its velocity that moves a particle: 1 all of it, 0 it stands still = 파티클 속도 중 움직이는 데 쓰는 비율이에요. 1이면 전부, 0이면 멈춰요
+Orbit = 공전
+Turns per second around the main direction (below 0: the other way) = 주 방향을 축으로 초당 도는 횟수예요(0보다 작으면 반대로)
+Radial speed = 퍼지는 속도
+Moves away from the emitter's place (m/s, below 0: toward it) = 방출기에서 멀어지는 속도예요(m/s, 0보다 작으면 모여요)
