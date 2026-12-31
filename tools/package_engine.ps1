@@ -1,9 +1,11 @@
 # Packs this engine as one zip that MkManager installs without building (ROADMAP R2, docs/DECISIONS.md 2026-11-12):
 #   tools\package_engine.ps1 [-Out <folder>] [-Config Editor]      (Windows PowerShell 5.1 or PowerShell 7 on Windows and Linux)
-# Contents: every tracked file except docs/ and .github/ (sources stay so Release/Export builds of a game still compile the engine),
+# Contents: every tracked file except docs/ and .github/ (sources stay: a game whose engine modules or compiler differ compiles the engine),
 # plus the ready Editor build: build\<os>\Editor\bin (MkEditor.exe, mealkit.dll), engine\mealkit.lib, tools\*.exe and
 # (Linux: bin\MkEditor, bin\libmealkit.so [moved from engine\ so the editor's $ORIGIN runpath finds it], tools\mealkit_simcheck, ...) and
 # MealKitTargets.cmake with its absolute paths turned relative, so the extracted folder works wherever it lands.
+# Also the engine's built libraries for a game's Release, Export and Headless builds (build\<os>\Libs<Config>, made by build.ps1 with those
+# names; cmake/MealKitLibs.cmake uses them when they fit a project). Without them the package works too, and games compile the engine.
 # An INSTALLED file marks the package: tools\build.ps1 then links a game's editor build against it without rebuilding the engine.
 # Writes <Out>\mealkit-engine-<VERSION>-windows-x64.zip (linux-x64 on Linux) and prints its name, size and SHA-256 (for the release index.json).
 param(
@@ -75,7 +77,38 @@ if ($onLinux) { $text = $text.Replace('${CMAKE_CURRENT_LIST_DIR}/../../../' + $s
 if ($text.Contains($root)) { Write-Host "[MealKit] MealKitTargets.cmake still has $root after rewriting"; exit 1 }
 [IO.File]::WriteAllText((Join-Path $stage "$sdkRel/MealKitTargets.cmake"), $text)
 
-# 4) Marker
+# 4) The built libraries: every file MealKitTargets.cmake names (static libraries and build tools; object files are inside the libraries already)
+$libs = @()
+foreach ($name in @("LibsRelease", "LibsExport") + @(if ($onLinux) { "LibsHeadless" })) {
+    $tree = Get-NewBuildDir $engine $name
+    $list = Join-Path $tree "MealKitTargets.cmake"
+    $info = Join-Path $tree "MealKitLibs.txt"
+    if (-not (Test-Path $list) -or -not (Test-Path $info)) {
+        Write-Host "[MealKit] No $name build: games made with this package compile the engine for it. Build $name first to put it in."
+        continue
+    }
+    if (-not (Select-String -Path $info -Pattern "^engine $([regex]::Escape($version))$" -Quiet)) { Write-Host "[MealKit] $name is of another engine version. Build it again."; exit 1 }
+    $treeRel = "build/$MealKitBuildOs/$name"
+    $text = [IO.File]::ReadAllText($list)
+    $prefix = "$root/$treeRel/"
+    $named = [regex]::Matches($text, [regex]::Escape($prefix) + '[^";]+') | ForEach-Object { $_.Value.Substring($prefix.Length) } | Sort-Object -Unique
+    foreach ($rel in $named) {
+        if ($rel -match '(^|/)CMakeFiles/') { continue }
+        $src = Join-Path $tree $rel
+        if (Test-Path -LiteralPath $src -PathType Container) { Write-Host "[MealKit] $name needs the folder $rel of its build tree, which isn't packaged"; exit 1 }
+        if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { Write-Host "[MealKit] $src not found. Build $name again."; exit 1 }
+        $dst = Join-Path $stage "$treeRel/$rel"
+        New-Item -ItemType Directory -Force (Split-Path $dst -Parent) | Out-Null
+        Copy-Item -LiteralPath $src -Destination $dst
+    }
+    $text = $text.Replace("$root/", '${CMAKE_CURRENT_LIST_DIR}/../../../')
+    if ($text.Contains($root)) { Write-Host "[MealKit] MealKitTargets.cmake of $name still has $root after rewriting"; exit 1 }
+    [IO.File]::WriteAllText((Join-Path $stage "$treeRel/MealKitTargets.cmake"), $text)
+    Copy-Item $info (Join-Path $stage $treeRel)
+    $libs += $name
+}
+
+# 5) Marker
 $commit = (& git -C $engine rev-parse HEAD).Trim()
 [IO.File]::WriteAllText((Join-Path $stage "INSTALLED"), "version $version`ncommit $commit`nconfig $Config`n")
 
@@ -85,7 +118,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
 $size = (Get-Item $zip).Length
-Write-Host "[MealKit] Packed $count tracked files + Editor build"
+Write-Host "[MealKit] Packed $count tracked files + Editor build$(if ($libs) { " + " + ($libs -join " + ") })"
 Write-Host "[MealKit] $zip"
 Write-Host "size $size"
 Write-Host "sha256 $hash"

@@ -24,11 +24,14 @@
 #                  build-tools and platform beside the NDK and a JDK, cmake/AndroidApk.cmake); install it with adb install -r
 # Environment: MEALKIT_MKRENDER_DIR / MEALKIT_MKAUDIO_DIR build against a local MkRender / MkAudio checkout instead of third_party
 #              MEALKIT_LTO=0  no link-time optimization in Release (a much faster MSVC link; exports keep it; set it before the build tree is made)
+#              MEALKIT_PREBUILT=0  compile an installed engine from source instead of using its built libraries (slower to build, optimized across the engine and the game)
 #              MEALKIT_SCCACHE=1  Windows: compile through sccache when it is installed (set it before the build tree is made)
 #     profile:<name>  the configuration (and for an export the output folder) written in <project>/profiles/<name>.profile (docs/DECISIONS.md 2026-11-23 "Build profiles")
 #     Presets   Release plus every engine preset (engine repository: also <sample>_solo.exe without net and <sample>_noaudio.exe without audio, docs/ENGINE_MODULES.md "Presets")
 #     EOS       Release with the EOS online backend (build/<os>/EOS, needs third_party/eos)
 #     Headless  Linux/macOS: headless game + tests in <project>/build/<os>/Headless/bin
+#     LibsRelease / LibsExport / LibsHeadless (Linux)  engine repository: the libraries tools\package_engine.ps1 puts into the engine package, so a game's Release,
+#               Export and Headless builds with an installed engine compile only the game (cmake/MealKitLibs.cmake)
 #     Sanitize  with memory checkers, for test runs (MkQA "Memory check"), in <project>/build/<os>/Sanitize/bin: Linux/macOS the
 #               headless game + tests with AddressSanitizer and UndefinedBehaviorSanitizer, Windows everything with AddressSanitizer
 #     Coverage  Linux/macOS: the headless game with clang line counters, for MkQA --coverage, in <project>/build/<os>/Coverage/bin
@@ -144,6 +147,16 @@ switch ($Config) {
         $extra = @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") # the toolchain file below makes it the Android build
         if ($Target.Count -eq 0) { $Target = @("game_export") }
     }
+    # The engine's libraries as an installed engine ships them (cmake/MealKitLibs.cmake): the engine side of a game's Release,
+    # Export and (Linux) Headless builds
+    { $_ -in @("LibsRelease", "LibsExport", "LibsHeadless") } {
+        if ($projectDir -ne $engineDir) { Fail "$Config is built in the engine repository" }
+        $buildType = "Release"
+        $extra = @("-DMEALKIT_LIBS=ON", "-DMEALKIT_LTO=OFF", "-DMEALKIT_SYMBOLS=ON", "-DMEALKIT_ONLINE=None")
+        if ($Config -eq "LibsHeadless" -and $onWindows) { Fail "LibsHeadless is built on Linux (on Windows the headless game is part of Release)" }
+        if ($Config -eq "LibsExport") { $extra += @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") }
+        if ($Target.Count -eq 0) { $Target = @("mealkit_libs") }
+    }
     "ClangCL" { $buildType = "Release" }
     "Vulkan" { $buildType = "Release"; $extra = @("-DMEALKIT_RHI=Vulkan") }
     "EOS" { $buildType = "Release"; $extra = @("-DMEALKIT_ONLINE=EOS") }
@@ -165,7 +178,7 @@ switch ($Config) {
     "WebGPU" { $buildType = "Release"; $extra = @("-DMEALKIT_RHI=WebGPU") } # Linux: Dawn (MkRender's WebGPU backend)
     "WebGPUEditor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor", "-DMEALKIT_RHI=WebGPU"); $isEditor = $true }
     "Editor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor"); $isEditor = $true }
-    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, Sanitize, Coverage, HeadlessOnly, WebHeadless, AndroidHeadless, AndroidExport)" }
+    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, Sanitize, Coverage, HeadlessOnly, WebHeadless, AndroidHeadless, AndroidExport, LibsRelease, LibsExport, LibsHeadless)" }
 }
 
 if ($onWindows) {
@@ -228,7 +241,7 @@ if ($onWindows) {
         $extra += @("-DCMAKE_TOOLCHAIN_FILE=$engineDir/cmake/toolchains/android-ndk.cmake", "-DMEALKIT_ANDROID_NDK=$ndk")
         # SimCheck and the other build tools: the Linux ones of the Headless build (AndroidExport: the Release build that cooks) made below
         $env:MEALKIT_HOST_TOOLS = Join-Path (Get-NewBuildDir $projectDir $(if ($Config -eq "AndroidExport") { "Release" } else { "Headless" })) "tools"
-    } elseif ($Config -notin @("Headless", "HeadlessOnly", "Sanitize", "Coverage")) { # every other configuration is a front end build here (Release, Export ... = the Linux game exe)
+    } elseif ($Config -notin @("Headless", "HeadlessOnly", "Sanitize", "Coverage", "LibsHeadless")) { # every other configuration is a front end build here (Release, Export ... = the Linux game exe)
         if ($IsMacOS) {
             if ($Config -match "Editor") { Fail "${Config}: the macOS front end is the game only for now (no editor)" }
             $extra += "-DMEALKIT_MACOS_FRONTEND=ON" # Cocoa window + Vulkan on MoltenVK (the Vulkan SDK: set VULKAN_SDK)

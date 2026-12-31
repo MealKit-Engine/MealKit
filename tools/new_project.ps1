@@ -109,6 +109,6 @@ if ($sampleInfo) { Write-Host "  sample : $($sampleInfo.Name) $($sampleInfo.Tag)
 Write-Host "  engine : $engine"
 if ($addedModules) { Write-Host "  modules: $($addedModules -join ', ') (connect them as modules\<name>\docs\index.md says)" }
 $launch = if ($MealKitSep -eq "\") { "`"$dest\build.bat`"" } else { "pwsh `"$dest/build.ps1`"" }
-Write-Host "  build  : $launch        (first build compiles the engine too, a few minutes)"
+Write-Host "  build  : $launch$(if (-not (Test-Path (Join-Path $engine 'INSTALLED'))) { '        (first build compiles the engine too, a few minutes)' })"
 if ($MealKitSep -eq "\") { Write-Host "  editor : $dest\editor.bat" }
 Write-Host "  export : $launch Export  -> $(Join-Path $dest "export/$MealKitBuildOs/$Name")"
