@@ -8,8 +8,8 @@
 namespace sandbox {
 
 MEALKIT_STRUCT(ProjectSettings) {
-    MEALKIT_VIEW_FIELD(mealkit::u16, defaultPort, 27015, "기본 UDP 포트 (--host, --join)");
-    MEALKIT_VIEW_FIELD(mealkit::u32, defaultMaxPlayers, 4, "방을 만들 때 기본 최대 인원 (최대 8)");
+    MEALKIT_VIEW_FIELD(mealkit::u16, defaultPort, 27015, "Default UDP port (--host, --join)");
+    MEALKIT_VIEW_FIELD(mealkit::u32, defaultMaxPlayers, 4, "Most players in a new room (up to 8)");
 };
 
 } // namespace sandbox

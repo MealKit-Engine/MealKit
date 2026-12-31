@@ -1,0 +1,38 @@
+# Korean names of this game's own fields and scene objects, for the editor ("English source = translation"; the text of the game itself is in
+# ko.txt). The English is in the code: MEALKIT_FIELD labels, their groups and kObjectLabel. Names the engine has too are translated there.
+
+# ---- settings and save
+Default UDP port (--host, --join) = 기본 UDP 포트 (--host, --join)
+Most players in a new room (up to 8) = 방을 만들 때 기본 최대 인원 (최대 8)
+Matches started = 시작한 매치 수
+
+# ---- simulation
+Gravity (m/s²) = 중력 (m/s²)
+Character half height (m) = 캐릭터 반 높이 (m)
+Character radius (m) = 캐릭터 반지름 (m)
+Character mass (kg) = 캐릭터 질량 (kg)
+Step aside this far when there are more players than spawn points (m) = 스폰 지점보다 많을 때 옆으로 비켜 서는 거리 (m)
+Falling below this height respawns (m) = 이 높이 아래로 떨어지면 리스폰 (m)
+Respawn delay (s) = 리스폰 대기 (초)
+Friction of the scene's solids = 씬 충돌 물체 마찰
+Player slot = 플레이어 슬롯
+Velocity = 속도
+Movement (mode, physics body, on the ground) = 이동 (모드, 물리 바디, 땅에 닿음)
+Connected = 접속
+Score = 점수
+Character (none: waiting to respawn) = 캐릭터 (없으면 리스폰 대기)
+Respawn = 리스폰
+Value (what it means depends on the kind) = 값 (종류마다 게임이 정한다)
+Player count = 플레이어 수
+Characters = 캐릭터
+
+# ---- view
+Match time played (s) = 지난 경기 시간 (초)
+Half the height of the view (m, orthographic) = 화면 높이의 절반 (m, 직교)
+Pixels of your pixel art per meter (0: no pixel snapping). With snapping the zoom is a whole number and the camera moves on the screen's pixels = 픽셀 아트 한 칸이 1m에서 차지하는 픽셀 수 (0: 픽셀 스냅 끔). 켜면 확대가 정수 배가 되고 카메라가 화면 픽셀에 맞춰 움직인다
+Middle of the view (m, on the plane) = 화면 가운데 (m, 평면 위)
+Near plane (m, may be negative as the view is orthographic) = 가까운 자르기 면 (m, 직교라 음수 가능)
+Far plane (m) = 먼 자르기 면 (m)
+Camera before the match starts = 매치 시작 전 카메라
+Camera = 카메라
+Player color = 플레이어 색

@@ -1,0 +1,11 @@
+## Performance, picture and desync tests (2026-12-29; ROADMAP QA6, QA7, QA8, T10; engine 0.9.75, module game 0.2.86, MkQA 0.10.0; not released)
+
+- **Performance tests** (QA6): `qa/performance.txt` names matches (`run`) and limits (`budget`, `slower`). MkQA plays `--benchmark` three times, takes the middle of every value and fails over a budget or when a value is 20% more than usual on the same PC. A chart per value over the builds, in MkQA and in the HTML page. **Accept as Usual** for a change on purpose.
+- **Picture tests** (QA7, T10): `tests/golden/shots.txt`. Scene shots in the engine's own format, drawn by MkRender (`--render-golden`), and shots of the game itself at a tick or in a menu. Side by side, slider, difference; tolerance and left-out areas per shot; **Approve Picture**. Where a Vulkan build of MkRender or the game is there on Windows, every shot is drawn with it too. The editor's [Debug] > [Tests] opens MkQA's tests.
+- **Desyncs** (QA8): the dumps of all players are one entry in MkQA's list, named after the first field and tick that differ, with every player's values side by side. Dumps of several PCs come together in the shared folder. The recording of that match opens in the editor at that tick.
+- **Terminal**: `MkQA --run-tests --performance --pictures`, `--approve`, `--accept-performance`, `--open <report> --tick N`; `--list` and `--show` know desyncs.
+- **Engine**: game option `--fixed-fps <n>` (two runs draw the same picture within the tolerance), load time in the benchmark (`load`), editor option `--replay-tick <n>` (goes there as fast as it can and pauses).
+- **MkQA on MkKit 0.19.0**: light and high contrast themes, saved layouts and Settings in [View], a [Help] menu that opens the manual at the page in use.
+- **Fixed**: `tools/desync_diff.ps1` mixed up characters and joints with the bodies of the same number.
+
+Checked (Linux, software Vulkan): the tests of MkQA; with the sandbox a menu, a match and a scene drawn twice and equal within the tolerance, a changed picture found, a benchmark kept and compared, a real desync (`mp_test -DesyncTest 200`) found at tick 200 with the right player, a replay opened at tick 200. Not tried by anyone: a real graphics card, the Vulkan pictures on Windows, Windows and macOS windows.

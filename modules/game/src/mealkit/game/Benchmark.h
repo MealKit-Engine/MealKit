@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.86; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.87; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/game/FrameStats.h"
@@ -27,6 +27,7 @@ struct BenchmarkInfo {
     bool vsync = false;
     u64 seed = 0;
     std::string scene;
+    f64 loadSeconds = 0.0; // from the start of the program to the first frame after the match was loaded
     u32 lightsSubmitted = 0, lightsUsed = 0; // point lights of the last main view (render::Renderer::lightStats)
     bool lightClusters = false;              // lit through Forward+ clusters in the last frame
     f32 gpuBudgetMs[render::kGpuPassCount + 1] = {}; // pass order + last slot is headroom (mealkit.project gpuBudget*)
@@ -62,8 +63,8 @@ public:
 
     // Report text (benchmark.txt). Passes over their target are marked "over target"
     static std::string report(const BenchmarkInfo& info, const BenchmarkResult& result);
-    // One line read by automated tests: "BENCHMARK frames=... avg=... p99=... gpu=..."
-    static std::string summaryLine(const BenchmarkResult& result);
+    // One line read by automated tests: "BENCHMARK frames=... avg=... p99=... gpu=... load=..."
+    static std::string summaryLine(const BenchmarkResult& result, f64 loadSeconds = 0.0);
 
 private:
     BenchmarkConfig m_config;

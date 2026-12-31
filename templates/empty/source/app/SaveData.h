@@ -12,7 +12,7 @@ namespace sandbox {
 inline constexpr mealkit::u32 kSaveVersion = 1;
 
 MEALKIT_STRUCT(SaveData) {
-    MEALKIT_FIELD(mealkit::u32, matchesStarted, 0, "시작한 매치 수");
+    MEALKIT_FIELD(mealkit::u32, matchesStarted, 0, "Matches started");
 };
 
 } // namespace sandbox
