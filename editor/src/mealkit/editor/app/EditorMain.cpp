@@ -188,6 +188,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
                 "              --project-settings --asset-select <path> --open-asset <path> --tables --sounds --lookdev [--lookdev-model <model>] [--lookdev-material <n>] [--lookdev-pixel x,y] [--pixel x,y] --look-through <id> --cutscene <name> --palette <text> --command <name> --feedback --composition --module-window <module>/<title> --ui --ui-check --ui-render <ui/x.ui> <png>\n"
                 "  tables: --write <tables/x.table> --from <text file> [--base <text file>] [--dry-run], --undo-write <tables/x.table> [--dry-run],\n"
                 "          --check-files or --check-file <tables/x.table>: what is wrong with those that are there\n"
+                "          (all of these also for .bindings, .feedback, .anim, .cutscene and .compose files)\n"
                 "  assets: --uses <asset>, --rename-asset <asset> --to <path> [--dry-run] [--anyway], --undo-rename [--dry-run] (a path under assets, or a folder)\n"
                 "  tools: --tool-path <folder> (repeatable) --list-tools\n"
                 "  without --project: the start screen with the recent projects\n"

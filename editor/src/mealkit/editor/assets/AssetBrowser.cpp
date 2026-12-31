@@ -4,14 +4,12 @@
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/FieldEditor.h"
 #include "mealkit/editor/app/EditorColors.h"
+#include "mealkit/editor/project/FileCheck.h"
 
 #include "mealkit/render/ModelDraw.h" // asset::ModelCache + its drawing
 #include "mealkit/editor/ImGuiLayer.h"
 #include "mealkit/editor/Strings.h"
-#include "mealkit/asset/AnimStates.h"
-#include "mealkit/asset/Cutscene.h"
 #include "mealkit/feedback/Feedback.h"
-#include "mealkit/input/Actions.h"
 #include "mealkit/platform/Image.h"
 #include "mealkit/platform/Paths.h"
 #include "mealkit/platform/Process.h"
@@ -746,22 +744,7 @@ void Editor::openAssetForCapture(const std::string& relative) {
 
 // Checkers the [Text] window runs when saving: the same readers the game uses, so problems read like the game's warnings
 void Editor::setupTextEditor() {
-    m_textEditor.setChecker(".bindings", [](std::string_view text, const std::string& label, std::vector<std::string>& problems) {
-        input::checkBindings(text, label, problems);
-    });
-    m_textEditor.setChecker(".feedback", [](std::string_view text, const std::string& label, std::vector<std::string>& problems) {
-        std::vector<std::string> names;
-        std::vector<feedback::Reaction> reactions;
-        feedback::readFeedback(text, label, names, reactions, problems);
-    });
-    m_textEditor.setChecker(".anim", [](std::string_view text, const std::string& label, std::vector<std::string>& problems) {
-        asset::AnimStates states;
-        states.parse(text, label, fileStem(label), problems);
-    });
-    m_textEditor.setChecker(".cutscene", [](std::string_view text, const std::string& label, std::vector<std::string>& problems) {
-        asset::Cutscenes cutscenes;
-        cutscenes.parse(text, label, fileStem(label), problems);
-    });
+    for (const char* extension : kCheckedFiles) m_textEditor.setChecker(extension, checkAssetText);
     m_textEditor.setOnSaved([this](const std::string& label) {
         if (label == feedback::kFeedbackFile && m_feedbackPanel) m_feedbackPanel->reload();
         if (label.find(".cutscene") != std::string::npos) m_previewCutscenes.load();

@@ -4,6 +4,7 @@
 #include "mealkit/editor/FieldEditor.h"
 #include "mealkit/editor/TableFindings.h"
 #include "mealkit/editor/play/GameModuleHost.h"
+#include "mealkit/editor/project/FileCheck.h"
 #include "mealkit/editor/project/Project.h"
 #include "mealkit/platform/System.h"
 
@@ -44,6 +45,7 @@ int writeTable(mkcontract::WriteJob& job, const std::string& engineDirectory) {
     bool linesOnly = false; // a table that only the game's code knows, without that code
     const auto check = [&](const std::string& text) {
         std::vector<mkcontract::Finding> out;
+        if (!job.file.ends_with(".table")) return assetTextFindings(text, job.file);
         // The reader takes a file
         const std::filesystem::path temp = std::filesystem::temp_directory_path() / ("mealkit_table_" + std::to_string(processId()) + ".table");
         const std::string path = mkcontract::utf8Of(temp);
@@ -75,7 +77,9 @@ int writeTable(mkcontract::WriteJob& job, const std::string& engineDirectory) {
         }
         return out;
     };
-    const int code = mkcontract::runWrite(job, {{".table"}, check});
+    std::vector<std::string> extensions{".table"};
+    extensions.insert(extensions.end(), std::begin(kCheckedFiles), std::end(kCheckedFiles));
+    const int code = mkcontract::runWrite(job, {extensions, check});
     if (!unchecked.empty() && (host.loaded() || linesOnly)) std::printf("  note: %s\n", unchecked.c_str());
     std::fflush(stdout);
     return code;
