@@ -95,6 +95,12 @@ void Editor::addDecals(feedback::Player& feedback, Vec3 eye, render::DrawList& o
     render::addSceneDecals(m_scene, *m_sprites, eye, out, [&](const Entity& e) { return editing && isHidden(e); });
 }
 
+void Editor::addWater(u32 view, render::FrameParams& frame, render::DrawList& out) const {
+    if (!m_renderer) return;
+    const bool editing = m_mode == Mode::Edit;
+    m_water.add(m_scene, *m_renderer, view, frame, out, [&](const Entity& e) { return editing && isHidden(e); });
+}
+
 u32 Editor::probeMaxCount() const { return std::clamp<u32>(m_project.settings.probeMaxCount, 1, render::kMaxReflectionProbes); }
 
 void Editor::buildSceneView(render::FrameParams& frame, render::DrawList& out) const {

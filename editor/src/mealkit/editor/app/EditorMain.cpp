@@ -527,8 +527,9 @@ int main(int argc, char** argv) {
         // Particles from feedback during play and the [Feedback] panel preview, and wind sway (moves while editing too)
         u32 view = 0;
         const auto finish = [&](render::FrameParams& frameParams, render::DrawList& drawList) {
-            game::addEffects(feedback, renderer, frameParams, drawList, view++);
+            game::addEffects(feedback, renderer, frameParams, drawList, view);
             editor.addDecals(feedback, frameParams.cameraPos, drawList);
+            editor.addWater(view++, frameParams, drawList);
             editor.applyViewStyle(frameParams);
             frameParams.time = static_cast<f32>(std::fmod(playing && play.active() ? play.viewTime(now) : now, 4096.0));
         };
