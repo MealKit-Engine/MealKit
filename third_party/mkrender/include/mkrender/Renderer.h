@@ -119,7 +119,7 @@ inline constexpr u32 kMaxParticlesPerFrame = 16384; // beyond this, from the fro
 struct ParticleLook {
     Vec3 position;       // center
     f32 size = 0.1f;     // across; along an axis: at its start
-    Vec3 axis;           // half of the way from its start to its end; 0: a square that faces the camera
+    Vec3 axis;           // half of the way from its start to its end; 0: a square that faces the camera. kLookFlat: the normal it lies across
     f32 sizeEnd = 0.1f;  // across, at its end
     u32 color = 0xFFFFFFFFu;    // RGBA8 (sRGB), straight alpha, at its start (the bottom of a square)
     u32 colorEnd = 0xFFFFFFFFu; // at its end
@@ -136,6 +136,7 @@ inline constexpr u32 kLookAdditive = 1u;
 inline constexpr u32 kLookMultiply = 2u; // darkens what is behind by its color (white changes nothing)
 inline constexpr u32 kLookLit = 4u;      // lit by the sun (with its shadow), the sky and the point lights
 inline constexpr u32 kLookSegment = 8u;  // a piece of a ribbon: soft across only, and its ends turn with the path so that pieces meet
+inline constexpr u32 kLookFlat = 16u;    // a square lying across `axis` (0: up, flat on the ground), turned by `rotation` in that plane
 inline constexpr u32 kMaxParticleLooksPerFrame = 32768; // beyond this, from the front (upload ring 3 MB)
 
 // GPU particles: one emitter whose particles live in a buffer of the graphics card and are moved there (shaders/GpuParticles.hlsl), for counts the CPU
@@ -315,6 +316,11 @@ struct PointLight {
     // Soft shadow edges: the light's radius in meters (0 = the plain 4x4 filter). The penumbra widens with the distance between blocker and receiver (PCSS: blocker search, then a
     // disk filter), a cost of about 8 + 12 shadow map reads per lit pixel instead of 4
     f32 shadowSize = 0.0f;
+    // Area light: a rectangle of areaWidth x areaHeight meters centered on position, lighting the side direction points to (outerAngle stays 0). areaRight is
+    // the width's axis (made perpendicular to direction). Both sizes above 0 turn it on. range counts from the rectangle, color is as for a point light.
+    // With castShadow it casts a point light's shadows from its center
+    f32 areaWidth = 0.0f, areaHeight = 0.0f;
+    Vec3 areaRight{1, 0, 0};
 };
 inline constexpr u32 kMaxPointLights = 255;      // per frame (8-bit index, beyond this from the front)
 inline constexpr u32 kMaxForwardPlusLights = 16384; // per frame while Forward+ is on, ForwardPlusSettings::maxLights picks the real limit (the cluster lists use 32-bit indices)
@@ -656,6 +662,7 @@ public:
     Vec3 cameraForward() const; // this frame's FrameParams::cameraForward (sprite back-to-front order)
     // Frustum of this frame's viewProj (made by beginFrame). DrawList::submit filters instances with it
     const Frustum& frustum() const;
+    const Mat4& viewProj() const; // of the view being drawn (occlusion culling)
     void addCulled(u32 count); // for stats (DrawList::submit)
 
     // Uploads a sky HDRI environment to the GPU and returns an index (FrameParams::environment). Not deleted: the user (ModelCache) reuses the index for the same HDRI

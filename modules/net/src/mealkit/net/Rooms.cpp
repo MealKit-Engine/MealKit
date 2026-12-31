@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.16; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.17; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/net/Rooms.h"
 
 #include "mealkit/core/Log.h"
@@ -12,6 +12,7 @@ namespace {
 
 constexpr u32 kRoomMagic = 0x4D524B4Du; // "MKRM"
 constexpr u8 kRoomVersion = 2;
+constexpr size_t kMaxRooms = 64;
 
 void putText(std::vector<u8>& out, const std::string& s) {
     const std::string t = clampUtf8(s, 64);
@@ -149,7 +150,7 @@ void RoomFinder::update(f64 now) {
         };
         auto at = std::find_if(m_rooms.begin(), m_rooms.end(), same);
         if (at == m_rooms.end()) {
-            m_rooms.push_back(room);
+            if (m_rooms.size() < kMaxRooms) m_rooms.push_back(room);
         } else {
             const bool keepAddress = room.address.ip == kLoopbackIp && at->address.ip != kLoopbackIp;
             const Address kept = at->address;

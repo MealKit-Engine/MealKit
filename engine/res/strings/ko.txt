@@ -529,7 +529,9 @@ Exposure added at full strength (EV) = 최대 세기일 때 더할 노출 (EV)
 Bloom and exposure kick time (s) = 블룸·노출 효과 시간 (초)
 Object flash at full strength (0 to 1) = 최대 세기일 때 물체 번쩍임 (0~1)
 Object flash time (s) = 물체 번쩍임 시간 (초)
-Event field with the id of the object hit flash and squash act on = 물체 번쩍임과 스쿼시가 향할 대상 번호가 든 이벤트 필드
+Event field with the id of the object hit flash, glow pulse and squash act on = 물체 번쩍임, 발광, 스쿼시가 향할 대상 번호가 든 이벤트 필드
+Object glow pulse at full strength (0 to 1) = 최대 세기일 때 물체 발광 (0~1)
+Object glow pulse time (s) = 물체 발광 시간 (초)
 Object squash kick at full strength (negative squashes, positive stretches) = 최대 세기일 때 물체 스쿼시 충격 (음수는 눌림, 양수는 늘어남)
 Squash spring frequency (Hz) = 스쿼시 스프링 진동수 (Hz)
 Squash spring damping (1 is no wobble) = 스쿼시 스프링 감쇠 (1이면 출렁임 없음)
@@ -1675,4 +1677,18 @@ Orbit = 공전
 Turns per second around the main direction (below 0: the other way) = 주 방향을 축으로 초당 도는 횟수예요(0보다 작으면 반대로)
 Radial speed = 퍼지는 속도
 Moves away from the emitter's place (m/s, below 0: toward it) = 방출기에서 멀어지는 속도예요(m/s, 0보다 작으면 모여요)
+
+# Flat particles
+Facing = 향하는 쪽
+Camera: it turns to the viewer. Flat: it lies across the main direction, on the ground for one that points up = 카메라: 보는 사람을 향해요. 눕히기: 주 방향에 수직으로 눕고, 방향이 위면 바닥에 깔려요
+
+# Size and color by speed, start angle
+Start angle = 시작 각도
+How far an upright picture is turned at its birth (degrees) = 바로 선 그림이 태어날 때 돌아가 있는 각도예요 (도)
+Size by speed = 속력별 크기
+Size times this, from standing still (left) to the speed range (right) = 크기에 곱해요. 왼쪽은 멈춰 있을 때, 오른쪽은 속력 범위일 때예요
+Color by speed = 속력별 색
+Color times this, from standing still (left) to the speed range (right) = 색에 곱해요. 왼쪽은 멈춰 있을 때, 오른쪽은 속력 범위일 때예요
+Speed range = 속력 범위
+The speed at which size and color by speed reach their right end (m/s) = 속력별 크기와 색이 오른쪽 끝에 닿는 속력이에요 (m/s)
 Event lights while playing: a wire sphere for the range of each feedback light and particle light = 플레이 중 이벤트 조명: 피드백 조명과 파티클 조명마다 닿는 범위를 선으로 된 구로 보여줍니다

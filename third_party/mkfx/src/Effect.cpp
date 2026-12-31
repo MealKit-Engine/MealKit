@@ -232,6 +232,7 @@ constexpr Range kRanges[] = {
     {"count", 0.0f, static_cast<float>(kMaxParticles)}, {"rate", 0.0f, kNoLimit}, {"distance", 0.0f, kNoLimit}, {"duration", 0.01f, kNoLimit},
     {"prewarm", 0.0f, kMaxPrewarm}, {"noiseSize", 0.01f, kNoLimit}, {"bounce", 0.0f, 1.0f}, {"friction", 0.0f, 1.0f}, {"hitLoss", 0.0f, 1.0f}, {"delay", 0.0f, kNoLimit}, {"lifetime", 0.01f, kNoLimit}, {"lifetimeRandom", 0.0f, 1.0f},
     {"radius", 0.0f, kNoLimit}, {"arc", 0.0f, 360.0f}, {"shell", 0.0f, 1.0f}, {"spread", 0.0f, 1.0f}, {"speedRandom", 0.0f, 1.0f}, {"size", 0.0f, kNoLimit}, {"softness", 0.0f, 1.0f},
+    {"speedRange", 0.001f, kNoLimit}, {"sizeBySpeed", 0.0f, kNoLimit},
     {"softDepth", 0.0f, 65.5f}, {"stretch", 0.0f, kNoLimit}, {"beamNoise", 0.0f, kNoLimit}, {"beamParts", 1.0f, 64.0f}, {"columns", 1.0f, 64.0f}, {"rows", 1.0f, 64.0f},
     {"fps", 0.0f, kNoLimit}, {"pictureLength", 0.0f, kNoLimit}, {"distortRing", 0.0f, 1.0f}, {"distortWobble", 0.0f, 1.0f}, {"light", 0.0f, kNoLimit}, {"lightRange", 0.0f, kNoLimit},
     {"sizeStart", 0.0f, kNoLimit}, {"sizeEnd", 0.0f, kNoLimit}, {"sizeKeys", 0.0f, kNoLimit}, // format 1
@@ -416,6 +417,7 @@ const std::vector<Field>& fields() {
         MKFX_FIELD_IF(friction, Float, "Friction", "Speed along the surface lost at a hit (0 to 1)", "Motion", 0, 1, false, "collide"),
         MKFX_FIELD_IF(hitLoss, Float, "Life lost at a hit", "Share of its lifetime a particle loses at a hit (1: it is gone)", "Motion", 0, 1, false, "collide"),
         MKFX_CHOICE(draw, "Draw as", "Sprite: faces the camera. Stretched: along its way. Ribbon: a band through the particles in the order they were born. Beam: a line to a point. Mesh: a model. Distortion: bends the picture behind it", "Look", "sprite", "stretched", "ribbon", "beam", "mesh", "distortion"),
+        MKFX_CHOICE_IF(facing, "Facing", "Camera: it turns to the viewer. Flat: it lies across the main direction, on the ground for one that points up", "Look", nullptr, "camera", "flat"),
         MKFX_FIELD_IF(stretch, Float, "Stretch", "As long as the way of this time (s)", "Look", 0, 0.3f, false, "draw", "stretched"),
         MKFX_FIELD_IF(beamTo, Vec3, "Beam to", "Where the beam ends, from the effect's place (m). A game can aim it", "Look", -10, 10, false, "draw", "beam"),
         MKFX_FIELD_IF(beamNoise, Float, "Beam jitter", "How far the beam strays from its line (m)", "Look", 0, 1, false, "draw", "beam"),
@@ -439,6 +441,10 @@ const std::vector<Field>& fields() {
         MKFX_FIELD(softDepth, Float, "Soft depth", "Soft depth fade (m, 0: hard where it meets a surface)", "Look", 0, 2, false),
         MKFX_FIELD(spin, Curve, "Spin", "Spin (turns per second, random sign)", "Look", 0, 5, false),
         MKFX_CHOICE(upright, "Upright", "Particles start the way their picture or model is drawn, like a flame; no: each is turned by chance", "Look", "no", "yes"),
+        MKFX_FIELD_IF(angle, Float, "Start angle", "How far an upright picture is turned at its birth (degrees)", "Look", -180, 180, false, "upright"),
+        MKFX_FIELD(sizeBySpeed, Curve, "Size by speed", "Size times this, from standing still (left) to the speed range (right)", "Look", 0, 3, false),
+        MKFX_FIELD(colorBySpeed, Gradient, "Color by speed", "Color times this, from standing still (left) to the speed range (right)", "Look", 0, 1, false),
+        MKFX_FIELD(speedRange, Float, "Speed range", "The speed at which size and color by speed reach their right end (m/s)", "Look", 0.5f, 30, false),
         MKFX_CHOICE(blend, "Blend", "How particles mix with what is behind them: add glows, alpha covers, multiply darkens", "Look", "add", "alpha", "multiply"),
         MKFX_CHOICE(sort, "Sort", "What is in front: the ones born later, or the ones nearer to the camera", "Look", "birth", "distance"),
         MKFX_FIELD(light, Float, "Gives light", "Each particle lights what is around it in its color (0: no). The game takes the strongest ones", "Look", 0, 5, false),
@@ -497,14 +503,17 @@ const char* gpuProblem(const Effect& effect, size_t emitter) {
     if (e.prewarm > 0.0f) return "it has a prewarm";
     if (e.light > 0.0f) return "its particles give light";
     if (e.sort == Sort::Distance) return "it is sorted by distance";
+    if (e.facing == Facing::Flat && e.draw == Draw::Sprite) return "its particles lie flat";
     const Emitter plain;
+    if (e.angle != 0.0f && e.upright == YesNo::Yes) return "it has a start angle";
+    if (!(e.sizeBySpeed == plain.sizeBySpeed) || !(e.colorBySpeed == plain.colorBySpeed)) return "it changes size or color by speed";
     if (!(e.offset == plain.offset) || e.arc != plain.arc || e.shell != plain.shell) return "it has an offset, an arc or a shell";
     if (!(e.speedScale == plain.speedScale) || !(e.orbit == plain.orbit) || !(e.radial == plain.radial)) return "it has a speed over life, an orbit or a radial speed";
     return nullptr;
 }
 
 bool hasLook(const Emitter& e) {
-    return e.draw != Draw::Sprite || !e.texture.empty() || e.lit == YesNo::Yes || !e.shader.empty() || e.blend == Blend::Multiply;
+    return e.draw != Draw::Sprite || e.facing == Facing::Flat || !e.texture.empty() || e.lit == YesNo::Yes || !e.shader.empty() || e.blend == Blend::Multiply;
 }
 
 std::vector<UsedFile> usedFiles(const Effect& effect) {

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.93; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.95; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -146,6 +146,7 @@ bool writeBenchmark(const Benchmark& bench, const ProjectSettings& project, cons
         MEALKIT_ERROR("Cannot write the benchmark report: %s", path.c_str());
         return false;
     }
+    if (!writeTextFile(path + ".frames", bench.framesText())) MEALKIT_WARN("Cannot write the frame times: %s.frames", path.c_str());
     MEALKIT_INFO("Benchmark report: %s", path.c_str());
     return true;
 }

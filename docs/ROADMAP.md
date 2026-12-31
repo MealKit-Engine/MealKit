@@ -156,9 +156,9 @@ Items, in suggested order:
   - [ ] **MUI1 leftovers**: shaders on nodes (T14) and a 3D model drawn by the renderer into a screen (a render target bound beside the atlas, without a copy through the CPU; with the graphics work, `docs/DECISIONS.md` 2026-12-28 "Screen drawing"), `.fx` particles of MkFx inside a screen. Video, portraits and minimaps come as pictures the game gives (`src live:<name>`), confetti and sparkles as the screen's own `particles`.
   - [x] **MUI8. Text shaping** (= #18): Indic and Thai scripts through HarfBuzz, opt-in (`MKUI_HARFBUZZ`). Thai wraps between clusters; wrapping between words needs a dictionary.
 - [ ] **MkFx features** (the Niagara / Unity Particle System / PopcornFX list; templates, built-in pictures, resize/retime, baking and the emitter's offset, arc, shell, speed over life, orbit and radial speed are built, `docs/CHANGELOG.md` and `docs/changelog/`).
-  - [ ] **Flat particles**: lying on the ground or across a direction (shockwave rings, decal-like marks); needs a look flag in MkRender's particle shader.
+  - [x] **Flat particles**: lying on the ground or across a direction (shockwave rings, decal-like marks), engine 0.9.81.
   - [ ] **The new motion on the graphics card** (today such an emitter is moved by the processor).
-  - [ ] Size and color by speed, a graph of the particle count over time, width and height of a sprite apart, start angle, more collision shapes.
+  - [ ] Width and height of a sprite apart, more collision shapes. (Size and color by speed, the start angle and the particle count graph: MkFx 0.16.0, engine 0.9.81.)
 - [ ] **MkKit features** (shared by every tool; taking MkAudio's own version of a part into the kit waits until its current work is done).
   - [ ] **KIT3, KIT4 and KIT6 leftovers** (built 2026-12-30, `docs/CHANGELOG.md` "Asset picker, themes and help in the tools"): dragging between tools for MkUI and MkQA; golden window pictures of MkRender and MkEditor (they draw with a GPU: a software Vulkan device in CI); a native Wayland window for MkEditor.
   - [ ] **KIT5 leftovers** (language files and the system's language are built, `docs/CHANGELOG.md` "Tool languages from files"): fonts for scripts beyond Latin and Hangul in `mkkit/Fonts.h` (Japanese, Chinese, Cyrillic show what the merged system fonts have), checked with the first pack that needs one.

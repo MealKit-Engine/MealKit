@@ -1,4 +1,4 @@
-// Vendored copy of module-session v0.1.9; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-session v0.1.10; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -49,7 +49,7 @@ void forEachCommand(const TickInputs& in, F&& f) {
         const u8 player = in.commands[i];
         const u32 size = in.commands[i + 1];
         if (i + 2 + size > in.commandBytes) break;
-        f(player, in.commands + i + 2, size);
+        if (player < kMaxPlayers) f(player, in.commands + i + 2, size); // games index by the player: a damaged packet has any byte
         i += 2 + size;
     }
 }

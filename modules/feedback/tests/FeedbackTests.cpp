@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.8.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.9.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the feedback module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only feedback
 #include <limits>
@@ -101,6 +101,29 @@ TEST_CASE(feedback, object_squash) { // game.feedback `squash` fields: a damped 
     player.setAccessibility(1.0f, 0.0f, true);    // the flash setting scales the result
     player.update(1.0 / 60.0);
     TEST_CHECK(player.objectSquash(7) == 0.0f);
+}
+
+TEST_CASE(feedback, object_glow) { // game.feedback `emissivePulse`: rises fast, fades, gone; scaled by the flash setting
+    const std::string oldRoot = projectRoot();
+    const std::string dir = executableDirectory() + "/test_object_glow";
+    createDirectories(dir + "/assets");
+    setProjectRoot(dir);
+    TEST_CHECK(writeTextFile(dir + "/assets/game.feedback",
+                             "@format feedback 1\nreaction Bump\n  emissivePulse 1\n  emissivePulseSeconds 1\n  targetFrom id\n"));
+    feedback::Player player;
+    setProjectRoot(oldRoot);
+    FbTestEvent hit;
+    hit.id = 7;
+    player.trigger(hit, 0);
+    player.update(0.15);
+    const f32 peak = player.objectGlow(7);
+    TEST_CHECK(peak > 0.9f && player.objectGlow(8) == 0.0f);
+    player.update(0.5);
+    TEST_CHECK(player.objectGlow(7) > 0.0f && player.objectGlow(7) < peak);
+    player.setAccessibility(1.0f, 0.5f, true);
+    TEST_CHECK(player.objectGlow(7) < peak * 0.5f);
+    player.update(0.5);
+    TEST_CHECK(player.objectGlow(7) == 0.0f);
 }
 
 TEST_CASE(feedback, flash_guard) { // at most three big whole-screen flashes start in any second, whatever the rows ask for
