@@ -180,9 +180,9 @@ Aimed at a technical artist (TA) who owns a game's look: writing shaders, checki
 
 **Principle**: shaders are text edited in an external editor or generated from a MkRender material graph, and looks are checked and tuned in MkEditor.
 
-**Suggested order**: T3 when a TA is comparing looks. All are editor or tool work or debug-only shader paths, view-side.
+**Notes**: all are editor or tool work or debug-only shader paths, view-side.
 ### Checking a look (no project shaders needed)
-- [ ] T3. **[Look Dev] references and comparison** (M). A grey ball, a chrome ball and a color chart beside the model; a split view of two states (lighting model, HDRI, LUT or a saved image).
+- [x] T3. **Look Dev references and comparison**, in MkRender (`docs/changelog/2026-12-31-visual-feedback.md`).
 
 ### Keeping a look under control
 - [x] T10. **Project look tests** (M). `--render-golden` for a game project's own shots (`tests/golden/`, `shots.txt`, an update button in [Debug] > [Tests]) on both backends. Works with style presets alone.
@@ -299,8 +299,7 @@ A review of how well an AI agent (and a developer new to MealKit) can read the e
 Goal: **a designer adds light and glow to an event with one `game.feedback` reaction**, like shake. Same rules as the existing columns: strength from `strengthFrom`/`strengthFull`, position from `positionFrom`, view side only, scaled by player settings, previewed in the [Feedback] panel. Event lights, glow kicks and hit flash are done (designer independence D2, `docs/CHANGELOG.md` "Feedback table: lights, kicks, hit flash"); nothing below is decided. The open questions become `docs/DECISIONS.md` rows when an item is picked.
 
 **More feedback columns** (accessibility is done: `docs/CHANGELOG.md` "Flashing lights and the photosensitivity guard". A new column that can brighten the whole screen goes through the guard, `admitFlash` in module-feedback, and is scaled by `flashScale`)
-- [ ] **Object glow pulse** (`emissivePulse`, `emissivePulseSeconds`, target from `targetFrom`): the hit or activated object's emissive and rim light up and fade. Open: where the per-instance emissive scale lives (share the flash byte or add a word to the 64-byte instance).
-- [ ] **Editor**: View Mode > Event Lights (each active event light as a wire sphere with its range); the preview fires `hitFlash`/`emissivePulse` at the look dev object. Open: hit flash colors other than white (instance data size).
+- [x] **Object glow pulse** and the **event lights view** (`docs/changelog/2026-12-31-visual-feedback.md`). Left: hit flash colors other than white (instance data size), samples that use the columns.
 
 **Shading techniques** (each a toggle; cost is a guess for the reference PC, measured with `--benchmark` before deciding; ordered by effect per millisecond; overlaps with "Opt-in rendering features" are built there)
 
@@ -335,7 +334,7 @@ A pass over every game development role, applying criterion ④ role by role. **
 | Narrative | `dialogue` source module 0.2.0 (`.dialogue` scripts, choices, flags, typewriter reveal, a dialogue box; its state is in the simulation) | R4 (a DECISIONS row for where dialogue state lives), the composition system |
 | Texture art | Texture cache, [Look Dev] [Materials] page | — |
 | Animation | State table, animation events, 2D blend spaces, two-bone IK, visual and simulation root motion, motion warping | — |
-| Technical art | [Look Dev] [Materials] page, pixel inspector, project surface shaders, material graph | T3 |
+| Technical art | [Look Dev] [Materials] page, pixel inspector, project surface shaders, material graph | — |
 | VFX | Own particle runtime, MkFx | Built (`docs/CHANGELOG.md` "Effects of the MkFx list") |
 | UI/UX | MkUI Designer; Penpot optional | Nothing (Figma when designers can only use Figma) |
 | Sound and music | DAW → MkAudio | "Audio features" |

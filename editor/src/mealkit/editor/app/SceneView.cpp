@@ -258,6 +258,11 @@ void Editor::drawViewportToolbar() {
                                                                           : tr("Navigation mesh (where characters can walk)");
             if (iconButton(icon::kPeople, text, m_showNavMesh)) m_showNavMesh = !m_showNavMesh;
         }
+        if (projectHas("feedback")) {
+            ImGui::SameLine(0, 2);
+            if (iconButton(icon::kLight, tr("Event lights while playing: a wire sphere for the range of each feedback light and particle light"), m_showEventLights))
+                m_showEventLights = !m_showEventLights;
+        }
         endGroup(0);
 
         beginGroup(2);

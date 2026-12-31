@@ -13,6 +13,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace mealkit {
 class Window;
@@ -91,6 +92,7 @@ private:
     GameModuleHost* m_host = nullptr;
     audio::Engine* m_audio = nullptr;
     feedback::Player* m_feedback = nullptr;
+    std::vector<render::PointLight> m_eventLights; // buildFrame: reused each frame
     // View-side services (mealkit/game/Frontend.h): game view input (project bindings only), string tables, game UI (scene view area),
     // player settings (the editor window's mode isn't changed). init on the first update that receives the renderer (reread every play)
     game::Frontend m_front;

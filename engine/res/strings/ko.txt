@@ -1675,3 +1675,4 @@ Orbit = 공전
 Turns per second around the main direction (below 0: the other way) = 주 방향을 축으로 초당 도는 횟수예요(0보다 작으면 반대로)
 Radial speed = 퍼지는 속도
 Moves away from the emitter's place (m/s, below 0: toward it) = 방출기에서 멀어지는 속도예요(m/s, 0보다 작으면 모여요)
+Event lights while playing: a wire sphere for the range of each feedback light and particle light = 플레이 중 이벤트 조명: 피드백 조명과 파티클 조명마다 닿는 범위를 선으로 된 구로 보여줍니다
