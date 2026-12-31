@@ -311,6 +311,8 @@ set(MEALKIT_FRONT_SOURCES
     ../modules/render/src/mealkit/render/Environment.cpp
     ../modules/render/include/mealkit/render/ModelDraw.h
     ../modules/render/src/mealkit/render/ModelDraw.cpp
+    ../modules/render/include/mealkit/render/SceneDraw.h
+    ../modules/render/src/mealkit/render/SceneDraw.cpp
     ../modules/render/include/mealkit/render/Sprites.h
     ../modules/render/src/mealkit/render/Sprites.cpp
     ../modules/render/src/mealkit/render/ShaderReload.h

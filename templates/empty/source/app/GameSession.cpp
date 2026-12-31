@@ -29,9 +29,14 @@ void GameSession::lobby(session::Session& session, const game::PlayOptions& opti
     loadSave(userFolder);
 }
 
-void GameSession::start(game::GameContext& ctx, const scene::Scene& scene, const game::PlayOptions& options) {
+void GameSession::setScene(const scene::Scene& scene) {
     m_scene = scene::flattened(scene); // flattens the parent/child hierarchy to world coordinates
     m_sceneSource = &scene;
+    m_sceneDraw.load(m_scene, &reflect::moduleObjectTypes());
+}
+
+void GameSession::start(game::GameContext& ctx, const scene::Scene& scene, const game::PlayOptions& options) {
+    setScene(scene);
     m_options = options;
     Tuning tuning;
     game::loadTuning(reflect::typeOf<Tuning>(), &tuning, options.tuningPath);
@@ -62,8 +67,7 @@ void GameSession::update(game::GameContext& ctx, f64 dt) {
     loadSave(ctx.userFolder);
     if (!sim().started()) {
         if (ctx.scene && ctx.scene != m_sceneSource) { // the scene shown behind the menu
-            m_scene = scene::flattened(*ctx.scene);
-            m_sceneSource = ctx.scene;
+            setScene(*ctx.scene);
         }
         return;
     }
@@ -115,11 +119,11 @@ void GameSession::buildFrame(game::GameContext& ctx, f64 now, render::FrameParam
         m_camera.apply(ctx.viewport, look.camera, frame);
     }
     applyEnvironment(m_scene.environment, ctx.models, frame);
-    render::applyPostAreas(m_scene, frame); // exposure, bloom, lens and fog of the area the camera is in
-    applyProbes(m_scene, ctx.models, m_probes, frame);
+    render::applyPostAreas(m_sceneDraw.undrawn(), frame); // exposure, bloom, lens and fog of the area the camera is in
+    applyProbes(m_sceneDraw.undrawn(), ctx.models, m_probes, frame);
     if (!m_sprites) m_sprites = std::make_unique<render::SpriteTextures>(ctx.renderer);
-    applyLights(m_scene, m_lights, *m_sprites, frame);
-    drawScene(m_scene, ctx.models, frame.cameraPos, m_viewTime, out);
+    applyLights(m_sceneDraw.undrawn(), m_lights, *m_sprites, frame);
+    m_sceneDraw.draw(ctx.models, frame, m_viewTime, out); // solids, decorations, terrain, scatter (spawn points and areas aren't drawn)
     if (sim().started()) drawWorld(sim().previous(), sim().world().state, sim().alpha(), look, ctx.models, out);
 }
 

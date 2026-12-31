@@ -20,6 +20,7 @@ Since 2026-12-31 changes are only compiled on Linux while features are written, 
 
 - [ ] `build.bat`, `build.bat Editor`, then `tools\check.ps1` in full (DX12 and Vulkan pictures, multiplayer, exports), and every tool's `ctest`.
 - [ ] MkRender's pictures on the real card on DX12 and Vulkan against the approved ones, and `--benchmark` times on it.
+- [ ] **Speed on the real card** (changelog "Faster frames, start and input"): `sandbox`, `coop` and `racing` with `--benchmark` on DX12 and Vulkan, before (engine 0.9.95) and after: average, 1% worst, `gpu`, `cpu`, `shadow`. Update "Performance targets" in `docs/ROADMAP.md` and `engine/tests/perf/baseline.txt`. Time the first and second start (`load`) on DX12: pipelines are built on several cores now.
 - [ ] The builds the cloud can't make: the `MEALKIT_SANITIZE` build with MSVC, MkUI with `MKUI_HARFBUZZ` under MSVC.
 
 **Merged on 2026-12-31, never run on Windows or a real graphics card**
@@ -30,6 +31,7 @@ Since 2026-12-31 changes are only compiled on Linux while features are written, 
 - [ ] **Flat particles, size and color by speed** (MkFx 0.15.0 and 0.16.0): a ring with **Facing** at `Flat`, on the ground and on a slope, on DX12.
 - [ ] **Multiplayer after the hardening** (session 0.1.10, physics 0.6.1, net 0.1.17): join a running match late, between two PCs.
 - [ ] **A game in the browser** (`tools\build.ps1 -Project . -Config WebExport` runs on Linux; then `tools/serve_web.py`): open the co-op sample in Chrome on the PC and play a match, with soft sun shadows on. In the cloud the export builds and the game starts and runs, but Chrome's software graphics stop at the first picture ("Local variable exceeds stack size limit"), so only MkRender's test pictures on the same backend were compared.
+- [ ] **Input delay and the background** (engine after 0.9.95): with vsync on and the graphics card busy, does turning the camera feel at least as direct as before? Switch to another window: the graphics card's load in the Task Manager falls, and a match with a friend goes on. Leave MkAudio, MkQA and the Manager open untouched: near no load, and the first click reacts at once. Do small, far characters move smoothly enough?
 - [ ] **The sample level** with all of it on: frame time in [Debug] > [Cost].
 - [ ] **The scene editor by hand**: Animation and Cutscene windows, blockout stairs and rooms, placing along a path, collision shapes per model, a material per object, the terrain hole brush, Look Dev comparing two looks.
 - [ ] **Object glow, import settings, project settings, merging a scene** (MkRender 0.47.0 to 0.50.0): how strong the glow is with bloom, a model's scale and texture size in the game, each graphics setting from the panel, two people's changes merged with the Git driver.

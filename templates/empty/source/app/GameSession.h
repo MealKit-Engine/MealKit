@@ -12,6 +12,7 @@
 #include "mealkit/game/SimulationGame.h"
 #include "mealkit/render/DrawList.h"
 #include "mealkit/render/Renderer.h"
+#include "mealkit/render/SceneDraw.h"
 #include "mealkit/scene/Scene.h"
 
 #include <memory>
@@ -43,9 +44,11 @@ public:
 
 private:
     void loadSave(const std::string& userFolder);
+    void setScene(const mealkit::scene::Scene& scene);
 
     mealkit::scene::Scene m_scene;                        // the flattened match scene (also drawn behind menus)
     const mealkit::scene::Scene* m_sceneSource = nullptr; // the source m_scene was made from
+    mealkit::render::SceneDraw m_sceneDraw;               // draws m_scene
     mealkit::game::PlayOptions m_options;
     GameCamera m_camera;     // the match: virtual cameras of the scene, or following my character
     GameCamera m_menuCamera; // behind the menu/lobby

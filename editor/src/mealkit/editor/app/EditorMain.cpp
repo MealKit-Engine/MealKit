@@ -438,7 +438,9 @@ int main(int argc, char** argv) {
         editor.drawLoading();
     }
 
-    while (window.pumpMessages() && !editor.quitRequested()) {
+    FrameLimiter rest; // the editor behind another window leaves the graphics card to it
+    f64 restFps = 0.0;
+    while (renderer.waitForFrame(), window.pumpMessages() && !editor.quitRequested()) {
         const f64 now = nowSeconds();
         const f64 dt = std::min(now - lastTime, 0.25);
         lastTime = now;
@@ -555,6 +557,11 @@ int main(int argc, char** argv) {
         if (active) renderer.endFrame();
 
         if (!editor.building()) ++frame;
+        if (!opt.frames) {
+            const f64 fps = !window.minimized() && window.focused() ? 0.0 : playing ? 60.0 : 15.0; // a match in the background keeps up with its ticks
+            if (fps != restFps) rest.setTargetFps(restFps = fps);
+            rest.wait();
+        }
         MEALKIT_FRAME_MARK();
         if (last) break;
     }
