@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.89; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.90; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Save.h"
 
 #include "mealkit/core/Log.h"
@@ -64,10 +64,11 @@ SaveInfo readSave(const reflect::TypeInfo& type, void* data, const std::string& 
         else fields.emplace_back(key, value);
     }
     if (info.version > version)
-        MEALKIT_WARN("Save %s is version %u, newer than this game (%u) - unknown fields are dropped", info.path.c_str(), info.version, version);
+        MEALKIT_WARN("Save problem: %s: version %u is newer than this game (%u), unknown fields are dropped", info.path.c_str(), info.version, version);
     if (migrate && info.version < version) migrate(info.version, fields);
     reflect::fromText(type, data, fields, &info.warnings); // unknown fields are dropped, missing fields get defaults
-    if (!info.warnings.empty()) MEALKIT_INFO("Save %s: %s", info.path.c_str(), info.warnings.c_str());
+    if (!info.warnings.empty()) MEALKIT_WARN("Save problem: %s: %s", info.path.c_str(), info.warnings.c_str());
+    MEALKIT_INFO("Save loaded: %s (version %u)", info.path.c_str(), info.version);
     return info;
 }
 
