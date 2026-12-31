@@ -65,6 +65,8 @@
 #include "g_DofCocPS.h"
 #include "g_FogApplyPS.h"
 #include "g_ProbeGiCS.h"
+#include "g_ProbeDepthPS.h"
+#include "g_ProbeDepthVS.h"
 #include "g_FogCS.h"
 #include "g_FogVS.h"
 #include "g_MotionBlurPS.h"
@@ -420,16 +422,19 @@ struct GpuPush {
 constexpr u32 kGpuParticleBytes = 48;
 constexpr u32 kFogAtlasWidth = 160 * 8, kFogAtlasHeight = 90 * 4;
 
-// shaders/ProbeGi.hlsl GiPush (push constants, 20 bytes). The probe volume is a fixed 8 x 4 x 8 grid of ambient cubes (6 float4 each), refreshed from 32 x 32 face renders
+// shaders/ProbeGi.hlsl GiPush (push constants, 24 bytes). The probe volume is a fixed 8 x 4 x 8 grid of ambient cubes (6 float4 each), refreshed from 32 x 32 face renders
 constexpr u32 kGiDimX = 8, kGiDimY = 4, kGiDimZ = 8, kGiFaceSize = 32;
+// Per probe: 6 float4 of irradiance (all probes first), then 6 x 8 x 8 distance tiles (mean, mean square)
+constexpr u64 kGiProbeBytes = 96 + 6 * 8 * 8 * 8;
 struct GiPush {
     u32 ring = 0;      // g_ring index
     u32 table = 0;     // byte offset in the upload ring of the table: per probe of this frame 8 words (probe index, six face textures, 0)
     u32 outBuffer = 0; // g_rwBuffers index of the probe buffer
     f32 blend = 1.0f;  // weight of the new value
     u32 size = kGiFaceSize;
+    f32 maxDistance = 1.0f; // longer rays (and the sky) are stored as this
 };
-static_assert(sizeof(GiPush) == 20);
+static_assert(sizeof(GiPush) == 24);
 // shaders/Ssr.hlsl SsrPush (push constants, 64 bytes)
 struct SsrPush {
     u32 ring = 0;
@@ -461,6 +466,19 @@ struct MbPush {
     f32 pad1[4] = {};
 };
 static_assert(sizeof(MbPush) == 64);
+
+// A unit vector as two 16-bit snorm values (octahedral), Forward.hlsl unpackLightAxis
+u32 packLightAxis(Vec3 v) {
+    const f32 sum = std::abs(v.x) + std::abs(v.y) + std::abs(v.z);
+    f32 x = v.x / sum, y = v.y / sum;
+    if (v.z < 0.0f) {
+        const f32 ox = x;
+        x = (1.0f - std::abs(y)) * (ox >= 0.0f ? 1.0f : -1.0f);
+        y = (1.0f - std::abs(ox)) * (y >= 0.0f ? 1.0f : -1.0f);
+    }
+    const auto snorm = [](f32 a) { return static_cast<u32>(static_cast<u16>(static_cast<i32>(std::lround(std::clamp(a, -1.0f, 1.0f) * 32767.0f)))); };
+    return snorm(x) | snorm(y) << 16;
+}
 
 // Halton sequence (radical inverse in the given base), the sub-pixel jitter of the TAA
 static f32 halton(u32 index, u32 base) {
@@ -660,6 +678,10 @@ struct Renderer::Impl {
     f32 giStrength = 1.0f, giBlend = 0.2f;
     mkrhi::Buffer giBuffer;
     mkrhi::RenderTarget giFaces[kGiMaxPerFrame * 6]; // six faces for each probe slot of a frame (created when a slot is first used)
+    mkrhi::RenderTarget giDistances[kGiMaxPerFrame * 6]; // each face's distances from its probe (ProbeDepth.hlsl)
+    mkrhi::RenderTarget probeDistance;                   // drawToTarget of a probe face: where its distances go
+    mkrhi::Pipeline probeDepth;
+    mkrhi::PipelineDesc probeDepthDesc;
     u64 giHash = 0;      // what the probe renders see (instances, lights, sky), to stop refreshing a still scene
     u32 giStable = 0;    // frames the hash has stayed the same
     FrameConstants mainShadowFc{}; // the main view's sun shadow fields of this frame, which the probe faces read (the map is still valid in beginOverlay)
@@ -983,6 +1005,7 @@ struct Renderer::Impl {
     u64 gpuFrame = 0; // frames begun, so an emitter of GPU particles steps once in each
     bool uploadOverflowWarned = false;
     RenderStats stats;
+    Mat4 viewProj{};
     Frustum frustum;
     Vec3 cameraPos; // this frame's (beginFrame)
     Vec3 cameraForward{0.0f, 0.0f, 1.0f};
@@ -1054,6 +1077,7 @@ struct Renderer::Impl {
             {"Fog.hlsl", &fogApply, &fogApplyDesc, "VSMain", "PSApply", ""},
             {"MotionBlur.hlsl", &mbPipe, &mbDesc, "VSMain", "PSBlur", ""},
             {"Dof.hlsl", &dofCoc, &dofCocDesc, "VSMain", "PSCoc", ""},
+            {"ProbeDepth.hlsl", &probeDepth, &probeDepthDesc, "VSMain", "PSMain", ""},
             {"Dof.hlsl", &dofGather, &dofGatherDesc, "VSMain", "PSGather", ""},
             {"Taa.hlsl", &taaVelocity, &taaVelocityDesc, "VSMain", "PSVelocity", ""},
             {"Forward.hlsl", &velObj, &velObjDesc, "VSVelocity", "PSVelocityObj", ""},
@@ -1448,6 +1472,11 @@ bool Renderer::init(const RendererDesc& desc) {
     ao.ps = {g_DofGatherPS, sizeof(g_DofGatherPS)};
     m->dofGatherDesc = ao;
     m->dofCoc = m->device.createPipeline(m->dofCocDesc);
+    ao = m->ssaoAoDesc; // probe GI: the faces' depth as distances, one fullscreen draw into an HDR target
+    ao.vs = {g_ProbeDepthVS, sizeof(g_ProbeDepthVS)};
+    ao.ps = {g_ProbeDepthPS, sizeof(g_ProbeDepthPS)};
+    m->probeDepthDesc = ao;
+    m->probeDepth = m->device.createPipeline(m->probeDepthDesc);
     m->dofGather = m->device.createPipeline(m->dofGatherDesc);
     ao = m->ssaoAoDesc; // TAA: two fullscreen draws into HDR targets
     ao.vs = {g_TaaVS, sizeof(g_TaaVS)};
@@ -1962,6 +1991,7 @@ void Renderer::beginView(const FrameParams& p) {
     m->sceneParams.lights = nullptr;
 
     m->frustum = Frustum::fromViewProj(p.viewProj);
+    m->viewProj = p.viewProj;
     m->cameraPos = p.cameraPos;
     m->cameraForward = p.cameraForward;
 }
@@ -2019,7 +2049,7 @@ void Renderer::Impl::restoreQuality() {
 
 void Renderer::Impl::ensureGi() {
     if (!giCs) return;
-    if (!giBuffer) giBuffer = device.createStorageBuffer(static_cast<u64>(kGiDimX) * kGiDimY * kGiDimZ * 96);
+    if (!giBuffer) giBuffer = device.createStorageBuffer(static_cast<u64>(kGiDimX) * kGiDimY * kGiDimZ * kGiProbeBytes);
 }
 
 void Renderer::setProbeGi(bool enabled, Vec3 center, Vec3 halfExtent, u32 probesPerFrame, f32 intensity, f32 blend) {
@@ -2075,7 +2105,7 @@ void Renderer::updateProbeGi() {
     const bool wasOn = m->giOn;
     mkrhi::CommandList& cmd = m->device.cmd();
     const Vec3 spacing{m->giExtent.x * 2.0f / kGiDimX, m->giExtent.y * 2.0f / kGiDimY, m->giExtent.z * 2.0f / kGiDimZ};
-    u32 table[kGiMaxPerFrame][8] = {};
+    u32 table[kGiMaxPerFrame][16] = {};
     const u32 slots = m->giPerFrame;
     for (u32 n = 0; n < slots; ++n) {
         const u32 probe = m->giNext;
@@ -2096,6 +2126,8 @@ void Renderer::updateProbeGi() {
         for (u32 f = 0; f < 6; ++f) {
             mkrhi::RenderTarget& face = m->giFaces[n * 6 + f];
             if (!face) face = createRenderTarget(kGiFaceSize, kGiFaceSize); // the first frames (waits for the GPU)
+            mkrhi::RenderTarget& distance = m->giDistances[n * 6 + f];
+            if (!distance) distance = m->device.createRenderTarget(kGiFaceSize, kGiFaceSize, mkrhi::TargetKind::Hdr);
             FrameParams p = m->sceneParams;
             p.viewProj = lookAtLH(position, position + kGiForward[f], kGiUp[f]) * perspectiveReversedZ(1.57079633f, 1.0f, 0.05f, 200.0f);
             p.cameraPos = position;
@@ -2111,20 +2143,24 @@ void Renderer::updateProbeGi() {
             p.post.toneMapping = false;
             p.post.bloomIntensity = 0.0f;
             m->probeFace = true; // the compute pass reads the HDR scene of the face: no post, a reduced draw list (DrawList::submit)
+            m->probeDistance = distance;
             drawToTarget(face, p, *m->giList, m->lighting);
+            m->probeDistance = {};
             m->probeFace = false;
+            table[n][7 + f] = m->device.textureIndex(m->device.renderTargetTexture(distance));
             table[n][1 + f] = m->device.textureIndex(m->device.renderTargetTexture(m->offscreen[face.id].chain.scene));
         }
     }
     u64 offset = 0;
-    u8* cpu = m->device.allocUpload(slots * 32, kRingAlignment, &offset);
+    u8* cpu = m->device.allocUpload(slots * 64, kRingAlignment, &offset);
     if (cpu) {
-        std::memcpy(cpu, table, slots * 32);
+        std::memcpy(cpu, table, slots * 64);
         GiPush push;
         push.ring = m->device.uploadBufferIndex();
         push.table = static_cast<u32>(offset);
         push.outBuffer = m->device.storageBufferIndex(m->giBuffer);
         push.blend = m->giBlend;
+        push.maxDistance = 2.0f * length(spacing);
         cmd.bufferBarrier(m->giBuffer, mkrhi::BufferState::ShaderRead, mkrhi::BufferState::UnorderedAccess);
         cmd.setPipeline(m->giCs);
         cmd.pushConstants(&push, sizeof(push));
@@ -2709,6 +2745,8 @@ void Renderer::Impl::writeFrameConstants(const FrameParams& p, u64* offset, bool
     const bool wantClusters = mainView && (forwardPlus.enabled || fpAutoOn) && cullPipeline && fc.depthParams[3] == 1.0f;
     const u32 lightLimit = wantClusters ? forwardPlus.maxLights : kMaxPointLights;
     frameLights.assign(p.lights, p.lights + std::min(submitted, lightLimit));
+    for (PointLight& l : frameLights) // an area light reaches its range from its edges: culling and picking see the wider circle
+        if (l.areaWidth > 0.0f && l.areaHeight > 0.0f) l.range += 0.5f * std::sqrt(l.areaWidth * l.areaWidth + l.areaHeight * l.areaHeight);
     if (!frameLights.empty()) {
         struct LightGpu {
             f32 position[3];
@@ -2738,6 +2776,15 @@ void Renderer::Impl::writeFrameConstants(const FrameParams& p, u64* offset, bool
                 g.direction[0] = d.x, g.direction[1] = d.y, g.direction[2] = d.z;
                 g.cone = std::max(unorm(std::cos(outer)), 1u) | unorm(std::cos(inner)) << 16;
                 g.cookie = l.cookie;
+            } else if (l.areaWidth > 0.0f && l.areaHeight > 0.0f) { // rectangle: faces direction; the right axis goes where a cookie would
+                const Vec3 n = normalize(l.direction);
+                Vec3 right = l.areaRight - n * dot(l.areaRight, n);
+                if (dot(right, right) < 1.0e-6f) right = std::abs(n.y) < 0.99f ? cross(Vec3{0, 1, 0}, n) : cross(Vec3{1, 0, 0}, n);
+                right = normalize(right);
+                g.direction[0] = n.x, g.direction[1] = n.y, g.direction[2] = n.z;
+                g.cookie = packLightAxis(right);
+                const f32 size[2] = {l.areaWidth, l.areaHeight};
+                std::memcpy(g.pad, size, sizeof(size));
             }
             table.push_back(g);
         }
@@ -3469,6 +3516,7 @@ void Renderer::drawToTarget(mkrhi::RenderTarget target, const FrameParams& p, co
     // Temporarily changes the main view state: frame constants, frustum, view mode (offscreen is always the lit image)
     const u64 frameOffset = m->frameOffset;
     const Frustum frustum = m->frustum;
+    const Mat4 viewProj = m->viewProj;
     const DebugView debugView = m->debugView;
     const u32 highlight = m->highlight;
     const LightingModel projectLighting = m->lighting;
@@ -3484,12 +3532,13 @@ void Renderer::drawToTarget(mkrhi::RenderTarget target, const FrameParams& p, co
     m->viewRect[3] = static_cast<f32>(chain.height);
     m->writeFrameConstants(p, &m->frameOffset, false); // offscreen without shadows (lookdev, reflection probe baking)
     m->frustum = Frustum::fromViewProj(p.viewProj);
+    m->viewProj = p.viewProj;
     m->cameraPos = p.cameraPos;
     m->cameraForward = p.cameraForward;
 
     const Vec3 sky = p.fogColor;
     const f32 clear[4] = {sky.x, sky.y, sky.z, 1.0f};
-    cmd.beginTarget(chain.scene, clear, 0.0f, m->keepDepth());
+    cmd.beginTarget(chain.scene, clear, 0.0f, m->keepDepth() || m->probeFace);
     m->sceneChain = &chain;
     m->depthTarget = m->keepDepth() && m->device.depthTextureIndex(chain.scene) ? chain.scene : mkrhi::RenderTarget{};
     m->depthViewport[0] = m->depthViewport[1] = 0.0f;
@@ -3504,11 +3553,23 @@ void Renderer::drawToTarget(mkrhi::RenderTarget target, const FrameParams& p, co
     list.submit(*this);
     m->inOffscreen = false;
     m->depthTarget = {};
+    if (m->probeFace && m->probeDistance) {
+        const u32 push[2] = {m->device.depthTextureIndex(chain.scene), chain.width};
+        cmd.beginDepthRead(chain.scene);
+        cmd.beginTarget(m->probeDistance, nullptr, 0.0f);
+        cmd.setViewport(rect[0], rect[1], rect[2], rect[3]);
+        cmd.setPipeline(m->probeDepth);
+        cmd.pushConstants(push, sizeof(push));
+        cmd.draw(3, 1);
+        cmd.endTarget(m->probeDistance);
+        cmd.endDepthRead(chain.scene);
+    }
     cmd.endTarget(chain.scene);
     if (!m->probeFace) m->runPost(chain, p.post, rect, target, false, p.time);
 
     m->frameOffset = frameOffset;
     m->frustum = frustum;
+    m->viewProj = viewProj;
     m->debugView = debugView;
     m->highlight = highlight;
     m->lighting = projectLighting;
@@ -4896,6 +4957,11 @@ bool Renderer::meshBlend(MeshId mesh) const { return m && mesh < m->meshes.size(
 bool Renderer::meshAlphaClip(MeshId mesh) const { return m && mesh < m->meshes.size() && m->meshes[mesh].alphaClip; }
 Vec3 Renderer::cameraPos() const { return m ? m->cameraPos : Vec3{}; }
 Vec3 Renderer::cameraForward() const { return m ? m->cameraForward : Vec3{0.0f, 0.0f, 1.0f}; }
+const Mat4& Renderer::viewProj() const {
+    static const Mat4 none{};
+    return m ? m->viewProj : none;
+}
+
 const Frustum& Renderer::frustum() const {
     static const Frustum none; // with no planes everything is visible
     return m ? m->frustum : none;

@@ -616,6 +616,41 @@ float3 ambientLight(FrameConstants f, float3 n)
 
 // Probe volume GI (Renderer::setProbeGi): the ambient cube of the 8 probes around worldPos, blended trilinearly (probes not written yet count for nothing), weighted by the
 // normal squared per axis. weight = how much of the result to trust: 1 inside the volume, fading to 0 one probe spacing outside it and where probes are still empty
+// How much of probe `probe` reaches point p (Chebyshev bound on the distances the probe saw in that direction, ProbeGi.hlsl)
+float giVisibility(uint buffer, uint probe, float3 toPoint, float margin)
+{
+    float dist = length(toPoint);
+    float3 a = abs(toPoint);
+    uint face;
+    float2 uv; // the face cameras of ProbeGi.hlsl kForward / kUp
+    if (a.x >= a.y && a.x >= a.z)
+    {
+        face = toPoint.x >= 0.0 ? 0u : 1u;
+        uv = float2(toPoint.x >= 0.0 ? -toPoint.z : toPoint.z, -toPoint.y) / a.x;
+    }
+    else if (a.y >= a.z)
+    {
+        face = toPoint.y >= 0.0 ? 2u : 3u;
+        uv = float2(toPoint.x, toPoint.y >= 0.0 ? toPoint.z : -toPoint.z) / a.y;
+    }
+    else
+    {
+        face = toPoint.z >= 0.0 ? 4u : 5u;
+        uv = float2(toPoint.z >= 0.0 ? toPoint.x : -toPoint.x, -toPoint.y) / a.z;
+    }
+    float2 tile = clamp((uv * 0.5 + 0.5) * 8.0 - 0.5, 0.0, 7.0);
+    uint2 t0 = uint2(min(floor(tile), 6.0));
+    float2 k = tile - float2(t0);
+    uint base = 256u * 96u + probe * 3072u + face * 512u + (t0.y * 8u + t0.x) * 8u;
+    float4 top = asfloat(mkBufferLoad4(buffer, base)), bottom = asfloat(mkBufferLoad4(buffer, base + 64u));
+    float2 moments = lerp(lerp(top.xy, top.zw, k.x), lerp(bottom.xy, bottom.zw, k.x), k.y);
+    if (dist <= moments.x + margin)
+        return 1.0;
+    float variance = max(moments.y - moments.x * moments.x, margin * margin);
+    float over = dist - moments.x - margin;
+    float p = variance / (variance + over * over);
+    return p * p * p;
+}
 float3 giAmbient(FrameConstants f, float3 worldPos, float3 n, out float weight)
 {
     weight = 0.0;
@@ -634,7 +669,8 @@ float3 giAmbient(FrameConstants f, float3 worldPos, float3 n, out float weight)
     float3 nn = n * n;
     uint sx = n.x >= 0.0 ? 0u : 1u, sy = n.y >= 0.0 ? 2u : 3u, sz = n.z >= 0.0 ? 4u : 5u;
     float3 sum = 0.0;
-    float valid = 0.0, total = 0.0;
+    float valid = 0.0, total = 0.0, seen = 0.0;
+    float margin = 0.08 * min(f.giSpacing.x, min(f.giSpacing.y, f.giSpacing.z));
     [unroll]
     for (uint i = 0; i < 8; ++i)
     {
@@ -645,12 +681,18 @@ float3 giAmbient(FrameConstants f, float3 worldPos, float3 n, out float weight)
         uint offset = ((c.z * f.giGrid.z + c.y) * f.giGrid.y + c.x) * 96u;
         float4 ax = asfloat(mkBufferLoad4(buffer, offset + sx * 16u)), ay = asfloat(mkBufferLoad4(buffer, offset + sy * 16u)), az = asfloat(mkBufferLoad4(buffer, offset + sz * 16u));
         float written = ax.w;
-        sum += (ax.rgb * nn.x + ay.rgb * nn.y + az.rgb * nn.z) * (w * written);
+        float3 probePos = f.giOrigin.xyz + (base + corner + 0.5) * f.giSpacing.xyz;
+        float3 toPoint = worldPos + n * (2.0 * margin) - probePos;
+        // probes behind the surface count less, and probes that can't see the point almost not at all
+        float facing = dot(-normalize(toPoint), n) * 0.5 + 0.5;
+        float v = w * written * (facing * facing + 0.05) * max(giVisibility(buffer, (c.z * f.giGrid.z + c.y) * f.giGrid.y + c.x, toPoint, margin), 0.001);
+        sum += (ax.rgb * nn.x + ay.rgb * nn.y + az.rgb * nn.z) * v;
+        seen += v;
         valid += w * written;
         total += w;
     }
     weight = fade * saturate(valid / max(total, 1e-4));
-    return sum / max(valid, 1e-4) * f.giOrigin.w;
+    return sum / max(seen, 1e-6) * f.giOrigin.w;
 }
 
 // Ambient at a surface point: the sky ambient, replaced by the probe volume's where it has data
@@ -872,11 +914,86 @@ void physicalLight(float3 n, float3 v, float3 l, float3 diffuseColor, float3 f0,
 }
 #endif
 
+float3 unpackLightAxis(uint p)
+{
+    float2 e = float2((int)(p << 16) >> 16, (int)p >> 16) / 32767.0;
+    float3 v = float3(e, 1.0 - abs(e.x) - abs(e.y));
+    if (v.z < 0.0)
+        v.xy = (1.0 - abs(v.yx)) * float2(v.x >= 0.0 ? 1.0 : -1.0, v.y >= 0.0 ? 1.0 : -1.0);
+    return normalize(v);
+}
+
+// A rectangle light (PointLight::areaWidth): diffuse comes from the point of the rectangle nearest the surface, the highlight from the point the mirrored view
+// ray meets (or passes closest to), with the lobe widened and dimmed by how big the light looks from here
+float3 shadeAreaLight(FrameConstants f, ByteAddressBuffer b, uint o, float2 size, float3 worldPos, float3 n, float3 v, float3 diffuseColor, float3 f0, float roughness)
+{
+    float4 pr = loadFloat4(b, o);
+    float3 radiance = loadFloat3(b, o + 16);
+    float3 facing = loadFloat3(b, o + 32);
+    float3 right = unpackLightAxis(b.Load(o + 28));
+    float3 up = cross(facing, right);
+    float2 half = size * 0.5;
+    float3 p = worldPos - pr.xyz;
+    float front = dot(p, facing);
+    if (front <= 0.0)
+        return 0.0;
+    float3 q = pr.xyz + right * clamp(dot(p, right), -half.x, half.x) + up * clamp(dot(p, up), -half.y, half.y);
+    float3 toLight = q - worldPos;
+    float d2 = dot(toLight, toLight);
+    float range = max(pr.w - length(half), 1.0e-3);
+    float window = saturate(1.0 - (d2 * d2) / (range * range * range * range));
+    float atten = window * window / (d2 + 1.0) * saturate(front / sqrt(max(d2, 1e-8)) * 4.0); // fades toward the light's own plane
+    float3 l = toLight * rsqrt(max(d2, 1e-8));
+    uint shadowSlot = b.Load(o + 48);
+    if (shadowSlot != 0xFFFFFFFFu && atten > 0.0)
+        atten *= localShadow(f, b, shadowSlot, pr.xyz, worldPos, n, true, asfloat(b.Load(o + 52)));
+    // the middle of the rectangle too, so a surface is not lit by an edge grazing its horizon alone
+    float3 toCenter = normalize(pr.xyz - worldPos);
+    float ndl = saturate(dot(n, normalize(l + toCenter)));
+#if LIGHTING_MODEL == 1
+    float3 ramp = mkSampleLevel2D(f.style.x, g_linearClamp, float2(saturate(dot(n, l) * 0.5 + 0.5), 0.5), 0).rgb;
+    return diffuseColor * ramp * ramp * radiance * atten;
+#else
+    float3 r = reflect(-v, n);
+    float along = dot(r, facing);
+    float3 aim = along < -1.0e-4 ? worldPos + r * (-front / along) : worldPos + r * sqrt(d2);
+    float3 a0 = aim - pr.xyz;
+    float3 s = pr.xyz + right * clamp(dot(a0, right), -half.x, half.x) + up * clamp(dot(a0, up), -half.y, half.y);
+    float3 toS = s - worldPos;
+    float3 ls = toS * rsqrt(max(dot(toS, toS), 1e-8));
+    float a = max(roughness * roughness, 0.002);
+    float wide = saturate(a + sqrt(half.x * half.y) / (2.0 * max(length(toS), 1e-3)));
+    float energy = a / wide;
+    energy *= energy;
+    float wideRoughness = sqrt(wide);
+    float3 h = normalize(ls + v);
+    float ndls = saturate(dot(n, ls)), ndh = saturate(dot(n, h)), ndv = max(dot(n, v), 1e-4), vdh = saturate(dot(v, h));
+    float a2 = wide * wide;
+    float d = a2 / (3.14159265 * pow(ndh * ndh * (a2 - 1.0) + 1.0, 2.0));
+    float k = wide * 0.5;
+    float vis = 1.0 / ((ndls * (1.0 - k) + k) * (ndv * (1.0 - k) + k) * 4.0);
+    float3 fresnel = f0 + (1.0 - f0) * pow(1.0 - vdh, 5.0);
+#if LIGHTING_MODEL == 0
+    if (g_physical)
+    {
+        float3 diffuse, specular, unused;
+        physicalLight(n, v, normalize(l + toCenter), diffuseColor, f0, roughness, diffuse, unused);
+        physicalLight(n, v, ls, diffuseColor, f0, wideRoughness, unused, specular);
+        return (diffuse + specular * energy) * radiance * atten;
+    }
+#endif
+    return (diffuseColor * ndl + d * vis * fresnel * (ndls * energy)) * radiance * atten;
+#endif
+}
+
 // One point light's contribution: distance attenuation is inverse square times a window function (0 at range). Diffuse is Lambert, PBR also GGX specular
 float3 shadeLight(FrameConstants f, ByteAddressBuffer b, uint index, float3 worldPos, float3 n, float3 v, float3 diffuseColor, float3 f0, float roughness)
 {
     float3 color = 0.0;
     uint o = f.lights.x + index * 64;
+    float2 area = asfloat(b.Load2(o + 56));
+    if (area.x > 0.0)
+        return shadeAreaLight(f, b, o, area, worldPos, n, v, diffuseColor, f0, roughness);
     float4 pr = loadFloat4(b, o);
     float3 radiance = loadFloat3(b, o + 16);
     float3 toLight = pr.xyz - worldPos;

@@ -4,6 +4,40 @@ Items from `docs/ROADMAP.md` that an agent cannot finish alone: a real device, a
 
 Each line says **what is needed** (device, account, eyes, clean PC, decision) and which ROADMAP item it belongs to.
 
+## Building and testing on the user's Windows PC (2026-12-31)
+
+Since 2026-12-31 changes are only compiled on Linux while features are written, and drawn at most by a software renderer. Nothing in the list below has run on Windows with a real graphics card. The PC gives us that, and may build faster than the cloud.
+
+**What you set up, once**
+
+- [ ] Windows 10 or 11 with a graphics card that supports DirectX 12, its newest driver, and about 100 GB free (an estimate: engine and tool build trees, samples, exports).
+- [ ] **Visual Studio 2022** or its Build Tools, with "Desktop development with C++" (it brings the Windows SDK and CMake), and **Git for Windows**. Turn on **Developer Mode** in Windows for the DirectX 12 debug layer's optional parts, and install "Graphics Tools" under Optional features.
+- [ ] A short folder without spaces, such as `C:\MealKit`, with MealKit, MkRender, MkFx, MkUI, MkAudio, MkQA, MkManager, MkKit, MealKit-Contract and MealKit-Docs cloned side by side.
+- [ ] The **Claude desktop app**, signed in: Settings > Claude Code > Remote Control on, then **Add folder** with that folder. Claude asks for your approval before it starts there.
+- [ ] Keep the PC on, signed in and not asleep while Claude works on it (Settings > System > Power: never sleep when plugged in).
+
+**What Claude then runs there**
+
+- [ ] `build.bat`, `build.bat Editor`, then `tools\check.ps1` in full (DX12 and Vulkan pictures, multiplayer, exports), and every tool's `ctest`.
+- [ ] MkRender's pictures on the real card on DX12 and Vulkan against the approved ones, and `--benchmark` times on it.
+- [ ] The builds the cloud can't make: the `MEALKIT_SANITIZE` build with MSVC, MkUI with `MKUI_HARFBUZZ` under MSVC.
+
+**Merged on 2026-12-31, never run on Windows or a real graphics card**
+
+- [ ] **Light and materials** (MkRender 0.41.0): physical shading, four shadow cascades, automatic exposure, the procedural sky. All are off by default: turn each on, on DX12. Do shadow edges shimmer while walking, does exposure settle without pumping, does the sky light the scene from dawn to night?
+- [ ] **Upscaling and reflections** (0.43.0): `upscaler` at `Edge` and `Temporal` while moving (ghosts, flicker), reflection probes fading with `probeBlendDistance`.
+- [ ] **Area lights, occlusion culling, probe light that leaks less** (0.46.0): their DX12 shaders have not been compiled. Does anything vanish at the edge of a wall, does light still come through walls?
+- [ ] **Flat particles, size and color by speed** (MkFx 0.15.0 and 0.16.0): a ring with **Facing** at `Flat`, on the ground and on a slope, on DX12.
+- [ ] **Multiplayer after the hardening** (session 0.1.10, physics 0.6.1, net 0.1.17): join a running match late, between two PCs.
+- [ ] **The sample level** with all of it on: frame time in [Debug] > [Cost].
+- [ ] **The scene editor by hand**: Animation and Cutscene windows, blockout stairs and rooms, placing along a path, collision shapes per model, a material per object, the terrain hole brush, Look Dev comparing two looks.
+- [ ] **MkManager 0.17.0**: import a folder of games, own templates, Play, engine verify and repair.
+- [ ] **MkQA 0.15.0 to 0.17.0**: `--schedule` with the Task Scheduler, build first, `--bisect`, hitches of a real game. (`--coverage` is for Linux and macOS.)
+- [ ] **MkUI 0.40.0 to 0.43.0**: editing words on the preview, screen tabs, live pictures and particles in a screen.
+- [ ] **MkAudio 0.26.0 to 0.28.0**: listen to filter, gate, phaser, crusher, the parametric and multiband effects, VCA faders and events inside events, for clicks and steps.
+
+Older Windows and graphics card checks are in the sections below. A release waits for green Windows and Mac tests and the user's yes.
+
 ## Live edits (2026-12-30)
 
 - [ ] **Eyes and ears on Windows**: with a game running, change a screen in the MkUI Designer and an effect in MkFx without saving; both show within a second, and go back when the tool closes.

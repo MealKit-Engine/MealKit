@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.93; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.95; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Benchmark.h"
 #include "mealkit/game/BenchmarkExtras.h"
 
@@ -61,6 +61,13 @@ bool Benchmark::frame(f64 dt, bool running, const FrameSample* sample, i64 alloc
     }
     if (m_measured >= m_config.seconds) m_done = true;
     return m_done;
+}
+
+std::string Benchmark::framesText() const {
+    std::string out;
+    out.reserve(m_frameTimes.size() * 8);
+    for (const f64 dt : m_frameTimes) appendf(out, "%.3f\n", dt * 1000.0);
+    return out;
 }
 
 BenchmarkResult Benchmark::result() const {

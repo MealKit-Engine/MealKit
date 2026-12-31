@@ -1,4 +1,4 @@
-// Vendored copy of module-physics v0.6.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-physics v0.6.1; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the physics module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only physics
 #include <limits>
@@ -266,6 +266,11 @@ TEST_CASE(physics, physics_snapshot_bytes) {
     snap.write(bytes);
     TEST_CHECK(received.read(bytes.data(), bytes.size()));
     TEST_CHECK(!received.read(bytes.data(), bytes.size() / 2)); // truncated data
+    for (size_t at = 0; at < bytes.size(); at += 1 + bytes.size() / 97) { // any changed byte is refused before Jolt sees it
+        std::vector<u8> damaged = bytes;
+        damaged[at] ^= 0x10;
+        TEST_CHECK(!received.read(damaged.data(), damaged.size()));
+    }
     joiner.clearBodies();
     TEST_CHECK(joiner.restore(received));
     joinerBodies = hostBodies;

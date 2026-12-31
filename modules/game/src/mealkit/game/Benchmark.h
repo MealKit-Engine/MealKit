@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.93; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.95; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/game/FrameStats.h"
@@ -60,6 +60,9 @@ public:
     bool frame(f64 dt, bool running, const FrameSample* sample, i64 allocations = -1);
     bool done() const { return m_done; }
     BenchmarkResult result() const;
+    // Every measured frame's time, one line in milliseconds each: written beside the report as <report>.frames, for a tool that
+    // draws them (MkQA)
+    std::string framesText() const;
 
     // Report text (benchmark.txt). Passes over their target are marked "over target"
     static std::string report(const BenchmarkInfo& info, const BenchmarkResult& result);

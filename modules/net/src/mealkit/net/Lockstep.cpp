@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.16; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.17; change it in that repo (tools\module.ps1 update), not here.
 #include "LockstepImpl.h"
 
 // Tick window, input delay and confirmation (LockstepSession::Impl), and the public LockstepSession API.
@@ -123,6 +123,7 @@ void LockstepSession::Impl::applyDelay(u32 tick, u32 next) {
 void LockstepSession::Impl::rttSample(Peer& p, u32 echo) {
     if (!echo) return;
     const f32 sample = static_cast<f32>(toMs(now) - echo);
+    if (sample > static_cast<f32>(kTimeout * 1000.0)) return; // not a time this host sent
     p.rttMs = p.rttMs == 0.0f ? sample : p.rttMs * 0.8f + sample * 0.2f;
 }
 
@@ -854,8 +855,8 @@ void LockstepSession::provideSnapshot(u32 tick, const std::vector<u8>& bytes) {
     if (!snapshotWanted() || tick != m->executedNext || tick > m->finalNext) return;
     m->snapshotWanted = false;
     auto compressed = std::make_shared<const std::vector<u8>>(compressBytes(bytes.data(), static_cast<u32>(bytes.size())));
-    if (compressed->empty()) {
-        MEALKIT_ERROR("Could not compress the join snapshot");
+    if (compressed->empty() || bytes.size() > kMaxSnapshotBytes) {
+        MEALKIT_ERROR("Could not compress the join snapshot, or it is too large to send");
         return;
     }
     // Confirmed ticks to catch up on: from the snapshot tick (still in the ring buffer)

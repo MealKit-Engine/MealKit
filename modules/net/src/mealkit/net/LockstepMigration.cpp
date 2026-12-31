@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.16; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.17; change it in that repo (tools\module.ps1 update), not here.
 // LockstepSession::Impl, part of module-net Lockstep (LockstepImpl.h). Host migration: choosing the successor, handing over, filling missing ticks.
 #include "LockstepImpl.h"
 
@@ -26,7 +26,12 @@ void LockstepSession::Impl::migrate(const char* why) {
         if (e.player == hostPlayer) oldToken = e.token;
     for (Successor& e : successors)
         if (e.player == hostPlayer || e.token == oldToken) e.connected = false; // old host: a disconnected player, with everyone on that PC (gets that slot if rejoining with the same token)
-    const Successor next = *nextHost();
+    const Successor* successor = nextHost();
+    if (!successor) { // everyone left on the list shares the old host's token: only a damaged list does that
+        end("Connection to the host was lost");
+        return;
+    }
+    const Successor next = *successor;
     ++migrations;
     MEALKIT_WARN("Host player %u %s - player %u takes over the session (tick %u)", hostPlayer, why, next.player, finalNext);
     const u8 oldHost = hostPlayer;
