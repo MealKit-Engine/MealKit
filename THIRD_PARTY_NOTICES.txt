@@ -422,7 +422,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkui (MkUI runtime) v0.42.0+899fff6 (899fff6)
+mkui (MkUI runtime) v0.43.0+6fe5a5c (6fe5a5c)
 ==============================================================================
 MIT License
 
