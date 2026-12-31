@@ -60,7 +60,7 @@ void drawScene(const scene::Scene& scene, asset::ModelCache& models, render::Spr
                 render::addTerrain(out, models, *terrain, e.position, e.scale, e.color, e.flags, eye);
             continue;
         }
-        const asset::Model* model = e.model.empty() ? nullptr : models.get(e.model);
+        const asset::Model* model = e.model.empty() ? nullptr : models.withMaterial(e.model, scene::materialField(e));
         const render::MeshId mesh = model ? models.pickLod(*model, eye, e.position, e.scale) : box;
         if (model) render::addModel(out, *model, mesh, {e.position, e.color, e.rotation, e.scale, e.flags}, scene::animField(e), viewTime);
         else out.add(mesh, {e.position, e.color, e.rotation, e.scale, e.flags});
