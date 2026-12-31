@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.20.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.21.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/Deform.h"
 
 #include "mealkit/asset/ModelCache.h"

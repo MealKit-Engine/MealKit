@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.90; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.91; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -1022,6 +1022,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
                 feedback.addDistortions(list); // rings from `shockwave` rows: only while one is alive
                 if (project.settings.decals) feedback.addDecals(list); // pictures left by `decal` rows (needs Renderer::setDecals, applyRenderStyle)
                 frame.time = static_cast<f32>(std::fmod(photo.gameTime(now), 4096.0)); // wind sway (wraps within f32 precision)
+                applyViewStyle(project.settings, frame); // procedural sky, automatic exposure
             });
 #if MEALKIT_LIVE
             aheadOfCamera = aheadOf(views.frame());
