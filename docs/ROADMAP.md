@@ -145,13 +145,10 @@ Items, in suggested order:
   - [ ] **MUI7. Tests and cost**: clicks recorded and replayed as a test, layout time and real draw calls in [Runtime], a diff and merge that understand `.ui` nodes, tests that drive the Designer itself.
 - [ ] **MkKit features** (shared by every tool; taking MkAudio's own version of a part into the kit waits until its current work is done).
   - [ ] **KIT2 leftovers**: MkAudio's curve editor moves onto `mkkit/Curve.h` (it waits until MkAudio's current work is done), and MkManager writes a crash report of itself (`mkkit/Crash.h`; it has no notices to show one).
-  - [ ] **KIT3. Assets**: a picker with thumbnails, file dialogs, large tables and trees that draw only what is visible, assets dragged from one tool to another.
-  - [ ] **KIT4. Look and access** (row first: the suite has one dark theme): a UI scale setting in every tool (the kit has `hooks.uiScale` and `--ui-scale`, only the Manager has the setting) and a scale per monitor (now read once at start), text size, light and high contrast themes, named panel layouts, native Wayland windows.
+  - [ ] **KIT3, KIT4 and KIT6 leftovers** (built 2026-12-30, `docs/CHANGELOG.md` "Asset picker, themes and help in the tools"): MkUI and MkQA take the asset picker, dragging between tools and the Help menu; golden window pictures of MkRender, MkUI, MkQA and MkEditor (the ones that draw with a GPU need a software Vulkan device in CI); a native Wayland window for MkEditor.
   - [ ] **KIT5 leftovers** (language files and the system's language are built, `docs/CHANGELOG.md` "Tool languages from files"): fonts for scripts beyond Latin and Hangul in `mkkit/Fonts.h` (Japanese, Chinese, Cyrillic show what the merged system fonts have), checked with the first pack that needs one.
-  - [ ] **KIT6. Tests and help**: golden pictures of the tools' windows in CTest, the kit's tests without a MkAudio checkout beside it, one settings window, help pages opened from the tool.
 - [ ] **Manager features** (the Unity Hub / Epic launcher list; module browsing stays in the editor's modules panel).
   - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
-  - [ ] **HUB6. Support**: a diagnostics zip, settings export and import, a proxy setting, a page with samples, news and tutorials.
 - [ ] **Contract and MCP features**.
   - [ ] **CON1. Formats written down**: `.fx`, `.ui`, `.scenario`, `.rec`, sound events, tables and the report zips in the contract, one `check` command for all of them, fuzzing of every parser.
   - [ ] **CON3. Live link**: reconnecting, a client for the event stream, and one way to send unsaved edits to a running game (MkUI; engine; MkFx has its own since `effects/preview`).

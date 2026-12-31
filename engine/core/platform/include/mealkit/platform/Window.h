@@ -41,6 +41,9 @@ struct WindowPlacement {
 struct XlibWindowHandle {
     void* display = nullptr;  // Display*
     unsigned long window = 0; // X11 Window
+    // mkrhi::XlibWindow has these two for a native Wayland window (mkrender 0.35.0). The engine's window is X11, so they stay null
+    void* waylandDisplay = nullptr;
+    void* waylandSurface = nullptr;
 };
 
 // Native window handle for the RHI in a browser: the page's canvas (same layout as mkrhi::WebCanvas)

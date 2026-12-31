@@ -6,19 +6,24 @@
 #include "mealkit/editor/Strings.h"
 #include "mealkit/platform/Paths.h"
 
+#include "mealkit/editor/app/EditorColors.h"
+
 #include <imgui.h>
+#include <mkkit/Language.h>
+#include <mkkit/Settings.h>
 
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 namespace mealkit::editor {
 namespace {
 
 std::string settingsPath() { return editorUserDirectory() + MEALKIT_SEP "editor_settings.txt"; }
 
-const char* const kKeys[] = {"cameraSpeed", "uiScale",  "autosaveSeconds", "externalEditor",
+const char* const kKeys[] = {"cameraSpeed", "autosaveSeconds", "externalEditor",
                              "projectLayout", "textInCodeEditor", "snapMove", "snapRotate", "snapScale", "compact", "colorPickerSize", "gameAspect", "playMenus",
                              "window", "openWith"};
 
@@ -45,7 +50,6 @@ Preferences loadPreferences() {
         if (space == std::string::npos) continue;
         const std::string key = line.substr(0, space), value = line.substr(space + 1);
         if (key == "cameraSpeed") p.cameraSpeed = std::clamp(static_cast<f32>(atof(value.c_str())), 1.0f, 400.0f);
-        else if (key == "uiScale") p.uiScale = std::clamp(static_cast<f32>(atof(value.c_str())), 0.5f, 3.0f);
         else if (key == "autosaveSeconds") p.autosaveSeconds = static_cast<u32>(strtoul(value.c_str(), nullptr, 10));
         else if (key == "externalEditor") p.externalEditor = value;
         else if (key == "textInCodeEditor") p.textInCodeEditor = value != "0";
@@ -79,7 +83,7 @@ bool savePreferences(const Preferences& p) {
     std::string old, out;
     readTextFile(settingsPath(), old);
     size_t pos = 0;
-    while (pos < old.size()) { // lines of other features (language, toolPath) stay as is
+    while (pos < old.size()) { // lines of other features (language, theme, uiScale, toolPath) stay as is
         size_t end = old.find('\n', pos);
         if (end == std::string::npos) end = old.size();
         const std::string line = old.substr(pos, end - pos);
@@ -88,9 +92,9 @@ bool savePreferences(const Preferences& p) {
     }
     char buf[512];
     snprintf(buf, sizeof(buf),
-             "cameraSpeed %g\nuiScale %g\nautosaveSeconds %u\nexternalEditor %s\nprojectLayout %d\nsnapMove %g\ntextInCodeEditor %d\n"
+             "cameraSpeed %g\nautosaveSeconds %u\nexternalEditor %s\nprojectLayout %d\nsnapMove %g\ntextInCodeEditor %d\n"
              "snapRotate %g\nsnapScale %g\ncompact %d\ncolorPickerSize %g\ngameAspect %u\nplayMenus %d\n",
-             p.cameraSpeed, p.uiScale, p.autosaveSeconds, p.externalEditor.c_str(), p.projectLayout ? 1 : 0, p.snapMove, p.textInCodeEditor ? 1 : 0,
+             p.cameraSpeed, p.autosaveSeconds, p.externalEditor.c_str(), p.projectLayout ? 1 : 0, p.snapMove, p.textInCodeEditor ? 1 : 0,
              p.snapRotate, p.snapScale, p.compact ? 1 : 0, p.colorPickerSize, p.gameAspect, p.playMenus ? 1 : 0);
     out += buf;
     if (!p.openWith.empty()) {
@@ -133,7 +137,12 @@ bool PreferencesPanel::drawContent(Preferences& p) {
     changed |= ImGui::SliderFloat(slider(tr("Camera speed")).c_str(), &p.cameraSpeed, 1.0f, 100.0f, "%.0f", ImGuiSliderFlags_Logarithmic);
     changed |= drawSnapSettings(p);
     ImGui::SeparatorText(tr("Interface"));
-    changed |= ImGui::SliderFloat(slider(tr("Text size")).c_str(), &p.uiScale, 0.75f, 2.0f, "%.2fx");
+    // Language, theme and sizes are the whole suite's (MkKit Settings.h), each change is written at once
+    if (const mkkit::SettingChange shared = mkkit::sharedSettings(); shared != mkkit::SettingChange::None) {
+        m_sharedFailed = shared == mkkit::SettingChange::NotSaved;
+        if (std::strcmp(mkkit::language(), currentLanguage()) != 0) setLanguage(mkkit::language());
+    }
+    if (m_sharedFailed) ImGui::TextColored(color::kWarning, "%s", mkkit::settingsWriteProblem());
     changed |= checkbox(propertyRow(tr("Compact rows")).c_str(), &p.compact);
     changed |= checkbox(propertyRow(tr("Save the window layout per project"), tr("Takes effect the next time a project opens")).c_str(), &p.projectLayout);
     ImGui::SeparatorText(tr("Files"));
