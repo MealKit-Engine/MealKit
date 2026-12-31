@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.23.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.25.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
@@ -38,6 +38,7 @@ struct CookedModel {
     Vec3 boundsMin, boundsMax;
     std::vector<Vec3> hullPoints; // from the source vertices before optimization (determinism)
     ModelCollision collision;     // the sidecar's, resolved: the pack has no .import files
+    std::vector<AttachPoint> attachPoints; // the sidecar's
     u32 bones = 0;                // skin joint count, also when the skin was dropped (budget)
     Skeleton skeleton;
     std::vector<AnimationClip> clips;

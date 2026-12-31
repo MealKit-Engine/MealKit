@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.5.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.5.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -27,6 +27,7 @@ inline constexpr const char* kTypeProbe = "reflection_probe"; // reflection prob
 inline constexpr const char* kProbeFileField = "bake";        // a reflection probe's baked file (relative to assets, stored as field text)
 inline constexpr const char* kAnimField = "anim";             // looping view clip of a skinned model "<clip> [seconds offset]" (on any kind, excluded from the content hash)
 inline constexpr const char* kSurfaceField = "surface";      // floor material for footstep sounds, a word of the game's own ("wood"), view only (on any kind, excluded from the content hash unless the object's kind declares its own `surface`)
+inline constexpr const char* kMaterialField = "material";    // "<model file>.glb#<material name>": that material replaces the object's model's materials, view only (excluded like `surface`)
 inline constexpr const char* kTypePointLight = "point_light"; // point light (view only, only the light is visible in the game, fields are PointLightFields)
 inline constexpr const char* kTypeVirtualCamera = "virtual_camera"; // virtual camera (view only, invisible in the game, fields are VirtualCameraFields, camera/Brain.h)
 inline constexpr const char* kTypeScatter = "scatter"; // scatter brush layer (view only, fields are ScatterFields, asset/Scatter.h; the object's own transform isn't used)
@@ -365,6 +366,8 @@ std::string probeFileFor(const std::string& sceneName, const Entity& probe);
 std::string animField(const Entity& e);
 // Floor material field (kSurfaceField, empty string if absent)
 std::string surfaceField(const Entity& e);
+// Chosen material field (kMaterialField, empty string if absent)
+std::string materialField(const Entity& e);
 // Heightmap file of a terrain object (TerrainFields::heightmap, empty string if not set) / path the editor gives new terrains: terrain/<scene name>_<object id>.png
 std::string terrainFile(const Entity& terrain);
 std::string scatterFileFor(const std::string& sceneName, const Entity& scatter); // terrain/<scene name>_<object id>.scatter
@@ -425,7 +428,7 @@ u32 pathClosest(const ScenePath& path, Vec3 p);
 // Logs "<file>:<line>: object 'name' (id, kind): <warnings>" once per object and text (readObject may run every frame)
 void warnObject(const Entity& e, const std::string& warnings);
 
-// Whether a field may stand on any kind without its declaration (kAnimField, kSurfaceField)
+// Whether a field may stand on any kind without its declaration (kAnimField, kSurfaceField, kMaterialField)
 bool isCommonField(const std::string& name);
 
 // Reads the fields of a game kind. Fields not in the scene get the declaration's defaults.

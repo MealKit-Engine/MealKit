@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.23.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.25.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
@@ -65,6 +65,12 @@ struct Model {
     Vec3 boundsMin, boundsMax;    // model space (MealKit coordinates: left-handed, y up)
     std::vector<Vec3> hullPoints; // for the physics convex hull
     ModelCollision collision;     // what objects with this model collide with (<model>.import; asset/ModelCollision.h makes the body)
+    std::vector<AttachPoint> attachPoints; // named places on its joints (<model>.import; asset/Animation.h attachPlace)
+    const AttachPoint* attachPoint(std::string_view name) const {
+        for (const AttachPoint& p : attachPoints)
+            if (p.name == name) return &p;
+        return nullptr;
+    }
     // Full-detail triangles for physics mesh collision (physics::PhysicsWorld::createMesh): 3 corners each, model space, outward winding
     // (cross(b - a, c - a) points out). Canonical order (each triangle starts at its smallest corner, triangles sorted), so the same file
     // gives the same list whatever order the cooker's optimizer left them in. Leaves out kMaterialNoCollide materials, has kMaterialDoubleSided
@@ -129,6 +135,12 @@ public:
     // Loaded on first request and served from the cache after that. nullptr on failure (the same path isn't retried).
     // Always synchronous: the simulation reads hullPoints and collisionTriangles of the models it uses through this at match start
     const Model* get(const std::string& path);
+
+    // The model at path drawn with one material of a model file (scene::kMaterialField, "<model file>.glb#<material name>"): its meshes (lods and
+    // pieces) with every vertex on that material. For drawing only. Made on first request by reading the model's file again (mesh data isn't kept
+    // after upload), then cached; the address stays and reloadChanged rebuilds it. get(path) itself when material is empty, without a renderer, or
+    // when the file or material isn't there (warns once)
+    const Model* withMaterial(const std::string& path, const std::string& material);
 
     // Streaming (docs/DECISIONS.md 2026-12-16 "Async asset streaming"), for drawing only. With setStreaming(true), view() returns a model that is
     // ready and otherwise nullptr after queueing it: the file is read and parsed on a worker (inline in pump() without workers, one model per call),
@@ -199,6 +211,10 @@ private:
     static void prepare(const std::string& path, Prepared& out);
     bool finish(const std::string& path, Prepared& in, Model& out);
     bool load(const std::string& path, Model& out);
+    struct MaterialVariant {
+        std::unique_ptr<Model> model; // invalid: the model is drawn as it is
+    };
+    void buildVariant(const std::string& path, const std::string& material, Model& out);
     bool m_streaming = false;
     std::vector<std::unique_ptr<Pending>> m_pending; // in request order
     std::unordered_map<std::string, std::unique_ptr<ScatterEntry>> m_scatters;
@@ -214,6 +230,7 @@ private:
     u32 m_probeLimit = 8;
     MeshId m_box = 0xFFFFFFFFu;
     std::unordered_map<std::string, std::unique_ptr<Model>> m_models;
+    std::unordered_map<std::string, std::unordered_map<std::string, MaterialVariant>> m_variants; // material → model path
     std::unordered_map<std::string, unsigned long long> m_fileTimes;
     ModelKindSettings m_kinds[kModelKindCount] = {kDefaultKindSettings[0], kDefaultKindSettings[1], kDefaultKindSettings[2]};
 };
