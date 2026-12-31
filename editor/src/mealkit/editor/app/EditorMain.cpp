@@ -20,6 +20,7 @@
 #include "mealkit/core/Log.h"
 #include "mealkit/core/Profile.h"
 #include "mealkit/editor/app/Editor.h"
+#include "mealkit/editor/app/Look.h"
 #include "mealkit/editor/app/Preferences.h"
 #include "mealkit/editor/app/StartScreen.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -70,6 +71,7 @@ struct Options {
     bool play = false;
     bool playMenus = false; // --play-menus: play from the game's first screen
     std::string replayPath; // --replay <file>: watch the replay right at start
+    u32 replayTick = 0;     // --replay-tick <n>: run it to this tick at once and pause there
     bool bot = false;
     bool exportGame = false; // [Shipping Build] right at start
     bool buildGame = false;  // [Game Code Build] right at start
@@ -100,6 +102,7 @@ struct Options {
     std::vector<std::string> commands; // --command "<English name>": run a command from the command table right after start (can be given multiple times)
     bool uiTab = false;           // --ui: bring the [UI] tab to the front (screens are edited in the MkUI Designer)
     std::string language; // --lang: this language for this run only (docs screenshots)
+    std::string theme;    // --theme dark|light|contrast: for this run only
     std::vector<std::string> toolPaths; // --tool-path: extra folders for the [Tools] menu to search (build folder of a tool in development)
     bool listTools = false;             // --list-tools: print found tools and exit (no window)
     u32 windowWidth = 1600;             // --window WxH: window size (checking layouts at other sizes)
@@ -131,6 +134,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else if (a == "--play") o.play = true;
         else if (a == "--play-menus") o.play = o.playMenus = true;
         else if (a == "--replay" && next(v)) o.replayPath = v;
+        else if (a == "--replay-tick" && next(v)) o.replayTick = static_cast<u32>(std::max(0, std::atoi(v)));
         else if (a == "--bot") o.bot = true;
         else if (a == "--export") o.exportGame = true;
         else if (a == "--build-game") o.buildGame = true;
@@ -164,6 +168,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else if (a == "--ui") o.uiTab = true;
         else if (a == "--scene" && next(v)) o.scenePath = v;
         else if (a == "--lang" && next(v)) o.language = v;
+        else if (a == "--theme" && next(v)) o.theme = v;
         else if (a == "--tool-path" && next(v)) o.toolPaths.push_back(v);
         else if (a == "--list-tools") o.listTools = true;
         else if (a == "--window" && next(v)) {
@@ -179,7 +184,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else {
             std::printf(
                 "Usage: MkEditor [--project <folder>] [scene file] [--bodies n] [--debug]\n"
-                "  automation: --frames n --capture png --play [--players n] --replay rec --bot --export --build-game --upgrade\n"
+                "  automation: --frames n --capture png --play [--players n] --replay rec [--replay-tick n] --bot --export --build-game --upgrade\n"
                 "              --project-settings --asset-select <path> --open-asset <path> --tables --sounds --lookdev [--lookdev-model <model>] [--lookdev-material <n>] [--lookdev-pixel x,y] [--pixel x,y] --look-through <id> --cutscene <name> --palette <text> --command <name> --feedback --composition --module-window <module>/<title> --ui --ui-check --ui-render <ui/x.ui> <png>\n"
                 "  tables: --write <tables/x.table> --from <text file> [--base <text file>] [--dry-run], --undo-write <tables/x.table> [--dry-run],\n"
                 "          --check-files or --check-file <tables/x.table>: what is wrong with those that are there\n"
@@ -262,6 +267,7 @@ int main(int argc, char** argv) {
         return ui->runCheck(project.directory, language);
     }
 
+    editor::startLook(opt.frames > 0, opt.theme);
     Window window;
     if (!window.create({"MkEditor", opt.windowWidth, opt.windowHeight, editor::kEditorCaptionColor})) return 1;
     if (!opt.frames) window.setPlacement(editor::loadPreferences().window); // automated runs keep a fixed size
@@ -355,7 +361,7 @@ int main(int argc, char** argv) {
     for (const std::string& key : opt.moduleWindows) editor.openModuleWindow(key, 30);
     if (opt.uiTab) editor.openUiPanel();
     if (opt.play) editor.requestPlay();
-    if (!opt.replayPath.empty()) editor.requestReplay(opt.replayPath);
+    if (!opt.replayPath.empty()) editor.requestReplay(opt.replayPath, opt.replayTick);
     if (opt.exportGame) editor.startBuild(editor::BuildKind::Export);
 
     // ---- Game DLL: if present and newer than the engine, load it right away; otherwise build first
@@ -478,6 +484,7 @@ int main(int argc, char** argv) {
             config.menus = (editor.playMenus() || opt.playMenus) && !opt.bot;
             config.bodies = opt.bodies;
             config.projectDir = project.directory;
+            config.replayTick = editor.replayTick();
             config.replayPath = editor.takeReplayPath();
             if (!config.replayPath.empty()) config.players = 1;
             std::string playError = editor.compositionRefusal(); // fixed on the [Data] Composition page ([Problems] lists all)

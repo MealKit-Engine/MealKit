@@ -13,5 +13,7 @@ bool imguiPlatformInit(Window& window);
 void imguiPlatformShutdown(Window& window);
 void imguiPlatformNewFrame();
 f32 imguiDpiScale(Window& window); // scale of the monitor the window is on (1.0 = 96 DPI)
+void imguiSetCaption(Window& window, u32 rgb, bool light); // the title bar like the theme (rgb: 0xRRGGBB, where the system lets a program choose)
+bool imguiSystemLight(); // the system prefers light windows. Linux asks the desktop once per run
 
 } // namespace mealkit

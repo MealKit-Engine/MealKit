@@ -19,6 +19,7 @@
 #include <mkcontract/Files.h>
 #include <mkcontract/References.h>
 
+#include <mkkit/AssetDrag.h>
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -337,6 +338,7 @@ void Editor::drawAssetFileRow(const std::string& root, const std::string& relati
     }
     if (ImGui::BeginDragDropSource()) {
         ImGui::SetDragDropPayload(kAssetPayload, relative.c_str(), relative.size() + 1);
+        mkkit::offerAssets(m_project.directory, {relative}); // let go over another tool
         if (m_assetRecent.empty() || m_assetRecent.front() != relative) rememberRecentAsset(relative);
         ImGui::TextUnformatted(relative.c_str());
         ImGui::EndDragDropSource();

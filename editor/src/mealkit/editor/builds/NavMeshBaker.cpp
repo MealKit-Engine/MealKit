@@ -50,6 +50,7 @@ bool NavMeshBaker::run(const ProjectInfo& project, const std::string& sceneAsset
         status = tr("No test program: ask a programmer to publish a Release build.");
     } else if (m_process.start(buildCommand(project.buildRoot(), ""), project.buildRoot())) {
         m_stage = Stage::Building;
+        status = tr("Building the test program first (a few minutes the first time), then baking the navigation mesh...");
         return true;
     } else {
         status = tr("Could not start the build.");

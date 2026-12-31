@@ -70,6 +70,12 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta and stays 
 - From FuseTag's look overhaul (`notes/archive/ENGINE_PROPOSALS_FROM_FUSETAG_2026-12-10.md`, not decided): a `sound_emitter` scene object that repeats a sound event at its place (P9; now only `reverb_zone`, so ambience is played by game code); `--capture-views <folder>`, one picture per saved viewpoint for before and after comparisons (P5; the editor has camera bookmarks, the game has no such option); terrain and mesh materials with a baked texture per chunk plus a detail normal, or two layers blended by vertex color (P11).
 - 2D, when a game asks: 2D shadows (occluders) and sprite normal maps. Sprites stay view only (`docs/DECISIONS.md` "2D games run on the 3D engine").
 
+### [ ] First hour leftovers (found 2026-12-29 by using the 0.9.74 preview as a new user; the fixes are in the changelog "The first hour with an installed engine")
+
+- **Ship the engine's libraries built** (the worst wait left): a first export compiles the whole engine twice (about 900 and 540 files, 12 minutes on 4 cores), and the first [Bake Navigation Mesh], Tests and Balance run compile it once more for the headless game. Packages could carry the static libraries for each configuration and module set, or a compiler cache to start from.
+- **Saving a tuning writes every field**: the first save of a hand-written `game.tuning` adds every default to the file, so its diff hides the one value that changed, and later engine defaults no longer reach the game.
+- The line "Saved tables/..." pushes the table down when it appears; the status corner says the same.
+
 ### [ ] External library review follow-ups (reviewed 2026-10-29)
 - **Tool repo library rules**: MkAudio, MkUI and Manager have only a README table. Align them with the engine's `mealkit.txt` + generated notices. The full SDL3 source (33 MB) lives in two repos: see whether only what the build needs can be kept.
 - **Line endings**: pin `third_party/` with `.gitattributes` in the tool repos so diffs are clean when bumping versions (the ImGui backends differ only in LF/CRLF).
@@ -133,25 +139,18 @@ Items, in suggested order:
   - **Suggested order**: MkUI → Manager, Contract and MCP → the rest.
   - **Left out because it is decided** (`docs/DECISIONS.md`): a general sequencer, visual scripting, binary plugins, asset GUIDs, crash report libraries and a collection server, the deferred co-edit steps (host migration, internet relay).
 - [ ] **MkQA features** (the Backtrace / TestRail / Gauntlet list).
-  - [ ] **QA6. Performance tests**: budgets for frame time, tick time, memory and load time on top of `--benchmark`, a chart over builds, a failure on a regression.
-  - [ ] **QA7. Picture tests**: a game's own shots against approved ones with a difference view and tolerance (together with T10).
-  - [ ] **QA8. Desyncs**: desync dumps in the list, the first tick and field that differ (`tools/desync_diff.ps1`), the replay opened at a chosen tick.
+  - [x] **QA6. Performance tests**: budgets for frame time, tick time, memory and load time on top of `--benchmark`, a chart over builds, a failure on a regression.
+  - [x] **QA7. Picture tests**: a game's own shots against approved ones with a difference view and tolerance (together with T10).
+  - [x] **QA8. Desyncs**: desync dumps in the list, the first tick and field that differ (`tools/desync_diff.ps1`), the replay opened at a chosen tick.
   - [ ] **QA9. Wider runs**: sanitizer builds, saves of older versions, strings and overflowing text of every language, Android and Steam Deck over the network (devices: `docs/ROADMAP_HUMAN.md`).
 - [ ] **MkUI features** (the UMG / NoesisGUI / Coherent list; the runtime and the Designer already cover most of it; adds to "UI features" above).
   - [ ] **MUI1 leftovers**: shaders on nodes (T14), a 3D model, a video and `.fx` particles inside a screen (each needs its own picture drawn into the screen; `docs/DECISIONS.md` 2026-12-28 "Screen drawing").
-  - [ ] **MUI4. Sound on widgets** (engine): a sound event on press, focus and open written in the `.ui`, a default in the theme. Haptics wait for rumble (E2, `docs/ROADMAP_HUMAN.md`).
-  - [ ] **MUI5. Languages**: pseudo-localization in the Designer (only the engine's `ui` module has it), a font order per language, text shaping (planned #18).
-  - [ ] **MUI6. Designer workflow**: find and replace across screens, copy and paste of a style, own guides and rulers, hide and lock in the tree, forward and back, an asset browser with thumbnails.
-  - [ ] **MUI7. Tests and cost**: clicks recorded and replayed as a test, layout time and real draw calls in [Runtime], a diff and merge that understand `.ui` nodes, tests that drive the Designer itself.
 - [ ] **MkKit features** (shared by every tool; taking MkAudio's own version of a part into the kit waits until its current work is done).
   - [ ] **KIT2 leftovers**: MkAudio's curve editor moves onto `mkkit/Curve.h` (it waits until MkAudio's current work is done), and MkManager writes a crash report of itself (`mkkit/Crash.h`; it has no notices to show one).
-  - [ ] **KIT3. Assets**: a picker with thumbnails, file dialogs, large tables and trees that draw only what is visible, assets dragged from one tool to another.
-  - [ ] **KIT4. Look and access** (row first: the suite has one dark theme): a UI scale setting in every tool (the kit has `hooks.uiScale` and `--ui-scale`, only the Manager has the setting) and a scale per monitor (now read once at start), text size, light and high contrast themes, named panel layouts, native Wayland windows.
+  - [ ] **KIT3, KIT4 and KIT6 leftovers** (built 2026-12-30, `docs/CHANGELOG.md` "Asset picker, themes and help in the tools"): MkUI takes the Help menu, and MkUI and MkQA the asset picker and dragging between tools; golden window pictures of MkRender, MkUI, MkQA and MkEditor (the ones that draw with a GPU need a software Vulkan device in CI); a native Wayland window for MkEditor.
   - [ ] **KIT5 leftovers** (language files and the system's language are built, `docs/CHANGELOG.md` "Tool languages from files"): fonts for scripts beyond Latin and Hangul in `mkkit/Fonts.h` (Japanese, Chinese, Cyrillic show what the merged system fonts have), checked with the first pack that needs one.
-  - [ ] **KIT6. Tests and help**: golden pictures of the tools' windows in CTest, the kit's tests without a MkAudio checkout beside it, one settings window, help pages opened from the tool.
 - [ ] **Manager features** (the Unity Hub / Epic launcher list; module browsing stays in the editor's modules panel).
   - [ ] **HUB5. Packages**: AppImage or Flatpak, macOS in the install script, a signed Windows installer (certificate: `docs/ROADMAP_HUMAN.md`).
-  - [ ] **HUB6. Support**: a diagnostics zip, settings export and import, a proxy setting, a page with samples, news and tutorials.
 - [ ] **Contract and MCP features**.
   - [ ] **CON1 leftovers**: fuzzing of the network messages and of the late-join snapshot reader (`physics::PhysicsSnapshot::read` crashes on damaged bytes, inside Jolt's shape restore; only a host sends them), and a `check` of the engine's `.bindings`, `.feedback`, `.anim`, `.cutscene` and `.compose` files.
 
@@ -174,12 +173,12 @@ Aimed at a technical artist (TA) who owns a game's look: writing shaders, checki
 
 **Principle**: shaders are text edited in an external editor or generated from a MkRender material graph, and looks are checked and tuned in MkEditor.
 
-**Suggested order**: T3 when a TA is comparing looks (T10 if an engine upgrade breaks a game's look). All are editor or tool work or debug-only shader paths, view-side.
+**Suggested order**: T3 when a TA is comparing looks. All are editor or tool work or debug-only shader paths, view-side.
 ### Checking a look (no project shaders needed)
 - [ ] T3. **[Look Dev] references and comparison** (M). A grey ball, a chrome ball and a color chart beside the model; a split view of two states (lighting model, HDRI, LUT or a saved image).
 
 ### Keeping a look under control
-- [ ] T10. **Project look tests** (M). `--render-golden` for a game project's own shots (`tests/golden/`, `shots.txt`, an update button in [Debug] > [Tests]) on both backends. Works with style presets alone.
+- [x] T10. **Project look tests** (M). `--render-golden` for a game project's own shots (`tests/golden/`, `shots.txt`, an update button in [Debug] > [Tests]) on both backends. Works with style presets alone.
 
 ### Later, when a game asks
 - T12. Project post effects: one full-screen function in the same form as surface functions, an opt-in pass with no cost when off.
@@ -329,11 +328,11 @@ A pass over every game development role, applying criterion ④ role by role. **
 | Narrative | `dialogue` source module 0.2.0 (`.dialogue` scripts, choices, flags, typewriter reveal, a dialogue box; its state is in the simulation) | R4 (a DECISIONS row for where dialogue state lives), the composition system |
 | Texture art | Texture cache, [Look Dev] [Materials] page | — |
 | Animation | State table, animation events, 2D blend spaces, two-bone IK, visual and simulation root motion, motion warping | — |
-| Technical art | [Look Dev] [Materials] page, pixel inspector, project surface shaders, material graph | T3, T10 |
+| Technical art | [Look Dev] [Materials] page, pixel inspector, project surface shaders, material graph | T3 |
 | VFX | Own particle runtime, MkFx | Built (`docs/CHANGELOG.md` "Effects of the MkFx list") |
 | UI/UX | MkUI Designer; Penpot optional | Nothing (Figma when designers can only use Figma) |
 | Sound and music | DAW → MkAudio | "Audio features" |
-| Localization | Per-language string files, font glyph check, pseudo-localization in the engine's `ui` module (not in MkUI Designer yet, MUI5) | R5 |
+| Localization | Per-language string files, font glyph check, pseudo-localization in the engine's `ui` module and the MkUI Designer | R5 |
 | Build and release | D1 shared folder, Manager packages | R2 publishing, R6; D1's check on a real PC |
 | Data analysis | No telemetry | R7 |
 | Marketing | Photo mode (CHANGELOG "Faces, cloth and photo mode") | A free camera along a recorded path (video) |

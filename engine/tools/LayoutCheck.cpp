@@ -57,7 +57,7 @@ const std::vector<Kind> kKinds = {
     {"probes", {".mkprobe"}},
     {"shaders", {".hlsl", ".matgraph"}}, // project surface shaders (<name>.surface.hlsl) and their material graphs (MkRender)
     {"terrain", {".png", ".scatter"}},
-    {"navmesh", {".navmesh"}}, // written by [Scene] > Bake Navigation Mesh, which makes the folder: not asked for when missing
+    {"navmesh", {".navmesh"}}, // written by [Scene] > Bake Navigation Mesh, which makes the folder
 };
 const std::vector<std::string> kSingleFiles = {"game.tuning", "view.tuning", "input.bindings", "game.feedback", "game.compose", "sounds.events"};
 const std::vector<std::string> kSourceFormats = {".blend", ".blend1", ".psd", ".psb", ".kra", ".xcf", ".penpot", ".fig", ".spp",
@@ -321,7 +321,7 @@ private:
     }
 
     void designatedFolders();
-    void assets(const fs::path& dir, bool wantKinds);
+    void assets(const fs::path& dir);
     void modules();
     void thirdParty(const fs::path& root, bool game);
     void assetCase();
@@ -338,16 +338,11 @@ void Check::designatedFolders() {
 }
 
 // assets/ of the project and of each source module
-void Check::assets(const fs::path& dir, bool wantKinds) {
+void Check::assets(const fs::path& dir) {
     if (!pathExists(dir)) return;
     const std::string label = rel(dir) + "/";
     size_t depth = 0; // which path segment the kind folder is
     for (char c : label) depth += c == '/' ? 1u : 0u;
-    if (wantKinds) {
-        for (const Kind& k : kKinds)
-            if (std::strcmp(k.name, "navmesh") != 0 && !pathExists(dir / k.name))
-                m_warnings.push_back("warning: " + label + k.name + "/: missing kind folder (tools/upgrade_project.ps1 creates it)");
-    }
     for (const Entry& item : list(dir, true)) {
         if (item.directory) {
             if (!kind(item.name) && !moduleFolder(item.name)) err(item.path, "unknown folder in " + label + " (kind folders: " + kindNames() + ")");
@@ -414,7 +409,7 @@ void Check::modules() {
             if (!contains(kModuleTop, lower(item.name)) && lower(extension(item.name)) != ".new")
                 warn(item.path, "unknown item in a module folder (expected " + join(kModuleTop, ", ", 9) + ")");
         }
-        assets(m.path / "assets", false);
+        assets(m.path / "assets");
         // Vendored copy edited here: the module's repo is where it should change (tools\module.ps1 update keeps a changed file and writes <file>.new)
         std::string record;
         if (!readText(m.path / "module.files", record)) continue;
@@ -551,7 +546,7 @@ void Check::assetCase() {
 int Check::run() {
     m_isEngine = iequals(str(pathOf(m_project).parent_path()), str(pathOf(m_engine) / "samples"));
     designatedFolders();
-    assets(at("assets"), true);
+    assets(at("assets"));
     modules();
     thirdParty(at("third_party"), !m_isEngine);
     assetCase();

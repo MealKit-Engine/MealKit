@@ -84,11 +84,11 @@
 +scene/Scene.h:469 bool loadPrefab(Scene& prefab, const std::string& path, std::string* error = nullptr)
 +scene/Scene.h:471 std::vector<u32> placePrefab(Scene& scene, const Scene& prefab, const Transform& at)  // Adds plain copies (without a link) of the prefab's objects to scene with new ids, roots...
 +scene/Scene.h:474 Scene makeDefault()  // Default arena: floor, walls, ramp, pillars, 4 spawn points.
- scene/SceneParts.h:25 struct PartKind
- scene/SceneParts.h:29 std::PartKind::string (*place)(systems::Runner&, systems::ComponentStore&, const char* system, u32 slot, const Entity&)  // Sets the component of the object in `slot` from the entity; returns the flow tag
- scene/SceneParts.h:33 inline std::vector<PartKind>& partKinds()  // Parts declared in this binary
- scene/SceneParts.h:38 template <class Object, class Part, std::string (*F)(const Object&, const Entity&, Part&)> bool registerPart(const char* system)
- scene/SceneParts.h:51 inline void addPartKinds(std::vector<const char*>& kinds)  // Adds the declared kinds to the list Runner::setup takes
- scene/SceneParts.h:55 struct PartCounts
- scene/SceneParts.h:57 u32 PartCounts::of(const char* kind) const
- scene/SceneParts.h:66 inline PartCounts placeParts(systems::Runner& runner, systems::ComponentStore& store, const Scene& scene)  // Places every scene object that has parts, in scene order (call once at match start, on...
++scene/SceneParts.h:25 struct PartKind
++scene/SceneParts.h:29 std::PartKind::string (*place)(systems::Runner&, systems::ComponentStore&, const char* system, u32 slot, const Entity&)  // Sets the component of the object in `slot` from the entity; returns the flow tag
++scene/SceneParts.h:33 inline std::vector<PartKind>& partKinds()  // Parts declared in this binary
++scene/SceneParts.h:38 template <class Object, class Part, std::string (*F)(const Object&, const Entity&, Part&)> bool registerPart(const char* system)
++scene/SceneParts.h:51 inline void addPartKinds(std::vector<const char*>& kinds)  // Adds the declared kinds to the list Runner::setup takes
++scene/SceneParts.h:55 struct PartCounts
++scene/SceneParts.h:57 u32 PartCounts::of(const char* kind) const
++scene/SceneParts.h:66 inline PartCounts placeParts(systems::Runner& runner, systems::ComponentStore& store, const Scene& scene)  // Places every scene object that has parts, in scene order (call once at match start, on...

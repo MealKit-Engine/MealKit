@@ -3,7 +3,7 @@
 #include "mealkit/core/Log.h"
 #include "mealkit/editor/ImGuiLayer.h"
 #include "mealkit/editor/Strings.h"
-#include "mealkit/editor/app/Preferences.h"
+#include "mealkit/editor/app/Look.h"
 #include "mealkit/editor/project/Project.h"
 #include "mealkit/editor/project/Tools.h"
 #include "mealkit/platform/FileDialog.h"
@@ -33,13 +33,12 @@ public:
             return {};
         }
         m_picker.icon = [this](const mkcontract::ProjectInfo& project) { return icon(project); };
-        const f32 scale = loadPreferences().uiScale;
         for (u32 frame = 0; !m_done && m_window.pumpMessages(); ++frame) {
             if (m_window.consumeResize()) m_renderer.resize(m_window.width(), m_window.height());
             followLanguage();
             const bool last = m_options.frames && frame + 1 >= m_options.frames;
+            updateLook(m_window);
             m_imgui.newFrame();
-            ImGui::GetStyle().FontScaleMain = scale;
             draw();
             if (last && !m_options.capturePath.empty()) m_renderer.requestCapture(m_options.capturePath.c_str());
             const bool active = !m_window.minimized() && m_renderer.beginFrame(render::FrameParams{});

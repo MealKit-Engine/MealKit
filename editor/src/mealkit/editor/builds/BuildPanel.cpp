@@ -8,6 +8,7 @@
 #include "mealkit/platform/Paths.h"
 
 #include <imgui.h>
+#include <mkkit/Style.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -767,7 +768,7 @@ bool BuildPanel::drawContent(bool editing, const ProjectInfo& project, f64 now, 
                 if (d.error != wantErrors) continue;
                 ++shown;
                 ImGui::PushID(static_cast<int>(i));
-                ImGui::PushStyleColor(ImGuiCol_Text, d.error ? ImVec4(1.0f, 0.5f, 0.45f, 1.0f) : ImVec4(0.95f, 0.80f, 0.35f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_Text, d.error ? mkkit::danger() : mkkit::warning());
                 std::string text = std::string(d.error ? icon::kError : icon::kWarning) + "  " + fileName(d.file) + "(" + std::to_string(d.line) + ")  " + d.message;
                 if (d.count > 1) text += "  x" + std::to_string(d.count);
                 if (ImGui::Selectable(text.c_str())) openAt(d.file, d.line);
@@ -795,7 +796,7 @@ bool BuildPanel::drawContent(bool editing, const ProjectInfo& project, f64 now, 
                         ImGui::TextUnformatted(line.c_str());
                         continue;
                     }
-                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.75f, 1.0f, 1.0f));
+                    ImGui::PushStyleColor(ImGuiCol_Text, mkkit::focus());
                     ImGui::TextUnformatted(line.c_str());
                     ImGui::PopStyleColor();
                     if (ImGui::IsItemHovered()) {

@@ -1,4 +1,5 @@
 #include "mealkit/editor/app/Editor.h"
+#include "mealkit/editor/app/Look.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
 #include "mealkit/core/Log.h"
@@ -50,8 +51,8 @@ constexpr u32 kCollisionEdgeColor = 0xFF70D890u; // collision-only box edges: gr
 void Editor::renderUi(bool frameActive) { m_imgui.render(*m_renderer, frameActive); }
 
 void Editor::drawLoading() {
+    followLook();
     m_imgui.newFrame();
-    ImGui::GetStyle().FontScaleMain = m_prefs.uiScale;
     const ImGuiViewport* view = ImGui::GetMainViewport();
     ImDrawList* draw = ImGui::GetBackgroundDrawList();
     draw->AddRectFilled(view->Pos, ImVec2(view->Pos.x + view->Size.x, view->Pos.y + view->Size.y), ImGui::GetColorU32(ImGuiCol_WindowBg));

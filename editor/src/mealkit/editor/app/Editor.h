@@ -232,10 +232,13 @@ public:
     bool takeStopRequest();
     void requestPlay() { m_playRequest = true; } // if the game DLL isn't there yet, waits until it loads (for automated tests)
     // Replay viewing ([File] > [Open Replay], --replay): the next play replays this recording. Taken after takePlayRequest
-    void requestReplay(const std::string& path) {
+    // tick: run it there at once and pause (0: play from the start)
+    void requestReplay(const std::string& path, u32 tick = 0) {
         m_replayPath = path;
+        m_replayTick = tick;
         m_playRequest = true;
     }
+    u32 replayTick() const { return m_replayTick; }
     std::string takeReplayPath() { return std::exchange(m_replayPath, {}); }
     // Player count: 1 = solo, 2~4 = the editor becomes host and opens more join windows
     u32 playPlayers() const { return m_playPlayers; }
@@ -370,6 +373,7 @@ private:
     // Play from here (Shift+F5, solo only): during play, spawn points move under the camera (or to the selected spawn) and are restored on stop
     bool m_playFromHere = false;
     std::string m_replayPath; // replay to watch on the next play
+    u32 m_replayTick = 0;     // the tick to run it to
     std::vector<std::pair<u32, scene::Transform>> m_spawnBackup;
     void moveSpawnsHere();
     std::vector<std::string> m_recentScenes; // absolute paths, most recent first  // [Edit] > [History]: undo list, click to go to that point
@@ -753,6 +757,7 @@ private:
     // The pages of the [Debug] window also exist as windows of their own (docked anywhere, several at once): [Console], [Build Output],
     // [Profiler], [Simulation State]. The [Debug] window stays for people who want everything in one tab
     void drawDebugPageBody(DebugPage page);
+    void drawLookTests(); // under the scenarios: picture and performance tests, which MkQA runs
     void drawDebugWindow(DebugPage page, const std::string& title, bool* open, int* front);
     void showBuildOutput(); // brings the build output forward: its own window when open, else the [Debug] page
     // Each debug page is a window of its own (console, build output, profiler, memory, sound monitor, simulation state, tests, balance)
@@ -778,6 +783,14 @@ private:
     size_t m_noticeRead = 0;
     void drawMemoryPage();
     bool m_compactApplied = false;
+    bool m_mouseInside = false;
+    void followLook();   // before each ImGui frame
+    void takeToolDrop(); // after it began
+    void openWebPage(const std::string& url);
+    std::string m_helpTitle;
+    std::string m_helpPanel; // the panel with the focus, before a menu took it (Help menu)
+    void drawHelpMenu();
+    void openManual(bool panel); // the manual's start, or the page about m_helpPanel
     u32 m_handleEntity = 0;
     std::string m_handleField;
     struct Badge {

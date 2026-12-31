@@ -1,4 +1,4 @@
-// Vendored copy of module-loc v0.2.4; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-loc v0.2.5; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the loc module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only loc
 #include <limits>
@@ -53,6 +53,8 @@ TEST_CASE(loc, strings_table) {
     std::string errors;
     TEST_CHECK(loc::readStringsFile(dir + "/assets/strings/ko.txt", entries, &errors) && entries.size() == 3);
     TEST_CHECK(errors.find("line 5") != std::string::npos && entries[2].value == "한 줄\n두 줄" && entries[2].line == 4);
+
+    TEST_CHECK(writeTextFile(dir + "/assets/strings/editor.ko.txt", "Jump power (m/s) = 점프 힘 (m/s)\n")); // the editor's, not a language of the game
 
     loc::Strings s;
     s.load("en", "ko");

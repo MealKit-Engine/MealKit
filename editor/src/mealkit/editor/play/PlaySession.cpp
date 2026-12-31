@@ -235,8 +235,8 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
         editor.showMessage(trf("The replay diverged from the recording at tick %u (different build or data).",
                                session.desyncTick()));
     }
-    // Bug reports pause at the tick where the recording ended (when F9 was pressed)
-    if (m_bugReport && !m_replayStopped && m_game->started() && m_game->debug() &&
+    // Bug reports pause at the tick where the recording ended (when F9 was pressed), unless a tick was asked for
+    if (m_bugReport && !m_config.replayTick && !m_replayStopped && m_game->started() && m_game->debug() &&
         m_game->debug()->timeline().live >= session.replayTicks()) {
         m_game->debug()->setPaused(true);
         m_replayStopped = true;
@@ -314,7 +314,19 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
         m_shownTick = t.view;
     }
     if (game::PhotoMode& photo = m_front.photo(); photo.frozen()) gameDt = photo.gameDt(dt);
-    if (!m_front.photo().frozen() || gameDt > 0.0) m_game->update(ctx, gameDt);
+    if (m_config.replayTick && !m_replayStopped && m_game->started() && m_game->debug()) {
+        // To the asked tick, a tick at a time so it stops exactly there. A part of each frame is left for the window
+        const f64 until = nowSeconds() + 0.03;
+        const u32 end = std::min(m_config.replayTick, session.replayTicks());
+        do {
+            if (m_game->debug()->timeline().live >= end || session.desynced()) {
+                m_game->debug()->setPaused(true);
+                m_replayStopped = !session.desynced(); // update says where it diverged
+                break;
+            }
+            m_game->update(ctx, static_cast<f64>(game::tickDt()));
+        } while (nowSeconds() < until);
+    } else if (!m_front.photo().frozen() || gameDt > 0.0) m_game->update(ctx, gameDt);
     m_front.afterGameUpdate(window);
     if (m_match->takeQuit()) m_left = true; // the game's [Quit] stops play, not the editor
     if (m_audio) m_audio->setOcclusionWorld(m_game->started() ? m_game->physics() : nullptr);

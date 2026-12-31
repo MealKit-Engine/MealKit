@@ -1,3 +1,4 @@
+#include <mkkit/Shell.h> // manualUrl
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -42,7 +43,7 @@ namespace mealkit::editor {
 namespace {
 
 // Windows docked as tabs in the bottom row (default layout)
-const ImVec4 kPlayColor(0.42f, 0.24f, 0.08f, 1.0f); // menu bar during play
+ImVec4 playColor() { return mkkit::colors().light ? ImVec4(0.98f, 0.80f, 0.58f, 1.0f) : ImVec4(0.42f, 0.24f, 0.08f, 1.0f); } // menu bar during play
 
 } // namespace
 
@@ -95,7 +96,7 @@ void Editor::setupDefaultLayout(u32 dockId, LayoutPreset preset) {
 
 void Editor::drawMenuBar() {
     const bool editing = m_mode == Mode::Edit;
-    if (!editing) ImGui::PushStyleColor(ImGuiCol_MenuBarBg, kPlayColor); // so it's clear you're in play
+    if (!editing) ImGui::PushStyleColor(ImGuiCol_MenuBarBg, playColor()); // so it's clear you're in play
     const bool open = ImGui::BeginMainMenuBar();
     if (!editing) ImGui::PopStyleColor();
     if (!open) return;
@@ -237,6 +238,8 @@ void Editor::drawMenuBar() {
     }
 
 
+    drawHelpMenu();
+
     // No game module: nothing to play, so no play button, scene switcher or player options
     if (!projectHas("game")) {
         drawProjectMenu();
@@ -260,7 +263,7 @@ void Editor::drawMenuBar() {
         else m_stopRequest = true;
     }
     drawGlyph(ImGui::GetWindowDrawList(), editing ? icon::kPlay : icon::kStop, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetFontSize() * 0.82f,
-              editing ? ImGui::GetColorU32(ImVec4(0x2D / 255.0f, 0xB5 / 255.0f, 0x74 / 255.0f, 1.0f)) : ImGui::GetColorU32(ImGuiCol_Text));
+              editing ? ImGui::GetColorU32(mkkit::good()) : ImGui::GetColorU32(ImGuiCol_Text));
     ImGui::EndDisabled();
     ImGui::PopStyleVar();
     ImGui::PopStyleColor(2);
@@ -313,6 +316,57 @@ void Editor::drawMenuBar() {
     }
     drawProjectMenu();
     ImGui::EndMainMenuBar();
+}
+
+namespace {
+// The manual's page about each window, by the part of its name after ###
+struct PanelHelp {
+    const char* panel;
+    const char* page;
+};
+constexpr PanelHelp kPanelHelp[] = {
+    {"SceneView", "manual/editor.html"},      {"Assets", "manual/assets.html"},          {"Data", "manual/editor.html"},
+    {"Modules", "manual/modules.html"},       {"Profiler", "manual/performance.html"},   {"Memory", "manual/performance.html"},
+    {"SoundMonitor", "manual/sound.html"},    {"BuildOutput", "manual/building_and_shipping.html"},
+    {"BuildProfiles", "manual/building_and_shipping.html"}, {"SimState", "manual/game_code.html"}, {"Tests", "manual/game_code.html"},
+    {"Console", "manual/editor.html"},        {"Cost", "manual/performance.html"},       {"Settings", "manual/editor.html"},
+    {"UiWorkspace", "manual/ui.html"},
+};
+} // namespace
+
+void Editor::openManual(bool panel) {
+    std::string page = "manual/editor.html";
+    if (panel)
+        for (const PanelHelp& h : kPanelHelp)
+            if (m_helpPanel == h.panel) page = h.page;
+    openWebPage(mkkit::manualUrl(page));
+}
+
+void Editor::openWebPage(const std::string& url) {
+    const ImGuiPlatformIO& io = ImGui::GetPlatformIO();
+    if (!io.Platform_OpenInShellFn || !io.Platform_OpenInShellFn(ImGui::GetCurrentContext(), url.c_str())) setStatus(trf("Could not open %s", url.c_str()), true);
+}
+
+void Editor::drawHelpMenu() {
+    // The window with the focus. A menu takes the focus itself, so what was before it is kept
+    if (const ImGuiWindow* focused = ImGui::GetCurrentContext()->NavWindow) {
+        const std::string name = focused->RootWindow->Name;
+        const size_t id = name.find("###");
+        if (id != std::string::npos && !(focused->RootWindow->Flags & ImGuiWindowFlags_Popup)) {
+            m_helpPanel = name.substr(id + 3);
+            m_helpTitle = name.substr(0, id);
+        }
+    }
+    if (!ImGui::BeginMenu(tr("Help"))) return;
+    commandMenuItem("Manual");
+    const bool known = std::any_of(std::begin(kPanelHelp), std::end(kPanelHelp), [this](const PanelHelp& h) { return m_helpPanel == h.panel; });
+    if (known && ImGui::MenuItem(trf("Help for %s", m_helpTitle.c_str()).c_str(), mkkit::Commands::chordText(m_commands.find("Help for This Window")->chord).c_str())) openManual(true);
+    commandMenuItem("Keyboard Shortcuts");
+    ImGui::Separator();
+    commandMenuItem("Report a Problem...");
+    ImGui::Separator();
+    ImGui::TextDisabled("MealKit %s", kEngineVersion);
+    ImGui::EndMenu();
 }
 
 ImTextureID Editor::projectIcon(const mkcontract::ProjectInfo& project) {
@@ -391,7 +445,7 @@ void Editor::drawStatusBar() {
                 const size_t unread = m_noticeHistory.size() - std::min(m_noticeRead, m_noticeHistory.size());
                 const std::string label = unread ? std::string(icon::kFlag) + " " + std::to_string(unread) : std::string(icon::kFlag);
                 ImGui::SetCursorPosX(fpsX - ImGui::CalcTextSize(label.c_str()).x - ImGui::GetFontSize() * 1.5f);
-                ImGui::TextColored(unread ? ImVec4(0.95f, 0.80f, 0.35f, 1.0f) : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), "%s", label.c_str());
+                ImGui::TextColored(unread ? mkkit::warning() : ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), "%s", label.c_str());
                 if (ImGui::IsItemHovered()) {
                     ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
                     ImGui::SetTooltip("%s", tr("Earlier messages"));
@@ -480,7 +534,7 @@ bool Editor::drawProgressSummary() {
     std::string text = m_progress.size() > 1 ? trf("%zu tasks", m_progress.size()) : first.name;
     if (m_progress.size() == 1 && first.steps > 0) text += "  " + std::to_string(first.step) + "/" + std::to_string(first.steps);
     if (m_progress.size() == 1) text += "  " + clockText(m_time - first.started);
-    ImGui::TextColored(ImVec4(0.95f, 0.80f, 0.35f, 1.0f), "%s", text.c_str());
+    ImGui::TextColored(mkkit::warning(), "%s", text.c_str());
     if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     if (ImGui::IsItemClicked()) ImGui::OpenPopup("##progress");
     if (ImGui::BeginPopup("##progress")) {
