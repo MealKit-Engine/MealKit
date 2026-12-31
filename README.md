@@ -4,6 +4,10 @@ A lightweight 3D multiplayer game engine: a light default that runs fast even on
 
 > **Beta (v0.x).** MealKit is under active development: APIs and file formats may change between versions, and projects are moved forward with the upgrade tool. Feedback and bug reports are welcome.
 
+## Download
+
+Ready-made builds for **Windows x64 and Linux x64** (Ubuntu 24.04 or newer): get MkManager from the [download page](https://mealkit-engine.github.io/download/). It installs the engine with the editor, and the tools. You only need a C++ compiler for your own game code, and MkManager can install one. Every file is also on the [releases page](https://github.com/MealKit-Engine/MealKit-Releases/releases).
+
 ## Features
 
 - **Deterministic lockstep multiplayer**: only 8 bytes of input per player per tick go over the wire, so bandwidth doesn't depend on object count (a 4-player host sends about 8 to 10 KB/s with 2,000 physics bodies). Desyncs are caught by per-tick state hashes, and up to 8 players can join over UDP or Steam relay.
