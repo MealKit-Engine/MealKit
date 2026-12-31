@@ -1,0 +1,6 @@
+# Cutscene 'level' (asset/Cutscene.h): the opening camera of scenes/level.scene, from a glTF file.
+@format cutscene 1
+file models/cutscenes/intro.glb
+blendIn 0
+blendOut 0.6
+event 0 CutsceneStart
