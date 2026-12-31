@@ -42,18 +42,18 @@ static_assert(sizeof(GameInput) == mealkit::session::kInputBytes);
 
 // A character in the world. Disappears when it falls, and a new one appears on respawn.
 MEALKIT_STRUCT(Pawn) {
-    MEALKIT_FIELD(u32, player, 0, "플레이어 슬롯");
-    MEALKIT_FIELD(Vec3, position, {}, "위치");
-    MEALKIT_FIELD(Vec3, velocity, {}, "속도");
-    MEALKIT_FIELD(mealkit::sim::Mover, mover, {}, "이동 (모드, 물리 바디, 땅에 닿음)");
+    MEALKIT_FIELD(u32, player, 0, "Player slot");
+    MEALKIT_FIELD(Vec3, position, {}, "Position");
+    MEALKIT_FIELD(Vec3, velocity, {}, "Velocity");
+    MEALKIT_FIELD(mealkit::sim::Mover, mover, {}, "Movement (mode, physics body, on the ground)");
 };
 
 // A connected person. Persists through the match.
 MEALKIT_STRUCT(PlayerSlot) {
-    MEALKIT_FIELD(bool, connected, false, "접속");
-    MEALKIT_FIELD(u32, score, 0, "점수");
-    MEALKIT_FIELD(Id<Pawn>, pawn, {}, "캐릭터 (없으면 리스폰 대기)");
-    MEALKIT_FIELD(TickTimer, respawn, {}, "리스폰");
+    MEALKIT_FIELD(bool, connected, false, "Connected");
+    MEALKIT_FIELD(u32, score, 0, "Score");
+    MEALKIT_FIELD(Id<Pawn>, pawn, {}, "Character (none: waiting to respawn)");
+    MEALKIT_FIELD(TickTimer, respawn, {}, "Respawn");
 };
 
 // Simulation → view notifications (sound/effects). sim/ only writes them. The feedback table (assets/feedback.table) chooses feedback by kind name.
@@ -61,10 +61,10 @@ MEALKIT_ENUM(EventKind, u8, Spawn, Jump, Fall);
 inline constexpr u8 kNoPlayer = 0xFF;
 
 MEALKIT_STRUCT(GameEvent) {
-    MEALKIT_FIELD(EventKind, kind, EventKind::Spawn, "종류");
-    MEALKIT_FIELD(u8, player, kNoPlayer, "플레이어 슬롯");
-    MEALKIT_FIELD(Vec3, position, {}, "위치");
-    MEALKIT_FIELD(f32, value, 0.0f, "값 (종류마다 게임이 정한다)");
+    MEALKIT_FIELD(EventKind, kind, EventKind::Spawn, "Kind");
+    MEALKIT_FIELD(u8, player, kNoPlayer, "Player slot");
+    MEALKIT_FIELD(Vec3, position, {}, "Position");
+    MEALKIT_FIELD(f32, value, 0.0f, "Value (what it means depends on the kind)");
 };
 
 inline GameEvent makeEvent(EventKind kind, u8 player, Vec3 position, f32 value) {
@@ -78,10 +78,10 @@ inline GameEvent makeEvent(EventKind kind, u8 player, Vec3 position, f32 value) 
 inline constexpr u32 kMaxEventsPerTick = 32;
 
 MEALKIT_STRUCT(WorldState) {
-    MEALKIT_FIELD(u32, tick, 0, "틱");
-    MEALKIT_FIELD(u32, playerCount, 0, "플레이어 수");
-    MEALKIT_ARRAY(PlayerSlot, mealkit::session::kMaxPlayers, slots, "플레이어 슬롯");
-    MEALKIT_FIELD(mealkit::sim::Pool<Pawn>, pawns, {}, "캐릭터");
+    MEALKIT_FIELD(u32, tick, 0, "Tick");
+    MEALKIT_FIELD(u32, playerCount, 0, "Player count");
+    MEALKIT_ARRAY(PlayerSlot, mealkit::session::kMaxPlayers, slots, "Player slot");
+    MEALKIT_FIELD(mealkit::sim::Pool<Pawn>, pawns, {}, "Characters");
 };
 
 // The whole simulation. sim/ system functions (Systems.h) take only this (World&).

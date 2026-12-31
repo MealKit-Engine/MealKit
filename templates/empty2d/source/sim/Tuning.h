@@ -11,16 +11,16 @@ namespace sandbox {
 
 MEALKIT_STRUCT(Tuning) {
     // Characters (engine movement modes, mealkit/sim/Movement.h)
-    MEALKIT_FIELD(mealkit::sim::MoveTuning, move, {}, "이동");
-    MEALKIT_FIELD(mealkit::Vec3, gravity, (mealkit::Vec3{0.0f, -20.0f, 0.0f}), "중력 (m/s²)");
-    MEALKIT_FIELD(mealkit::f32, pawnHalfHeight, 0.9f, "캐릭터 반 높이 (m)");
-    MEALKIT_FIELD(mealkit::f32, pawnRadius, 0.45f, "캐릭터 반지름 (m)");
-    MEALKIT_FIELD(mealkit::f32, pawnMass, 80.0f, "캐릭터 질량 (kg)");
-    MEALKIT_FIELD(mealkit::f32, spawnSpacing, 1.2f, "스폰 지점보다 많을 때 옆으로 비켜 서는 거리 (m)");
-    MEALKIT_FIELD(mealkit::f32, fallHeight, -20.0f, "이 높이 아래로 떨어지면 리스폰 (m)");
-    MEALKIT_FIELD(mealkit::Ticks, respawn, mealkit::Ticks::seconds(1.5f), "리스폰 대기 (초)");
+    MEALKIT_FIELD(mealkit::sim::MoveTuning, move, {}, "Movement");
+    MEALKIT_FIELD(mealkit::Vec3, gravity, (mealkit::Vec3{0.0f, -20.0f, 0.0f}), "Gravity (m/s²)");
+    MEALKIT_FIELD(mealkit::f32, pawnHalfHeight, 0.9f, "Character half height (m)");
+    MEALKIT_FIELD(mealkit::f32, pawnRadius, 0.45f, "Character radius (m)");
+    MEALKIT_FIELD(mealkit::f32, pawnMass, 80.0f, "Character mass (kg)");
+    MEALKIT_FIELD(mealkit::f32, spawnSpacing, 1.2f, "Step aside this far when there are more players than spawn points (m)");
+    MEALKIT_FIELD(mealkit::f32, fallHeight, -20.0f, "Falling below this height respawns (m)");
+    MEALKIT_FIELD(mealkit::Ticks, respawn, mealkit::Ticks::seconds(1.5f), "Respawn delay (s)");
     // Scene
-    MEALKIT_FIELD(mealkit::f32, solidFriction, 0.8f, "씬 충돌 물체 마찰");
+    MEALKIT_FIELD(mealkit::f32, solidFriction, 0.8f, "Friction of the scene's solids");
 };
 
 } // namespace sandbox
