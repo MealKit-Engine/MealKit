@@ -42,6 +42,7 @@
 #include "mealkit/platform/Image.h"
 #include "mealkit/render/DrawList.h"
 #include "mealkit/render/Renderer.h"
+#include "mealkit/render/SceneWater.h"
 #include "mealkit/render/Sprites.h"
 #include "mealkit/scene/Scene.h"
 
@@ -265,6 +266,7 @@ public:
     // The open project's per frame settings (procedural sky, automatic exposure), for frames the editor did not fill itself (play)
     // Decal objects of the scene and decals of feedback rows, while editing and playing (outside a frame)
     void addDecals(feedback::Player& feedback, Vec3 eye, render::DrawList& out) const;
+    void addWater(u32 view, render::FrameParams& frame, render::DrawList& out) const; // surfaces of water objects
     void applyViewStyle(render::FrameParams& frame) const { game::applyViewStyle(m_project.settings, frame); }
 
 private:
@@ -422,6 +424,7 @@ private:
     Window* m_window = nullptr;
     render::Renderer* m_renderer = nullptr;
     asset::ModelCache* m_models = nullptr;
+    mutable render::SceneWater m_water; // makes its meshes while drawing
     mutable std::unique_ptr<render::SpriteTextures> m_sprites; // sprite images (drawing the scene loads them, hence mutable)
     ImGuiLayer m_imgui;
 
