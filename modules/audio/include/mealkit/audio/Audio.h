@@ -226,6 +226,10 @@ public:
     // An event with a parameter "surface" that has states gets the floor under the position (surfaceAt), unless params give one
     Handle play(std::string_view event, Vec3 position, std::initializer_list<Param> params = {});
     Handle play2D(std::string_view event, std::initializer_list<Param> params = {}); // no position (UI, background music)
+    // The event with a sound file the game chose (a recording of the player, a downloaded line; a full path). It plays in place of the event's part
+    // called "slot", or without one of every clip that would play; bus, effects and 3D are the event's (mkaudio::Mixer::playWith)
+    Handle playWith(std::string_view event, const std::string& file, Vec3 position, std::initializer_list<Param> params = {});
+    Handle play2DWith(std::string_view event, const std::string& file, std::initializer_list<Param> params = {});
     void setParam(Handle handle, std::string_view name, f32 value);
     void setParam(Handle handle, std::string_view name, std::string_view state); // by the name of a state: "wood". One the event's parameter doesn't have is ignored: the value stays
     // What moves in a playing sound now: its parameters (after range and speed) and modulators. Empty before the first update() and once it ended
@@ -389,6 +393,8 @@ public:
     u32 channels() const;       // mixed now: 2, 6 or 8
     void setBusVolume(std::string_view bus, f32 volume);
     f32 busVolume(std::string_view bus) const;
+    // The game's fader of a VCA of the events file ("vca NAME VOLUME"), on top of the file's: one for several buses. 1 = as the file says
+    void setVcaVolume(std::string_view vca, f32 volume);
     void setMuted(bool muted); // when the window loses focus (setting "Mute when unfocused")
     // Subtitles to show now (in order played, regardless of whether the sound is actually audible: shown even when muted or at volume 0)
     const std::vector<Subtitle>& subtitles() const;

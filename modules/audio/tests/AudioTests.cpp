@@ -1314,6 +1314,21 @@ const audio::VoiceInfo* voiceOf(const audio::Engine& engine, audio::Handle h, st
     return nullptr;
 }
 
+// The game's own recording in an event, and its VCA fader, also after the device was opened again
+TEST_CASE(audio, audio_game_sound) {
+    const AudioProject project("test_audio_game_sound", "vca fx 0.5\n\nmixbus sfx\nvca fx\n\nevent say\nclips sounds/a.wav\nspatial false\nloop true\n", 3);
+    audio::Engine engine;
+    TEST_CHECK(engine.init(withoutDevice()));
+    engine.setVcaVolume("fx", 0.25f);
+    const audio::Handle h = engine.play2DWith("say", project.clip("b"));
+    play(engine, 0.1);
+    std::vector<audio::VoiceInfo> voices;
+    const audio::VoiceInfo* v = voiceOf(engine, h, voices);
+    TEST_CHECK(v && v->clip == project.clip("b"));
+    engine.setSurround(true);
+    TEST_CHECK(engine.ready() && engine.playing(engine.play2DWith("say", project.clip("c"))));
+}
+
 // How much of a sound is hidden (5 rays), walls followed by their material, and rays that stay in the budget of a frame
 TEST_CASE(audio, audio_walls) {
     physics::PhysicsWorld world;
