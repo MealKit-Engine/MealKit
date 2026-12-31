@@ -316,7 +316,7 @@ bool loadValue(const ValueInfo& v, void* data, ByteReader& r) {
     case Kind::Container: return v.ops->load(data, r);
     case Kind::String: {
         u32 size = 0;
-        if (!r.value(size)) return false;
+        if (!r.value(size) || size > r.remaining()) return false;
         std::string& text = *static_cast<std::string*>(data);
         text.resize(size);
         return r.bytes(text.data(), size);
@@ -324,7 +324,7 @@ bool loadValue(const ValueInfo& v, void* data, ByteReader& r) {
     case Kind::RowRef: {
         const RowRefView ref = rowRefOf(data);
         u32 size = 0;
-        if (!r.value(size)) return false;
+        if (!r.value(size) || size > r.remaining()) return false;
         ref.id->resize(size);
         return r.bytes(ref.id->data(), size) && r.value(*ref.index);
     }

@@ -1,0 +1,7 @@
+## Damaged multiplayer data no longer crashes a match (2026-12-31; modules net 0.1.17, physics 0.6.1, session 0.1.10, game 0.2.95; not released)
+
+- **Late join**: a damaged world snapshot crashed the joiner inside Jolt. The snapshot and its physics part now carry a checksum and are refused before anything is read out of them ("Physics snapshot: the data is damaged"). This protects against damage, not against a host that forges a snapshot: a late joiner still has to trust the host.
+- **Numbers from packets are checked**: player numbers, player counts, the input delay, the snapshot's size (at most 256 MiB, so a packet can't ask for 4 GiB of memory), tick numbers near 2^32, saved string lengths, and the number of rooms a LAN search keeps.
+- **A client can no longer decide for others**: inputs it sends for a host change are only taken while the new host is waiting for them (before, any client could rewrite everyone's inputs at any time), and the engine's own commands (input delay, who is connected) are dropped when a client sends them.
+- **A crash while handing over the host** from a damaged succession list ends the session instead.
+- **Fuzzing**: `net.damaged_packets` runs rooms with cut, changed, repeated and made-up packets (`MEALKIT_NET_FUZZ=<rooms>` for a long run with the Sanitize build; 6,000 rooms were clean on Linux). The `net` and `physics` tests pass under AddressSanitizer and UndefinedBehaviorSanitizer; the full test run, Windows and macOS are left to the end.
