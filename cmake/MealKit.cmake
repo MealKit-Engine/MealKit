@@ -650,7 +650,16 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor" AND NOT MEALKIT_IS_ENGINE)
     include("${MEALKIT_EDITOR_SDK}/MealKitTargets.cmake")
     set(MEALKIT_STEAM_DLL "")
     set(MEALKIT_EOS_DLL "")
-else()
+endif()
+
+# Built libraries of an installed engine, for a game's Release and Export builds (cmake/MealKitLibs.cmake says when they fit)
+include("${CMAKE_CURRENT_LIST_DIR}/MealKitLibs.cmake")
+set(MEALKIT_LIBS_USED OFF)
+if(MEALKIT_BUILD_KIND STREQUAL "Game" AND NOT MEALKIT_IS_ENGINE)
+    mealkit_use_libs(MEALKIT_LIBS_USED)
+endif()
+
+if(MEALKIT_BUILD_KIND STREQUAL "Game" AND NOT MEALKIT_LIBS_USED OR MEALKIT_IS_ENGINE)
     # ---------------------------------------------------------------- Build the engine from source
 
     # Jolt Physics: deterministic build. Uses up to SSE4.2 only so it runs on office CPUs too (including Pentium/Celeron).
@@ -704,6 +713,12 @@ else()
     target_include_directories(mealkit_tracy SYSTEM INTERFACE ${MEALKIT_ENGINE_DIR}/third_party/tracy/public)
 
     add_subdirectory(${MEALKIT_ENGINE_DIR}/engine ${CMAKE_BINARY_DIR}/engine)
+
+    # build.ps1 LibsRelease, LibsExport, LibsHeadless: everything a game takes from the engine, for the engine package
+    if(MEALKIT_LIBS)
+        mealkit_export_libs(mealkit_core mealkit mealkit_tracy mealkit_voice mealkit_script mealkit_hrtf mealkit_audio_opus
+            mealkit_simcheck mealkit_layoutcheck mealkit_stringcheck mealkit_soundnames mealkit_imagecompare mealkit_verify_server)
+    endif()
 endif()
 
 # ---------------------------------------------------------------- Game

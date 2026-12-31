@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.96; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.98; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -11,6 +11,7 @@
 #include "mealkit/core/Log.h"
 #include "mealkit/core/Memory.h"
 #include "mealkit/core/Random.h"
+#include "mealkit/game/DataCheck.h"
 #include "mealkit/game/GameData.h"
 #include "mealkit/game/Gym.h"
 #include "mealkit/game/DevCommands.h"
@@ -26,6 +27,11 @@
 #include "mealkit/game/PhotoMode.h"
 #include "mealkit/game/Views.h"
 #include "mealkit/game/Frontend.h"
+#include "mealkit/asset/ModelCache.h"
+#include "mealkit/feedback/Feedback.h"
+#if MEALKIT_HAS_AUDIO
+#include "mealkit/audio/Audio.h"
+#endif
 #include "mealkit/game/BugReport.h"
 #include "mealkit/platform/ProcessPool.h"
 #include <chrono>
@@ -144,6 +150,74 @@ TEST_CASE(game, scenario) {
     removeFile(path);
 }
 
+#if MEALKIT_TEST_FRONT
+// Keyboard in a menu: the focus keeps moving after the first arrow, Enter presses, and the game gets none of the keys
+TEST_CASE(game, frontend_menu_keys) {
+    const std::string oldRoot = projectRoot();
+    const std::string dir = executableDirectory() + "/test_frontend_menu";
+    createDirectories(dir + "/assets/ui");
+    TEST_CHECK(writeTextFile(dir + "/assets/input.bindings", "@format bindings 1\naction jump\n  keys Down Enter\naction ui.up\n  keys Up\naction ui.down\n  keys Down\n"
+                                                             "action ui.left\n  keys Left\naction ui.right\n  keys Right\naction ui.confirm\n  keys Enter\naction ui.back\n  keys Escape\n"));
+    TEST_CHECK(writeTextFile(dir + "/assets/ui/menu.ui", "board menu 100 200\n  navigation\n  firstFocus a\n"
+                                                         "  frame a\n    pos 0 0\n    size 100 20\n    button x\n  end\n"
+                                                         "  frame b\n    pos 0 50\n    size 100 20\n    button y\n  end\n"
+                                                         "  frame c\n    pos 0 100\n    size 100 20\n    button z\n  end\nend\n"));
+    setProjectRoot(dir);
+    {
+        Window window;
+        render::Renderer renderer;
+        asset::ModelCache models;
+        game::MatchService match;
+        feedback::Player feedback;
+#if MEALKIT_HAS_AUDIO
+        audio::Engine audio;
+#endif
+        game::Frontend front;
+        game::FrontendConfig config;
+        config.feedback = &feedback;
+#if MEALKIT_HAS_AUDIO
+        config.audio = &audio;
+#endif
+        config.projectLanguage = "en";
+        front.init(config);
+        game::GameContext ctx = front.context(window, renderer, models, match);
+        ctx.viewport = {0.0f, 0.0f, 100.0f, 200.0f};
+        const ui::ScreenId menu = front.ui().open("ui/menu.ui");
+        ScenarioState vm; // a screen shows once it has a view model
+        front.ui().bind(menu, vm);
+        front.ui().layout(ctx.viewport); // what a render would do
+        Input in;
+        f64 now = 0.0;
+        bool gameKeys = false;
+        std::string pressed;
+        const auto frame = [&] {
+            ctx.keyboardAllowed = ctx.mouseAllowed = true;
+            front.update(now += 0.016, 0.016, in, false, ctx);
+            for (const ui::Action& a : front.ui().actions()) pressed = a.name;
+            gameKeys = gameKeys || ctx.actions.down("jump");
+            in.beginFrame();
+        };
+        const auto tap = [&](u8 k) {
+            in.setKey(k, true);
+            frame(), frame();
+            in.setKey(k, false);
+            frame(), frame();
+        };
+        frame();
+        tap(key::Down);
+        const std::string first = front.ui().info(menu).focus;
+        gameKeys = false; // the first press came before the menu had the focus
+        tap(key::Down);
+        const std::string second = front.ui().info(menu).focus;
+        TEST_CHECK(!first.empty() && !second.empty() && first != second);
+        tap(key::Enter);
+        TEST_CHECK(pressed == (second == "b" ? "y" : "z"));
+        TEST_CHECK(!gameKeys);
+    }
+    setProjectRoot(oldRoot);
+}
+#endif
+
 // Files of a kind only a source module knows (assets/<module>/) are in the content hash; a module named like an engine kind folder
 // doesn't pull that whole folder in
 TEST_CASE(game, module_kind_files_hashed) {
@@ -165,6 +239,37 @@ TEST_CASE(game, module_kind_files_hashed) {
     TEST_CHECK(game::hashSimFiles() == first);
     put("assets/chart/boss.chart", "state b\n");
     TEST_CHECK(game::hashSimFiles() != first);
+    setProjectRoot(before);
+}
+
+namespace {
+MEALKIT_STRUCT(CheckedTuning) {
+    MEALKIT_FIELD(mealkit::f32, speed, 7.0f, "Speed");
+    MEALKIT_FIELD(mealkit::u32, lives, 3, "Lives");
+};
+} // namespace
+
+// --check-files: findings carry the line and tell a name that is gone from a value that doesn't fit
+TEST_CASE(game, data_files_checked) {
+    const std::vector<mkcontract::Finding> found = game::checkTuningText(
+        reflect::typeOf<CheckedTuning>(), "# mine\r\n@format tuning 1\r\nspeed 8\r\n\r\nspeeed 9\r\nlives many\r\n");
+    TEST_CHECK(found.size() == 2);
+    if (found.size() == 2) {
+        TEST_CHECK(found[0].line == 5 && !found[0].error && found[0].text.find("did you mean 'speed'") != std::string::npos);
+        TEST_CHECK(found[1].line == 6 && found[1].error && found[1].text.find("many") != std::string::npos);
+    }
+
+    const std::string dir = executableDirectory() + "/test_check_files", before = projectRoot();
+    createDirectories(dir + "/assets");
+    setProjectRoot(dir);
+    const auto compose = [&](const char* text) {
+        writeTextFile(dir + "/assets/game.compose", text);
+        return game::checkComposition({}, nullptr);
+    };
+    std::vector<mkcontract::CheckedFile> files = compose("@format compose 1\nkind Crate\n    use nothere\norder\n    nothere\n");
+    TEST_CHECK(files.size() == 1 && files[0].file == "assets/game.compose" && files[0].failed() && files[0].findings[0].line == 3);
+    files = compose("@format compose 1\nkind Crate\n    wrong\n"); // a mistake of the text
+    TEST_CHECK(files.size() == 1 && files[0].findings.size() == 1 && files[0].findings[0].line == 3 && files[0].findings[0].text.find("assets/") == std::string::npos);
     setProjectRoot(before);
 }
 

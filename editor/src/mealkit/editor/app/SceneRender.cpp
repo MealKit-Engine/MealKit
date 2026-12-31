@@ -166,7 +166,7 @@ void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) con
             inst.color = scene::readObject<scene::PointLightFields>(e).color.value;
         }
         if (!gameView && isSelected(e.id)) inst.flags |= render::kInstanceHighlight;
-        const asset::Model* model = e.model.empty() ? nullptr : m_models->get(e.model);
+        const asset::Model* model = e.model.empty() ? nullptr : m_models->withMaterial(e.model, scene::materialField(e));
         const render::MeshId mesh = model ? m_models->pickLod(*model, eye, world.position, world.scale) : box;
         if (model && m_debugView != render::DebugView::None && !gameView) { // view modes: drawn LOD level
             for (u32 lod = 0; lod < model->lodCount; ++lod)
