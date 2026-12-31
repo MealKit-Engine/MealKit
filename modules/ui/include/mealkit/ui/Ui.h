@@ -1,4 +1,4 @@
-// Vendored copy of module-ui v0.10.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-ui v0.10.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/render/Fwd.h"
@@ -127,6 +127,9 @@ public:
     bool wantsFinger(u32 id) const; // one of Input::fingers is on a widget
     bool wantsKeyboard() const;
     bool wantsKeyboard(u32 localPlayer) const; // a screen has this player's keys or gamepad; the others play on
+    // A screen would use this player's confirm, even before it shows a focus (a dialogue line): the frontend keeps the keys of
+    // ui.confirm from the game's other actions
+    bool takesConfirm(u32 localPlayer = 0) const;
     // The text input being typed in: its text and character limit (false when none). The frontend hands it to the window,
     // which on a device with no keyboard (Android) asks for the text in a dialog
     bool editingText(std::string& value, u32& maxLength) const;

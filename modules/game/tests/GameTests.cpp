@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.101; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.103; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -235,6 +235,26 @@ TEST_CASE(game, frontend_menu_keys) {
         tap(key::Enter);
         TEST_CHECK(pressed == (second == "b" ? "y" : "z"));
         TEST_CHECK(!gameKeys);
+        // Enter on a screen that shows no focus yet (a dialogue line) isn't the game's either, also when it closes the screen
+        front.ui().close(menu);
+        frame(), frame();
+        const ui::ScreenId line = front.ui().open("ui/menu.ui");
+        front.ui().bind(line, vm);
+        front.ui().layout(ctx.viewport);
+        frame();
+        pressed.clear();
+        gameKeys = false;
+        in.setKey(key::Enter, true);
+        frame(), frame();
+        TEST_CHECK(pressed == "x");
+        front.ui().close(line);
+        frame(), frame(), frame();
+        TEST_CHECK(!gameKeys);
+        in.setKey(key::Enter, false);
+        frame();
+        in.setKey(key::Enter, true);
+        frame();
+        TEST_CHECK(gameKeys); // the screen is gone
     }
     setProjectRoot(oldRoot);
 }

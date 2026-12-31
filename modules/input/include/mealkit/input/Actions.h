@@ -1,4 +1,4 @@
-// Vendored copy of module-input v0.3.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-input v0.3.2; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -79,7 +79,8 @@ public:
     // Once per frame (engine, before game update). Devices not allowed are treated as pressing nothing.
     // menuKeys: a menu has the keyboard, so with keyboardAllowed off the ui.* actions alone still read keys (the game gets none).
     // A ui.* key already held when they start reading (the Enter that ended typing) counts only after it is let go.
-    void update(const Input& input, const PadState& pad, bool keyboardAllowed, bool mouseAllowed, f64 dt, bool menuKeys = false);
+    // confirmTaken: a screen uses the keys of ui.confirm (ui::System::takesConfirm), so no other action reads them until they are let go.
+    void update(const Input& input, const PadState& pad, bool keyboardAllowed, bool mouseAllowed, f64 dt, bool menuKeys = false, bool confirmTaken = false);
     // All values released (when the window loses focus, when a match restarts)
     void clear();
     // Player setting sensitivity/Y-axis invert: multiplied into the mouse and gamepad parts of Delta2 actions (camera rotation) (before input quantization, view side only)
