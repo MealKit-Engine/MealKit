@@ -7,6 +7,6 @@ version 0.2.83
 engine 0.9
 kind tool
 layer app
-requires asset 0.18 audio 0.1.7 camera 0.1 data 0.1.20 debug 0.1 feedback 0.1 game 0.2.81 input 0.1 live 0.1 loc 0.1 render 0.15 rhi 0.1 scene 0.4.1 session 0.1 sim 0.7
+requires asset 0.18 audio 0.1.7 camera 0.1 data 0.1.20 debug 0.1 feedback 0.1 game 0.2.81 input 0.1 live 0.1 loc 0.1 render 0.15 rhi 0.1 rules 0.1 scene 0.4.1 session 0.1 sim 0.7
 tags editor
 summary The general-purpose editor

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.106; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.107; change it in that repo (tools\module.ps1 update), not here.
 // Mod pack maker (ModPack.h).
 #include "mealkit/game/ModPack.h"
 
@@ -48,9 +48,9 @@ bool needsCook(const std::string& path) {
 
 } // namespace
 
-// Files the simulation reads (they join the content hash): scenes, tuning, tables, dialogue, game.compose, a source module's own files
+// Files the simulation reads (they join the content hash): scenes, tuning, tables, dialogue, Luau rules, game.compose, a source module's own files
 bool readBySimulation(const std::string& path) {
-    for (const char* ext : {".scene", ".tuning", ".table", ".dialogue", ".compose", ".navmesh", ".mkmodel"}) // a model's collision is part of the content hash
+    for (const char* ext : {".scene", ".tuning", ".table", ".dialogue", ".compose", ".navmesh", ".mkmodel", ".luau"}) // a model's collision is part of the content hash
         if (endsWith(path, ext)) return true;
     if (path.find("/dialogue/") != std::string::npos) return true;
     for (const std::string& m : moduleKindFolders())

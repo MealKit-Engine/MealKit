@@ -928,6 +928,11 @@ if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/script/module.txt AND NOT EMSCR
     endif()
 endif()
 
+# --- Rules module (opt-in, docs/DECISIONS.md 2027-01-01 "Rules in Luau", docs/RULES.md): game rules written in Luau, run inside the simulation.
+# mealkit_add_game links it to a project that has assets/rules/main.luau (game, editor library and headless); others don't grow. Like mealkit_hrtf its
+# file is compiled into the game: linking the core here would give a game with a module selection of its own two engines ---
+mealkit_add_rules_library()
+
 # --- Engine unit tests: engine repo build only (tools\check.ps1 runs them in Release and Editor builds). Uses only the core, no front end ---
 # The kernel's tests are tests/Tests.cpp (with main); every module keeps its own in modules/<name>/tests/*.cpp (docs/ENGINE_MODULES.md "Tests")
 if(MEALKIT_IS_ENGINE)
@@ -938,6 +943,10 @@ if(MEALKIT_IS_ENGINE)
     if(TARGET mealkit_script)
         target_link_libraries(mealkit_tests PRIVATE mealkit_script)
         target_compile_definitions(mealkit_tests PRIVATE MEALKIT_TEST_SCRIPT=1)
+    endif()
+    if(TARGET mealkit_rules)
+        target_link_libraries(mealkit_tests PRIVATE mealkit_rules)
+        target_compile_definitions(mealkit_tests PRIVATE MEALKIT_TEST_RULES=1)
     endif()
     if(TARGET mealkit_voice)
         target_link_libraries(mealkit_tests PRIVATE mealkit_voice)

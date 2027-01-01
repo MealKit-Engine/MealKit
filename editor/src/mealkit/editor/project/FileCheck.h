@@ -10,7 +10,7 @@
 // MkEditor --check-files, --check-file and --write. Tables have more to compare with (editor/TableFindings.h)
 namespace mealkit::editor {
 
-inline constexpr const char* kCheckedFiles[] = {".bindings", ".feedback", ".anim", ".cutscene", ".compose"};
+inline constexpr const char* kCheckedFiles[] = {".bindings", ".feedback", ".anim", ".cutscene", ".compose", ".luau"};
 
 // label: the path the problems start with, "animation/pawn.anim"
 void checkAssetText(std::string_view text, const std::string& label, std::vector<std::string>& problems);

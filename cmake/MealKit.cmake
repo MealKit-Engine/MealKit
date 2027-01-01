@@ -626,6 +626,17 @@ endforeach()
 list(REMOVE_DUPLICATES MEALKIT_VARIANTS_USED)
 list(REMOVE_DUPLICATES MEALKIT_SELECTED_MODULES)
 
+# mealkit_rules (engine/CMakeLists.txt "Rules module"). Also made in a project's editor build, which takes the rest of the engine as built
+function(mealkit_add_rules_library)
+    if(TARGET mealkit_rules OR NOT EXISTS "${MEALKIT_ENGINE_DIR}/modules/rules/module.txt")
+        return()
+    endif()
+    add_subdirectory("${MEALKIT_ENGINE_DIR}/third_party/luau" "${CMAKE_BINARY_DIR}/engine/luau" EXCLUDE_FROM_ALL)
+    add_library(mealkit_rules INTERFACE)
+    target_link_libraries(mealkit_rules INTERFACE mealkit_luau)
+    target_sources(mealkit_rules INTERFACE "${MEALKIT_ENGINE_DIR}/modules/rules/src/mealkit/rules/Rules.cpp")
+endfunction()
+
 if(MEALKIT_BUILD_KIND STREQUAL "Editor" AND NOT MEALKIT_IS_ENGINE)
     # ---------------------------------------------------------------- Editor build of a game project: imports the engine
     # The Vulkan editor (build.bat VulkanEditor) uses the engine's build/windows/VulkanEditor. Linux has only Vulkan, in build/linux/Editor
@@ -649,6 +660,7 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor" AND NOT MEALKIT_IS_ENGINE)
         find_package(Threads REQUIRED) # the exported mealkit target's link interface names Threads::Threads
     endif()
     include("${MEALKIT_EDITOR_SDK}/MealKitTargets.cmake")
+    mealkit_add_rules_library()
     set(MEALKIT_STEAM_DLL "")
     set(MEALKIT_EOS_DLL "")
 endif()
@@ -717,7 +729,7 @@ if(MEALKIT_BUILD_KIND STREQUAL "Game" AND NOT MEALKIT_LIBS_USED OR MEALKIT_IS_EN
 
     # build.ps1 LibsRelease, LibsExport, LibsHeadless: everything a game takes from the engine, for the engine package
     if(MEALKIT_LIBS)
-        mealkit_export_libs(mealkit_core mealkit mealkit_tracy mealkit_voice mealkit_script mealkit_hrtf mealkit_audio_opus
+        mealkit_export_libs(mealkit_core mealkit mealkit_tracy mealkit_voice mealkit_script mealkit_rules mealkit_hrtf mealkit_audio_opus
             mealkit_simcheck mealkit_layoutcheck mealkit_stringcheck mealkit_soundnames mealkit_imagecompare mealkit_verify_server)
     endif()
 endif()
@@ -1049,6 +1061,9 @@ function(mealkit_add_game name)
     endforeach()
     list(APPEND engine_sim_sources
         "${MEALKIT_ENGINE_DIR}/third_party/JoltPhysics/mealkit.txt")
+    if("rules" IN_LIST engine_enabled)
+        list(APPEND engine_sim_sources "${MEALKIT_ENGINE_DIR}/third_party/luau/mealkit.txt")
+    endif()
     set(build_info_sources ${sim_sources})
     list(SORT build_info_sources)
     list(APPEND build_info_sources "${ARG_HEADLESS}" ${engine_sim_sources})
@@ -1115,6 +1130,16 @@ function(mealkit_add_game name)
         endif()
     endif()
 
+    # Rules in Luau (docs/RULES.md): a project with assets/rules/main.luau gets the rules module's library, others nothing of it
+    set(rules_lib "")
+    file(GLOB rules_main CONFIGURE_DEPENDS "${project_dir}/assets/rules/main.luau")
+    if(rules_main)
+        if(NOT TARGET mealkit_rules OR NOT "rules" IN_LIST engine_enabled)
+            message(FATAL_ERROR "${name}: assets/rules/main.luau needs the engine module rules (tools/module.ps1 add rules -Project <folder>)")
+        endif()
+        set(rules_lib mealkit_rules)
+    endif()
+
     # Headless (docs/CODING_MODEL.md "How to run the game without a window (headless/CI)"): sim/ + Headless.cpp only, links only the engine core (mealkit_core). No window/renderer/audio.
     # CI also builds this on Linux/macOS to compare per-tick hashes. Headless.cpp also goes into the shipping exe (--headless, GameSession uses the same functions).
     if(NOT MEALKIT_BUILD_KIND STREQUAL "Editor")
@@ -1137,7 +1162,7 @@ function(mealkit_add_game name)
                 list(JOIN view_systems "," view_systems)
                 set_source_files_properties("${ARG_HEADLESS}" TARGET_DIRECTORY ${name}_headless PROPERTIES COMPILE_DEFINITIONS "MEALKIT_VIEW_SYSTEMS=\"${view_systems}\"")
             endif()
-            target_link_libraries(${name}_headless PRIVATE mealkit_core${engine_suffix})
+            target_link_libraries(${name}_headless PRIVATE mealkit_core${engine_suffix} ${rules_lib})
             target_include_directories(${name}_headless PRIVATE ${source_dir} ${module_includes})
             target_compile_definitions(${name}_headless PRIVATE MEALKIT_GAME_NAME="${name}" MEALKIT_HEADLESS_TARGET=1)
             target_include_directories(${name}_headless PRIVATE "${build_info_dir}")
@@ -1158,7 +1183,7 @@ function(mealkit_add_game name)
         add_library(${name}_game SHARED ${ARG_MODULE} ${game_sources} ${editor_sources} "${build_info_source}")
         # <name>_game.dll/.so/.dylib next to the editor (no "lib" prefix; shared libraries go to bin/ on every OS)
         set_target_properties(${name}_game PROPERTIES PREFIX "" LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
-        target_link_libraries(${name}_game PRIVATE mealkit ${game_libs})
+        target_link_libraries(${name}_game PRIVATE mealkit ${game_libs} ${rules_lib})
         mealkit_game_pch(${name}_game ${sim_sources} "${ARG_HEADLESS}")
         target_include_directories(${name}_game PRIVATE ${source_dir} ${module_includes})
         target_include_directories(${name}_game SYSTEM PRIVATE ${game_lib_includes})
@@ -1233,7 +1258,7 @@ function(mealkit_add_game name)
     if(icon_found AND WIN32)
         target_sources(${name} PRIVATE "${icon_file}")
     endif()
-    target_link_libraries(${name} PRIVATE mealkit${engine_suffix} ${game_libs})
+    target_link_libraries(${name} PRIVATE mealkit${engine_suffix} ${game_libs} ${rules_lib})
     mealkit_game_pch(${name} ${sim_sources} "${ARG_HEADLESS}")
     if(NOT MEALKIT_DEBUG_UI AND NOT EMSCRIPTEN AND NOT APPLE)
         # Shipping exe: a linker map beside it, for the size per library and module (tools/size_report.ps1). The exe doesn't change

@@ -768,28 +768,30 @@ if (-not $Quick) {
         Remove-Item -Recurse -Force $projects -ErrorAction SilentlyContinue
         return $ok
     }
-    Invoke-Check project "Empty template builds and plays" {
+    foreach ($template in "empty", "rules") {
+    Invoke-Check project "Template $template builds and plays" {
         param($log)
-        # tools\new_project.ps1 -Template empty: its own sim/view/app (no menus or match flow since 2026-11-15). Builds the game DLL against
+        # tools\new_project.ps1 -Template empty (and rules: the same with its game in assets/rules/main.luau): its own sim/view/app (no menus or match flow since 2026-11-15). Builds the game DLL against
         # the engine's Editor build, plays 2 bot players in the editor (shadow simulation on), then checks upgrade and layout
         if (-not (Test-Path "$editorDir/MealKitTargets.cmake")) { return "SKIP: no Editor build (build.bat Editor)" }
-        $projects = Join-Path ([IO.Path]::GetTempPath()) "mealkit-check-empty" # must be outside the engine folder
+        $projects = Join-Path ([IO.Path]::GetTempPath()) "mealkit-check-$template" # must be outside the engine folder
         Remove-Item -Recurse -Force $projects -ErrorAction SilentlyContinue
-        $output = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/new_project.ps1" -Name EmptyCheck -Path $projects -Template empty 2>&1
-        $output += & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/upgrade_project.ps1" -Project "$projects/EmptyCheck" -Source 2>&1
-        $output += & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/check_layout.ps1" -Project "$projects/EmptyCheck" 2>&1
+        $output = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/new_project.ps1" -Name TemplateCheck -Path $projects -Template $template 2>&1
+        $output += & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/upgrade_project.ps1" -Project "$projects/TemplateCheck" -Source 2>&1
+        $output += & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/check_layout.ps1" -Project "$projects/TemplateCheck" 2>&1
         $output | Out-File -Encoding utf8 $log
-        $created = ($output -match "empty template").Count -gt 0 -and ($output -match "^Done: 0 change").Count -gt 0 -and
+        $created = ($output -match "$template template").Count -gt 0 -and ($output -match "^Done: 0 change").Count -gt 0 -and
                    ($output -match "^OK layout: .* \(0 warning").Count -gt 0
         $build = "$log.build.txt"
-        $code = if ($onWindows) { Run $build "$projects/EmptyCheck/build.bat" "Editor" } else { Run $build $ps "-NoProfile -File `"$projects/EmptyCheck/build.ps1`" Editor" }
+        $code = if ($onWindows) { Run $build "$projects/TemplateCheck/build.bat" "Editor" } else { Run $build $ps "-NoProfile -File `"$projects/TemplateCheck/build.ps1`" Editor" }
         $built = $code -eq 0 -and (Has $build "Build OK")
         $play = "$log.play.txt"
-        if ($built) { Run $play $editor "--project `"$projects/EmptyCheck`" --play --players 2 --bot --frames 300" | Out-Null }
-        $played = $built -and (Has $play "Game module 'EmptyCheck' loaded") -and (Has $play "Match 1 started with 2") -and -not (Has $play "\[ERROR\]|desync")
+        if ($built) { Run $play $editor "--project `"$projects/TemplateCheck`" --play --players 2 --bot --frames 300" | Out-Null }
+        $played = $built -and (Has $play "Game module 'TemplateCheck' loaded") -and (Has $play "Match 1 started with 2") -and -not (Has $play "\[ERROR\]|desync")
         Get-Content $build, $play -ErrorAction SilentlyContinue | Add-Content $log
         if ($created -and $played) { Remove-Item -Recurse -Force $projects -ErrorAction SilentlyContinue }
         return $created -and $played
+    }
     }
     Invoke-Check project "Module tool (add / update / remove)" {
         param($log)

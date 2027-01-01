@@ -27,6 +27,14 @@ template empty2d
   summary A 2D side view on the XY plane with a fixed orthographic camera and one character per player on a floor.
   summary.ko XY 평면의 2D 측면 시점, 고정 직교 카메라, 바닥 위에 플레이어마다 캐릭터 하나.
 
+template rules
+  genre Co-op
+  genre.ko 협동
+  title Rules in Luau
+  title.ko Luau로 쓰는 규칙
+  summary A small co-op game whose rules are one text file (assets/rules/main.luau), changed while it runs. No C++ needed to begin.
+  summary.ko 규칙이 텍스트 파일 하나(assets/rules/main.luau)에 있는 작은 협동 게임입니다. 실행 중에 바로 고칠 수 있고, C++ 없이 시작할 수 있습니다.
+
 template coop
   sample coop
   genre Co-op

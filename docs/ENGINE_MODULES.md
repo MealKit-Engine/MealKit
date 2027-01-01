@@ -176,6 +176,7 @@ Generated from each `modules/<name>/module.txt` (2026-12-07); `tools\check_modul
 | `camera` | view | asset render scene | `camera/` |
 | `online` | view | net | `online/` interface; `online-steam`, `online-eos` (same repo) as `provides online-backend` |
 | `voice` | view | net settings | `voice/` Opus voice chat (`docs/CHANGELOG.md` "Voice chat V1") |
+| `rules` | sim | physics, session | `rules/` game rules in Luau inside the simulation (`docs/RULES.md`); linked only to projects with `assets/rules/main.luau`. In the repo of `script`, folder `backends/rules` |
 | `script` | view | feedback | `script/` view-side WebAssembly scripts (WAMR interpreter in a sandbox, never in the simulation; `docs/MODDING.md` "Scripts") |
 | `debug` | tool | render rhi | debug UI, ImGui |
 | `game` | view | asset data debug feedback input live loc physics render rhi scene session settings ui | `game/` GameMain, Simulation, GameData, Loadout, InputRecord, Headless, MatchService, Frontend, Cook |

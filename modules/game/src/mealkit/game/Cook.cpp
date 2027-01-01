@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.106; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.107; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Cook.h"
 
 #include "mealkit/game/ModPack.h"
@@ -947,7 +947,7 @@ bool cookGame(const std::string& outPack, CookTarget target) {
         return std::any_of(moduleFolders.begin(), moduleFolders.end(), [&](const std::string& m) { return startsWith(p, m + "/") || startsWith(p, "modules/" + m + "/" + m + "/"); });
     };
     for (const std::string& f : all)
-        if (alwaysPacked(f) || ofModule(f)) reach(f, nullptr);
+        if (alwaysPacked(f) || ofModule(f) || startsWith(f, "rules/")) reach(f, nullptr); // rules/: main.luau and what it requires
     reach(project.settings.scene, "the start scene");
     std::vector<std::string> listed;
     words(project.settings.scenes, listed);
