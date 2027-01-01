@@ -1,4 +1,4 @@
-// Vendored copy of module-ui v0.10.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-ui v0.10.3; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include <string>
