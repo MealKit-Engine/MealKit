@@ -1,12 +1,12 @@
 # Engine modules vendored into modules/<name> (tools\module.ps1 engine). One engine version = VERSION + this file.
 # module <name> <repo url> <tag> <commit> <path in the repo>
 @format module-lock 1
-module asset https://github.com/MealKit-Engine/module-asset v0.34.0 441bd1bb8c4b1a2b42afabf8f81d39cd3bd7a876 .
+module asset https://github.com/MealKit-Engine/module-asset v0.35.0 9be067ae5a45c01720fe00b146cf210dbb5eabf2 .
 module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
 module data https://github.com/MealKit-Engine/module-data v0.1.26 2f4457c8ab0fd79e571e3dc51a67f28705e70c94 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.9.0 acb7a197844ab5106bb8c8bc8206b819d1b15741 .
-module game https://github.com/MealKit-Engine/module-game v0.2.110 1383fbbb7137b05c46ac0252e2ee1a8451aa2116 .
+module game https://github.com/MealKit-Engine/module-game v0.2.111 b53a58dcf52f975dfe548cf4ecbcc029594c01c5 .
 module input https://github.com/MealKit-Engine/module-input v0.3.2 bd96ff618b2c8ae478dab854fdd7ac2177fc0526 .
 module live https://github.com/MealKit-Engine/module-live v0.2.0 20655bacf5dd4f2c1919a288f0fdf6d91d82cb89 .
 module loc https://github.com/MealKit-Engine/module-loc v0.2.5 7ae4127d976dc373fa24a2ac21106b20b241088b .
@@ -15,7 +15,7 @@ module online https://github.com/MealKit-Engine/module-online v0.4.0 87909d0a9db
 module online-eos https://github.com/MealKit-Engine/module-online v0.4.0 87909d0a9db81aa500054e4051512a3479846671 backends/online-eos
 module online-steam https://github.com/MealKit-Engine/module-online v0.4.0 87909d0a9db81aa500054e4051512a3479846671 backends/online-steam
 module physics https://github.com/MealKit-Engine/module-physics v0.6.2 16f3413be76c562e2505c57cf6f011aa9531e9d1 .
-module render https://github.com/MealKit-Engine/module-render v0.28.1 644a1e44e1a9699cd5dc3c554d5d5f8d6300f32c .
+module render https://github.com/MealKit-Engine/module-render v0.28.2 cc3e6c85777228e3c78949e0eac08b2463f37855 .
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.2 bb891474769bc9ef91222e159291cb6a0741c89b .
 module rules https://github.com/MealKit-Engine/module-script v0.1.2 d52928e13f44f6347a20b13348ae8817948d3be4 backends/rules
 module scene https://github.com/MealKit-Engine/module-scene v0.12.1 233fceb09961d1f4fb594bcf2564f9bc987d72b0 .

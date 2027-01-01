@@ -1186,6 +1186,7 @@ The model could not be loaded = 모델을 불러오지 못했습니다
 Model kind: %s (from the folder) = 모델 종류: %s (폴더 기준)
 Triangles = 삼각형
 Materials = 머티리얼
+Drawn with = 그리는 재질 파일
 Bones = 본
 Texture size = 텍스처 크기
 %u LODs, %zu clips, %u textures = LOD %u개, 클립 %zu개, 텍스처 %u개

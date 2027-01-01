@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.28.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.28.2; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/editor/LookdevPanel.h"
 #include "mealkit/editor/FieldEditor.h"
 #include "mealkit/editor/ImGuiLayer.h"
@@ -229,6 +229,7 @@ void LookdevPanel::drawMaterials(render::Renderer& renderer) {
         propertyRow(label);
         ImGui::TextUnformatted(value.c_str());
     };
+    if (!info.instance.empty()) text(tr("Drawn with"), info.instance); // its values are in that file, below are the model's
     text(tr("Base color"), numbers("%.2f %.2f %.2f %.2f", d.baseColor[0], d.baseColor[1], d.baseColor[2], d.baseColor[3]));
     text(tr("Metallic"), numbers("%.2f", d.metallic));
     text(tr("Roughness"), numbers("%.2f", d.roughness));

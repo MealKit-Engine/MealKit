@@ -1,0 +1,12 @@
+## One material of a model on a `.material` file (2027-01-01; ROADMAP "Anime-style multiplayer games" 11; modules asset 0.35.0, game 0.2.111, render 0.28.2; MkRender 0.68.0)
+
+- A model's `.import` file can give a `.material` to one of its materials: `material materials/face.material <name of the material in the model>`. The others stay as they are, so a VRM avatar that is a single file can have a face shadow picture on its face and a highlight on its hair. The path has no spaces, the name may. Up to 256 lines, a later line for the same material wins.
+- It counts for every object with the model. An object's own `material` field still replaces all materials.
+- MkRender's inspector lists the model's materials under **Single materials**: pick a `.material` file for one, make a new one that starts from it, edit it with the view following. The **Material Instance** window has **Put on its base material only**.
+- The engine editor shows a changed line or `.material` file at once, and [Look Dev] > Materials says which file a material is drawn with.
+- No extra draw calls: the model's vertices refer to the file's renderer material (`ModelCache::takeMaterials`), the same one objects with that file in their `material` field use. The pictures go the same way as those of other instances, so WebGPU reads any size.
+- Cooking packs the files the lines name, with their pictures and the model of their base. `mealkit_modcook` cooks a model again when the lines change.
+- **Only drawn**: not in the simulation, replays or the content hash. Models without such lines look the same and their cooked files are the same bytes; the cooked format keeps its version. A cooked model with lines is not read by older engines.
+- Checked on Linux with a software Vulkan driver: all engine tests in a Headless build (new: the lines, two models whose files name each other as base, files that change, appear and go, cooked files), all MkRender tests, and a real VRM avatar with a face shadow picture on its skin and a matcap and outline on its hair, in MkRender (without lines pixel for pixel as before) and in the engine editor; lines made, edited and saved in MkRender's window; a game and a mod with them cooked.
+- **Unchecked**: browsers, Windows, macOS, a real graphics card, a playing or exported game, dragging a material onto a row, the Korean text on the screen.
+- Limit: two materials of the same name count as the first. A face that shares its material with the body changes with it.
