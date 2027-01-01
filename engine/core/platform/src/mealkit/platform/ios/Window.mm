@@ -184,7 +184,7 @@ std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, 
     IosState* s = static_cast<IosState*>(m_platform);
     switch (e.kind) {
     case EventKind::Button:
-        m_input.setMousePosition(e.x, e.y);
+        if (e.value == static_cast<u32>(MouseButton::Left)) m_input.setMousePosition(e.x, e.y); // the second finger leaves the first one where it is
         m_input.setMouse(static_cast<MouseButton>(e.value), e.down);
         if (s && e.value == static_cast<u32>(MouseButton::Left)) {
             s->lastX = e.x;

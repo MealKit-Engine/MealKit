@@ -233,7 +233,7 @@ Stand-ins that were written down only in code comments. None blocks the current 
   2. An app for the store: an asset catalog with the icons, a privacy manifest, `.ipa` packing. Signing needs the user's Apple account (`docs/ROADMAP_HUMAN.md`).
   3. A player who leaves the app: iOS stops an app in the background, loading included, and a host who leaves stops the match for everyone. That is G18 below ("Mobile suspend and resume in a match").
   4. No online backend and no debug UI, like Android.
-  5. The hints of the samples' HUDs name keys and the mouse ("F8", "left click") on a phone too.
+  5. The hints of the samples' HUDs name keys and the mouse ("F8", "left click") on a phone too, and a prompt shows the gamepad's button picture.
 - [ ] **Android store release** (`cmake/AndroidApk.cmake`): the APK is signed with a debug-style key; a store release needs an app bundle (AAB) and its own signing key.
 - [ ] **Android gamepad limits** (`platform/android/Gamepad.cpp`): one pad; no connect or disconnect (the NDK has no event for it, `InputManager.InputDeviceListener` through JNI would give one); buttons held at a focus loss stay down.
 
