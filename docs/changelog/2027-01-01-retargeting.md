@@ -1,0 +1,14 @@
+## Animation clips between different skeletons (2027-01-01; ROADMAP "Anime-style multiplayer games" 9; module asset 0.33.0, MkRender 0.65.0)
+
+A clip made for one character plays on another whose joints have other names, proportions and rest pose. Before, clips of an animation file matched only joints of the same name, so a VRM avatar could not use the sample figure's clips.
+
+- **Nothing to set up for common rigs**: add the animation file to the model as before (**Animation files** in MkRender, the `animations` line of `<model>.import`). When the skeletons differ, the clips are fitted while the model loads, in the game, the editor and MkRender. Characters with the same skeleton still share one set of poses, unchanged to the bit.
+- **Which bone is which** comes from the avatar's own list (VRM 0.x and 1.0) or from the joint names: Blender and Rigify, Mixamo, Unreal, VRoid, 3ds Max Biped and MMD. `asset::Skeleton::human` holds it. `bone <human bone> <joint>` in the `.import` file corrects one and `none` leaves one out; write them for the animation file's model in that file's own `.import`.
+- **What is fitted**: each bone's turn away from its rest pose; arms, hands, fingers and legs are first lined up with the clip's rest pose, so a T-pose and hanging arms work together. The movement of the hips is scaled by leg length. Left and right are swapped when one of the two skeletons is mirrored (the sample figures have their "left" joints on the right). Joints that are no human bone but have the same name (`weapon`) come along; size changes of joints do not.
+- **Animation state files work for both**: a joint named in a mask, root motion or IK line that a model lacks is looked up as the same human bone under that model's name (`asset::findJoint`).
+- **MkRender**: **Animation > Bones** lists each human bone, the joint of this model and the joint of the animation file, and says how many were fitted. Picking another joint writes the `bone` line.
+- **The cooked model format is now version 14: mods with models must be cooked and packed again.**
+- **When this version of module asset is copied into the engine**, `engine/CMakeLists.txt` needs `Retarget.h` and `Retarget.cpp` beside `Animation.cpp`.
+- Checked on Linux with a software Vulkan driver: all engine tests, MkRender's tests and golden pictures. The VRM consortium's Seed-san (by VirtualCast, Inc.; not in the repository) and the sample hero play the sample figure's four clips in MkRender, in a Release build and in an exported game (cooked), seen in pictures. Fitting four clips took under half a millisecond.
+- An earlier note that an exported game with `--frames 60 --capture out.png` writes no image could not be repeated: the exported co-op sample and a new empty project both write it.
+- **Unchecked**: Windows, DirectX 12, macOS, browsers, a real graphics card, the editor's Play. Mixamo, Unreal, VRoid, 3ds Max and MMD rigs only by their joint names in tests, not with real files.
