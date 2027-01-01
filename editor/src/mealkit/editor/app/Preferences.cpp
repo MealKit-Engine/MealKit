@@ -24,7 +24,7 @@ namespace {
 std::string settingsPath() { return editorUserDirectory() + MEALKIT_SEP "editor_settings.txt"; }
 
 const char* const kKeys[] = {"cameraSpeed", "autosaveSeconds", "externalEditor",
-                             "projectLayout", "textInCodeEditor", "snapMove", "snapRotate", "snapScale", "compact", "colorPickerSize", "gameAspect", "playMenus",
+                             "projectLayout", "textInCodeEditor", "snapMove", "snapRotate", "snapScale", "compact", "colorPickerSize", "gameAspect", "playMenus", "playRewind",
                              "playLagMs", "playJitterMs", "playLossPercent",
                              "window", "openWith"};
 
@@ -61,6 +61,7 @@ Preferences loadPreferences() {
         else if (key == "snapScale") p.snapScale = std::clamp(static_cast<f32>(atof(value.c_str())), 0.001f, 10.0f);
         else if (key == "gameAspect") p.gameAspect = static_cast<u32>(strtoul(value.c_str(), nullptr, 10));
         else if (key == "playMenus") p.playMenus = atoi(value.c_str()) != 0;
+        else if (key == "playRewind") p.playRewind = atoi(value.c_str()) != 0;
         else if (key == "playLagMs") p.playLagMs = std::clamp(static_cast<f32>(atof(value.c_str())), 0.0f, 1000.0f);
         else if (key == "playJitterMs") p.playJitterMs = std::clamp(static_cast<f32>(atof(value.c_str())), 0.0f, 500.0f);
         else if (key == "playLossPercent") p.playLossPercent = std::clamp(static_cast<f32>(atof(value.c_str())), 0.0f, 50.0f);
@@ -97,10 +98,10 @@ bool savePreferences(const Preferences& p) {
     char buf[512];
     snprintf(buf, sizeof(buf),
              "cameraSpeed %g\nautosaveSeconds %u\nexternalEditor %s\nprojectLayout %d\nsnapMove %g\ntextInCodeEditor %d\n"
-             "snapRotate %g\nsnapScale %g\ncompact %d\ncolorPickerSize %g\ngameAspect %u\nplayMenus %d\n"
+             "snapRotate %g\nsnapScale %g\ncompact %d\ncolorPickerSize %g\ngameAspect %u\nplayMenus %d\nplayRewind %d\n"
              "playLagMs %g\nplayJitterMs %g\nplayLossPercent %g\n",
              p.cameraSpeed, p.autosaveSeconds, p.externalEditor.c_str(), p.projectLayout ? 1 : 0, p.snapMove, p.textInCodeEditor ? 1 : 0,
-             p.snapRotate, p.snapScale, p.compact ? 1 : 0, p.colorPickerSize, p.gameAspect, p.playMenus ? 1 : 0,
+             p.snapRotate, p.snapScale, p.compact ? 1 : 0, p.colorPickerSize, p.gameAspect, p.playMenus ? 1 : 0, p.playRewind ? 1 : 0,
              p.playLagMs, p.playJitterMs, p.playLossPercent);
     out += buf;
     if (!p.openWith.empty()) {

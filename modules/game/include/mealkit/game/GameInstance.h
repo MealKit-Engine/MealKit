@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.112; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.113; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/SystemRegistry.h"
@@ -46,7 +46,8 @@ namespace mealkit::game {
 // 31: GameInstance::reloadData (tables and game.compose edited during play), systems::Info grew files and named actions
 // 32: scene::Scene grew `name`, MoveIntent the driven velocity, ProjectSettings the navmesh settings (layouts the editor and game DLL share)
 // 34: several players on one PC (GameInstance::viewCount/viewArea, GameContext::view/actionsOf)
-inline constexpr u32 kApiVersion = 35;
+// 36: SimDebug::setRecording (rewind is turned on and off during play)
+inline constexpr u32 kApiVersion = 36;
 
 struct PlayOptions {
     bool bot = false;    // scripted input (automated tests)
@@ -56,7 +57,7 @@ struct PlayOptions {
     u32 physicsThreads = 0; // 0 = auto
     std::string tuningPath; // assets/game.tuning if empty (the editor passes unsaved values as a temp file)
     bool shadow = false;    // shadow simulation: runs one more World and compares every tick (editor, 2x simulation CPU)
-    bool record = false;    // input recording + snapshots: pause, single tick step, rewind (editor solo play)
+    bool record = false;    // input recording + snapshots in memory: rewind (off unless asked for; pause and single tick step don't need it)
     std::string hashLogPath;      // if not empty, one "<tick> <state hash>" line per tick (--hash-log, comparing across builds/platforms)
     std::string recordInputsPath; // if not empty, confirmed inputs and hashes go to a file (--record-inputs, game/InputRecord.h)
     // Desync dump folder (game/DesyncDump.h): if not empty, keeps a few snapshots in multiplayer matches and writes the diverged tick's state on desync

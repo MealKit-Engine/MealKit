@@ -75,6 +75,7 @@ inline constexpr const char* kError = "\xEF\x8F\xB1"; // error_circle
 // Actions, one glyph per action across the suite (engine docs/TOOL_DESIGN.md "Glyphs")
 inline constexpr const char* kPause = "\xEF\x96\xA1"; // pause
 inline constexpr const char* kStep = "\xEF\x95\xA9"; // next (one tick forward)
+inline constexpr const char* kHistory = "\xEF\x91\xBE"; // history (keep the past to rewind to)
 inline constexpr const char* kSave = "\xEF\x99\xBF"; // save
 inline constexpr const char* kUndo = "\xEF\x86\x99"; // arrow_undo (undo, revert)
 inline constexpr const char* kRedo = "\xEF\x85\xAE"; // arrow_redo

@@ -23,6 +23,7 @@ struct Preferences {
     f32 colorPickerSize = 10.0f;      // color picker width in font heights
     u32 gameAspect = 0;               // play view size preset (Editor kGameAspects): 0 fills the scene tab
     bool playMenus = true;            // solo play starts at the game's first screen (games with menus), like its exe
+    bool playRewind = false;          // solo play keeps its past to rewind to (game::PlayOptions::record: memory, and a snapshot every few seconds)
     // Play with several players: simulated network between the editor and the player windows (all 0: off)
     f32 playLagMs = 0.0f;             // added round-trip time
     f32 playJitterMs = 0.0f;          // extra random delay per packet, 0 to this
