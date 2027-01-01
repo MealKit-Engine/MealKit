@@ -8,7 +8,6 @@ A clip made for one character plays on another whose joints have other names, pr
 - **Animation state files work for both**: a joint named in a mask, root motion or IK line that a model lacks is looked up as the same human bone under that model's name (`asset::findJoint`).
 - **MkRender**: **Animation > Bones** lists each human bone, the joint of this model and the joint of the animation file, and says how many were fitted. Picking another joint writes the `bone` line.
 - **The cooked model format is now version 14: mods with models must be cooked and packed again.**
-- **When this version of module asset is copied into the engine**, `engine/CMakeLists.txt` needs `Retarget.h` and `Retarget.cpp` beside `Animation.cpp`.
 - Checked on Linux with a software Vulkan driver: all engine tests, MkRender's tests and golden pictures. The VRM consortium's Seed-san (by VirtualCast, Inc.; not in the repository) and the sample hero play the sample figure's four clips in MkRender, in a Release build and in an exported game (cooked), seen in pictures. Fitting four clips took under half a millisecond.
 - An earlier note that an exported game with `--frames 60 --capture out.png` writes no image could not be repeated: the exported co-op sample and a new empty project both write it.
 - **Unchecked**: Windows, DirectX 12, macOS, browsers, a real graphics card, the editor's Play. Mixamo, Unreal, VRoid, 3ds Max and MMD rigs only by their joint names in tests, not with real files.

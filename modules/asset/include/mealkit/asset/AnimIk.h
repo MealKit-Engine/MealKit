@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.32.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.33.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
@@ -65,7 +65,8 @@ private:
     std::vector<Entry> m_entries;
 };
 
-i32 findJoint(const Skeleton& skeleton, std::string_view name); // -1 if missing
+// By its name, else the same human bone under another skeleton's name ("hips" finds "Pelvis": one .anim file, several characters). -1 if missing
+i32 findJoint(const Skeleton& skeleton, std::string_view name);
 
 // Position of a joint in skeleton space (rotation/translation only; joint scale is assumed to be 1)
 Vec3 jointPosition(const Skeleton& skeleton, const std::vector<JointPose>& pose, i32 joint);
