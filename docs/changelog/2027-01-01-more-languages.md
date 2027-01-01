@@ -1,4 +1,4 @@
-## Japanese, Chinese and Western languages (2027-01-01; not released)
+## Japanese, Chinese and Western languages (2027-01-01; engine 0.9.113, MkKit 0.22.0)
 
 - **Editor and Mk tools**: Japanese, Simplified and Traditional Chinese, Spanish, French, German and Brazilian Portuguese beside English and Korean (machine translated, not yet checked by native speakers). A tool picks the system's language.
 - **Japanese and Chinese characters** are drawn in the language's own forms: the tools take the system's font for that language first, and the sample games carry a small Noto Sans CJK subset with a font order per language in `theme.ui`.

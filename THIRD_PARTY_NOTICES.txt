@@ -398,7 +398,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkkit (MealKit suite UI kit) v0.21.0 (6b7afdf)
+mkkit (MealKit suite UI kit) v0.22.0 (30978b6)
 ==============================================================================
 MIT License
 
