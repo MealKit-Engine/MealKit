@@ -59,7 +59,7 @@ elseif ($code -ne 0 -or -not $bits) {
     $failed += "unit tests (exit $code)"
     # The job log is all there is without the artifacts: what failed, and where a crash stopped
     if ($code -ne "timeout") {
-        Get-Content $log, $errLog | Where-Object { $_ -match "^FAIL|check failed|assert" } | Select-Object -First 40 | Write-Host
+        Get-Content $log, $errLog | Where-Object { $_ -match "^\s*FAIL|check failed|assert" } | Select-Object -First 40 | Write-Host
         Write-Host "last lines of the output:"
         Get-Content $log -Tail 15 | Write-Host
         Get-Content $errLog -Tail 15 | Write-Host

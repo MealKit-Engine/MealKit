@@ -149,6 +149,7 @@ TEST_CASE(core, zone_timing) {
     TEST_CHECK(!zoneTiming());
     setZoneTiming(true);
     TEST_CHECK(takeZoneTimes(times) == 0); // nothing from before it was on
+    const f64 before = nowSeconds();
     {
         MEALKIT_ZONE("outer");
         busy(0.002);
@@ -158,14 +159,16 @@ TEST_CASE(core, zone_timing) {
             busy(0.005);
         }
     }
+    const f64 whole = nowSeconds() - before;
     std::thread([] {
         MEALKIT_ZONE("other thread");
         TEST_CHECK(!zoneTiming());
     }).join();
     TEST_CHECK(takeZoneTimes(times) == 2);
     TEST_CHECK(std::string(zoneName(0)) == "outer" && std::string(zoneName(1)) == "inner");
-    TEST_CHECK(times[1] >= 0.010 && times[0] >= 0.002);
-    TEST_CHECK(times[0] < 0.008); // its own time, without the zones in it
+    constexpr f64 kRounding = 1e-6; // the Windows clock steps 100 ns: a wait can read as a hair under its length
+    TEST_CHECK(times[1] >= 0.010 - kRounding && times[0] >= 0.002 - kRounding);
+    TEST_CHECK(times[0] + times[1] <= whole + kRounding); // its own time, without the zones in it: nothing counts twice
     TEST_CHECK(takeZoneTimes(times) == 2 && times[0] == 0.0 && times[1] == 0.0);
     // More names than there is room for, and deeper than is followed: the rest counts for the zone around it
     {
