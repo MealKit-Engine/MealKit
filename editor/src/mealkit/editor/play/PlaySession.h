@@ -50,6 +50,10 @@ struct PlayConfig {
     u32 bodies = 0;         // match data (decided by the game. sandbox: 0 = number of boxes in the scene, otherwise that number)
     std::string projectDir;
     std::string replayPath; // if not empty, plays this replay (solo, input from the recording. game/InputRecord.h)
+    // Simulated network between the editor and each player window (only with players > 1): added round-trip time and jitter (ms),
+    // dropped packets (%). The join windows apply it, to what they send and receive (net/Conditions.h)
+    f32 netLagMs = 0.0f, netJitterMs = 0.0f, netLossPercent = 0.0f;
+    bool simulatesNetwork() const { return players > 1 && (netLagMs > 0.0f || netJitterMs > 0.0f || netLossPercent > 0.0f); }
     u32 replayTick = 0;     // with replayPath: runs to this tick as fast as it can and pauses there (0: from the start, in real time)
 };
 
