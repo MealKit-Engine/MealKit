@@ -187,7 +187,7 @@ The user set the main audience: multiplayer games with a niche ("subculture") fo
 12. Done: editor Play with simulated lag, jitter and loss.
 13. Done: dialogue with portraits, expressions, backlog and skip (module `dialogue` 0.7.0).
 14. Effects and weapon trails tied to attach points from data.
-15. A graph view of animation state machines with live parameters.
+15. Done: a graph view of animation state machines with live parameters, in MkRender (docs/changelog/2027-01-01-animation-graph.md).
 
 ## Editor usability (proposed 2026-11-04, 2026-11-09 and 2026-11-25, not scheduled)
 
