@@ -14,12 +14,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          clang -fobjc-arc -framework Foundation -framework Metal .github/tmp/probe.m -o host && ./host 4
-          xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -fobjc-arc -framework Foundation -framework Metal .github/tmp/probe.m -o sim
+          B=https://github.com/google/dawn/releases/download/v20261229.211901; S=c8e9e5be8f83d4d84939fc132ccd653ec06acb74
+          mkdir dawn; curl -sfL $B/dawn-apple-$S.xcframework.tar.gz | tar xz -C dawn; curl -sfL $B/Dawn-$S-macos-latest-Release.tar.gz | tar xz -C dawn
+          X=$(ls -d dawn/*.xcframework); I=$(ls -d dawn/Dawn-*/include)
+          F="-std=c++20 -fobjc-arc -I$I .github/tmp/dawn.mm -lc++ -framework Foundation -framework Metal -framework QuartzCore -framework IOSurface"
+          clang++ $F -framework Cocoa -framework IOKit $X/macos-arm64_x86_64/libwebgpu_dawn.a -o host && ./host; set +e
+          xcrun --sdk iphonesimulator clang++ -target arm64-apple-ios17.0-simulator $F -framework UIKit $X/ios-arm64_x86_64-simulator/libwebgpu_dawn.a -o sim
           id=$(xcrun simctl list devices available | grep "iPhone 17 (" | head -1 | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot $id; xcrun simctl bootstatus $id > /dev/null; set +e
-          for t in 0 1 2 3 4 5 6 7 8 21 22 24 26 27 28; do echo "== $t"; xcrun simctl spawn $id "$PWD/sim" $t 2>&1 | head -60; done
-          sleep 5; f=$(ls -t ~/Library/Logs/DiagnosticReports/sim* | tail -1); head -c 6000 "$f"
+          xcrun simctl boot $id; xcrun simctl bootstatus $id > /dev/null; echo "== simulator"; xcrun simctl spawn $id "$PWD/sim" 2>&1 | head -60; echo "== end"
   simulator:
     if: false
     strategy:
