@@ -121,6 +121,12 @@ if (-not $NoHeadless) {
         $text = if ($line) { $line.Line } else { "(no NAVMESH line)" }
         Write-Host "navmesh ${id}: $text"
         if ($code -ne 0) { $failed += "navmesh $id ($text)" }
+        # MkRender bakes with the engine's own program when the game isn't built: the same bytes for a game with the templates' rules
+        $baker = Join-Path $Bin "mealkit_navbake$exeSuffix"
+        if (-not (Test-Path $baker)) { continue }
+        $code = Run-Exe $baker @("--check", "--project", $project.FullName, "--scene", "assets/scenes/$($file.BaseName).scene") $log
+        Write-Host "navmesh ${id} without the game: $(if ($code -eq 0) { "same bytes" } else { "DIFFERENT" })"
+        if ($code -ne 0) { $failed += "navmesh $id without the game" }
     }
 
     # --- Code-free tasks: what a designer does by editing data, checked with the exe as built
