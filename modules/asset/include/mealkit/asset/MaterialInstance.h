@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.27.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.28.0; change it in that repo (tools\module.ps1 update), not here.
 // Material instances: a text asset that names one material of a model file and overrides some of its factors.
 //   @format material 1
 //   base models/props/paint.glb#red

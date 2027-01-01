@@ -1,12 +1,12 @@
 # Engine modules vendored into modules/<name> (tools\module.ps1 engine). One engine version = VERSION + this file.
 # module <name> <repo url> <tag> <commit> <path in the repo>
 @format module-lock 1
-module asset https://github.com/MealKit-Engine/module-asset v0.27.2 15ae49b87a83ae17623cb807f84cacede0f2c0df .
+module asset https://github.com/MealKit-Engine/module-asset v0.28.0 212e635837aae6c322e8ca9adcd372a10c51b6e7 .
 module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
 module data https://github.com/MealKit-Engine/module-data v0.1.26 2f4457c8ab0fd79e571e3dc51a67f28705e70c94 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.9.0 acb7a197844ab5106bb8c8bc8206b819d1b15741 .
-module game https://github.com/MealKit-Engine/module-game v0.2.104 8964adf2066cc7946e39b4fd776264110110cb44 .
+module game https://github.com/MealKit-Engine/module-game v0.2.105 57767aa24a1bc0055f9fe1c99eb2df1fcb60692b .
 module input https://github.com/MealKit-Engine/module-input v0.3.2 bd96ff618b2c8ae478dab854fdd7ac2177fc0526 .
 module live https://github.com/MealKit-Engine/module-live v0.2.0 20655bacf5dd4f2c1919a288f0fdf6d91d82cb89 .
 module loc https://github.com/MealKit-Engine/module-loc v0.2.5 7ae4127d976dc373fa24a2ac21106b20b241088b .

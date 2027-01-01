@@ -66,7 +66,7 @@ def check_objects(objects, schema, depsgraph):
     out = []
     if not objects:
         return [("ERROR", "Nothing to export: no visible (or selected) mesh objects")]
-    materials = {}
+    materials, armatures = {}, {}
     triangles = targets = moved = 0
     pieces = [obj for obj in objects if fracture.is_piece(obj)]
     whole = [obj for obj in objects if obj not in pieces]
@@ -86,10 +86,7 @@ def check_objects(objects, schema, depsgraph):
                 materials[slot.material.name] = slot.material
         armature = obj.find_armature()
         if model["skinning"] and armature is not None:
-            # The engine supports one skin with up to maxJoints joints (beyond that it draws the bind pose)
-            joints = len(armature.data.bones)
-            if joints > model.get("maxJoints", 64):
-                out.append(("ERROR", f"'{armature.name}': {joints} bones, the engine supports {model.get('maxJoints', 64)}"))
+            armatures[armature.name] = armature
         if not model["skinning"] and (armature or any(m.type == "ARMATURE" for m in obj.modifiers)):
             out.append(("WARNING", f"'{obj.name}': skinning is not supported yet, exported in its current pose"))
         if not model["animation"] and obj.animation_data and obj.animation_data.action:
@@ -104,6 +101,15 @@ def check_objects(objects, schema, depsgraph):
             count = len(obj.data.shape_keys.key_blocks) - 1
             targets += count
             moved += len(obj.data.vertices) if count else 0
+    # All armatures together are one skeleton of up to maxJoints joints. Beyond that the engine leaves out the bones that move no vertex, and if
+    # that isn't enough it draws the bind pose
+    bones = [bone for armature in armatures.values() for bone in armature.data.bones]
+    deforming = sum(1 for bone in bones if bone.use_deform)
+    most = model.get("maxJoints", 256)
+    if deforming > most:
+        out.append(("ERROR", f"{', '.join(armatures)}: {deforming} deforming bones, the engine supports {most}"))
+    elif len(bones) > most:
+        out.append(("WARNING", f"{', '.join(armatures)}: {len(bones)} bones, the engine supports {most}: bones that move no vertex are left out"))
     for material in materials.values():
         out += check_material(material, model)
         out += check_cloth(material, objects)
