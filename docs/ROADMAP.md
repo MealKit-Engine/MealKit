@@ -184,8 +184,8 @@ The user set the main audience: multiplayer games with a niche ("subculture") fo
 9. Retargeting between different skeletons.
 10. Done: toon look and outline in MkRender's material instances.
 11. Done: face shadow picture, matcap, rim light and hair highlight. Open: a `.material` for one material of a model instead of all of them, so a one-file avatar can have a face shadow picture.
-12. Editor Play with simulated lag, jitter and loss.
-13. Dialogue with portraits, expressions, backlog and skip.
+12. Done: editor Play with simulated lag, jitter and loss.
+13. Done: dialogue with portraits, expressions, backlog and skip (module `dialogue` 0.7.0).
 14. Effects and weapon trails tied to attach points from data.
 15. A graph view of animation state machines with live parameters.
 
