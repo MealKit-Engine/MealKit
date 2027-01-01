@@ -1,49 +1,31 @@
-# Windows build times, started by hand (Actions > Build times > Run workflow). tools/build_times.ps1 times the Editor build after one edited file,
-# with and without sccache as a developer PC would use it (MEALKIT_SCCACHE=1, cmake/MealKit.cmake), then a full rebuild with a warm cache.
-# The runner is slower than a desktop PC: compare the two columns, not the seconds with another machine.
 name: Build times
-
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  windows:
-    name: Windows ${{ matrix.name }}
+  profile:
+    name: Profile of one engine edit
     runs-on: windows-2022
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: plain
-            sccache: "0"
-          - name: sccache
-            sccache: "1"
-    env:
-      MEALKIT_SCCACHE: ${{ matrix.sccache }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: mozilla-actions/sccache-action@v0.0.11
-        if: matrix.sccache == '1'
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
-      - name: One edited file at a time
+      - name: Times
         shell: powershell
-        run: tools\build_times.ps1 -Out ci-out/times.txt
-      - name: Full rebuild
-        shell: powershell
-        run: |
-          Remove-Item -Recurse -Force build\windows\Editor
-          tools\build_times.ps1 -FirstOnly -Out ci-out/rebuild.txt
-      - name: Summary
-        if: ${{ !cancelled() }}
+        run: tools\build_times.ps1 -Only "engine module .cpp","editor .cpp"
+      - name: The steps of the link
         shell: pwsh
         run: |
-          "### ${{ matrix.name }}", '```' >> $env:GITHUB_STEP_SUMMARY
-          Get-Content ci-out/times.txt, ci-out/rebuild.txt -ErrorAction SilentlyContinue >> $env:GITHUB_STEP_SUMMARY
-          if ($env:MEALKIT_SCCACHE -eq "1") { sccache --show-stats >> $env:GITHUB_STEP_SUMMARY }
-          '```' >> $env:GITHUB_STEP_SUMMARY
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | Where-Object { $_ -match '^[^=]+=' } | ForEach-Object { $k, $v = $_ -split '=', 2; [Environment]::SetEnvironmentVariable($k, $v) }
+          cd build/windows/Editor
+          $def = "engine/mealkit_exports.def"; $objs = "engine/mealkit_exports.objs"
+          "objects $((Get-Content $objs).Count), $([int]((Get-Content $objs | ForEach-Object { (Get-Item $_).Length } | Measure-Object -Sum).Sum / 1MB)) MB"
+          "create_def $((Measure-Command { cmake -E __create_def $def $objs }).TotalSeconds) s, lines $((Get-Content $def).Count)"
+          "fix $((Measure-Command { cmake "-DDEF_FILE=$def" -P ../../../cmake/FixExportsDef.cmake }).TotalSeconds) s, lines $((Get-Content $def).Count)"
+          Add-Content ../../../modules/scene/src/mealkit/scene/Scene.cpp "`n// x"
+          ninja -v -d stats engine/mealkit.dll 2>&1 | Select-Object -Last 60 | ForEach-Object { $_.Substring(0, [Math]::Min(3000, $_.Length)) }
+          Get-Item engine/mealkit.dll, engine/mealkit.pdb, engine/mealkit.lib, engine/mealkit.ilk, editor/*.lib, bin/* -ErrorAction SilentlyContinue | Format-Table Name, Length, LastWriteTime
