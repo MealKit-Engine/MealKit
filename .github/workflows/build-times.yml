@@ -4,28 +4,29 @@ on:
 permissions:
   contents: read
 jobs:
-  profile:
-    name: Profile of one engine edit
+  windows:
+    name: Windows PCH ${{ matrix.pch }}
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        pch: ["ON", "OFF"]
     steps:
       - uses: actions/checkout@v7
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
-      - name: Times
-        shell: powershell
-        run: tools\build_times.ps1 -Only "engine module .cpp","editor .cpp"
-      - name: The steps of the link
+      - name: Without
+        if: matrix.pch == 'OFF'
         shell: pwsh
         run: |
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | Where-Object { $_ -match '^[^=]+=' } | ForEach-Object { $k, $v = $_ -split '=', 2; [Environment]::SetEnvironmentVariable($k, $v) }
-          cd build/windows/Editor
-          $def = "engine/mealkit_exports.def"; $objs = "engine/mealkit_exports.objs"
-          "objects $((Get-Content $objs).Count), $([int]((Get-Content $objs | ForEach-Object { (Get-Item $_).Length } | Measure-Object -Sum).Sum / 1MB)) MB"
-          "create_def $((Measure-Command { cmake -E __create_def $def $objs }).TotalSeconds) s, lines $((Get-Content $def).Count)"
-          "fix $((Measure-Command { cmake "-DDEF_FILE=$def" -P ../../../cmake/FixExportsDef.cmake }).TotalSeconds) s, lines $((Get-Content $def).Count)"
-          Add-Content ../../../modules/scene/src/mealkit/scene/Scene.cpp "`n// x"
-          ninja -v -d stats engine/mealkit.dll 2>&1 | Select-Object -Last 60 | ForEach-Object { $_.Substring(0, [Math]::Min(3000, $_.Length)) }
-          Get-Item engine/mealkit.dll, engine/mealkit.pdb, engine/mealkit.lib, engine/mealkit.ilk, editor/*.lib, bin/* -ErrorAction SilentlyContinue | Format-Table Name, Length, LastWriteTime
+          $f = "engine/CMakeLists.txt"; $t = Get-Content -Raw $f
+          $n = $t.Replace('in Editor builds" ON)', 'in Editor builds" OFF)'); if ($n -eq $t) { throw "not found" }
+          Set-Content -NoNewline $f $n
+      - name: Times
+        shell: powershell
+        run: tools\build_times.ps1
+      - name: The editor starts its tests
+        shell: powershell
+        run: build\windows\Editor\bin\mealkit_tests.exe
