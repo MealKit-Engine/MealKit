@@ -9,3 +9,4 @@ A game gets controls for thumbs with one screen, `assets/ui/touch.ui`, edited in
 - iOS and Android: a second finger no longer moves the mouse position, which stays at the first finger, and a finger that lands in the frame another was lifted counts as a new touch. A quick swipe starts where the finger landed, not where it was a frame later.
 - The sandbox, co-op and racing samples have their controls, in English and Korean.
 - iOS shows the game's icon and a turning wheel until the first picture: at the first start the system compiles the shaders for many seconds.
+- **Unchecked**: Android (the changed part of its window only passed a syntax check on its own), Windows, a real iPhone.

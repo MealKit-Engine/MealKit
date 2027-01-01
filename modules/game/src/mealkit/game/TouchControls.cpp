@@ -1,3 +1,4 @@
+// Vendored copy of module-game v0.2.112; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/TouchControls.h"
 
 #include "mealkit/platform/Input.h"

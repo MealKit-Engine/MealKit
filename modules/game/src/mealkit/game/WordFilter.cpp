@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.111; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.112; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/WordFilter.h"
 
 #include "mealkit/core/Log.h"
