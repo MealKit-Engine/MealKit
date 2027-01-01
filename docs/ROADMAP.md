@@ -47,7 +47,7 @@ This table is for Windows. Targets for other platforms are set in a table of the
 
 The engine version is `VERSION` at the repo root. **MealKit is a beta on 0.x until 1.0** (`docs/DECISIONS.md` 2027-01-01). Version numbers mark progress and promise nothing beyond the rules below.
 
-**1.0 is the official release.** It waits until the engine and its tools are comparable to a commercial engine, everything is in place and all promotional materials are ready, and it needs the user's own yes. No date is set.
+**1.0 is the official release.** It waits until the engine and its tools are comparable to a commercial engine, everything is in place and all promotional materials are ready, and it needs the user's own yes. No date is set. What has to be true first is listed in "1.0 checklist" below.
 
 **Release rhythm** (dates in Korea time): a preview on the 1st of each month; on the 15th that preview becomes everyone's release and a new preview goes out. Releases before 1.0 may also go out between these dates (the user, 2027-01-01): an extra one is a preview, and everyone's release stays on the 15th, which takes the newest preview. So no extra preview after the 8th unless it fixes a serious fault. Every release needs green Linux, Windows and Mac tests; 1.0 needs the user's own yes. How to run one: MealKit-Releases `README.md`.
 
@@ -55,6 +55,48 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta on 0.x unt
 - **MINOR** (0.9 → 0.10): a breaking change to a contract in `docs/CONTRACTS.md` (the listed public headers, `GameInstance` `kApiVersion`, file formats), or a finished stage 5 platform. Also bumps `ENGINE_VERSION` in MealKit-Docs.
 - **Contracts stay stable by default**: a change prefers additions; a breaking one needs a `docs/DECISIONS.md` row first, an `upgrade_project.ps1` migration, and a CHANGELOG note on what a game must change.
 - Simulation results are guaranteed only within one simulation version (unchanged from `docs/DECISIONS.md` 2026-11-03).
+
+### 1.0 checklist
+
+Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity for anime-style multiplayer games of niche size or smaller (the user, 2027-01-01); Unreal's level comes later and does not hold up 1.0. Here are the lines an agent can do and check; the lines that need the user are in `docs/ROADMAP_HUMAN.md` "1.0 checklist". 1.0 needs every line of both. Unlike the rest of this document, a finished line here is ticked (with the version or test that shows it) and stays until 1.0 is out. Tick a line only after running what it says, not because the code is written.
+
+**Multiplayer**
+- [x] M1. Three players run both samples with the same per-tick hashes; in the sandbox a late join and a leaving host keep the match going, and a forced desync is caught (`tools/check.ps1`, full round on 0.9.96).
+- [ ] M2. Four players play for 3 hours: no desync, no crash, and no process uses over 10% more memory at the end than after the first 10 minutes. Now: the longest automated match is 3,000 ticks (100 s).
+- [ ] M3. A check plays both samples with three players at 150 ms round trip, 30 ms jitter and 2% loss, and passes. Now: `mp_test.ps1` can simulate this, `check.ps1` does not.
+- [ ] M4. Two players in different homes join with a room code or an invite and change no router setting, in a released build of a new project. Now: direct UDP needs port forwarding; the WebSocket relay (`tools/relay.py`) has to be hosted by someone; the Steam and EOS paths have never run with real accounts. **Needs from the user first**: an account or a host (their line U3).
+
+**Making a game**
+- [x] G1. The fifteen items of "Anime-style multiplayer games" (engine 0.9.108; pictures checked with a software graphics driver only, and particle effects at attach points are marked in MkRender's preview, not played).
+- [x] G2. A small 3D level with terrain, props, lights, an animated character, a cutscene and a navigation mesh is made with MkRender and Blender, without editing text (`samples/level`, picture test `mkrender_level_picture`).
+- [ ] G3. Saving the state on every tick during editor Play is a setting, off unless turned on.
+- [ ] G4. One tutorial goes from an empty project to a finished anime co-op game, in English and Korean; an agent that follows only its text, with a published release, reaches the end. Now: the manual and six cookbook recipes teach separate pieces.
+- [ ] G5. Each of the six tools has its own manual page that its Help opens. Now: MkFx has none (its effects are a section of the sound page).
+- [ ] G6. The tools, the New Project templates, the samples' menus, the manual and the website read in Japanese, Simplified and Traditional Chinese, Spanish, French, German and Brazilian Portuguese besides English and Korean, and a check finds no missing text. Now: English and Korean.
+- [ ] G7. MkFx: width and height of a sprite apart and a mesh particle's orientation; sphere, box and plane colliders that can kill a particle; editing several emitters at once.
+- [ ] G8. MkAudio: a game value moves a bus (volume, effect, send) or a snapshot's intensity without C++.
+- [ ] G9. MkQA: a frame hitch of a performance run shows which system took the time.
+- [ ] G10. Gamepad rumble is built (checking it with a pad is U2). Now: no rumble code.
+- [ ] G11. Every point of the feedback from the user's programmer friends (U5) is fixed, planned after 1.0 or answered.
+
+**Quality**
+- [ ] Q1. The commit to be released is green on Linux, Windows and macOS in every repository, and `tools/check.ps1` in full has no failure. Now: engine 0.9.110 is green; MkFx 0.18.0 fails its window picture test `mkfx_window_dark` on macOS.
+- [ ] Q2. No known fault that crashes, loses work, desyncs or stops a new user's first hour. Known now: gamepad A in a dialogue also jumps; the co-op browser build loses its picture in the cloud's Chrome (not tried on a real graphics card); nobody has loaded a character made in VRoid Studio.
+- [ ] Q3. A test takes a project made with the release everyone has (0.9.72) and one made with the newest preview, upgrades each with `upgrade_project.ps1`, builds it and plays its replays. Now: the check upgrades only a project it has just made.
+- [ ] Q4. `docs/CONTRACTS.md` says what 1.x versions keep compatible, and the manual and reference match the released version. Now: the contract is written for 0.9.x.
+- [ ] Q5. Every tool ships the licenses of what it links, generated the way the engine's are ("External library review follow-ups").
+
+**Release and promotion**
+- [x] R1. Previews and monthly releases run on a schedule with Linux, Windows and macOS as the gate ("Versions").
+- [x] R2. The release signing key has a backup outside GitHub (the user, 2027-01-01).
+- [x] R3. No software trademark "MealKit" was found (the user's search, 2027-01-01). A common word is harder to register later; this does not block 1.0.
+- [ ] R4. The website shows 1.0: home, learn and download pages in the languages of G6, with pictures taken from 1.0. Now: English and Korean, six pictures from before the anime look.
+- [ ] R5. The tutorial's game is a download for Windows and Linux that two players can play together.
+- [ ] R6. Drafts for the user to approve: release announcement, release notes, feature list, and the script and shot list of a 60 to 90 second video.
+
+**Fixes only (the last stretch).** When M, G1 to G10 and R4 to R6 are ticked, no new feature goes into the engine or the tools: only fixes, tests, documents, translations and promotional materials (gameplay modules in their own repositories may go on). The 1.0 candidate is then the preview of a 1st of the month; if two weeks pass with no serious fault and every other line is ticked, the user is asked for the yes.
+
+**Not needed for 1.0** (say so if one should be): lightmap baking, server-authoritative netcode and rollback, a lobby browser and quick match, visual scripting, a sound synthesizer beyond today's generators, consoles, iOS, and everything "Unreal level" in MkRender's roadmap.
 
 ## Rules for every item
 
