@@ -2,7 +2,7 @@
 
 A game gets controls for thumbs with one screen, `assets/ui/touch.ui`, edited in MkUI like any other. A box named like a part of a gamepad is that part (`LeftStick`, `A`, `RightTrigger`, `Start` and the other names of `pad` in `input.bindings`), so what it does is in the bindings already. Dragging beside the controls turns the camera.
 
-- The engine shows the screen during a match, on iOS and Android, while no gamepad is connected (`mealkit/game/TouchControls.h`). A menu in front takes the finger. A game without the file plays as before, with the first finger as the mouse.
+- The engine shows the screen during a match, on iOS and Android. Using a gamepad hides it, and the next touch brings it back (`mealkit/game/TouchControls.h`). A menu in front takes the finger. A game without the file plays as before, with the first finger as the mouse.
 - `TouchControlsVm` has where a stick's knob is and which buttons are held, for the look.
 - `--touch` tries it on a PC: the mouse is the finger.
 - New: `input::Actions::addLook`, `mkui::System::coveredAt`.
