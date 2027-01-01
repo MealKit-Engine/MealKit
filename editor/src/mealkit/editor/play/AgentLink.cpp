@@ -118,7 +118,7 @@ live::Response Editor::handleAgentLink(const live::Request& req) {
                               ",\"objects\":" + std::to_string(m_scene.entities.size()) + ",\"tuningDirty\":" + (agentTuningDirty() ? "true" : "false");
             if (playing && m_simDebug) {
                 const game::Timeline t = m_simDebug->timeline();
-                out += std::string(",\"timeline\":{\"paused\":") + (t.paused ? "true" : "false") + ",\"viewingPast\":" + (t.viewingPast ? "true" : "false") +
+                out += std::string(",\"timeline\":{\"paused\":") + (t.paused ? "true" : "false") + ",\"viewingPast\":" + (t.viewingPast ? "true" : "false") + ",\"recording\":" + (t.recording ? "true" : "false") +
                        ",\"first\":" + std::to_string(t.first) + ",\"live\":" + std::to_string(t.live) + ",\"view\":" + std::to_string(t.view) + "}";
             }
             return reply(200, out + "}");

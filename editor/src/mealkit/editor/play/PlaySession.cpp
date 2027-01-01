@@ -77,7 +77,7 @@ bool PlaySession::start(const PlayConfig& config, PlayHost& editor, GameModuleHo
     m_options = {};
     m_options.bot = config.bot;
     m_options.shadow = config.shadow;
-    m_options.record = config.players <= 1; // rewind only in solo play (can't pause with multiple players)
+    m_options.record = config.players <= 1 && (config.rewind || replay()); // solo play only (can't pause with multiple players); a replay is opened to look around in
     m_options.tuningPath = editor.writePlayTuning();
     m_options.desyncDumpDir = config.projectDir + "/build/" + game::kDesyncFolder; // when a desync happens in multiplayer play
     editor.saveTablesForPlay(); // the game reads table files when a match starts
@@ -320,6 +320,7 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
         const game::Timeline t = debug->timeline();
         if (t.paused) gameDt = t.view > m_shownTick ? static_cast<f64>(t.view - m_shownTick) * static_cast<f64>(game::tickDt()) : 0.0;
         m_shownTick = t.view;
+        m_options.record = t.recording; // turned on or off during this match: the next match of this play goes on with it
     }
     if (game::PhotoMode& photo = m_front.photo(); photo.frozen()) gameDt = photo.gameDt(dt);
     if (m_config.replayTick && !m_replayStopped && m_game->started() && m_game->debug()) {

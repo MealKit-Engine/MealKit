@@ -49,6 +49,7 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Step one tick | Next | U+E893 |
 | Save | Save | U+E74E |
 | Undo, revert / redo | Undo / Redo | U+E7A7 / U+E7A6 |
+| Keep the past to rewind to (play) | Fluent `history` | U+F47E |
 | Every value back to its default | Fluent `arrow_reset` | U+F19F |
 | Import / export a file of another format (CSV) | Fluent `arrow_import` / `arrow_export_ltr` | U+F159 / U+E0C7 |
 | Change the selected table cells by a number (Scale Selected) | Fluent `table_calculator` | U+EEB6 |

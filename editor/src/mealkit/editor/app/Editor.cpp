@@ -361,7 +361,7 @@ void Editor::update(f64 dt) {
         drawPixelInspector();
     } else if (ImGui::IsKeyPressed(ImGuiKey_F5, false)) { // F5 (Shift+F5 too) stops; Esc belongs to the game (pause menus)
         m_stopRequest = true;
-    } else if (m_simDebug && m_canPause && m_simDebug->timeline().recording) {
+    } else if (m_simDebug && m_canPause) {
         if (ImGui::IsKeyPressed(ImGuiKey_F6, false)) m_simDebug->setPaused(!m_simDebug->timeline().paused);
         if (ImGui::IsKeyPressed(ImGuiKey_F7)) m_simDebug->stepOnce();
     }
@@ -383,10 +383,21 @@ void Editor::drawPlayControls() {
     if (!m_simDebug) return;
     const game::Timeline t = m_simDebug->timeline();
     ImGui::TextDisabled("|");
-    if (t.recording && m_canPause) {
+    if (m_canPause) {
         if (iconButton(t.paused ? icon::kPlay : icon::kPause, t.paused ? tr("Resume (F6)") : tr("Pause (F6)"))) m_simDebug->setPaused(!t.paused);
         ImGui::BeginDisabled(!t.paused);
         if (iconButton(icon::kStep, tr("Step (F7)"))) m_simDebug->stepOnce();
+        ImGui::EndDisabled();
+        // The same setting as in the play options: turned on during play, rewinding reaches back to this tick
+        if (iconButton(icon::kHistory, t.recording ? tr("Stop recording for rewind") : tr("Record for rewind (from this tick on)"), t.recording)) {
+            m_simDebug->setRecording(!t.recording);
+            m_prefs.playRewind = !t.recording;
+            savePreferences(m_prefs);
+        }
+    }
+    if (m_canPause && !t.recording) ImGui::TextDisabled(tr("Tick %d"), static_cast<int>(t.live));
+    if (t.recording && m_canPause) {
+        ImGui::BeginDisabled(!t.paused);
         int view = static_cast<int>(t.view);
         // The timeline gives way so [Save Scenario] and the shadow status stay on the bar in a narrow window
         const ImGuiStyle& style = ImGui::GetStyle();

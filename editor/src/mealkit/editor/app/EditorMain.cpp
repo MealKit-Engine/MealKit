@@ -494,6 +494,7 @@ int main(int argc, char** argv) {
             config.netLossPercent = opt.netLossPercent >= 0.0f ? opt.netLossPercent : editor.playLossPercent();
             config.bot = opt.bot;
             config.shadow = editor.shadowCheck();
+            config.rewind = editor.playRewind();
             config.menus = (editor.playMenus() || opt.playMenus) && !opt.bot;
             config.bodies = opt.bodies;
             config.projectDir = project.directory;

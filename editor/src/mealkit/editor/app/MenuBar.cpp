@@ -337,6 +337,12 @@ void Editor::drawMenuBar() {
                 ImGui::SetTooltip("%s", tr("Solo play of a game with menus starts at its title and menus, like the game's exe"));
             commandMenuItem("Play From Here");
             ImGui::Separator();
+            ImGui::BeginDisabled(m_playPlayers != 1); // one player can't pause the others
+            if (checkbox(tr("Record for rewind"), &m_prefs.playRewind)) savePreferences(m_prefs);
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled))
+                ImGui::SetTooltip("%s", tr("Solo play keeps its last minutes in memory, so that you can pause and go back to an earlier tick.\n"
+                                        "Pausing and stepping work without it. It can also be turned on during play."));
             checkbox(tr("Shadow check"), &m_shadowCheck);
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
                 ImGui::SetTooltip("%s", tr("Runs a second simulation with the same inputs during play and compares every tick.\n"
