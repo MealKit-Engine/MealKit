@@ -31,7 +31,26 @@ u16 buttons(WORD w) {
     return b;
 }
 
+u16 motor(f32 v) { return static_cast<u16>((v > 0.0f ? (v < 1.0f ? v : 1.0f) : 0.0f) * 65535.0f + 0.5f); } // NaN is 0
+
+bool setMotors(u32 slot, u16 low, u16 high) {
+    XINPUT_VIBRATION v{low, high};
+    return XInputSetState(slot, &v) == ERROR_SUCCESS;
+}
+
 } // namespace
+
+void Gamepads::rumble(u32 slot, f32 low, f32 high) {
+    if (slot >= kSlots || !m_pads[slot].connected) return;
+    const u16 l = motor(low), h = motor(high);
+    const u32 levels = (static_cast<u32>(l) << 16) | h;
+    if (levels != m_rumble[slot] && setMotors(slot, l, h)) m_rumble[slot] = levels;
+}
+
+Gamepads::~Gamepads() {
+    for (u32 i = 0; i < kSlots; ++i)
+        if (m_rumble[i]) setMotors(i, 0, 0);
+}
 
 void Gamepads::update(f64 dt) {
     for (u32 i = 0; i < kSlots; ++i) {
@@ -45,6 +64,7 @@ void Gamepads::update(f64 dt) {
         if (XInputGetState(i, &s) != ERROR_SUCCESS) {
             if (p.connected) MEALKIT_INFO("Gamepad %u disconnected", i);
             p = {};
+            m_rumble[i] = 0; // a pad plugged in again is still
             continue;
         }
         if (!p.connected) MEALKIT_INFO("Gamepad %u connected", i);

@@ -1715,3 +1715,11 @@ Height = 高さ
 A sprite's height: its size (the width) times this. 1: as high as wide = スプライトの高さ: サイズ（幅）にこの値を掛けます。1 なら幅と同じです
 Orientation = 向き
 Tumbling: each turns about an axis of its own. Fixed: as the angle below says. Along its way: the model's up points where it moves = 回転: それぞれの軸で回ります。固定: 下の角度のとおりです。進行方向: モデルの上が進む方向を向きます
+
+# ---- Gamepad rumble
+Gamepad rumble at full strength, the heavy motor (0 to 1) = 最大の強さのときのゲームパッドの振動、重いモーター (0~1)
+Gamepad = ゲームパッド
+Gamepad rumble at full strength, the light motor (0 to 1) = 最大の強さのときのゲームパッドの振動、軽いモーター (0~1)
+Gamepad rumble time (s) = ゲームパッドの振動時間 (秒)
+Event field with the player whose gamepad rumbles (empty is player, all is every gamepad on this PC) = ゲームパッドを振動させるプレイヤーを持つイベントのフィールド (空は player、all はこの PC の全ゲームパッド)
+Gamepad rumble = ゲームパッドの振動

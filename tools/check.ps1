@@ -318,6 +318,21 @@ Invoke-Check det "Host migration (mp_test -HostLeave)" {
     return ($output -match "^PASS: 2 peers").Count -gt 0
 }
 
+# Both reference samples with three players on a bad connection (ROADMAP 1.0 checklist M3): each client 150 ms of round trip from the host, up to 30 ms
+# of jitter and 2% of packets lost each way (mp_test -ClientLink). The clients' log line shows that the conditions were on. Coop runs past its first
+# catches and revives, as in its determinism item
+foreach ($bad in @(@{ Sample = "sandbox"; Exe = $headless; Ticks = 900 }, @{ Sample = "coop"; Exe = (Join-Path $release "coop_headless$exeExt"); Ticks = 1800 })) {
+    Invoke-Check det "Bad network $($bad.Sample) (1+2, 150 ms, 2% loss)" {
+        param($log)
+        $output = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/mp_test.ps1" -Exe $bad.Exe -Clients 2 -Ticks $bad.Ticks -Headless -ClientLink -Lag 150 -Jitter 30 -Loss 2 2>&1
+        $output | Out-File -Encoding utf8 $log
+        if (($output -match "^PASS: 3 peers").Count -eq 0) { return $false }
+        $client = Join-Path (Get-BuildFolderOf $bad.Exe) "mp_test/client1.txt" # mp_test's logs
+        if (-not (Select-String -Path $client -Pattern "Network conditions: \+150 ms round trip, 30 ms jitter, 2\.0% loss" -Quiet)) { return "the network conditions were not on ($client)" }
+        return $true
+    }
+}
+
 # Whether the repo's fixed input recordings (samples/*/replays/*.rec, replayed on all OSes by CI) match the current code.
 # If simulation results were changed on purpose, regenerate the recordings (docs repo "Engine development > Testing").
 Invoke-Check det "Committed replays (samples/*/replays)" {

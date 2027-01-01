@@ -50,6 +50,10 @@ void Gamepads::update(f64) {
     }
 }
 
+// No rumble here yet: Windows and Linux have it
+void Gamepads::rumble(u32, f32, f32) {}
+Gamepads::~Gamepads() = default;
+
 const PadState& Gamepads::first() const {
     static const PadState none{};
     for (const PadState& p : m_pads)
