@@ -2,7 +2,7 @@
 # THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them. Keys: docs/CODING_MODEL.md "Placing external libraries".
 # Update with tools\update_tool.ps1 mkfx [-From <MkFx checkout>]; work on both with -DMEALKIT_MKFX_DIR=<checkout>.
 name mkfx (MkFx effect library)
-version v0.17.0 (021867c)
+version v0.18.0 (01e1c4f)
 license MIT
 licenseFile LICENSE
 source https://github.com/MealKit-Engine/MkFx
