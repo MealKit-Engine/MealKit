@@ -347,6 +347,7 @@ Field value at full strength = 최대 세기의 필드 값
 Position from event field (empty is everywhere) = 위치를 읽을 이벤트 필드 (비우면 위치 없음)
 Sound event = 소리 이벤트
 Sound parameter set to the strength field = 세기 필드 값을 넣을 소리 파라미터
+Global sound parameter set to the strength field: moves buses, snapshots, music = 세기 필드 값을 넣을 전역 소리 파라미터: 버스, 스냅샷, 음악이 움직여요
 Camera shake at full strength (m) = 최대 세기의 화면 흔들림 (m)
 Shake time (s) = 흔들림 시간 (초)
 Root joint name (hip, shoulder) = 루트 관절 이름 (엉덩이, 어깨)

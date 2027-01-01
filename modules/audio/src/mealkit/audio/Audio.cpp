@@ -185,6 +185,7 @@ struct Engine::Impl {
         std::vector<SnapshotInfo> snapshots;
         MusicInfo music;
         std::string output;
+        std::vector<std::pair<std::string, f32>> params; // setGlobalParam (numbers)
         std::vector<std::pair<std::string, bool>> banks; // whether it was loaded: one that still loaded in the background does so again
     };
     std::optional<Kept> kept;
@@ -403,6 +404,7 @@ struct Engine::Impl {
             mixer.snapshots(k.snapshots);
             k.music = mixer.music();
             k.output = mixer.output();
+            mixer.globalParams(k.params);
             for (std::string& bank : std::exchange(loaded, {})) {
                 const bool ready = mixer.bankLoaded(bank);
                 k.banks.emplace_back(std::move(bank), ready);
@@ -438,6 +440,7 @@ struct Engine::Impl {
         const std::vector<SnapshotInfo>& snapshots = k.snapshots;
         const std::vector<EffectValue> values = effects;
         send();
+        for (const auto& [name, value] : k.params) mixer.setGlobalParam(name, value);
         for (const auto& [bank, ready] : k.banks) load(bank, ready);
         for (const BusInfo& b : k.buses) mixer.setBusVolume(b.name, b.volume);
         for (const auto& [name, volume] : vcas) mixer.setVcaVolume(name, volume);
@@ -1249,10 +1252,12 @@ void Engine::resetMatch() {
         m->mixer.setSnapshot(s.name, false);
         m->mixer.setSnapshotIntensity(s.name, 1.0f);
     }
+    m->mixer.resetMixParams(); // what the match's values did to buses and snapshots (their curves)
     if (!m->effects.empty()) m->mixer.setBuses(m->file.buses); // the values of the file again
     m->effects.clear();
     if (m->kept) { // the device is away: nothing of the match comes back with it
         m->kept->banks.clear();
+        m->kept->params.clear();
         std::erase_if(m->kept->snapshots, [](const SnapshotInfo& s) { return !s.output; });
     }
     setSpatializer(nullptr); // last: with one, the device is opened again
