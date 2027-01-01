@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.34.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.35.0; change it in that repo (tools\module.ps1 update), not here.
 // The VRM part of a glTF file, after the specification (https://github.com/vrm-c/vrm-specification). VRM 0.x values go to what 1.0 means
 // by them as in UniVRM's own migration (Packages/VRM10/Runtime/Migration), which the specification leaves open
 #include "VrmImport.h"

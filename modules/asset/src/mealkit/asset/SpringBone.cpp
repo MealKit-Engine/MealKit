@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.34.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.35.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/SpringBone.h"
 
 #include "mealkit/asset/Animation.h"

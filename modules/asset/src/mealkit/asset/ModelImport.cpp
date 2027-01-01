@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.34.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.35.0; change it in that repo (tools\module.ps1 update), not here.
 // glTF import (asset/Cooked.h importModel): only in builds with MEALKIT_ASSET_IMPORT (dev builds, editor, headless). The shipping exe reads
 // cooked models only, so cgltf and meshoptimizer aren't linked into it.
 #include "mealkit/asset/Cooked.h"
@@ -1384,6 +1384,7 @@ bool importModel(const std::string& path, CookedModel& model, TextureCompressor 
     }
     model.attachPoints = importing.attach;
     model.effects = importing.effects;
+    model.instances = importing.materials;
     model.animations = importing.animations;
     model.scale = importing.scale;
     // The sidecar's collision choice, resolved against the bounds (no file: the convex hull)

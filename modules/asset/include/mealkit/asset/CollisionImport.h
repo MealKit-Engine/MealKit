@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.34.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.35.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -42,6 +42,11 @@
 //                                   what a blade sweeps over between two attach points, for that long. Colors are #RRGGBB or #RRGGBBAA, the end color is
 //                                   the first one faded out without one. add: glows. picture: under assets, its top where the blade is now, its left
 //                                   side at the first point. A model without a skeleton has its attach points on itself (any word as the joint)
+//   material <file.material> <material name>
+//                                   that material of the model (its name is the rest of the line) is drawn with a material instance file (path under
+//                                   assets, no spaces; asset/MaterialInstance.h), the others stay as they are: a face shadow picture for the face
+//                                   alone. The file's base is normally this material: "base <this model>#<material name>". A later line wins. An
+//                                   object's own `material` field still replaces all. Drawing only, not in the content hash
 // A texture file a glTF refers to can have its own "<picture>.import" with a texturesize line.
 namespace mealkit::asset {
 
@@ -103,6 +108,12 @@ struct ImportEffect {
 };
 inline constexpr u32 kMaxImportEffects = 32; // the same
 
+// A material line: one of the model's materials and the .material file it is drawn with
+struct ImportMaterial {
+    std::string name, file;
+};
+inline constexpr u32 kMaxImportMaterials = 256; // the same
+
 // The import lines of a sidecar (readModelCollision reads the others)
 struct ImportOptions {
     f32 scale = 1.0f;
@@ -115,6 +126,7 @@ struct ImportOptions {
     std::vector<ImportSpringCollider> springColliders;
     bool fileSprings = true; // those of a VRM file
     std::vector<ImportEffect> effects;
+    std::vector<ImportMaterial> materials;
     bool isDefault() const { return scale == 1.0f && lods && textureSize == 0; }
 };
 ImportOptions readImportOptions(std::string_view text, const std::string& path, std::vector<std::string>& problems);
