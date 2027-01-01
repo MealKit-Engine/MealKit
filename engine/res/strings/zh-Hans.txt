@@ -1700,3 +1700,7 @@ Left shoulder button is held (0 or 1) = 按住左肩键（0 或 1）
 Right shoulder button is held (0 or 1) = 按住右肩键（0 或 1）
 Left trigger is held (0 or 1) = 按住左扳机（0 或 1）
 Right trigger is held (0 or 1) = 按住右扳机（0 或 1）
+Record for rewind = 记录以便回退
+Record for rewind (from this tick on) = 记录以便回退（从此 Tick 起）
+Solo play keeps its last minutes in memory, so that you can pause and go back to an earlier tick.\nPausing and stepping work without it. It can also be turned on during play. = 单人游玩时在内存中保留最近几分钟，以便暂停后回到较早的 Tick。\n暂停和单步无需此功能。也可以在游玩中开启。
+Stop recording for rewind = 停止回退记录

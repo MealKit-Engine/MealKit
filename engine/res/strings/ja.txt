@@ -1700,3 +1700,7 @@ Left shoulder button is held (0 or 1) = 左ショルダーボタンが押され�
 Right shoulder button is held (0 or 1) = 右ショルダーボタンが押されている(0か1)
 Left trigger is held (0 or 1) = 左トリガーが押されている(0か1)
 Right trigger is held (0 or 1) = 右トリガーが押されている(0か1)
+Record for rewind = 巻き戻し用に記録
+Record for rewind (from this tick on) = 巻き戻し用に記録 (このティックから)
+Solo play keeps its last minutes in memory, so that you can pause and go back to an earlier tick.\nPausing and stepping work without it. It can also be turned on during play. = ソロプレイは直近の数分をメモリに保持し、一時停止して前のティックに戻れるようにします。\n一時停止とコマ送りはこれがなくても使えます。プレイ中にもオンにできます。
+Stop recording for rewind = 巻き戻し用の記録を停止

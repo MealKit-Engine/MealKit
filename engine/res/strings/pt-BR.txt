@@ -1700,3 +1700,7 @@ Left shoulder button is held (0 or 1) = Botão de ombro esquerdo pressionado (0 
 Right shoulder button is held (0 or 1) = Botão de ombro direito pressionado (0 ou 1)
 Left trigger is held (0 or 1) = Gatilho esquerdo pressionado (0 ou 1)
 Right trigger is held (0 or 1) = Gatilho direito pressionado (0 ou 1)
+Record for rewind = Gravar para retroceder
+Record for rewind (from this tick on) = Gravar para retroceder (a partir deste tick)
+Solo play keeps its last minutes in memory, so that you can pause and go back to an earlier tick.\nPausing and stepping work without it. It can also be turned on during play. = O jogo solo mantém os últimos minutos na memória, para você pausar e voltar a um tick anterior.\nPausar e avançar passo a passo funcionam sem isso. Também dá para ativar durante o jogo.
+Stop recording for rewind = Parar de gravar para retroceder
