@@ -1,0 +1,10 @@
+## Animation state machines as a graph (2027-01-01; ROADMAP "Anime-style multiplayer games" 15; MkRender 0.66.0)
+
+MkRender shows an `assets/animation/<set>.anim` file as a graph and plays it with the parameters you set. Before, the Animation window's state preview took transitions only by hand and did not check their conditions.
+
+- **View > Animation Graph** (also **Graph** in the Animation window's state preview, and `--anim-graph`): a box per state, an arrow per transition with its condition, numbered in the order they are checked; one graph for the base states and one per layer.
+- **Live**: sliders and checkboxes for every parameter the file names and a button per trigger. The selected character changes state as the engine would (the first transition that holds, one per update, triggers seen by every layer once); the active state, its place in the cycle and the arrow just taken are marked. The Animation window has the same **Follow conditions** box, off there unless the graph turned it on.
+- **Editing transitions**: add (also Shift+drag between two states), change the target or condition, reorder, remove. Only the transition's own line of the file is rewritten, comments and line ends stay, and a condition the engine would not accept is not written. **Undo file change** (the former **Undo event change**) takes back event and transition changes alike. States, clips and settings are still written in the file.
+- Box places are kept only while MkRender runs; the file format has no place for them and is unchanged. No engine code changed.
+- Checked on Linux with a software Vulkan driver under a virtual X server: the sandbox's `pawn` set and a test layer added to it, with the mouse (parameters, a trigger, layer tabs, changing, reordering, adding and removing transitions, undo), in English and Korean; the new file edits and condition reading in `mkrender_animfile_test`.
+- **Unchecked**: Windows, DirectX 12, a real graphics card, HiDPI scales, a shared editing session, large state machines (arrow labels can overlap; boxes can be dragged apart).
