@@ -1,7 +1,7 @@
 # Engine modules vendored into modules/<name> (tools\module.ps1 engine). One engine version = VERSION + this file.
 # module <name> <repo url> <tag> <commit> <path in the repo>
 @format module-lock 1
-module asset https://github.com/MealKit-Engine/module-asset v0.32.0 aa1d3fc7152e7375bf0fdebc70ce07e0038d48ae .
+module asset https://github.com/MealKit-Engine/module-asset v0.33.0 7621c6a5a1272bd6092418f3c3e204deff99ac56 .
 module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
 module data https://github.com/MealKit-Engine/module-data v0.1.26 2f4457c8ab0fd79e571e3dc51a67f28705e70c94 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
@@ -23,5 +23,5 @@ module script https://github.com/MealKit-Engine/module-script v0.1.2 d52928e13f4
 module session https://github.com/MealKit-Engine/module-session v0.1.11 12784544ea165bd5210371ec4834889d1f4ca20c .
 module settings https://github.com/MealKit-Engine/module-settings v0.3.1 020235b25c342b547ce68a3a9febb3fb8e8a05f5 .
 module sim https://github.com/MealKit-Engine/module-sim v0.9.1 5e29952f188f914bad52ca2aea4da6c8e9a51f5e .
-module ui https://github.com/MealKit-Engine/module-ui v0.10.1 08525c72e4e94e0b3286f00b0ca75981f8bff798 .
+module ui https://github.com/MealKit-Engine/module-ui v0.10.2 3a46a5a94dc37554b92fb387ee88c1de51027f2e .
 module voice https://github.com/MealKit-Engine/module-voice v0.8.6 14ba47ee383c079cf1758cb3362ce8bce14d874a .

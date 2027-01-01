@@ -222,6 +222,8 @@ set(MEALKIT_CORE_SOURCES
     ../modules/asset/src/mealkit/asset/Terrain.cpp # heightmap PNG decode/encode (static stb_image + stb_image_write copies, headless too)
     ../modules/asset/include/mealkit/asset/Animation.h
     ../modules/asset/src/mealkit/asset/Animation.cpp
+    ../modules/asset/include/mealkit/asset/Retarget.h
+    ../modules/asset/src/mealkit/asset/Retarget.cpp
     ../modules/asset/include/mealkit/asset/AnimIk.h
     ../modules/asset/include/mealkit/asset/AnimStates.h
     ../modules/asset/src/mealkit/asset/AnimStates.cpp

@@ -181,7 +181,7 @@ The user set the main audience: multiplayer games with a niche ("subculture") fo
 6. Done: outlines: screen-constant width, width mask, smoothed normals.
 7. Done: spring bones for hair, tails and skirts, with sphere and capsule colliders, from VRM or the `.import` file.
 8. Done: animation layers (upper-body mask and additive).
-9. Retargeting between different skeletons.
+9. Done: clips of an animation file are fitted to another skeleton when the model is loaded: bones are recognized by the VRM's list or by common names (Blender/Rigify, Mixamo, Unreal, VRoid, 3ds Max, MMD), `bone` lines in the `.import` file correct them, and MkRender's Animation window shows what was matched (docs/changelog/2027-01-01-retargeting.md).
 10. Done: toon look and outline in MkRender's material instances.
 11. Done: face shadow picture, matcap, rim light and hair highlight. Open: a `.material` for one material of a model instead of all of them, so a one-file avatar can have a face shadow picture.
 12. Done: editor Play with simulated lag, jitter and loss.

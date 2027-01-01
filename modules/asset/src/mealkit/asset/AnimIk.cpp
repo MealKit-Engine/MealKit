@@ -1,6 +1,7 @@
-// Vendored copy of module-asset v0.32.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.33.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/AnimIk.h"
 
+#include "mealkit/asset/Retarget.h"
 #include "mealkit/core/Log.h"
 #include "mealkit/data/Tables.h"
 #include "mealkit/platform/Paths.h"
@@ -123,7 +124,7 @@ bool IkChains::load() {
 i32 findJoint(const Skeleton& skeleton, std::string_view name) {
     for (size_t j = 0; j < skeleton.joints.size(); ++j)
         if (skeleton.joints[j].name == name) return static_cast<i32>(j);
-    return -1;
+    return humanJointLike(skeleton, name);
 }
 
 IkJoints IkChains::find(std::string_view set, std::string_view chain, const Skeleton& skeleton) const {
