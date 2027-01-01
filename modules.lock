@@ -1,7 +1,7 @@
 # Engine modules vendored into modules/<name> (tools\module.ps1 engine). One engine version = VERSION + this file.
 # module <name> <repo url> <tag> <commit> <path in the repo>
 @format module-lock 1
-module asset https://github.com/MealKit-Engine/module-asset v0.29.0 343ed614c713613e85550321eeb6d46f12448f5e .
+module asset https://github.com/MealKit-Engine/module-asset v0.30.0 9e074d212196366ec4964ac330eb3a82f2474441 .
 module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
 module data https://github.com/MealKit-Engine/module-data v0.1.26 2f4457c8ab0fd79e571e3dc51a67f28705e70c94 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
@@ -15,7 +15,7 @@ module online https://github.com/MealKit-Engine/module-online v0.4.0 87909d0a9db
 module online-eos https://github.com/MealKit-Engine/module-online v0.4.0 87909d0a9db81aa500054e4051512a3479846671 backends/online-eos
 module online-steam https://github.com/MealKit-Engine/module-online v0.4.0 87909d0a9db81aa500054e4051512a3479846671 backends/online-steam
 module physics https://github.com/MealKit-Engine/module-physics v0.6.2 16f3413be76c562e2505c57cf6f011aa9531e9d1 .
-module render https://github.com/MealKit-Engine/module-render v0.27.0 deccebab4a6475173a2db76d7c32c511519b9498 .
+module render https://github.com/MealKit-Engine/module-render v0.27.1 0f698e6b7964e75e6139a0a71f87de894fb07663 .
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.2 bb891474769bc9ef91222e159291cb6a0741c89b .
 module rules https://github.com/MealKit-Engine/module-script v0.1.2 d52928e13f44f6347a20b13348ae8817948d3be4 backends/rules
 module scene https://github.com/MealKit-Engine/module-scene v0.11.0 7c5db1e38a9e634e8918b6a63d54917881767132 .

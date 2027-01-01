@@ -1,7 +1,8 @@
-// Vendored copy of module-asset v0.29.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.30.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/MeshData.h"
+#include "mealkit/asset/SpringBone.h"
 #include "mealkit/asset/Vrm.h"
 
 #include <string>
@@ -29,6 +30,7 @@ struct VrmSource {
         std::vector<std::string> ignored;
     };
     std::vector<Material> materials; // per glTF material, also for MToon in a file that is no VRM
+    SpringBones springs; // joint, center: glTF nodes. Points: in the rest pose, model space
     std::vector<std::string> problems; // English
 };
 
