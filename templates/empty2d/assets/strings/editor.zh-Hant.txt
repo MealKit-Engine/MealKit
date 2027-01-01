@@ -1,0 +1,32 @@
+# 繁體中文: translated by Claude, not yet checked by a native speaker. Format: see ko.txt beside it.
+
+Default UDP port (--host, --join) = 預設 UDP 連接埠（--host、--join）
+Most players in a new room (up to 8) = 新房間最多玩家數（上限 8）
+Matches started = 已開始的對戰數
+Gravity (m/s²) = 重力（m/s²）
+Character half height (m) = 角色半高（公尺）
+Character radius (m) = 角色半徑（公尺）
+Character mass (kg) = 角色質量（kg）
+Step aside this far when there are more players than spawn points (m) = 玩家多於出生點時向旁挪這麼遠（公尺）
+Falling below this height respawns (m) = 掉到此高度以下即重生（公尺）
+Respawn delay (s) = 重生延遲（秒）
+Friction of the scene's solids = 場景實體的摩擦
+Player slot = 玩家欄位
+Velocity = 速度
+Movement (mode, physics body, on the ground) = 移動（模式、物理剛體、是否著地）
+Connected = 已連線
+Score = 分數
+Character (none: waiting to respawn) = 角色（無：等待重生）
+Respawn = 重生
+Value (what it means depends on the kind) = 值（意義依種類而定）
+Player count = 玩家數
+Characters = 角色
+Match time played (s) = 已進行的對戰時間（秒）
+Half the height of the view (m, orthographic) = 視野高度的一半（公尺，正交）
+Pixels of your pixel art per meter (0: no pixel snapping). With snapping the zoom is a whole number and the camera moves on the screen's pixels = 像素藝術每公尺像素數（0：不做像素吸附）。吸附時縮放為整數，攝影機以螢幕像素移動
+Middle of the view (m, on the plane) = 視野中心（公尺，平面上）
+Near plane (m, may be negative as the view is orthographic) = 近裁切面（公尺，正交視圖可為負）
+Far plane (m) = 遠裁切面（公尺）
+Camera before the match starts = 對戰開始前的攝影機
+Camera = 攝影機
+Player color = 玩家顏色

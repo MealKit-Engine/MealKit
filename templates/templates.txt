@@ -10,45 +10,157 @@ template arena
   sample sandbox
   genre Party
   genre.ko 파티
+  genre.ja パーティー
+  genre.zh-Hans 派对
+  genre.zh-Hant 派對
+  genre.es Fiesta
+  genre.fr Party game
+  genre.de Party
+  genre.pt-BR Festa
   title Arena versus
   title.ko 아레나 대전
+  title.ja アリーナ対戦
+  title.zh-Hans 竞技场对战
+  title.zh-Hant 競技場對戰
+  title.es Arena versus
+  title.fr Arène versus
+  title.de Arena-Versus
+  title.pt-BR Arena versus
   summary A copy of the sample game: physics party versus with AI, boxes, jump pads, a lift, buggies, quests and cutscenes.
   summary.ko 예제 게임을 복사합니다: AI, 상자, 점프대, 승강기, 버기, 퀘스트, 컷신이 있는 물리 파티 대전.
+  summary.ja サンプルゲームのコピー: AI、箱、ジャンプ台、リフト、バギー、クエスト、カットシーンのある物理パーティー対戦。
+  summary.zh-Hans 示例游戏的副本：物理派对对战，含 AI、箱子、跳板、升降台、越野车、任务和过场动画。
+  summary.zh-Hant 範例遊戲副本：含 AI、箱子、彈跳墊、升降台、越野車、任務與過場動畫的物理派對對戰。
+  summary.es Una copia del juego de ejemplo: versus de fiesta con física, con IA, cajas, plataformas de salto, un elevador, buggies, misiones y cinemáticas.
+  summary.fr Copie du jeu exemple : party game physique versus avec IA, caisses, tremplins, ascenseur, buggys, quêtes et cinématiques.
+  summary.de Kopie des Beispielspiels: Physik-Party-Versus mit KI, Kisten, Sprungfeldern, Lift, Buggys, Quests und Zwischensequenzen.
+  summary.pt-BR Cópia do jogo de exemplo: party versus de física com IA, caixas, trampolins, elevador, buggies, missões e cutscenes.
 
 template empty
   title Empty
   title.ko 빈 프로젝트
+  title.ja 空
+  title.zh-Hans 空白
+  title.zh-Hant 空白
+  title.es Vacío
+  title.fr Vide
+  title.de Leer
+  title.pt-BR Vazio
   summary One character per player on a floor. No menus or match flow: the match starts at once.
   summary.ko 바닥 위에 플레이어마다 캐릭터 하나. 메뉴와 경기 흐름 없이 바로 시작합니다.
+  summary.ja 床の上のプレイヤーごと1キャラクター。メニューや対戦の流れはなく、すぐに対戦開始。
+  summary.zh-Hans 地面上每名玩家一个角色。没有菜单或对局流程：对局立即开始。
+  summary.zh-Hant 地板上每位玩家一個角色。無選單或對戰流程：對戰立即開始。
+  summary.es Un personaje por jugador sobre un suelo. Sin menús ni flujo: la partida empieza enseguida.
+  summary.fr Un personnage par joueur sur un sol. Ni menus ni déroulé : la partie commence aussitôt.
+  summary.de Je Spieler eine Figur auf einem Boden. Ohne Menüs und Matchablauf: das Match startet sofort.
+  summary.pt-BR Um personagem por jogador sobre um piso. Sem menus nem fluxo de partida: começa na hora.
 
 template empty2d
   title Empty 2D
   title.ko 빈 2D 프로젝트
+  title.ja 空の2D
+  title.zh-Hans 空白 2D
+  title.zh-Hant 空白 2D
+  title.es 2D vacío
+  title.fr 2D vide
+  title.de Leer 2D
+  title.pt-BR Vazio 2D
   summary A 2D side view on the XY plane with a fixed orthographic camera and one character per player on a floor.
   summary.ko XY 평면의 2D 측면 시점, 고정 직교 카메라, 바닥 위에 플레이어마다 캐릭터 하나.
+  summary.ja 固定の平行投影カメラと、床の上のプレイヤーごと1キャラクターを持つXY平面の2D横視点。
+  summary.zh-Hans XY 平面上的 2D 侧视，固定正交摄像机，地面上每名玩家一个角色。
+  summary.zh-Hant XY 平面的 2D 側視圖，固定正交攝影機，地板上每位玩家一個角色。
+  summary.es Vista lateral 2D en el plano XY con cámara ortográfica fija y un personaje por jugador sobre un suelo.
+  summary.fr Vue 2D de côté sur le plan XY, caméra orthographique fixe et un personnage par joueur sur un sol.
+  summary.de 2D-Seitenansicht auf der XY-Ebene mit fester orthografischer Kamera und je Spieler eine Figur auf einem Boden.
+  summary.pt-BR Vista lateral 2D no plano XY, câmera ortográfica fixa e um personagem por jogador sobre um piso.
 
 template rules
   genre Co-op
   genre.ko 협동
+  genre.ja 協力プレイ
+  genre.zh-Hans 合作
+  genre.zh-Hant 合作
+  genre.es Cooperativo
+  genre.fr Coopération
+  genre.de Koop
+  genre.pt-BR Co-op
   title Rules in Luau
   title.ko Luau로 쓰는 규칙
+  title.ja Luauのルール
+  title.zh-Hans Luau 编写规则
+  title.zh-Hant 以 Luau 寫規則
+  title.es Reglas en Luau
+  title.fr Règles en Luau
+  title.de Regeln in Luau
+  title.pt-BR Regras em Luau
   summary A small co-op game whose rules are one text file (assets/rules/main.luau), changed while it runs. No C++ needed to begin.
   summary.ko 규칙이 텍스트 파일 하나(assets/rules/main.luau)에 있는 작은 협동 게임입니다. 실행 중에 바로 고칠 수 있고, C++ 없이 시작할 수 있습니다.
+  summary.ja ルールが1つのテキストファイル(assets/rules/main.luau)の小さな協力ゲーム。実行中に変更できます。C++なしで始められます。
+  summary.zh-Hans 小型合作游戏，规则是一个文本文件（assets/rules/main.luau），运行中即可修改。入门无需 C++。
+  summary.zh-Hant 小型合作遊戲，規則是一個文字檔（assets/rules/main.luau），執行中即可修改。入門不需要 C++。
+  summary.es Un pequeño juego cooperativo cuyas reglas son un archivo de texto (assets/rules/main.luau), modificable en marcha. No requiere C++ para empezar.
+  summary.fr Petit jeu coop dont les règles sont un fichier texte (assets/rules/main.luau), modifiable pendant qu'il tourne. Sans C++ au début.
+  summary.de Kleines Koopspiel, dessen Regeln eine Textdatei sind (assets/rules/main.luau), änderbar im Lauf. Kein C++ zum Anfangen.
+  summary.pt-BR Um pequeno jogo co-op cujas regras são um arquivo de texto (assets/rules/main.luau), alterado com ele rodando. Sem C++ para começar.
 
 template coop
   sample coop
   genre Co-op
   genre.ko 협동
+  genre.ja 協力プレイ
+  genre.zh-Hans 合作
+  genre.zh-Hant 合作
+  genre.es Cooperativo
+  genre.fr Coopération
+  genre.de Koop
+  genre.pt-BR Co-op
   title Co-op third person
   title.ko 협동 3인칭
+  title.ja 協力型三人称
+  title.zh-Hans 合作第三人称
+  title.zh-Hant 合作第三人稱
+  title.es Cooperativo en tercera persona
+  title.fr Coop à la troisième personne
+  title.de Koop Third Person
+  title.pt-BR Co-op em 3ª pessoa
   summary A copy of the co-op sample: third person characters, a camera rig and the match flow on hills.
   summary.ko 협동 예제를 복사합니다: 3인칭 캐릭터, 카메라 리그, 언덕 위의 경기 흐름.
+  summary.ja 協力サンプルのコピー: 三人称キャラクター、カメラリグ、丘での対戦の流れ。
+  summary.zh-Hans 合作示例的副本：山地上的第三人称角色、摄像机装置和对局流程。
+  summary.zh-Hant 合作範例副本：第三人稱角色、攝影機架與丘陵上的對戰流程。
+  summary.es Una copia del ejemplo cooperativo: personajes en tercera persona, soporte de cámara y flujo de partida en colinas.
+  summary.fr Copie de l'exemple coop : personnages à la troisième personne, rig de caméra et déroulé de partie sur des collines.
+  summary.de Kopie des Koop-Beispiels: Third-Person-Figuren, Kamerarig und Matchablauf auf Hügeln.
+  summary.pt-BR Cópia do exemplo co-op: personagens em 3ª pessoa, rig de câmera e fluxo de partida em colinas.
 
 template racing
   sample racing
   genre Racing
   genre.ko 레이싱
+  genre.ja レース
+  genre.zh-Hans 竞速
+  genre.zh-Hant 競速
+  genre.es Carreras
+  genre.fr Course
+  genre.de Rennen
+  genre.pt-BR Corrida
   title Racing
   title.ko 레이싱
+  title.ja レース
+  title.zh-Hans 竞速
+  title.zh-Hant 競速
+  title.es Carreras
+  title.fr Course
+  title.de Rennen
+  title.pt-BR Corrida
   summary A copy of the racing sample: laps on a track drawn as a path, cars and a motorbike from a table, computer drivers and boost pads.
   summary.ko 레이싱 예제를 복사합니다: 경로로 그린 트랙을 도는 경주, 표로 정하는 자동차와 오토바이, 컴퓨터 운전자, 가속 발판.
+  summary.ja レースサンプルのコピー: パスで描いたコースの周回、テーブルの車とバイク、コンピュータードライバー、加速パネル。
+  summary.zh-Hans 竞速示例的副本：在以路径绘制的赛道上跑圈，有来自表格的汽车和摩托车、电脑车手和加速带。
+  summary.zh-Hant 競速範例副本：在以路徑繪製的賽道上跑圈，含表格中的汽車與機車、電腦駕駛與加速墊。
+  summary.es Una copia del ejemplo de carreras: vueltas en un circuito dibujado como trayecto, coches y una moto de una tabla, pilotos de la computadora y zonas de impulso.
+  summary.fr Copie de l'exemple de course : tours sur un circuit tracé, voitures et moto d'une table, pilotes ordinateur et accélérateurs.
+  summary.de Kopie des Renn-Beispiels: Runden auf einer als Pfad gezeichneten Strecke, Autos und ein Motorrad aus einer Tabelle, Computerfahrer und Boostfelder.
+  summary.pt-BR Cópia do exemplo de corrida: voltas numa pista desenhada como caminho, carros e uma moto de uma tabela, pilotos do computador e turbos.

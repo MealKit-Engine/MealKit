@@ -1,0 +1,32 @@
+# 日本語: translated by Claude, not yet checked by a native speaker. Format: see ko.txt beside it.
+
+Default UDP port (--host, --join) = 既定のUDPポート(--host、--join)
+Most players in a new room (up to 8) = 新規ルームの最大人数(8まで)
+Matches started = 開始した対戦数
+Gravity (m/s²) = 重力 (m/s²)
+Character half height (m) = キャラクターの半分の高さ (m)
+Character radius (m) = キャラクターの半径 (m)
+Character mass (kg) = キャラクターの質量 (kg)
+Step aside this far when there are more players than spawn points (m) = スポーンポイントよりプレイヤーが多いときに横にずれる距離 (m)
+Falling below this height respawns (m) = この高さより下に落ちるとリスポーン (m)
+Respawn delay (s) = リスポーン遅延(秒)
+Friction of the scene's solids = シーンのソリッドの摩擦
+Player slot = プレイヤースロット
+Velocity = 速度
+Movement (mode, physics body, on the ground) = 移動(モード、物理ボディ、接地)
+Connected = 接続中
+Score = スコア
+Character (none: waiting to respawn) = キャラクター(なし: リスポーン待ち)
+Respawn = リスポーン
+Value (what it means depends on the kind) = 値(意味は種類による)
+Player count = プレイヤー数
+Characters = キャラクター
+Everything the rules keep = ルールが保持するすべて
+What rules.hud(p) returns, or the mistake in the rules = rules.hud(p)の戻り値、またはルールの誤り
+Near plane (m) = ニアプレーン (m)
+Far plane (m) = ファープレーン (m)
+Default camera (scenes without a virtual camera) = 既定カメラ(仮想カメラのないシーン)
+Camera before the match starts = 対戦開始前のカメラ
+Camera = カメラ
+Character size (m, drawn as a box) = キャラクターのサイズ(m、箱で描画)
+Player color = プレイヤーの色

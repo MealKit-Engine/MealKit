@@ -1,0 +1,32 @@
+# Español: translated by Claude, not yet checked by a native speaker. Format: see ko.txt beside it.
+
+Default UDP port (--host, --join) = Puerto UDP predeterminado (--host, --join)
+Most players in a new room (up to 8) = Máximo de jugadores en una sala nueva (hasta 8)
+Matches started = Partidas empezadas
+Gravity (m/s²) = Gravedad (m/s²)
+Character half height (m) = Media altura del personaje (m)
+Character radius (m) = Radio del personaje (m)
+Character mass (kg) = Masa del personaje (kg)
+Step aside this far when there are more players than spawn points (m) = Apartarse esto si hay más jugadores que puntos de aparición (m)
+Falling below this height respawns (m) = Caer bajo esta altura hace reaparecer (m)
+Respawn delay (s) = Retardo de reaparición (s)
+Friction of the scene's solids = Fricción de los sólidos de la escena
+Player slot = Ranura de jugador
+Velocity = Velocidad
+Movement (mode, physics body, on the ground) = Movimiento (modo, cuerpo físico, en el suelo)
+Connected = Conectado
+Score = Puntuación
+Character (none: waiting to respawn) = Personaje (ninguno: esperando reaparecer)
+Respawn = Reaparición
+Value (what it means depends on the kind) = Valor (su significado depende del tipo)
+Player count = Número de jugadores
+Characters = Personajes
+Match time played (s) = Tiempo de partida jugado (s)
+Half the height of the view (m, orthographic) = Media altura de la vista (m, ortográfica)
+Pixels of your pixel art per meter (0: no pixel snapping). With snapping the zoom is a whole number and the camera moves on the screen's pixels = Píxeles de tu pixel art por metro (0: sin ajuste a píxel). Con ajuste, el zoom es entero y la cámara se mueve por píxeles de pantalla
+Middle of the view (m, on the plane) = Centro de la vista (m, en el plano)
+Near plane (m, may be negative as the view is orthographic) = Plano cercano (m, puede ser negativo al ser ortográfica)
+Far plane (m) = Plano lejano (m)
+Camera before the match starts = Cámara antes de empezar la partida
+Camera = Cámara
+Player color = Color del jugador

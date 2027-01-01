@@ -1,8 +1,10 @@
 ﻿# Editor UI text check (docs/CODING_MODEL.md "Editor UI strings and languages"). Called by check.ps1.
 #   powershell -ExecutionPolicy Bypass -File tools\check_strings.ps1          exit code 1 on problems
 #   powershell -ExecutionPolicy Bypass -File tools\check_strings.ps1 -List    prints missing translations as "source = " lines (paste into ko.txt and fill in)
-# - Whether all tr()/trl()/trf() sources in editor code, "###" names, and field descriptions/scene kind names declared by the engine (trData) are in engine/res/strings/<language>.txt
-# - Lines in the table that aren't used anywhere
+# - Whether all tr()/trl()/trf() sources in editor code, "###" names, and field descriptions/scene kind names declared by the engine (trData) are in engine/res/strings/ko.txt
+# - Lines in ko.txt that aren't used anywhere
+#   The other languages may lag (a missing line shows in English): for them this only prints how many lines are missing and unused
+#   (tools/translation_status.ps1 covers every repository)
 # - Whether translations' printf formats (%s, %u ...) match the source
 # - Whether Korean strings remain in editor code (writing "i18n-ignore" on that line excludes it)
 param(
@@ -113,6 +115,7 @@ foreach ($m in [regex]::Matches([IO.File]::ReadAllText($fx, $utf8), '(?m)^\s+MKF
 function Format-Specs([string]$s) { return ([regex]::Matches($s, '%[-+ #0]*\d*(?:\.\d+)?[hlzjt]*[diuxXfFeEgGcsp%]') | ForEach-Object { $_.Value }) -join " " }
 foreach ($table in Get-ChildItem $stringsDir -Filter *.txt) {
     $entries = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal) # tr("Copy") and tr("copy") are different keys
+    $unused = 0
     $lineNo = 0
     foreach ($line in [IO.File]::ReadAllLines($table.FullName, $utf8)) {
         $lineNo++
@@ -124,12 +127,13 @@ foreach ($table in Get-ChildItem $stringsDir -Filter *.txt) {
         if ($entries.ContainsKey($key)) { $problems += "$($table.Name):${lineNo}: duplicate `"$key`"" }
         $entries[$key] = $value
         if (-not $keys.Contains($key) -and $withSemicolon.ContainsKey($key)) { continue }
-        if (-not $keys.Contains($key)) { $problems += "$($table.Name):${lineNo}: unused `"$key`"" }
+        if (-not $keys.Contains($key)) { if ($table.Name -eq "ko.txt") { $problems += "$($table.Name):${lineNo}: unused `"$key`"" } else { $unused++ } }
         elseif ((Format-Specs $key) -ne (Format-Specs $value)) { $problems += "$($table.Name):${lineNo}: format differs from the original: `"$key`"" }
     }
     $missing = @($keys.Keys | Where-Object { -not $entries.ContainsKey($_) })
-    foreach ($k in $missing) { $problems += "$($table.Name): missing `"$k`" ($($keys[$k]))" }
-    if ($List) {
+    if ($table.Name -eq "ko.txt") { foreach ($k in $missing) { $problems += "$($table.Name): missing `"$k`" ($($keys[$k]))" } }
+    elseif (($missing.Count -or $unused) -and -not $List) { Write-Output "note $($table.Name): $($missing.Count) missing, $unused unused" }
+    if ($List -and $table.Name -eq "ko.txt") {
         foreach ($k in $missing) { Write-Output (($k -replace '\\', '\\' -replace "`n", '\n') + " = ") }
     }
 }
