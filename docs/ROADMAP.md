@@ -169,6 +169,26 @@ Items, in suggested order:
 
 ---
 
+## Anime-style multiplayer games (ordered 2027-01-01)
+
+The user set the main audience: multiplayer games with a niche ("subculture") following or smaller, read as anime-style games. Build in this order; done items are in `docs/CHANGELOG.md` and keep their numbers here. From a reading of the code; confirm items 1 and 2 with a real VRoid-type character.
+
+1. Done: characters load whole (up to 256 joints, every skin).
+2. See-through materials on characters and lit transparency (eyelashes, brows, blush, veils).
+3. Done: animation files shared between characters with the same skeleton.
+4. Done: VRM avatars (0.x and 1.0) load like `.glb`; unlit materials, second UVs and texture transforms. Their MToon materials are drawn with items 5 and 6; what was left out is in the changelog.
+5. Done: toon look per material: shade color, ramp, shadow threshold, receiving shadows.
+6. Done: outlines: screen-constant width, width mask, smoothed normals.
+7. Spring bones for hair, tails and skirts, with bone colliders.
+8. Animation layers: upper-body mask and additive.
+9. Retargeting between different skeletons.
+10. Done: toon look and outline in MkRender's material instances.
+11. Face shadow map, matcap and hair highlight.
+12. Editor Play with simulated lag, jitter and loss.
+13. Dialogue with portraits, expressions, backlog and skip.
+14. Effects and weapon trails tied to attach points from data.
+15. A graph view of animation state machines with live parameters.
+
 ## Editor usability (proposed 2026-11-04, 2026-11-09 and 2026-11-25, not scheduled)
 
 Pick items before work starts, and put open design questions in `docs/DECISIONS.md` first. Editor-only, doesn't change the shipping exe, and adds no authoring tools inside the editor (criterion ④). Scene tree, inspector, viewport, gizmo and select-by-kind items belong to MkRender (`../tools/MkRender/docs/ROADMAP.md` 4); game UI items belong to MkUI Designer. Numbers are those of the 2026-11-04 list; done items are in `docs/CHANGELOG.md`.

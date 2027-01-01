@@ -14,6 +14,9 @@
 #ifndef LIGHTING_MODEL
 #define LIGHTING_MODEL 0
 #endif
+#ifndef MK_BLEND
+#define MK_BLEND 0 // 1: PSMain for the see-through part of lit kMaterialBlend materials (premultiplied, after everything solid)
+#endif
 #ifndef DEBUG_VIEWS
 #define DEBUG_VIEWS 0 // 1: the view modes that exist only in builds with the debug UI (g_ForwardDebugPS)
 #endif
@@ -31,7 +34,10 @@ static const uint kMaterialGlow = 256u;
 static const uint kMaterialSubsurface = 512u;
 static const uint kMaterialWater = 1024u;
 static const uint kMaterialWaterSheet = 8192u; // with kMaterialWater: WaterSurface.h's sheet, warped so its vertices are dense near the camera
+static const uint kMaterialToon = 32768u; // the Toon struct below: MToon shading, whatever the lighting model (but Unlit)
+static const uint kMaterialLitBlend = 16384u; // kMaterialBlend shaded like the solid materials, not magic (Renderer.cpp toGpu sets it)
 static const uint kTerrainLayers8 = 4096u; // terrain with eight layers (Renderer.cpp toGpu)
+static const uint kMaterialUnlit = 4096u;  // the same bit on everything else
 
 struct Instance // 64 bytes (render::InstanceData)
 {
@@ -87,7 +93,7 @@ struct FrameConstants // 1056 bytes (Renderer.cpp FrameConstants)
 };
 
 static const uint kNoTexture = 0xFFFFFFFFu;
-struct Material // 224 bytes (Renderer.cpp MaterialGpu)
+struct Material // the first 224 of 288 bytes (Renderer.cpp MaterialGpu); loadToon and loadHull read the rest
 {
     float4 baseColor;
     float3 emissive;
@@ -123,7 +129,7 @@ struct PushConstants
     uint lightOffset;    // ring offset of the per-instance picks (12 bytes: 8 point light indices (0xFF = end), reflection probe cube + 1)
     uint paletteOffset;  // skinned mesh: ring offset of the joint palette (three rows per joint = 48 bytes)
     uint highlight;      // material table index + 1 to tint (Look Dev [Materials] page), 0 = none
-    uint surface; // surface shader id of this draw (0 = none): pixels of materials with another id are dropped
+    uint surface; // surface shader id of this draw (0 = none): pixels of materials with another id are dropped. MK_BLEND and PSMagic: the material this draw is for
     float4 boxCenter;    // mesh quantization box: position = boxCenter + snorm * boxExtent (Renderer.cpp GpuVertex); w: vertexOffset below
     float4 boxExtent;
 };
@@ -181,10 +187,11 @@ FrameConstants loadFrame()
     return f;
 }
 
+static const uint kMaterialBytes = 288u;
 Material loadMaterial(FrameConstants frame, uint index)
 {
     ByteAddressBuffer b = mkBuffer(pc.ring);
-    uint o = frame.materials.x + min(index, frame.materials.y - 1) * 224;
+    uint o = frame.materials.x + min(index, frame.materials.y - 1) * kMaterialBytes;
     Material m;
     m.baseColor = loadFloat4(b, o);
     float4 e = loadFloat4(b, o + 16);
@@ -216,6 +223,39 @@ Material loadMaterial(FrameConstants frame, uint index)
     m.clearcoat = asfloat(extra.z);
     m.clearcoatRoughness = asfloat(extra.w);
     return m;
+}
+
+// kMaterialToon (MaterialData has what the values mean)
+struct Toon
+{
+    float3 shadeColor;
+    float shadingShift;
+    float shadingToony;
+    float receiveShadow;
+    float giEqualization;
+    float shadingShiftTextureScale;
+    uint3 textures; // shade multiply, shading shift, ramp
+};
+Toon loadToon(FrameConstants frame, uint index)
+{
+    ByteAddressBuffer b = mkBuffer(pc.ring);
+    uint o = frame.materials.x + min(index, frame.materials.y - 1) * kMaterialBytes + 224;
+    float4 shade = loadFloat4(b, o), look = loadFloat4(b, o + 16);
+    Toon t;
+    t.shadeColor = shade.xyz;
+    t.shadingShift = shade.w;
+    t.shadingToony = look.x;
+    t.receiveShadow = look.y;
+    t.giEqualization = look.z;
+    t.shadingShiftTextureScale = look.w;
+    t.textures = b.Load3(o + 32);
+    return t;
+}
+
+// How the outline's hull is made: x = width texture, y = width mode (1 = a share of the picture's height), z = lighting mix (float bits), w = smoothed normals
+uint4 loadHull(FrameConstants frame, uint index)
+{
+    return mkBuffer(pc.ring).Load4(frame.materials.x + min(index, frame.materials.y - 1) * kMaterialBytes + 268);
 }
 
 // MK_GPU_CULLED (Renderer::setGpuCulling): the instances and picks come from the culling pass's output buffer (g_buffers[pc.paletteOffset],
@@ -256,11 +296,11 @@ Instance loadInstance(uint index)
 
 struct VSInput
 {
-    float4 position : POSITION; // snorm in the mesh box (pc.boxCenter/boxExtent)
+    float4 position : POSITION; // snorm in the mesh box (pc.boxCenter/boxExtent); w = x of the outline's octahedral normal
     float2 normal : NORMAL;     // octahedral snorm
     float4 color : COLOR; // vertex color (sRGB, glTF COLOR_0). Alpha is wind strength
     float2 uv : TEXCOORD;
-    uint2 material : MATERIAL; // x = material table index
+    uint2 material : MATERIAL; // x = material table index, y = y of the outline's octahedral normal (snorm16 bits)
 #if SKINNED
     uint4 joints : JOINTS;   // four joint indices (palette slots)
     float4 weights : WEIGHTS; // sum 1
@@ -379,6 +419,19 @@ bool surfaceHidden(uint features)
 #endif
 }
 
+// kMaterialBlend materials are drawn in two parts. Where they are as good as opaque they are drawn with the solid meshes and write depth, so hair or a
+// whole body exported as "blend" hides what is behind it, casts shadows and gets its outline; the rest is blended after everything solid (MK_BLEND).
+// Magic (static meshes only: pc.paletteOffset is 0 for those) and water have no solid part
+static const float kSolidAlpha = 0.98; // Renderer.cpp kSolidAlpha
+static const float kBlendShadowAlpha = 0.5; // a shadow map has no half shadows: denser parts cast one
+bool isMagic(Material mat) { return (mat.features & (kMaterialBlend | kMaterialLitBlend)) == kMaterialBlend && pc.paletteOffset == 0u; }
+// The vertex color's alpha is opacity too (glTF), unless it is the wind's strength
+float blendAlpha(Material mat, float alpha, float vertexAlpha) { return (mat.features & kMaterialWind) ? alpha : alpha * vertexAlpha; }
+bool belowBlend(Material mat, float alpha, float vertexAlpha, float least)
+{
+    return (mat.features & kMaterialBlend) && (isMagic(mat) || blendAlpha(mat, alpha, vertexAlpha) < least);
+}
+
 #ifdef MK_SURFACE_VERTEX // the file's "//@vertex <max meters>"
 float3 surfaceOffset(VSInput input, Instance inst, Material mat, FrameConstants frame, float3 world, float3 normal)
 {
@@ -402,12 +455,16 @@ VSOutput transformVertex(VSInput input, bool outline)
     FrameConstants frame = loadFrame();
     Material mat = loadMaterial(frame, input.material.x);
     float3 local = pc.boxCenter.xyz + input.position.xyz * pc.boxExtent.xyz, localNormal = decodeOctahedral(input.normal);
+    // The outline's hull may follow smoothed normals of its own; the surface's are still what wind, surface shaders and the lighting get
+    uint4 hull = outline ? loadHull(frame, input.material.x) : uint4(0u, 0u, 0u, 0u);
+    float3 hullNormal = outline ? decodeOctahedral(float2(input.position.w, max(float(int(input.material.y << 16) >> 16) / 32767.0, -1.0))) : localNormal;
 #if SKINNED
     float3 offsetPosition, offsetNormal;
     if (vertexOffset(input.vertexId, false, offsetPosition, offsetNormal))
     {
         local += offsetPosition;
         localNormal = normalize(localNormal + offsetNormal + float3(0.0, 1e-6, 0.0));
+        hullNormal = normalize(hullNormal + offsetNormal + float3(0.0, 1e-6, 0.0));
     }
     // Skin: weighted sum of the four joints' palette matrices (CPU asset::skinPalette, MealKit coordinates). Normals use the same matrix (assumes no non-uniform scale)
     {
@@ -420,6 +477,7 @@ VSOutput transformVertex(VSInput input, bool outline)
         }
         local = mul(skin, float4(local, 1.0));
         localNormal = mul((float3x3)skin, localNormal);
+        hullNormal = mul((float3x3)skin, hullNormal);
     }
 #endif
     float3 world = rotateByQuat(inst.rotation, local * inst.scale) + inst.position;
@@ -445,7 +503,17 @@ VSOutput transformVertex(VSInput input, bool outline)
     world += surfaceOffset(input, inst, mat, frame, world, normal);
 #endif
     if (outline)
-        world += normalize(normal) * mat.outlineWidth;
+    {
+        float width = mat.outlineWidth;
+        if (hull.y == 1u) // a share of the picture's height: that many meters at this depth
+        {
+            float perMeter = length(float3(frame.viewProj[0][1], frame.viewProj[1][1], frame.viewProj[2][1]));
+            width *= 2.0 * abs(mul(float4(world, 1.0), frame.viewProj).w) / max(perMeter, 1e-6);
+        }
+        if (hull.x != kNoTexture)
+            width *= mkSampleLevel2D(hull.x, g_linearWrap, input.uv, 0).g;
+        world += normalize(hull.w != 0u ? rotateByQuat(inst.rotation, hullNormal / inst.scale) : normal) * width;
+    }
 
     VSOutput o;
     o.position = mul(float4(world, 1.0), frame.viewProj);
@@ -535,6 +603,7 @@ VelocityOut VSVelocity(VSInput input)
     float3 prevWorld = hasPrev ? rotateByQuat(unpackPrevRotation(inst.prevRotation), prevLocal * inst.scale) + inst.prevPosition
                                : rotateByQuat(inst.rotation, prevLocal * inst.scale) + inst.position;
     Material mat = loadMaterial(frame, input.material.x);
+    const bool seeThrough = belowBlend(mat, mat.baseColor.a, 1.0, kSolidAlpha); // the velocity stays that of what shows through
 #ifdef MK_SURFACE_VERTEX
     // Both frames with this frame's time: the velocity is the object's movement, not the shader's own
     float3 localNormal = decodeOctahedral(input.normal);
@@ -554,7 +623,7 @@ VelocityOut VSVelocity(VSInput input)
     o.position = mul(float4(world, 1.0), frame.viewProj);
     o.cur = mul(float4(world, 1.0), cur);
     o.prev = mul(float4(prevWorld, 1.0), prev);
-    if (surfaceHidden(mat.features))
+    if (seeThrough || surfaceHidden(mat.features))
         o.position = float4(0.0, 0.0, 0.0, 0.0);
     return o;
 }
@@ -974,6 +1043,18 @@ float3 unpackLightAxis(uint p)
     return normalize(v);
 }
 
+// Set by toonShade: the lights that follow in this pixel use the material's own toon steps (kMaterialToon)
+static bool g_toon = false;
+static float g_toonShift = 0.0, g_toonFeather = 0.1, g_toonReceive = 1.0;
+static uint g_toonRamp = kNoTexture;
+// How much of the lit color shows, per channel
+float3 toonSteps(float ndl, float shadow)
+{
+    float x = saturate((ndl + g_toonShift + g_toonFeather) / (2.0 * g_toonFeather)) * shadow;
+    return g_toonRamp == kNoTexture ? float3(x, x, x) : mkSampleLevel2D(g_toonRamp, g_linearClamp, float2(x, 0.5), 0).rgb;
+}
+float receivedShadow(float shadow) { return g_toon ? lerp(1.0, shadow, g_toonReceive) : shadow; }
+
 // A rectangle light (PointLight::areaWidth): diffuse comes from the point of the rectangle nearest the surface, the highlight from the point the mirrored view
 // ray meets (or passes closest to), with the lobe widened and dimmed by how big the light looks from here
 float3 shadeAreaLight(FrameConstants f, ByteAddressBuffer b, uint o, float2 size, float3 worldPos, float3 n, float3 v, float3 diffuseColor, float3 f0, float roughness)
@@ -997,10 +1078,12 @@ float3 shadeAreaLight(FrameConstants f, ByteAddressBuffer b, uint o, float2 size
     float3 l = toLight * rsqrt(max(d2, 1e-8));
     uint shadowSlot = b.Load(o + 48);
     if (shadowSlot != 0xFFFFFFFFu && atten > 0.0)
-        atten *= localShadow(f, b, shadowSlot, pr.xyz, worldPos, n, true, asfloat(b.Load(o + 52)));
+        atten *= receivedShadow(localShadow(f, b, shadowSlot, pr.xyz, worldPos, n, true, asfloat(b.Load(o + 52))));
     // the middle of the rectangle too, so a surface is not lit by an edge grazing its horizon alone
     float3 toCenter = normalize(pr.xyz - worldPos);
     float ndl = saturate(dot(n, normalize(l + toCenter)));
+    if (g_toon)
+        return diffuseColor * toonSteps(dot(n, l), 1.0) * radiance * atten;
 #if LIGHTING_MODEL == 1
     float3 ramp = mkSampleLevel2D(f.style.x, g_linearClamp, float2(saturate(dot(n, l) * 0.5 + 0.5), 0.5), 0).rgb;
     return diffuseColor * ramp * ramp * radiance * atten;
@@ -1075,7 +1158,9 @@ float3 shadeLight(FrameConstants f, ByteAddressBuffer b, uint index, float3 worl
     }
     uint shadowSlot = b.Load(o + 48);
     if (shadowSlot != 0xFFFFFFFFu && atten > 0.0)
-        atten *= localShadow(f, b, shadowSlot, pr.xyz, worldPos, n, cone == 0u, asfloat(b.Load(o + 52)));
+        atten *= receivedShadow(localShadow(f, b, shadowSlot, pr.xyz, worldPos, n, cone == 0u, asfloat(b.Load(o + 52))));
+    if (g_toon)
+        return diffuseColor * toonSteps(dot(n, l), 1.0) * radiance * atten;
 #if LIGHTING_MODEL == 1
     // Toon: diffuse via the ramp (same color steps as the sun), no highlight
     float3 ramp = mkSampleLevel2D(f.style.x, g_linearClamp, float2(saturate(dot(n, l) * 0.5 + 0.5), 0.5), 0).rgb;
@@ -1648,6 +1733,27 @@ float3 subsurfaceLight(Material mat, float3 diffuse, float3 sun, float3 n, float
     return diffuse * sun * mat.sssTint * (band * shadow);
 }
 
+// kMaterialToon: MToon's shading (VRMC_materials_mtoon 1.0 "Lighting" and "Global Illumination"). lit = the base color, ambient = ambientAt the normal.
+// Sets g_toon, so what is shaded after it in this pixel takes the toon way too
+float3 toonShade(FrameConstants frame, VSOutput input, float3 lit, float3 n, float3 v, float3 ambient, float shadow)
+{
+    Toon t = loadToon(frame, input.material);
+    g_toon = true;
+    g_toonReceive = t.receiveShadow;
+    g_toonFeather = max(1.0 - t.shadingToony, 1e-3);
+    g_toonRamp = t.textures.z;
+    g_toonShift = t.shadingShift;
+    if (t.textures.y != kNoTexture)
+        g_toonShift += sampleTexture(t.textures.y, input.uv, float4(0.0, 0.0, 0.0, 0.0)).r * t.shadingShiftTextureScale;
+    float3 shade = t.shadeColor * input.albedo * sampleTexture(t.textures.x, input.uv, float4(1, 1, 1, 1)).rgb;
+    float3 color = lerp(shade, lit, toonSteps(dot(n, frame.sunDir.xyz), receivedShadow(shadow))) * frame.sunColor.rgb;
+    if (t.giEqualization > 0.0)
+        ambient = lerp(ambient, 0.5 * (ambientAt(frame, input.worldPos, float3(0.0, 1.0, 0.0)) + ambientAt(frame, input.worldPos, float3(0.0, -1.0, 0.0))), t.giEqualization);
+    return color + lit * ambient + pointLights(frame, input.lights, input.position.xy, input.worldPos, n, v, lit, float3(0.0, 0.0, 0.0), 1.0);
+}
+
+float3 rimLight(Material mat, float ndv) { return mat.rimColor * (mat.rimStrength * pow(1.0 - ndv, 3.0)); } // edges nearly perpendicular to the view direction
+
 // Instance flash + fog + screen flash (shared by main and outline passes)
 float4 finishColor(FrameConstants frame, VSOutput input, float3 color)
 {
@@ -1769,11 +1875,16 @@ float4 PSMain(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
         discard;
     // Materials with a surface shader (id in the upper 16 feature bits) are drawn by their own pipeline, once per id in the mesh.
     // View modes use the built-in pipelines, which then draw every material
+#if MK_BLEND
+    if (input.material != pc.surface || isMagic(mat))
+        discard;
+#else
     if (pc.debugView == 0u && (mat.features >> 16) != pc.surface)
         discard;
+#endif
     const bool terrain = (mat.features & kMaterialTerrain) != 0;
     float4 base = float4(1, 1, 1, 1);
-    float edge = 0.0;
+    float edge = 0.0, alpha = 1.0;
     float3 n = normalize(input.normal);
     float roughness, metallic;
     float3 emissive, albedo;
@@ -1791,6 +1902,14 @@ float4 PSMain(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
         base = mat.baseColor * sampleTexture(mat.textures.x, input.uv, float4(1, 1, 1, 1));
         if (mat.alphaCutoff > 0.0 && base.a < mat.alphaCutoff)
             discard;
+#if MK_BLEND
+        alpha = blendAlpha(mat, base.a, input.splat.a);
+        if (alpha >= kSolidAlpha || alpha < 0.002)
+            discard;
+#else
+        if (pc.debugView == 0u && belowBlend(mat, base.a, input.splat.a, kSolidAlpha))
+            discard;
+#endif
         edge = dissolveEdge(mat, input);
         if (!isFront)
             n = -n; // back face of a double-sided material: light it as the side the camera sees
@@ -1922,6 +2041,14 @@ float4 PSMain(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
     // The side facing away from the sun is already dark: removing shadows near the terminator hides shadow map stairs on round surfaces
     float3 geometric = normalize(input.normal);
     float shadow = lerp(1.0, sunShadow(frame, input.worldPos, geometric), saturate(dot(geometric, l) * 4.0));
+    float3 color, diffuse = albedo * (1.0 - metallic);
+    if (mat.features & kMaterialToon)
+    {
+        diffuse = albedo;
+        color = toonShade(frame, input, albedo, n, v, ambient, shadow) + emissive;
+    }
+    else
+    {
 #endif
 
 #if LIGHTING_MODEL == 0
@@ -1935,7 +2062,6 @@ float4 PSMain(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
     float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
     float3 fresnel = f0 + (1.0 - f0) * pow(1.0 - vdh, 5.0);
     float3 specular = d * vis * fresnel * ndl;
-    float3 diffuse = albedo * (1.0 - metallic);
     float3 ambientSpecular = hasReflection(frame, input.probe) ? reflection(frame, reflect(-v, n), roughness, input.probe) * envBrdf(f0, roughness, ndv)
                                               : f0 * ambient * (1.0 - roughness * 0.7); // old approximation without an HDRI
     float3 sunDiffuse = diffuse * (frame.sunColor.rgb * (halfLambert * halfLambert * shadow));
@@ -1984,7 +2110,7 @@ float4 PSMain(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
     if (pc.debugView == 12) // reflections only
         return float4(ambientSpecular, 1.0);
 #endif
-    float3 color = sunDiffuse + ambientDiffuse + sunSpecular +
+    color = sunDiffuse + ambientDiffuse + sunSpecular +
                    ambientSpecular + emissive + pointLights(frame, input.lights, input.position.xy, input.worldPos, n, v, diffuse, f0, roughness);
 #elif LIGHTING_MODEL == 1
     // Toon: diffuse via ramp texture (half Lambert → color steps), highlight is a single hard-edged spot. Metals tint highlights/environment
@@ -1998,10 +2124,9 @@ float4 PSMain(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
     float shininess = 2.0 / max(roughness * roughness * roughness * roughness, 1e-3) - 2.0;
     float highlight = smoothstep(0.45, 0.55, pow(saturate(dot(n, h)), shininess)) * step(0.0, dot(n, l)) * (1.0 - roughness * 0.8) * step(0.5, shadow);
     float3 f0 = lerp(float3(0.04, 0.04, 0.04), albedo, metallic);
-    float3 diffuse = albedo * (1.0 - metallic);
     float3 envSpecular = hasReflection(frame, input.probe) ? reflection(frame, reflect(-v, n), roughness, input.probe) * envBrdf(f0, roughness, ndv)
                                           : f0 * ambient * (1.0 - roughness * 0.7);
-    float3 color = diffuse * (frame.sunColor.rgb * ramp + ambient) * hatch + highlight * f0 * frame.sunColor.rgb * 4.0 + envSpecular + emissive +
+    color = diffuse * (frame.sunColor.rgb * ramp + ambient) * hatch + highlight * f0 * frame.sunColor.rgb * 4.0 + envSpecular + emissive +
                    pointLights(frame, input.lights, input.position.xy, input.worldPos, n, v, diffuse, f0, roughness);
 #else
     // Unlit: color as is (still gets rim/fog/flash)
@@ -2009,11 +2134,14 @@ float4 PSMain(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
 #endif
 
 #if LIGHTING_MODEL != 2
+    }
+    if (!terrain && (mat.features & kMaterialUnlit))
+        color = albedo + emissive;
     if (mat.features & kMaterialSubsurface)
         color += subsurfaceLight(mat, diffuse, frame.sunColor.rgb, n, l, shadow);
 #endif
-    if (mat.features & kMaterialRim) // rim: edges nearly perpendicular to the view direction
-        color += mat.rimColor * (mat.rimStrength * pow(1.0 - ndv, 3.0));
+    if (mat.features & kMaterialRim)
+        color += rimLight(mat, ndv);
     float glow = float((input.flags >> 10) & 0x3Fu) / 63.0; // instanceGlow
     if (glow > 0.0)
     {
@@ -2029,10 +2157,10 @@ float4 PSMain(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
     if (pc.highlight != 0u && pc.highlight - 1u == input.material) // Look Dev [Materials] page: the clicked material
         color = lerp(color, float3(0.1, 0.9, 1.0), 0.55) + float3(0.0, 0.05, 0.08);
 
-    return finishColor(frame, input, color);
+    return finishColor(frame, input, color) * alpha; // premultiplied (alpha is 1 in the solid pass)
 }
 
-// Translucent magic (kMaterialBlend meshes, drawn after everything opaque, back to front, no depth writes, premultiplied blend).
+// Translucent magic (kMaterialBlend without kMaterialLitBlend on static meshes, drawn after everything opaque, back to front, no depth writes, premultiplied blend).
 // Not lit by the sun: the material's emissive color is the glow. Energy bands climb the surface, sparkles drift, the edges seen at a
 // grazing angle glow and turn opaque. The base color alpha is how see-through the middle is (1 stays solid, like a frame)
 // Water (kMaterialWater). Material fields: baseColor = shallow color + opacity, outlineColor/outlineWidth = deep color / depth scale, rimColor/rimStrength = (wave height, wavelength,
@@ -2314,6 +2442,8 @@ float4 PSMagic(VSOutput input) : SV_Target
 {
     FrameConstants frame = loadFrame();
     Material mat = loadMaterial(frame, input.material);
+    if (input.material != pc.surface)
+        discard;
     if (mat.features & kMaterialWater)
         return waterShade(frame, mat, input);
     float4 base = mat.baseColor * sampleTexture(mat.textures.x, input.uv, float4(1, 1, 1, 1));
@@ -2348,8 +2478,29 @@ float4 PSOutline(VSOutput input) : SV_Target
     float4 base = mat.baseColor * sampleTexture(mat.textures.x, input.uv, float4(1, 1, 1, 1));
     if (mat.alphaCutoff > 0.0 && base.a < mat.alphaCutoff)
         discard;
+    if (belowBlend(mat, base.a, input.splat.a, kSolidAlpha)) // a solid hull would show through the see-through parts
+        discard;
     float edge = dissolveEdge(mat, input);
-    return finishColor(frame, input, mat.outlineColor + mat.dissolveColor * edge);
+    float3 color = mat.outlineColor;
+    float lit = asfloat(loadHull(frame, input.material).z);
+    if (lit > 0.0 && (mat.features & kMaterialToon)) // MToon's outlineLightingMix: times the color the surface has here
+    {
+        float3 albedo = input.albedo * base.rgb;
+        float3 emissive = mat.emissive * sampleTexture(mat.textures.w, input.uv, float4(1, 1, 1, 1)).rgb;
+        if (mat.features & kMaterialGlow)
+            emissive *= glowScale(mat.glow, frame.wind.w);
+        float3 surface = albedo;
+        float3 n = normalize(input.normal), v = normalize(frame.cameraPos.xyz - input.worldPos);
+        if (pc.debugView == 0u && !(mat.features & kMaterialUnlit)) // 1: the Unlit lighting model (Renderer.cpp outlinePush)
+        {
+            float shadow = lerp(1.0, sunShadow(frame, input.worldPos, n), saturate(dot(n, frame.sunDir.xyz) * 4.0));
+            surface = toonShade(frame, input, albedo, n, v, ambientAt(frame, input.worldPos, n), shadow);
+        }
+        if (mat.features & kMaterialRim)
+            surface += rimLight(mat, max(dot(n, v), 1e-4));
+        color *= lerp(float3(1.0, 1.0, 1.0), surface + emissive, lit);
+    }
+    return finishColor(frame, input, color + mat.dissolveColor * edge);
 }
 
 // Screen space reflections (Ssr.hlsl): the opaque surface's normal, roughness and metalness, drawn again after the scene. Same vertex shader and matrix as VSMain, so the
@@ -2385,6 +2536,8 @@ float4 PSNormal(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
         float4 base = mat.baseColor * sampleTexture(mat.textures.x, input.uv, float4(1, 1, 1, 1));
         if (mat.alphaCutoff > 0.0 && base.a < mat.alphaCutoff)
             discard;
+        if (belowBlend(mat, base.a, input.splat.a, kSolidAlpha))
+            discard;
         if (!isFront)
             n = -n;
         if (mat.textures.y != kNoTexture)
@@ -2396,6 +2549,8 @@ float4 PSNormal(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
         float4 mr = sampleTexture(mat.textures.z, input.uv, float4(1, 1, 1, 1));
         roughness = clamp(mat.roughness * mr.g, 0.04, 1.0);
         metallic = saturate(mat.metallic * mr.b);
+        if (mat.features & kMaterialToon) // no reflections on it
+            roughness = 1.0, metallic = 0.0;
     }
     // Screen space GI draws the meshes twice more (pc.highlight): the diffuse albedo, and the ambient the main pass lit them with (square root encoded, Ssgi.hlsl)
     if (pc.highlight == 1u)
@@ -2403,6 +2558,8 @@ float4 PSNormal(VSOutput input, bool isFront : SV_IsFrontFace) : SV_Target
         float3 albedo = input.albedo * mat.baseColor.rgb;
         if (mat.features & kMaterialTerrain)
             albedo *= terrainSurface(frame, mat, input).albedo;
+        else if (mat.features & kMaterialUnlit) // no light changes it
+            return float4(0.0, 0.0, 0.0, 1.0);
         else
             albedo *= sampleTexture(mat.textures.x, input.uv, float4(1, 1, 1, 1)).rgb;
         return float4(sqrt(saturate(albedo * (1.0 - metallic))), 1.0);
@@ -2419,6 +2576,8 @@ void PSShadow(VSOutput input)
     Material mat = loadMaterial(frame, input.material);
     float4 base = mat.baseColor * sampleTexture(mat.textures.x, input.uv, float4(1, 1, 1, 1));
     if (mat.alphaCutoff > 0.0 && base.a < mat.alphaCutoff)
+        discard;
+    if (belowBlend(mat, base.a, input.splat.a, kBlendShadowAlpha))
         discard;
     dissolveEdge(mat, input);
 }

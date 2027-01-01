@@ -328,7 +328,7 @@ std::map<std::string, std::vector<std::string>> surfaceUsers(const std::string& 
     constexpr std::string_view key = "\"mealkit_surface\":";
     for (std::filesystem::recursive_directory_iterator it(assets + "/models", ec), end; !ec && it != end; it.increment(ec)) {
         std::string bytes;
-        if (it->path().extension() != ".glb" || !readTextFile(it->path().string(), bytes)) continue;
+        if ((it->path().extension() != ".glb" && it->path().extension() != ".vrm") || !readTextFile(it->path().string(), bytes)) continue;
         const std::string model = it->path().lexically_relative(assets).generic_string();
         for (size_t at = bytes.find(key); at != std::string::npos; at = bytes.find(key, at + 1)) {
             const size_t open = bytes.find('"', at + key.size());

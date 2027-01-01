@@ -224,6 +224,9 @@ set(MEALKIT_CORE_SOURCES
     ../modules/asset/include/mealkit/asset/AnimStates.h
     ../modules/asset/src/mealkit/asset/AnimStates.cpp
     ../modules/asset/src/mealkit/asset/AnimIk.cpp
+    ../modules/asset/include/mealkit/asset/Vrm.h
+    ../modules/asset/src/mealkit/asset/Vrm.cpp
+    ../modules/asset/src/mealkit/asset/VrmImport.cpp
     ../modules/asset/include/mealkit/asset/Cutscene.h
     ../modules/asset/src/mealkit/asset/Cutscene.cpp
     ../modules/render/include/mealkit/render/DrawList.h
@@ -860,6 +863,21 @@ if(MEALKIT_IS_ENGINE AND MEALKIT_DEV_BUILD AND TARGET mealkit) # the game module
         target_compile_options(mealkit_modcook PRIVATE /W4 /permissive- /utf-8)
     else()
         target_compile_options(mealkit_modcook PRIVATE -Wall -Wextra)
+    endif()
+endif()
+
+# --- NavBake: a scene's navigation mesh without a built game (MkRender runs it). Next to MkEditor, whose engine library it uses; in the engine package
+# (tools/package_engine.ps1). Headless builds have it for tools/ci_test.ps1, which compares it with what the samples' own exes bake ---
+if(MEALKIT_IS_ENGINE AND MEALKIT_DEV_BUILD AND NOT EMSCRIPTEN AND NOT ANDROID)
+    add_executable(mealkit_navbake tools/NavBake.cpp)
+    target_link_libraries(mealkit_navbake PRIVATE ${mealkit_core_target})
+    if(NOT WIN32)
+        set_target_properties(mealkit_navbake PROPERTIES BUILD_RPATH "$ORIGIN") # the packaged libmealkit.so is beside it
+    endif()
+    if(MSVC)
+        target_compile_options(mealkit_navbake PRIVATE /W4 /permissive- /utf-8)
+    else()
+        target_compile_options(mealkit_navbake PRIVATE -Wall -Wextra)
     endif()
 endif()
 

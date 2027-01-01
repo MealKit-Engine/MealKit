@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.10.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.11.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -43,6 +43,7 @@ inline constexpr const char* kTypeSprite = "sprite"; // image in the world (view
 inline constexpr const char* kTypePath = "path"; // ordered points an `ai` patrol follows (invisible in the game, fields are PathFields, readPath); enters the content hash
 inline constexpr const char* kTypeJoint = "joint"; // physics joint between two named solids (fields are JointFields, readJoint); enters the content hash
 inline constexpr const char* kTypeTilemap = "tilemap"; // painted grid of sheet cells (fields are TilemapFields); solid tiles collide as merged boxes (tilemapBoxes)
+inline constexpr const char* kTypeGroup = "group"; // holds other objects and nothing else: no shape, not drawn. MkRender puts one over each scene placed in another
 inline constexpr const char* kTypeWater = "water"; // water volume (size = box, fields are WaterFields; mealkit/sim/Water.h reads it, render/SceneWater.h draws its surface); enters the content hash
 
 // Fields of point light objects (a built-in kind, but edited with inspector/field lines like game kinds). Read with readObject<PointLightFields>(e)
@@ -290,7 +291,7 @@ struct Entity {
     u32 flags = 0;              // render::kInstance* flags
     std::string folder;         // scene tree folder ("Props/Trees", empty = none). Editor only: not in the content hash, games don't read it
     std::string layer;          // MkRender's layer (hidden and locked together there). Kept, not in the content hash, games don't read it
-    // Where MkRender placed it from: "<instance number> <object in the prefab> <file>", and the values changed since ("position", "field:range").
+    // Where MkRender placed it from, a prefab or a smaller scene: "<instance number> <object in the file> <file>", and the values changed since ("position", "field:range").
     // The object is whole without them: the engine only keeps the lines (docs/DECISIONS.md 2026-12-28 "Prefab instances")
     std::string prefab;
     std::vector<std::string> overrides;

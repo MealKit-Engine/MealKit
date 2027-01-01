@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.26.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.27.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // MkRender host types (mkrender/Config.h): the engine's own math and mesh types are mkrender's, so engine and game code
@@ -35,10 +35,14 @@ using mealkit::asset::kMaterialSubsurface;
 using mealkit::asset::kMaterialOutline;
 using mealkit::asset::kMaterialRim;
 using mealkit::asset::kMaterialTerrain;
+using mealkit::asset::kMaterialToon;
+using mealkit::asset::kMaterialUnlit;
 using mealkit::asset::kMaterialWater;
 using mealkit::asset::kMaterialWind;
 using mealkit::asset::kNoMesh;
 using mealkit::asset::kNoTexture;
+using mealkit::asset::kOutlineScreen;
+using mealkit::asset::kOutlineWorld;
 using mealkit::asset::MaterialData;
 using mealkit::asset::MeshData;
 using mealkit::asset::MeshId;

@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.26.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.27.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/editor/Panel.h"

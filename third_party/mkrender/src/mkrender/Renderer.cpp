@@ -13,6 +13,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #if MKRENDER_DEBUG_VIEWS
@@ -25,6 +26,9 @@
 #include "g_DepthPyramidCS.h"
 #include "g_OutlineCulledVS.h"
 #endif
+#include "g_ForwardBlendPbrPS.h"
+#include "g_ForwardBlendToonPS.h"
+#include "g_ForwardBlendUnlitPS.h"
 #include "g_ForwardMagicPS.h"
 #include "g_ForwardPbrPS.h"
 #include "g_ForwardToonPS.h"
@@ -235,7 +239,7 @@ void invert(const f32 m[16], f32 out[16]) {
     for (int i = 0; i < 16; ++i) out[i] = inv[i] / det;
 }
 
-// shaders/Forward.hlsl Material (224 bytes)
+// shaders/Forward.hlsl Material, Toon and loadHull (288 bytes)
 struct MaterialGpu {
     f32 baseColor[4];
     f32 emissive[3];
@@ -256,9 +260,19 @@ struct MaterialGpu {
     f32 surfaceParams[kSurfaceParamFloats]; // setMaterialSurfaceParams
     u32 occlusionTexture;                  // physically based shading only
     f32 occlusionStrength, clearcoat, clearcoatRoughness;
+    f32 shadeColor[3]; // kMaterialToon from here
+    f32 shadingShift;
+    f32 shadingToony, receiveShadow, giEqualization, shadingShiftTextureScale;
+    u32 toonTextures[3];             // shade multiply, shading shift, ramp
+    u32 outlineWidthMultiplyTexture; // kMaterialOutline from here
+    u32 outlineWidthMode;
+    f32 outlineLightingMix;
+    u32 outlineSmoothNormals;
+    u32 pad;
 };
-static_assert(sizeof(MaterialGpu) == 224);
-constexpr u32 kTerrainLayers8 = 4096u; // Forward.hlsl: set by toGpu only, never by a host
+static_assert(sizeof(MaterialGpu) == 288);
+constexpr f32 kSolidAlpha = 0.98f, kBlendShadowAlpha = 0.5f; // Forward.hlsl
+constexpr u32 kTerrainLayers8 = kMaterialUnlit; // Forward.hlsl: the bit means this on terrain, set by toGpu only
 
 // Pixel shader variants (LightingModel order, mkrender_shader LIGHTING_MODEL=n in CMakeLists.txt)
 const mkrhi::ShaderCode kLightingPS[kLightingModelCount] = {
@@ -293,12 +307,12 @@ struct ForwardPush {
 // GPU vertex (24 bytes, 32 with SkinWeights): Vertex quantized at upload. The CPU Vertex (36 bytes) stays as is
 // (asset caches, physics hull points), so only the GPU copy loses precision
 struct GpuVertex {
-    i16 position[4]; // snorm in the mesh box (w = 0)
+    i16 position[4]; // snorm in the mesh box; w = x of the outline's normal (octahedral snorm: smoothNormals, else the vertex's own)
     i16 normal[2];   // octahedral snorm
     u32 color;
     u32 uv;
     u16 material;
-    u16 reserved;
+    i16 outlineNormal; // y of the outline's normal
 };
 static_assert(sizeof(GpuVertex) == 24);
 constexpr u32 kGpuSkinnedVertexStride = sizeof(GpuVertex) + sizeof(SkinWeights);
@@ -309,14 +323,8 @@ i16 toSnorm16(f32 v) {
     return static_cast<i16>(static_cast<i32>(scaled + (scaled < 0.0f ? -0.5f : 0.5f)));
 }
 
-GpuVertex quantize(const Vertex& v, Vec3 center, Vec3 invExtent) {
-    GpuVertex g{};
-    const Vec3 p = v.position - center;
-    g.position[0] = toSnorm16(p.x * invExtent.x);
-    g.position[1] = toSnorm16(p.y * invExtent.y);
-    g.position[2] = toSnorm16(p.z * invExtent.z);
-    // Octahedral normal: project onto the octahedron, fold the lower half over (decoded in Forward.hlsl decodeOctahedral)
-    Vec3 n = v.normal;
+// Octahedral normal: project onto the octahedron, fold the lower half over (decoded in Forward.hlsl decodeOctahedral)
+void packNormal(Vec3 n, i16& x, i16& y) {
     const f32 l1 = std::abs(n.x) + std::abs(n.y) + std::abs(n.z);
     n = l1 > 0.0f ? n * (1.0f / l1) : Vec3{0.0f, 1.0f, 0.0f};
     f32 ox = n.x, oy = n.y;
@@ -324,12 +332,63 @@ GpuVertex quantize(const Vertex& v, Vec3 center, Vec3 invExtent) {
         ox = (1.0f - std::abs(n.y)) * (n.x >= 0.0f ? 1.0f : -1.0f);
         oy = (1.0f - std::abs(n.x)) * (n.y >= 0.0f ? 1.0f : -1.0f);
     }
-    g.normal[0] = toSnorm16(ox);
-    g.normal[1] = toSnorm16(oy);
+    x = toSnorm16(ox);
+    y = toSnorm16(oy);
+}
+
+GpuVertex quantize(const Vertex& v, Vec3 center, Vec3 invExtent) {
+    GpuVertex g{};
+    const Vec3 p = v.position - center;
+    g.position[0] = toSnorm16(p.x * invExtent.x);
+    g.position[1] = toSnorm16(p.y * invExtent.y);
+    g.position[2] = toSnorm16(p.z * invExtent.z);
+    packNormal(v.normal, g.normal[0], g.normal[1]);
+    g.position[3] = g.normal[0];
+    g.outlineNormal = g.normal[1];
     g.color = v.color;
     g.uv = v.uv;
     g.material = v.material;
     return g;
+}
+
+// Normals for the outline's hull (MaterialData::outlineSmoothNormals): at each point the faces around it, whichever vertices they use, by their angle there.
+// Where they cancel out (two sheets back to back) or point away from the vertex's own normal, that one stays
+std::vector<Vec3> smoothNormals(const MeshData& data) {
+    struct PointHash {
+        size_t operator()(const std::array<f32, 3>& p) const {
+            size_t h = 0;
+            for (const f32 v : p) h = h * 1000003u ^ std::hash<f32>{}(v); // 0 and -0 are equal and hash the same
+            return h;
+        }
+    };
+    std::unordered_map<std::array<f32, 3>, u32, PointHash> points;
+    points.reserve(data.vertices.size());
+    std::vector<u32> pointOf(data.vertices.size());
+    for (size_t i = 0; i < data.vertices.size(); ++i) {
+        const Vec3 p = data.vertices[i].position;
+        pointOf[i] = points.try_emplace({p.x, p.y, p.z}, static_cast<u32>(points.size())).first->second;
+    }
+    std::vector<Vec3> sums(points.size());
+    for (size_t i = 0; i + 2 < data.indices.size(); i += 3) {
+        const u32 corner[3] = {data.indices[i], data.indices[i + 1], data.indices[i + 2]};
+        const Vertex* v[3] = {&data.vertices[corner[0]], &data.vertices[corner[1]], &data.vertices[corner[2]]};
+        Vec3 face = cross(v[1]->position - v[0]->position, v[2]->position - v[0]->position);
+        const f32 area = length(face);
+        if (!(area > 0.0f)) continue;
+        face = face * (1.0f / area);
+        if (dot(face, v[0]->normal + v[1]->normal + v[2]->normal) < 0.0f) face = face * -1.0f;
+        for (u32 k = 0; k < 3; ++k) {
+            const Vec3 a = v[(k + 1) % 3]->position - v[k]->position, b = v[(k + 2) % 3]->position - v[k]->position;
+            sums[pointOf[corner[k]]] += face * std::atan2(length(cross(a, b)), dot(a, b));
+        }
+    }
+    std::vector<Vec3> out(data.vertices.size());
+    for (size_t i = 0; i < out.size(); ++i) {
+        const Vec3 sum = sums[pointOf[i]], own = data.vertices[i].normal;
+        const f32 size = length(sum);
+        out[i] = size > 1e-3f && dot(sum, own) > 0.05f * size * length(own) ? sum * (1.0f / size) : own;
+    }
+    return out;
 }
 
 struct UiPush {
@@ -609,8 +668,17 @@ struct GpuMesh {
     BoundingSphere bounds;
     bool outline = false; // at least one outline material: drawn once more with the outline pass
     bool skinned = false; // 32-byte vertices (GpuVertex + SkinWeights), drawn with the skin pipeline
+    u32 joints = 0;       // palette slots its vertices name (skinned)
     bool water = false;   // a kMaterialWater material: drawn with the scene depth readable (Forward.hlsl waterShade)
-    bool blend = false;   // a kMaterialBlend material (static meshes only): PSMagic pipeline, drawn last back to front, no shadow
+    bool blend = false;   // a kMaterialBlend material: a see-through part (blends), drawn after everything solid, back to front
+    bool solid = true;    // something for the solid pass: another material, or a lit blend one that is opaque in places
+    bool shadow = true;   // something for the shadow maps
+    struct Range {
+        u16 material = 0;
+        u32 first = 0, count = 0; // indices
+    };
+    std::vector<Range> ranges; // triangles of each material that blended when the mesh was made, at the end of the index buffer
+    std::vector<Range> blends; // what the see-through part draws, in material order (the order of the layers on a face is the file's)
     bool doubleSided = false; // a kMaterialDoubleSided material: drawn with the no-cull pipeline (the pixel shader drops back faces of the other materials)
     bool alphaClip = false; // an alpha mask or dissolve material (discard turns off early depth: DrawList draws it last)
     std::vector<u16> materials; // material indices its vertices use (updateMaterial recomputes outline/alphaClip)
@@ -622,8 +690,9 @@ struct GpuMesh {
     }
 };
 
+// The first GpuMesh::joints of it are a mesh's bind pose
 const std::vector<BoneMatrix>& identityPalette() {
-    static const std::vector<BoneMatrix> identity(64, BoneMatrix{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}});
+    static const std::vector<BoneMatrix> identity(kMaxSkinJoints, BoneMatrix{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}});
     return identity;
 }
 
@@ -658,6 +727,8 @@ struct Renderer::Impl {
     mkrhi::Pipeline outline;                      // outline pass (inverted hull)
     mkrhi::Pipeline magic;                        // translucent magic meshes (PSMagic: premultiplied blend, no depth writes, both faces)
     mkrhi::PipelineDesc magicDesc;
+    mkrhi::Pipeline blended[2][2][kLightingModelCount]; // [skinned][back faces] lit see-through materials (PSMain with MK_BLEND=1), same state as magic but culled
+    mkrhi::PipelineDesc blendedDesc[2][2][kLightingModelCount];
     // Skinned mesh variants (only the vertex shader differs: SKINNED=1). The two view modes only in debug UI builds
     mkrhi::Pipeline forwardTwo[kLightingModelCount], forwardTwoSkin[kLightingModelCount]; // same shaders, back faces not culled (meshes with a double-sided material)
     mkrhi::PipelineDesc forwardTwoDesc[kLightingModelCount], forwardTwoSkinDesc[kLightingModelCount];
@@ -1124,6 +1195,7 @@ struct Renderer::Impl {
 
     u64 frameOffset = 0; // ring offset of this frame's FrameConstants
     u64 materialOffset = 0; // ring offset of this frame's material table (shared by main view and offscreen)
+    u32 frameMaterials = 0; // how many are in it: ones made later in the frame (a model loaded for an offscreen view) come with the next
     // Writes to the upload ring and puts the position in offset. withShadows: main view (decides and fills sun shadow cascades)
     void writeFrameConstants(const FrameParams& p, u64* offset, bool withShadows, bool mainView = false);
     // Textures the scene shaders read that may not be pooled (mkrhi useTextures: WebGPU binds only those): shadow map, sky and
@@ -1189,6 +1261,13 @@ struct Renderer::Impl {
             reloads.push_back({"Forward.hlsl", &forwardTwo[i], &forwardTwoDesc[i], "VSMain", "PSMain", kLightingDefines[i]});
             reloads.push_back({"Forward.hlsl", &forwardTwoSkin[i], &forwardTwoSkinDesc[i], "VSMain", "PSMain", kSkinDefines[i]});
         }
+        static const char* const kBlendDefines[2][kLightingModelCount] = {
+            {"LIGHTING_MODEL=0 -D MK_BLEND=1", "LIGHTING_MODEL=1 -D MK_BLEND=1", "LIGHTING_MODEL=2 -D MK_BLEND=1"},
+            {"LIGHTING_MODEL=0 -D MK_BLEND=1 -D SKINNED=1", "LIGHTING_MODEL=1 -D MK_BLEND=1 -D SKINNED=1", "LIGHTING_MODEL=2 -D MK_BLEND=1 -D SKINNED=1"}};
+        for (u32 skin = 0; skin < 2; ++skin)
+            for (u32 back = 0; back < 2; ++back)
+                for (u32 i = 0; i < kLightingModelCount; ++i)
+                    reloads.push_back({"Forward.hlsl", &blended[skin][back][i], &blendedDesc[skin][back][i], "VSMain", "PSMain", kBlendDefines[skin][i]});
         const Reload others[] = {
             {"Forward.hlsl", &outline, &outlineDesc, "VSOutline", "PSOutline", ""},
             {"Forward.hlsl", &magic, &magicDesc, "VSMain", "PSMagic", "LIGHTING_MODEL=1"},
@@ -1391,7 +1470,14 @@ struct Renderer::Impl {
         }
         return !movedIds.empty();
     }
-    void drawMesh(MeshId meshId, const InstanceData* instances, u32 count, u32 paletteOffset); // drawInstances·drawSkinned
+    void drawMesh(MeshId meshId, const InstanceData* instances, u32 count, u32 paletteOffset, MeshPart part); // drawInstances·drawSkinned
+    void drawSeeThrough(const GpuMesh& mesh, const ForwardPush& base, u32 count);
+    // PSOutline is one shader for every lighting model: debugView, 0 when outlines are drawn, tells it about Unlit
+    ForwardPush outlinePush(ForwardPush push) const {
+        push.debugView = lighting == LightingModel::Unlit ? 1u : 0u;
+        return push;
+    }
+    void classify(GpuMesh& mesh) const;
 
     void warnOverflow(u64 bytes) {
         if (uploadOverflowWarned) return;
@@ -1449,6 +1535,21 @@ bool Renderer::init(const RendererDesc& desc) {
     m->magicDesc.premultipliedBlend = true;
     m->magicDesc.depthWrite = false;
     m->magic = m->device.createPipeline(m->magicDesc);
+    const mkrhi::ShaderCode blendedPS[kLightingModelCount] = {{g_ForwardBlendPbrPS, sizeof(g_ForwardBlendPbrPS)},
+                                                              {g_ForwardBlendToonPS, sizeof(g_ForwardBlendToonPS)},
+                                                              {g_ForwardBlendUnlitPS, sizeof(g_ForwardBlendUnlitPS)}};
+    for (u32 skin = 0; skin < 2; ++skin)
+        for (u32 back = 0; back < 2; ++back)
+            for (u32 i = 0; i < kLightingModelCount; ++i) {
+                mkrhi::PipelineDesc d = m->magicDesc;
+                d.ps = blendedPS[i];
+                d.cullBack = !back;
+                d.cullFront = back;
+                d.depthEqual = true;
+                if (skin) d = skinnedDesc(d, {g_ForwardSkinVS, sizeof(g_ForwardSkinVS)});
+                m->blended[skin][back][i] = m->device.createPipeline(d);
+                m->blendedDesc[skin][back][i] = d;
+            }
     if (m->debugViews) {
         m->forwardWire = m->device.createPipeline(m->wireDesc());
         m->forwardOverdraw = m->device.createPipeline(m->overdrawDesc());
@@ -1811,7 +1912,9 @@ MaterialGpu toGpu(const MaterialData& d) {
     g.normalScale = d.normalScale;
     const u32 textures[4] = {d.baseColorTexture, d.normalTexture, d.metallicRoughnessTexture, d.emissiveTexture};
     std::memcpy(g.textures, textures, sizeof(textures));
-    g.features = d.features & ~(kMaterialSurfaceVertex | kTerrainLayers8); // a host may use the first bit for its own flags (MealKit: noCollide)
+    g.features = d.features & ~(kMaterialSurfaceVertex | (d.features & kMaterialTerrain ? kTerrainLayers8 : 0u)); // a host may use the first bit for its own flags (MealKit: noCollide)
+    // Without a glow there is nothing magic about it: glass, a veil. With one it stays the magic look, unless the host says otherwise
+    if ((d.features & kMaterialBlend) && d.emissive[0] <= 0.0f && d.emissive[1] <= 0.0f && d.emissive[2] <= 0.0f) g.features |= kMaterialLitBlend;
     std::memcpy(g.outlineColor, d.outlineColor, sizeof(g.outlineColor));
     g.outlineWidth = d.outlineWidth;
     std::memcpy(g.rimColor, d.rimColor, sizeof(g.rimColor));
@@ -1828,6 +1931,18 @@ MaterialGpu toGpu(const MaterialData& d) {
     g.occlusionStrength = d.occlusionStrength;
     g.clearcoat = d.clearcoat;
     g.clearcoatRoughness = d.clearcoatRoughness;
+    std::memcpy(g.shadeColor, d.shadeColor, sizeof(g.shadeColor));
+    g.shadingShift = d.shadingShift;
+    g.shadingToony = std::clamp(d.shadingToony, 0.0f, 1.0f);
+    g.receiveShadow = std::clamp(d.receiveShadow, 0.0f, 1.0f);
+    g.giEqualization = std::clamp(d.giEqualization, 0.0f, 1.0f);
+    g.shadingShiftTextureScale = d.shadingShiftTextureScale;
+    const u32 toonTextures[3] = {d.shadeMultiplyTexture, d.shadingShiftTexture, d.shadingRampTexture};
+    std::memcpy(g.toonTextures, toonTextures, sizeof(toonTextures));
+    g.outlineWidthMultiplyTexture = d.outlineWidthMultiplyTexture;
+    g.outlineWidthMode = d.outlineWidthMode;
+    g.outlineLightingMix = std::clamp(d.outlineLightingMix, 0.0f, 1.0f);
+    g.outlineSmoothNormals = d.outlineSmoothNormals;
     if (d.features & kMaterialWater) { // water reuses the style slots (Forward.hlsl waterShade); the features that read them are off
         std::memcpy(g.outlineColor, d.waterDeepColor, sizeof(g.outlineColor));
         g.outlineWidth = d.waterDepth;
@@ -1836,8 +1951,9 @@ MaterialGpu toGpu(const MaterialData& d) {
         std::memcpy(g.dissolveColor, d.waterSurface, sizeof(g.dissolveColor));
         g.dissolveEdge = d.waterSurface[3];
         g.alphaCutoff = 0.0f;
-        g.features &= ~(kMaterialOutline | kMaterialRim | kMaterialDissolve | kMaterialWind | kMaterialGlow | kMaterialSubsurface | kMaterialTerrain);
+        g.features &= ~(kMaterialOutline | kMaterialRim | kMaterialDissolve | kMaterialWind | kMaterialGlow | kMaterialSubsurface | kMaterialTerrain | kMaterialToon);
         g.features |= kMaterialBlend;
+        g.features &= ~kMaterialLitBlend;
     }
     if (d.features & kMaterialTerrain) { // the style fields are unused by terrain: they carry the four layers' values (Forward.hlsl terrainSurface)
         std::memcpy(g.outlineColor, d.terrainTiling, sizeof(g.outlineColor));
@@ -1857,7 +1973,7 @@ MaterialGpu toGpu(const MaterialData& d) {
             g.surfaceParams[13] = static_cast<f32>(d.terrainSplat2Size);
             g.features |= kTerrainLayers8;
         }
-        g.features &= ~(kMaterialOutline | kMaterialRim | kMaterialDissolve | kMaterialWind | kMaterialBlend | kMaterialGlow | kMaterialSubsurface);
+        g.features &= ~(kMaterialOutline | kMaterialRim | kMaterialDissolve | kMaterialWind | kMaterialBlend | kMaterialGlow | kMaterialSubsurface | kMaterialToon);
     }
     return g;
 }
@@ -1905,6 +2021,28 @@ u32 Renderer::createMaterial(const MaterialData& d) {
     return static_cast<u32>(m->materials.size() - 1);
 }
 
+// What the mesh's materials ask of the passes
+void Renderer::Impl::classify(GpuMesh& mesh) const {
+    mesh.outline = mesh.alphaClip = mesh.blend = mesh.doubleSided = mesh.water = false;
+    mesh.solid = mesh.shadow = mesh.materials.empty();
+    mesh.blends.clear();
+    for (u16 i : mesh.materials) {
+        const MaterialGpu& mat = materials[i];
+        const bool blend = (mat.features & kMaterialBlend) != 0, magicLook = blend && !mesh.skinned && !(mat.features & kMaterialLitBlend);
+        mesh.outline |= (mat.features & kMaterialOutline) != 0;
+        mesh.alphaClip |= mat.alphaCutoff > 0.0f || (mat.features & kMaterialDissolve) != 0 || (blend && !magicLook);
+        mesh.water |= !mesh.skinned && (mat.features & kMaterialWater) != 0;
+        mesh.doubleSided |= (mat.features & kMaterialDoubleSided) != 0;
+        mesh.solid |= !blend || (!magicLook && mat.baseColor[3] >= kSolidAlpha);
+        mesh.shadow |= !blend || (!magicLook && mat.baseColor[3] >= kBlendShadowAlpha);
+        if (!blend) continue;
+        mesh.blend = true;
+        const auto own = std::find_if(mesh.ranges.begin(), mesh.ranges.end(), [i](const GpuMesh::Range& r) { return r.material == i; });
+        mesh.blends.push_back(own != mesh.ranges.end() ? *own : GpuMesh::Range{i, 0, mesh.indexCount}); // it became one later: the shader picks its triangles
+    }
+    std::sort(mesh.blends.begin(), mesh.blends.end(), [](const GpuMesh::Range& a, const GpuMesh::Range& b) { return a.material < b.material; });
+}
+
 void Renderer::updateMaterial(u32 index, const MaterialData& d) {
     if (!m || index >= m->materials.size()) return;
     const u32 surface = m->materials[index].features & 0xFFFF0000u;
@@ -1917,15 +2055,7 @@ void Renderer::updateMaterial(u32 index, const MaterialData& d) {
     m->waterMaterials |= (m->materials[index].features & kMaterialWater) != 0;
     for (GpuMesh& mesh : m->meshes) {
         if (std::find(mesh.materials.begin(), mesh.materials.end(), index) == mesh.materials.end()) continue;
-        mesh.outline = mesh.alphaClip = mesh.blend = mesh.doubleSided = mesh.water = false;
-        for (u16 i : mesh.materials) {
-            const MaterialGpu& mat = m->materials[i];
-            mesh.outline |= (mat.features & kMaterialOutline) != 0;
-            mesh.alphaClip |= mat.alphaCutoff > 0.0f || (mat.features & kMaterialDissolve) != 0;
-            mesh.blend |= !mesh.skinned && (mat.features & kMaterialBlend) != 0;
-            mesh.water |= !mesh.skinned && (mat.features & kMaterialWater) != 0;
-            mesh.doubleSided |= (mat.features & kMaterialDoubleSided) != 0;
-        }
+        m->classify(mesh);
     }
 }
 
@@ -1963,6 +2093,9 @@ MeshId Renderer::createMesh(const MeshData& data) {
     }
     GpuMesh mesh;
     mesh.skinned = data.skin.size() == data.vertices.size();
+    if (mesh.skinned)
+        for (const SkinWeights& w : data.skin)
+            for (u32 k = 0; k < 4; ++k) mesh.joints = std::max(mesh.joints, ((w.joints >> (8 * k)) & 0xFFu) + 1);
     // Quantization box: the vertices' axis-aligned bounds (a flat axis gets extent 1 so it doesn't divide by zero)
     Vec3 lo = data.vertices[0].position, hi = lo;
     for (const Vertex& v : data.vertices) {
@@ -1978,36 +2111,56 @@ MeshId Renderer::createMesh(const MeshData& data) {
     // GpuVertex, with SkinWeights appended for skinned meshes
     const u32 stride = mesh.stride();
     std::vector<u8> packed(data.vertices.size() * stride);
+    const bool smooth = std::any_of(data.vertices.begin(), data.vertices.end(), [&](const Vertex& v) {
+        return v.material < m->materials.size() && (m->materials[v.material].features & kMaterialOutline) && m->materials[v.material].outlineSmoothNormals;
+    });
+    const std::vector<Vec3> hull = smooth ? smoothNormals(data) : std::vector<Vec3>();
     for (size_t i = 0; i < data.vertices.size(); ++i) {
-        const GpuVertex g = quantize(data.vertices[i], mesh.boxCenter, invExtent);
+        GpuVertex g = quantize(data.vertices[i], mesh.boxCenter, invExtent);
+        if (smooth) packNormal(hull[i], g.position[3], g.outlineNormal);
         std::memcpy(&packed[i * stride], &g, sizeof(GpuVertex));
         if (mesh.skinned) std::memcpy(&packed[i * stride + sizeof(GpuVertex)], &data.skin[i], sizeof(SkinWeights));
     }
     mesh.vertexBuffer = m->device.createBuffer(mkrhi::BufferUsage::Vertex, packed.data(), packed.size());
+    // Triangles of see-through materials go to the end, by material, so that part is drawn alone and in that order
+    const auto blends = [&](u16 material) { return material < m->materials.size() && (m->materials[material].features & kMaterialBlend); };
+    std::vector<u32> regrouped;
+    if (std::any_of(data.vertices.begin(), data.vertices.end(), [&](const Vertex& v) { return blends(v.material); })) {
+        std::vector<std::pair<u32, u32>> triangles; // material + 1 (0: solid), first index
+        for (u32 i = 0; i + 2 < data.indices.size(); i += 3) {
+            const u16 material = data.vertices[data.indices[i]].material;
+            triangles.emplace_back(blends(material) ? material + 1u : 0u, i);
+        }
+        std::stable_sort(triangles.begin(), triangles.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        regrouped.reserve(triangles.size() * 3);
+        for (const auto& [key, first] : triangles) {
+            if (key) {
+                if (mesh.ranges.empty() || mesh.ranges.back().material != key - 1) mesh.ranges.push_back({static_cast<u16>(key - 1), static_cast<u32>(regrouped.size()), 0});
+                mesh.ranges.back().count += 3;
+            }
+            regrouped.insert(regrouped.end(), data.indices.begin() + first, data.indices.begin() + first + 3);
+        }
+    }
+    const std::vector<u32>& indices = regrouped.empty() ? data.indices : regrouped;
     // With few vertices, shrink to 16-bit indices to save memory bandwidth (important on integrated graphics)
     if (data.vertices.size() <= 0xFFFF) {
-        std::vector<u16> shortIndices(data.indices.size());
-        for (size_t i = 0; i < shortIndices.size(); ++i) shortIndices[i] = static_cast<u16>(data.indices[i]);
+        std::vector<u16> shortIndices(indices.size());
+        for (size_t i = 0; i < shortIndices.size(); ++i) shortIndices[i] = static_cast<u16>(indices[i]);
         mesh.indexBuffer = m->device.createBuffer(mkrhi::BufferUsage::Index16, shortIndices.data(),
                                                   shortIndices.size() * sizeof(u16));
     } else {
         mesh.indexBuffer =
-            m->device.createBuffer(mkrhi::BufferUsage::Index32, data.indices.data(), data.indices.size() * sizeof(u32));
+            m->device.createBuffer(mkrhi::BufferUsage::Index32, indices.data(), indices.size() * sizeof(u32));
     }
-    mesh.indexCount = static_cast<u32>(data.indices.size());
+    mesh.indexCount = static_cast<u32>(indices.size());
     std::vector<Vec3> points(data.vertices.size());
     for (size_t i = 0; i < points.size(); ++i) points[i] = data.vertices[i].position;
     mesh.bounds = boundingSphere(points.data(), points.size());
     for (const Vertex& v : data.vertices) {
         if (v.material >= m->materials.size()) continue;
         if (std::find(mesh.materials.begin(), mesh.materials.end(), v.material) == mesh.materials.end()) mesh.materials.push_back(v.material);
-        const MaterialGpu& mat = m->materials[v.material];
-        mesh.outline |= (mat.features & kMaterialOutline) != 0;
-        mesh.alphaClip |= mat.alphaCutoff > 0.0f || (mat.features & kMaterialDissolve) != 0;
-        mesh.blend |= !mesh.skinned && (mat.features & kMaterialBlend) != 0;
-            mesh.water |= !mesh.skinned && (mat.features & kMaterialWater) != 0;
-        mesh.doubleSided |= (mat.features & kMaterialDoubleSided) != 0;
     }
+    m->classify(mesh);
     m->meshes.push_back(mesh);
     return static_cast<MeshId>(m->meshes.size() - 1);
 }
@@ -2056,6 +2209,7 @@ bool Renderer::beginFrame(const FrameParams& p) {
     m->flushUploads(); // toon ramp/UI atlases (copies happen before binding draw targets)
     m->updateResolution();
     m->materialOffset = 0;
+    m->frameMaterials = static_cast<u32>(m->materials.size());
     const u64 materialBytes = m->materials.size() * sizeof(MaterialGpu);
     if (u8* mat = m->device.allocUpload(materialBytes, kRingAlignment, &m->materialOffset)) std::memcpy(mat, m->materials.data(), materialBytes);
     else m->warnOverflow(materialBytes);
@@ -2542,7 +2696,7 @@ void Renderer::Impl::planVirtualShadows(const DrawList& list) {
     global = hashBytes(global, &meshCount, sizeof(meshCount));
     vsm.plan(
         list, meshes.size(), Frustum::fromViewProj(viewProj), global, [&](size_t mesh) { return meshes[mesh].bounds; },
-        [&](size_t mesh) { return !meshes[mesh].blend; },
+        [&](size_t mesh) { return meshes[mesh].shadow; },
         [&](VirtualShadowPages::Page& page) {
             page.target = device.createDepthTarget(VirtualShadowPages::kPageTexels, VirtualShadowPages::kPageTexels);
             if (!page.target) return false;
@@ -2632,7 +2786,7 @@ void Renderer::drawShadows(const DrawList& list) {
         for (const auto& bucket : list.buckets()) base = hashBytes(base, bucket.data(), bucket.size() * sizeof(InstanceData));
         for (const DrawList::SkinnedItem& item : list.skinned()) {
             base = hashBytes(base, &item.instance, sizeof(InstanceData));
-            base = hashBytes(base, list.bones(item), static_cast<size_t>(std::min(item.boneCount, 64u)) * sizeof(BoneMatrix));
+            base = hashBytes(base, list.bones(item), static_cast<size_t>(std::min(item.boneCount, kMaxSkinJoints)) * sizeof(BoneMatrix));
             if (const PackedOffsets* moved = list.offsets(item)) base = hashBytes(base, moved->words.data(), moved->words.size() * sizeof(u32));
         }
         base = hashBytes(base, m->materials.data(), m->materials.size() * sizeof(MaterialGpu));
@@ -2665,11 +2819,12 @@ void Renderer::drawShadows(const DrawList& list) {
     const auto& buckets = list.buckets();
     const size_t meshCount = std::min(buckets.size(), m->meshes.size());
     const auto boundsOf = [&](size_t mesh) { return m->meshes[mesh].bounds; };
+    std::vector<u32> palettes(list.skinned().size(), ~0u); // ring offset per character, uploaded for the first tile that draws it
     const auto drawCasters = [&](const Frustum& frustum, u64 frameOffset, u32 view) { // view: of the cullViews call before
         gatherVisible(buckets, meshCount, view, m->shadowCull);
         for (size_t mesh = 0; mesh < meshCount; ++mesh) {
             const std::vector<InstanceData>& visible = m->shadowCull.visible[mesh];
-            if (visible.empty() || m->meshes[mesh].blend) continue; // translucent magic casts no shadow
+            if (visible.empty() || !m->meshes[mesh].shadow) continue; // magic, water, thin glass
             const u64 bytes = visible.size() * sizeof(InstanceData);
             u64 offset = 0;
             u8* cpu = m->device.allocUpload(bytes, kRingAlignment, &offset);
@@ -2684,12 +2839,12 @@ void Renderer::drawShadows(const DrawList& list) {
             if (gm.skinned) { // added without a palette (Renderer::drawInstances): bind pose. The ones with palettes are below
                 u64 paletteOffset = 0;
                 const std::vector<BoneMatrix>& identity = identityPalette();
-                u8* palette = m->device.allocUpload(identity.size() * sizeof(BoneMatrix), kRingAlignment, &paletteOffset);
+                u8* palette = m->device.allocUpload(gm.joints * sizeof(BoneMatrix), kRingAlignment, &paletteOffset);
                 if (!palette) {
-                    m->warnOverflow(identity.size() * sizeof(BoneMatrix));
+                    m->warnOverflow(gm.joints * sizeof(BoneMatrix));
                     continue;
                 }
-                std::memcpy(palette, identity.data(), identity.size() * sizeof(BoneMatrix));
+                std::memcpy(palette, identity.data(), gm.joints * sizeof(BoneMatrix));
                 push.paletteOffset = static_cast<u32>(paletteOffset);
                 cmd.setPipeline(m->shadowSkin);
             }
@@ -2703,8 +2858,9 @@ void Renderer::drawShadows(const DrawList& list) {
         }
         // Skinned meshes: upload the palette per character, one at a time
         bool skinBound = false;
-        for (const DrawList::SkinnedItem& item : list.skinned()) {
-            if (item.mesh >= m->meshes.size() || !m->meshes[item.mesh].skinned) continue;
+        for (size_t character = 0; character < list.skinned().size(); ++character) {
+            const DrawList::SkinnedItem& item = list.skinned()[character];
+            if (item.mesh >= m->meshes.size() || !m->meshes[item.mesh].skinned || !m->meshes[item.mesh].shadow) continue;
             const GpuMesh& gm = m->meshes[item.mesh];
             const InstanceData& inst = item.instance;
             const Vec3 s = inst.scale;
@@ -2713,19 +2869,23 @@ void Renderer::drawShadows(const DrawList& list) {
             const f32 radius = gm.bounds.radius * DrawList::kSkinnedBoundsScale + (moved ? moved->reach : 0.0f);
             const Vec3 center = inst.position + rotate(inst.rotation, Vec3{gm.bounds.center.x * s.x, gm.bounds.center.y * s.y, gm.bounds.center.z * s.z});
             if (!frustum.sphereVisible(center, radius * scale + gm.bounds.margin)) continue;
-            const u64 paletteBytes = static_cast<u64>(std::min(item.boneCount, 64u)) * sizeof(BoneMatrix);
+            const u64 paletteBytes = static_cast<u64>(std::min(item.boneCount, kMaxSkinJoints)) * sizeof(BoneMatrix);
             u64 paletteOffset = 0, instanceOffset = 0;
-            u8* palette = m->device.allocUpload(paletteBytes, kRingAlignment, &paletteOffset);
-            u8* instance = palette ? m->device.allocUpload(sizeof(InstanceData), kRingAlignment, &instanceOffset) : nullptr;
+            if (palettes[character] == ~0u) {
+                if (u8* palette = m->device.allocUpload(paletteBytes, kRingAlignment, &paletteOffset)) {
+                    std::memcpy(palette, list.bones(item), paletteBytes);
+                    palettes[character] = static_cast<u32>(paletteOffset);
+                }
+            }
+            u8* instance = palettes[character] != ~0u ? m->device.allocUpload(sizeof(InstanceData), kRingAlignment, &instanceOffset) : nullptr;
             if (!instance) {
                 m->warnOverflow(paletteBytes);
                 continue;
             }
-            std::memcpy(palette, list.bones(item), paletteBytes);
             std::memcpy(instance, &inst, sizeof(InstanceData));
             if (!skinBound) cmd.setPipeline(m->shadowSkin), skinBound = true;
             ForwardPush push{m->device.uploadBufferIndex(), static_cast<u32>(frameOffset), static_cast<u32>(instanceOffset), 0, 0};
-            push.paletteOffset = static_cast<u32>(paletteOffset);
+            push.paletteOffset = palettes[character];
             gm.setBox(push);
             push.setOffsets(m->uploadOffsets(moved));
             cmd.pushConstants(&push, sizeof(push));
@@ -3161,7 +3321,7 @@ void Renderer::Impl::writeFrameConstants(const FrameParams& p, u64* offset, bool
         std::memcpy(fc.shadowFilter, mainShadowFc.shadowFilter, sizeof(fc.shadowFilter));
     }
     fc.materials[0] = static_cast<u32>(materialOffset);
-    fc.materials[1] = static_cast<u32>(materials.size());
+    fc.materials[1] = frameMaterials;
     lastFrameTextures = {(withShadows && shadowCascades) || probeShadow ? fc.shadow[0] : kNoTexture, fc.env[3] == 1 ? fc.env[0] : kNoTexture,
                          fc.env[3] == 1 ? fc.env[1] : kNoTexture, fc.style[0]};
     if (mainView) vsmFrame = fc; // complete now: the page passes copy it
@@ -3844,15 +4004,15 @@ void Renderer::drawToTarget(mkrhi::RenderTarget target, const FrameParams& p, co
     m->fpActive = clustersOn;
 }
 
-void Renderer::drawInstances(MeshId meshId, const InstanceData* instances, u32 count) {
+void Renderer::drawInstances(MeshId meshId, const InstanceData* instances, u32 count, MeshPart part) {
     if (!m || !m->inFrame || count == 0 || meshId >= m->meshes.size()) return;
     m->ensureScene();
     if (m->meshes[meshId].skinned) { // a skinned mesh added without a palette: bind pose (identity palette)
         const std::vector<BoneMatrix>& identity = identityPalette();
-        for (u32 i = 0; i < count; ++i) drawSkinned(meshId, instances[i], identity.data(), 64);
+        for (u32 i = 0; i < count; ++i) drawSkinned(meshId, instances[i], identity.data(), m->meshes[meshId].joints, nullptr, nullptr, part);
         return;
     }
-    m->drawMesh(meshId, instances, count, 0);
+    m->drawMesh(meshId, instances, count, 0, part);
 }
 
 bool Renderer::meshSkinned(MeshId mesh) const { return m && mesh < m->meshes.size() && m->meshes[mesh].skinned; }
@@ -3890,18 +4050,18 @@ void packVertexOffsets(const VertexOffset* offsets, u32 count, const VertexOffse
 }
 
 void Renderer::drawSkinned(MeshId meshId, const InstanceData& instance, const BoneMatrix* bones, u32 boneCount, const BoneMatrix* prevBones,
-                           const PackedOffsets* offsets) {
+                           const PackedOffsets* offsets, MeshPart part) {
     if (!m || !m->inFrame || meshId >= m->meshes.size() || !bones || boneCount == 0) return;
     m->ensureScene();
     u64 paletteOffset = 0;
-    const u64 bytes = static_cast<u64>(std::min(boneCount, 64u)) * sizeof(BoneMatrix);
+    const u64 bytes = static_cast<u64>(std::min(boneCount, kMaxSkinJoints)) * sizeof(BoneMatrix);
     u8* cpu = m->device.allocUpload(bytes, kRingAlignment, &paletteOffset);
     if (!cpu) {
         m->warnOverflow(bytes);
         return;
     }
     std::memcpy(cpu, bones, bytes);
-    if (prevBones && (m->taa || m->motionBlur) && !m->inOffscreen && !m->sceneResolved) {
+    if (prevBones && part != MeshPart::SeeThrough && (m->taa || m->motionBlur) && !m->inOffscreen && !m->sceneResolved) {
         u64 prevOffset = 0;
         if (u8* prev = m->device.allocUpload(bytes, kRingAlignment, &prevOffset)) {
             std::memcpy(prev, prevBones, bytes);
@@ -3911,7 +4071,7 @@ void Renderer::drawSkinned(MeshId meshId, const InstanceData& instance, const Bo
         }
     }
     m->vertexOffsets = m->meshes[meshId].skinned ? m->uploadOffsets(offsets) : ~0u;
-    m->drawMesh(meshId, &instance, 1, static_cast<u32>(paletteOffset));
+    m->drawMesh(meshId, &instance, 1, static_cast<u32>(paletteOffset), part);
     m->prevPaletteOffset = m->vertexOffsets = ~0u;
 }
 
@@ -3919,7 +4079,7 @@ void Renderer::drawSkinned(MeshId meshId, const InstanceData& instance, const Bo
 void Renderer::Impl::noteVelocity(MeshId meshId, const InstanceData* instances, u32 count, u32 paletteOffset) {
     const GpuMesh& mesh = meshes[meshId];
     const bool skinVelocity = mesh.skinned && prevPaletteOffset != ~0u; // a character with last frame's palette: its own motion, drawn with the skin velocity shader
-    if ((taa || motionBlur) && !inOffscreen && !sceneResolved && ((!mesh.skinned && !mesh.blend) || skinVelocity) && velocityDraws.size() < kMaxVelocityDraws) {
+    if ((taa || motionBlur) && !inOffscreen && !sceneResolved && (!mesh.skinned || skinVelocity) && velocityDraws.size() < kMaxVelocityDraws) {
         velocityScratch.clear();
         for (u32 i = 0; i < count; ++i)
             if (skinVelocity || (instances[i].flags & kInstancePrev)) velocityScratch.push_back(instances[i]);
@@ -3995,7 +4155,12 @@ bool Renderer::Impl::buildPicks(const GpuMesh& mesh, const InstanceData* instanc
     return !frameLights.empty() || !frameProbes.empty();
 }
 
-void Renderer::Impl::drawMesh(MeshId meshId, const InstanceData* instances, u32 count, u32 paletteOffset) {
+void Renderer::Impl::drawMesh(MeshId meshId, const InstanceData* instances, u32 count, u32 paletteOffset, MeshPart part) {
+    // View modes draw every material in the solid pass
+    const bool viewMode = debugView != DebugView::None;
+    const bool solid = part != MeshPart::SeeThrough && (meshes[meshId].solid || viewMode);
+    const bool seeThrough = part != MeshPart::Solid && meshes[meshId].blend && !viewMode;
+    if (!solid && !seeThrough) return;
     const u64 bytes = static_cast<u64>(count) * sizeof(InstanceData);
     u64 offset = 0;
     u8* cpu = device.allocUpload(bytes, kRingAlignment, &offset);
@@ -4006,7 +4171,7 @@ void Renderer::Impl::drawMesh(MeshId meshId, const InstanceData* instances, u32 
     std::memcpy(cpu, instances, bytes);
 
     const GpuMesh& mesh = meshes[meshId];
-    noteVelocity(meshId, instances, count, paletteOffset);
+    if (solid) noteVelocity(meshId, instances, count, paletteOffset);
     u64 lightOffset = 0;
     buildPicks(mesh, instances, count);
     if (!frameLights.empty() || !frameProbes.empty()) {
@@ -4017,7 +4182,7 @@ void Renderer::Impl::drawMesh(MeshId meshId, const InstanceData* instances, u32 
             return;
         }
     }
-    if ((ssr || ssgi) && !inOffscreen && !sceneResolved && (!mesh.skinned || ssgi) && !mesh.blend && normalDraws.size() < kMaxNormalDraws)
+    if (solid && (ssr || ssgi) && !inOffscreen && !sceneResolved && (!mesh.skinned || ssgi) && normalDraws.size() < kMaxNormalDraws)
         normalDraws.push_back({meshId, static_cast<u32>(offset), count, static_cast<u32>(lightOffset), paletteOffset, vertexOffsets}); // SSR normal pass: the same instances again
     mkrhi::CommandList& cmd = device.cmd();
     ForwardPush push{device.uploadBufferIndex(), static_cast<u32>(frameOffset), static_cast<u32>(offset),
@@ -4027,32 +4192,20 @@ void Renderer::Impl::drawMesh(MeshId meshId, const InstanceData* instances, u32 
     if (debugView != DebugView::None) push.surface = kAllSurfaces; // surface shaders are off: draw their meshes where they stand
     mesh.setBox(push);
     push.setOffsets(vertexOffsets);
-    const bool magicDrawn = mesh.blend && debugView == DebugView::None;
-    const bool twoSided = mesh.doubleSided && !magicDrawn && debugView == DebugView::None;
-    // Water: the scene depth is bound read-only for this draw (like the soft particles) so the shader can color by water depth and draw shoreline foam,
-    // and the scene as it is now is copied first for it to refract (the draws are far to near, so each water mesh sees the ones behind it)
-    const bool waterDepth = magicDrawn && mesh.water && depthTarget && device.depthTextureIndex(depthTarget) != 0;
-    if (waterDepth) {
-        if (sceneChain && !sceneChain->refraction) sceneChain->refraction = device.createRenderTarget(sceneChain->width, sceneChain->height, mkrhi::TargetKind::Hdr);
-        if (sceneChain && sceneChain->refraction) {
-            cmd.copySceneColor(depthTarget, sceneChain->refraction);
-            push.highlight = device.textureIndex(device.renderTargetTexture(sceneChain->refraction)) + 1; // Forward.hlsl waterShade (no look dev highlight on water)
-        }
-        cmd.beginDepthRead(depthTarget);
-        cmd.setViewport(depthViewport[0], depthViewport[1], depthViewport[2], depthViewport[3]);
-        push.debugView = device.depthTextureIndex(depthTarget); // Forward.hlsl waterShade: depth texture (debugView is None for this draw)
+    if (solid || !mesh.solid) stats.instances += count; // once, not per part
+    if (!solid) {
+        drawSeeThrough(mesh, push, count);
+        return;
     }
-    if (magicDrawn) cmd.setPipeline(magic);
-    else if (mesh.skinned || twoSided) cmd.setPipeline(scenePipeline(mesh.skinned, twoSided));
+    const bool twoSided = mesh.doubleSided && !viewMode;
+    if (mesh.skinned || twoSided) cmd.setPipeline(scenePipeline(mesh.skinned, twoSided));
     cmd.pushConstants(&push, sizeof(push));
     cmd.setVertexBuffer(mesh.vertexBuffer, mesh.stride());
     cmd.setIndexBuffer(mesh.indexBuffer);
     cmd.drawIndexed(mesh.indexCount, count);
     stats.drawCalls += 1;
-    stats.instances += count;
-    if (waterDepth) cmd.endDepthRead(depthTarget);
     bool surfaceDrawn = false;
-    if (!surfaces.empty() && !magicDrawn && debugView == DebugView::None) { // once more per surface shader in the mesh
+    if (!surfaces.empty() && debugView == DebugView::None) { // once more per surface shader in the mesh
         surfaceIds.clear();
         for (u16 i : mesh.materials) {
             const u32 id = materials[i].features >> 16;
@@ -4070,15 +4223,76 @@ void Renderer::Impl::drawMesh(MeshId meshId, const InstanceData* instances, u32 
     }
     if (mesh.outline && debugView == DebugView::None) { // outline: the same instances once more with the hull pass
         cmd.setPipeline(mesh.skinned ? outlineSkin : outline);
-        cmd.pushConstants(&push, sizeof(push));
+        const ForwardPush hull = outlinePush(push);
+        cmd.pushConstants(&hull, sizeof(hull));
         cmd.drawIndexed(mesh.indexCount, count);
         stats.drawCalls += 1;
-        drawMoved(mesh, push, count, [&](const SurfaceShader& s) { return s.outline[mesh.skinned]; });
+        drawMoved(mesh, hull, count, [&](const SurfaceShader& s) { return s.outline[mesh.skinned]; });
         cmd.setPipeline(scenePipeline());
-    } else if (mesh.skinned || magicDrawn || twoSided || surfaceDrawn) {
+    } else if (mesh.skinned || twoSided || surfaceDrawn) {
         cmd.setPipeline(scenePipeline());
     }
+    if (seeThrough) {
+        push.surface = 0;
+        drawSeeThrough(mesh, push, count);
+    }
 }
+
+// The mesh's see-through materials, one after another in the order of the material table. Leaves the scene pipeline bound
+void Renderer::Impl::drawSeeThrough(const GpuMesh& mesh, const ForwardPush& base, u32 count) {
+    mkrhi::CommandList& cmd = device.cmd();
+    for (const GpuMesh::Range& range : mesh.blends) {
+        const MaterialGpu& mat = materials[range.material];
+        ForwardPush push = base;
+        push.surface = range.material;
+        const auto draw = [&](mkrhi::Pipeline pipeline) {
+            cmd.setPipeline(pipeline);
+            cmd.pushConstants(&push, sizeof(push));
+            cmd.setVertexBuffer(mesh.vertexBuffer, mesh.stride());
+            cmd.setIndexBuffer(mesh.indexBuffer);
+            cmd.drawIndexed(range.count, count, range.first);
+            stats.drawCalls += 1;
+        };
+        if (mesh.skinned || (mat.features & kMaterialLitBlend)) {
+            const auto& pipelines = blended[mesh.skinned];
+            if (mat.features & kMaterialDoubleSided) draw(pipelines[1][static_cast<u32>(lighting)]); // the far side of a veil or a bottle first
+            draw(pipelines[0][static_cast<u32>(lighting)]);
+            continue;
+        }
+        // Water: the scene depth is bound read-only for this draw (like the soft particles) so the shader can color by water depth and draw shoreline foam,
+        // and the scene as it is now is copied first for it to refract (the draws are far to near, so each water mesh sees the ones behind it)
+        const bool waterDepth = (mat.features & kMaterialWater) && depthTarget && device.depthTextureIndex(depthTarget) != 0;
+        if (waterDepth) {
+            if (sceneChain && !sceneChain->refraction) sceneChain->refraction = device.createRenderTarget(sceneChain->width, sceneChain->height, mkrhi::TargetKind::Hdr);
+            if (sceneChain && sceneChain->refraction) {
+                cmd.copySceneColor(depthTarget, sceneChain->refraction);
+                push.highlight = device.textureIndex(device.renderTargetTexture(sceneChain->refraction)) + 1; // Forward.hlsl waterShade (no look dev highlight on water)
+            }
+            cmd.beginDepthRead(depthTarget);
+            cmd.setViewport(depthViewport[0], depthViewport[1], depthViewport[2], depthViewport[3]);
+            push.debugView = device.depthTextureIndex(depthTarget); // Forward.hlsl waterShade: depth texture (debugView is None for this draw)
+        }
+        draw(magic);
+        if (waterDepth) cmd.endDepthRead(depthTarget);
+    }
+    cmd.setPipeline(scenePipeline());
+}
+
+namespace {
+// Meters the picture's height spans at the depth of the farthest of the instances (Forward.hlsl transformVertex, kOutlineScreen): what bounds their screen-wide outlines
+f32 screenHeightAt(const Mat4& viewProj, const BoundingSphere& bounds, const InstanceData* instances, u32 count) {
+    const auto column = [&](int c) { return Vec3{viewProj.m[0][c], viewProj.m[1][c], viewProj.m[2][c]}; };
+    const Vec3 depth = column(3);
+    const f32 reach = (length(bounds.center) + bounds.radius) * length(depth);
+    f32 deepest = 0.0f;
+    for (u32 i = 0; i < count; ++i) {
+        const Vec3 s = instances[i].scale;
+        const f32 scale = std::max({std::abs(s.x), std::abs(s.y), std::abs(s.z)});
+        deepest = std::max(deepest, std::abs(dot(instances[i].position, depth) + viewProj.m[3][3]) + reach * scale);
+    }
+    return 2.0f * deepest / std::max(length(column(1)), 1e-6f);
+}
+} // namespace
 
 bool Renderer::Impl::buildGpuCulling() {
 #ifdef MKRHI_BACKEND_WEBGPU
@@ -4227,6 +4441,7 @@ bool Renderer::cullOnGpu(const GpuCullMesh* meshes, u32 count) {
         for (const u16 i : mesh.materials) {
             const MaterialGpu& mat = m->materials[i];
             f32 reach = mat.features & kMaterialOutline ? std::abs(mat.outlineWidth) : 0.0f;
+            if (reach > 0.0f && mat.outlineWidthMode == kOutlineScreen) reach *= screenHeightAt(m->sceneParams.viewProj, mesh.bounds, in.instances, in.count);
             if (mat.features & kMaterialWind) reach += std::abs(mat.windStrength * m->sceneParams.windStrength);
             r.hiddenMargin = std::max(r.hiddenMargin, mesh.bounds.margin + reach);
         }
@@ -4300,7 +4515,8 @@ void Renderer::Impl::drawGpuList(const GpuCulledMesh& culled, const GpuCullRecor
     stats.drawCalls += 1;
     if (mesh.outline) {
         cmd.setPipeline(outlineCulled);
-        cmd.pushConstants(&push, sizeof(push));
+        const ForwardPush hull = outlinePush(push);
+        cmd.pushConstants(&hull, sizeof(hull));
         cmd.drawIndexedIndirect(gpuCullBuffer, r.args);
         stats.drawCalls += 1;
     }
@@ -5704,7 +5920,20 @@ const RenderStats& Renderer::stats() const {
 BoundingSphere Renderer::meshBounds(MeshId mesh) const {
     return m && mesh < m->meshes.size() ? m->meshes[mesh].bounds : BoundingSphere{};
 }
-bool Renderer::meshBlend(MeshId mesh) const { return m && mesh < m->meshes.size() && m->meshes[mesh].blend; }
+bool Renderer::meshBlend(MeshId mesh) const { return meshBlendDraws(mesh) != 0; }
+bool Renderer::meshSolid(MeshId mesh) const { return m && mesh < m->meshes.size() && (m->meshes[mesh].solid || m->debugView != DebugView::None); }
+bool Renderer::meshWater(MeshId mesh) const { return m && mesh < m->meshes.size() && m->meshes[mesh].water; }
+
+u32 Renderer::meshBlendDraws(MeshId mesh) const {
+    if (!m || mesh >= m->meshes.size() || m->debugView != DebugView::None) return 0;
+    const GpuMesh& gm = m->meshes[mesh];
+    u32 draws = 0;
+    for (const GpuMesh::Range& r : gm.blends) {
+        const u32 features = m->materials[r.material].features;
+        draws += (gm.skinned || (features & kMaterialLitBlend)) && (features & kMaterialDoubleSided) ? 2 : 1;
+    }
+    return draws;
+}
 bool Renderer::meshAlphaClip(MeshId mesh) const { return m && mesh < m->meshes.size() && m->meshes[mesh].alphaClip; }
 Vec3 Renderer::cameraPos() const { return m ? m->cameraPos : Vec3{}; }
 Vec3 Renderer::cameraForward() const { return m ? m->cameraForward : Vec3{0.0f, 0.0f, 1.0f}; }

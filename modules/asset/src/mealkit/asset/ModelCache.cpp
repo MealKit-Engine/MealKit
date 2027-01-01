@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.27.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.29.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/ModelCache.h"
 
 #include "mealkit/asset/Cooked.h"
@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <mutex>
 
 namespace mealkit::asset {
 
@@ -94,10 +95,19 @@ struct FeatureKey {
     bool color;        // three linear color values (otherwise a single number)
     size_t offset;     // value within MaterialData
     bool main = true;  // a non-color key that turns the feature on (glowSpeed and glowFlicker only set values)
+    enum { Factor, Signed, Whole } number = Factor; // from 0 up, any number, a u32 that is 0 or 1
 };
 const FeatureKey kFeatureKeys[] = {
     {"outline", "Outline width (m)", kMaterialOutline, false, offsetof(MaterialData, outlineWidth)},
     {"outlineColor", "Outline color", kMaterialOutline, true, offsetof(MaterialData, outlineColor)},
+    {"outlineWidthMode", "Outline width: 0 = meters, 1 = share of the picture's height", kMaterialOutline, false, offsetof(MaterialData, outlineWidthMode), false, FeatureKey::Whole},
+    {"outlineSmoothNormals", "Outline closes hard edges (0 or 1)", kMaterialOutline, false, offsetof(MaterialData, outlineSmoothNormals), false, FeatureKey::Whole},
+    {"outlineLightingMix", "Outline takes the surface's light (0..1, toon)", kMaterialOutline, false, offsetof(MaterialData, outlineLightingMix), false},
+    {"toon", "Toon shade edge (0 soft .. 1 hard)", kMaterialToon, false, offsetof(MaterialData, shadingToony)},
+    {"shadeColor", "Toon shade color", kMaterialToon, true, offsetof(MaterialData, shadeColor)},
+    {"shadingShift", "Toon shade shift (-1..1, above 0 = more lit)", kMaterialToon, false, offsetof(MaterialData, shadingShift), false, FeatureKey::Signed},
+    {"receiveShadow", "Toon shadows received (0..1)", kMaterialToon, false, offsetof(MaterialData, receiveShadow), false},
+    {"giEqualization", "Toon even ambient light (0..1)", kMaterialToon, false, offsetof(MaterialData, giEqualization), false},
     {"wind", "Wind sway (m, vertex alpha)", kMaterialWind, false, offsetof(MaterialData, windStrength)},
     {"rim", "Rim light strength", kMaterialRim, false, offsetof(MaterialData, rimStrength)},
     {"rimColor", "Rim light color", kMaterialRim, true, offsetof(MaterialData, rimColor)},
@@ -132,6 +142,7 @@ const char* featureName(u32 feature) {
            : feature == kMaterialSubsurface ? "subsurface"
            : feature == kMaterialWater ? "water"
            : feature == kMaterialCloth ? "cloth"
+           : feature == kMaterialToon  ? "toon"
                                                : "dissolve";
 }
 
@@ -146,7 +157,10 @@ std::string featuresJson() {
     const MaterialData defaults;
     std::string s;
     for (const FeatureKey& k : kFeatureKeys) {
-        const f32* value = reinterpret_cast<const f32*>(reinterpret_cast<const u8*>(&defaults) + k.offset);
+        const u8* at = reinterpret_cast<const u8*>(&defaults) + k.offset;
+        f32 value[3] = {};
+        if (u32 whole = 0; k.number == FeatureKey::Whole) std::memcpy(&whole, at, sizeof(whole)), value[0] = static_cast<f32>(whole);
+        else std::memcpy(value, at, k.color ? sizeof(value) : sizeof(f32));
         const std::string def = k.color ? "[" + jsonNumber(value[0]) + ", " + jsonNumber(value[1]) + ", " + jsonNumber(value[2]) + "]"
                                         : jsonNumber(value[0]);
         s += std::string(&k == kFeatureKeys ? "" : ",") + "\n    {\"key\": \"" + k.key + "\", \"label\": \"" + k.label +
@@ -326,8 +340,16 @@ void applyMaterialExtras(const char* json, MaterialData& material, std::vector<s
             problems.push_back("'" + v.key + "' needs " + (key->color ? "a color (3 numbers)" : "a number") + " (ignored)");
             continue;
         }
-        f32* target = reinterpret_cast<f32*>(reinterpret_cast<u8*>(&material) + key->offset);
-        for (size_t i = 0; i < want; ++i) target[i] = std::max(v.numbers[i], 0.0f);
+        u8* target = reinterpret_cast<u8*>(&material) + key->offset;
+        if (key->number == FeatureKey::Whole) {
+            const u32 whole = v.numbers[0] >= 0.5f ? 1u : 0u;
+            std::memcpy(target, &whole, sizeof(whole));
+        } else {
+            for (size_t i = 0; i < want; ++i) {
+                const f32 number = key->number == FeatureKey::Signed ? v.numbers[i] : std::max(v.numbers[i], 0.0f);
+                std::memcpy(target + i * sizeof(f32), &number, sizeof(number));
+            }
+        }
         if (!key->color && key->main) material.features |= key->feature; // only main keys turn features on (color or speed alone leaves it off)
     }
 }
@@ -377,6 +399,30 @@ bool numbers(const std::string& text, f32* out, int count) {
     return *p == 0;
 }
 
+// The lines with one value of each type
+template <class T> struct InstanceLine {
+    const char* key;
+    std::optional<T> MaterialInstance::*value;
+    T MaterialData::*target = nullptr;
+};
+using M = MaterialInstance;
+using D = MaterialData;
+constexpr InstanceLine<f32> kInstanceNumbers[] = {
+    {"metallic", &M::metallic, &D::metallic}, {"roughness", &M::roughness, &D::roughness}, {"shadingShift", &M::shadingShift, &D::shadingShift},
+    {"shadingToony", &M::shadingToony, &D::shadingToony}, {"shadingShiftTextureScale", &M::shadingShiftTextureScale, &D::shadingShiftTextureScale},
+    {"giEqualization", &M::giEqualization, &D::giEqualization}, {"receiveShadow", &M::receiveShadow, &D::receiveShadow},
+    {"outlineWidth", &M::outlineWidth, &D::outlineWidth}, {"outlineLightingMix", &M::outlineLightingMix, &D::outlineLightingMix}};
+constexpr struct {
+    const char* key;
+    std::optional<M::Color> M::*value;
+    int count;
+} kInstanceColors[] = {{"baseColor", &M::baseColor, 4}, {"emissive", &M::emissive, 3}, {"shadeColor", &M::shadeColor, 3}, {"outlineColor", &M::outlineColor, 3}};
+constexpr struct {
+    const char* key;
+    std::optional<bool> M::*value;
+} kInstanceSwitches[] = {{"toon", &M::toon}, {"outlineSmoothNormals", &M::outlineSmoothNormals}};
+constexpr const char* kOutlineModes[] = {"none", "worldCoordinates", "screenCoordinates"}; // MaterialInstance::Outline
+
 } // namespace
 
 bool parseMaterialInstance(std::string_view text, MaterialInstance& out, std::string& error) {
@@ -405,15 +451,18 @@ bool parseMaterialInstance(std::string_view text, MaterialInstance& out, std::st
         if (key == "base") {
             out.base = value; // the rest of the line: material names may have spaces
             ok = !value.empty();
-        } else if (key == "baseColor") {
-            MaterialInstance::Color c{};
-            if ((ok = numbers(value, c.value, 4))) out.baseColor = c;
-        } else if (key == "emissive") {
-            MaterialInstance::Color c{};
-            if ((ok = numbers(value, c.value, 3))) out.emissive = c;
-        } else if (key == "metallic" || key == "roughness") {
-            f32 v = 0.0f;
-            if ((ok = numbers(value, &v, 1))) (key == "metallic" ? out.metallic : out.roughness) = v;
+        } else if (key == "outlineWidthMode") {
+            for (int i = 0; i < 3; ++i)
+                if (value == kOutlineModes[i]) out.outlineWidthMode = static_cast<M::Outline>(i), ok = true;
+        } else {
+            for (const auto& l : kInstanceColors)
+                if (M::Color c{}; key == l.key && (ok = numbers(value, c.value, l.count))) out.*l.value = c;
+            for (const auto& l : kInstanceNumbers)
+                if (f32 v = 0.0f; key == l.key && (ok = numbers(value, &v, 1))) out.*l.value = v;
+            for (const auto& l : kInstanceSwitches)
+                if (key == l.key && (ok = value == "0" || value == "1")) out.*l.value = value == "1";
+            for (const MaterialPicture& l : kMaterialPictures)
+                if (key == l.key && (ok = value == "none" || isAssetRelativePath(value))) out.*l.path = value == "none" ? std::string() : value;
         }
         if (!ok) return error = "line " + std::to_string(line) + " is not understood: " + std::string(row), false;
     }
@@ -425,8 +474,17 @@ bool parseMaterialInstance(std::string_view text, MaterialInstance& out, std::st
 void applyMaterialInstance(const MaterialInstance& instance, MaterialData& material) {
     if (instance.baseColor) std::copy_n(instance.baseColor->value, 4, material.baseColor);
     if (instance.emissive) std::copy_n(instance.emissive->value, 3, material.emissive);
-    if (instance.metallic) material.metallic = *instance.metallic;
-    if (instance.roughness) material.roughness = *instance.roughness;
+    if (instance.shadeColor) std::copy_n(instance.shadeColor->value, 3, material.shadeColor);
+    if (instance.outlineColor) std::copy_n(instance.outlineColor->value, 3, material.outlineColor);
+    for (const auto& l : kInstanceNumbers)
+        if (instance.*l.value) material.*l.target = *(instance.*l.value);
+    const auto feature = [&](bool on, u32 bit) { material.features = on ? material.features | bit : material.features & ~bit; };
+    if (instance.toon) feature(*instance.toon, kMaterialToon);
+    if (instance.outlineWidthMode) {
+        feature(*instance.outlineWidthMode != M::Outline::None, kMaterialOutline);
+        material.outlineWidthMode = *instance.outlineWidthMode == M::Outline::Screen ? kOutlineScreen : kOutlineWorld;
+    }
+    if (instance.outlineSmoothNormals) material.outlineSmoothNormals = *instance.outlineSmoothNormals ? 1u : 0u;
 }
 
 u32 ModelCache::lut(const std::string& lutPath) {
@@ -456,9 +514,9 @@ const Model* ModelCache::get(const std::string& path) {
 }
 
 namespace {
-// "<model file>.glb#<material name>": the file ("" when the text isn't of that form), name the rest
+// "<model file>.glb#<material name>" (or .gltf, .vrm): the file ("" when the text isn't of that form), name the rest
 std::string materialFile(const std::string& material, std::string& name) {
-    for (const char* mark : {".glb#", ".gltf#"}) {
+    for (const char* mark : {".glb#", ".gltf#", ".vrm#"}) {
         const size_t at = material.find(mark);
         if (at == std::string::npos) continue;
         const size_t hash = at + std::strlen(mark) - 1;
@@ -481,8 +539,8 @@ const Model* ModelCache::withMaterial(const std::string& path, const std::string
     auto& byPath = m_variants[material];
     auto it = byPath.find(path);
     if (it == byPath.end()) {
-        it = byPath.emplace(path, MaterialVariant{std::make_unique<Model>()}).first;
-        buildVariant(path, material, *it->second.model);
+        it = byPath.emplace(path, MaterialVariant{std::make_unique<Model>(), false}).first;
+        buildVariant(path, material, it->second);
     }
     return it->second.model->valid ? it->second.model.get() : base;
 }
@@ -502,7 +560,61 @@ struct ModelCache::Pending {
     jobs::Task task; // invalid without workers: pump() prepares it inline
 };
 
-ModelCache::ModelCache() = default;
+// Animation files by path. Cooked ones are read on the streaming workers, so the main thread rarely waits
+struct ModelCache::AnimationFiles {
+    struct Entry {
+        std::shared_ptr<const AnimationFile> file; // nullptr: not there or nothing in it (warned)
+        unsigned long long time = 0;
+    };
+    std::mutex mutex;
+    std::unordered_map<std::string, Entry> entries;
+
+    static unsigned long long stamp(const std::string& path, std::string& file, bool& cooked) {
+        file = resolve(path);
+        cooked = file.empty();
+        if (cooked) file = resolve(path + kCookedModelSuffix);
+        return file.empty() ? 0 : cooked ? fileWriteTime(file) : fileStamp(file);
+    }
+    // sources: also read glTF files (main thread)
+    std::shared_ptr<const AnimationFile> get(const std::string& path, bool sources) {
+        const std::lock_guard lock(mutex);
+        if (const auto it = entries.find(path); it != entries.end()) return it->second.file;
+        Entry entry;
+        std::string file, bytes, error = "file not found under assets/";
+        bool cooked = false, ok = false;
+        entry.time = stamp(path, file, cooked);
+        CookedModel model;
+        if (!file.empty() && cooked) ok = readTextFile(file, bytes) && readCookedModel(bytes, model, error);
+        else if (!file.empty()) {
+            if (!sources) return nullptr; // finish() reads it
+#if MEALKIT_ASSET_IMPORT
+            ok = importModel(file, model, nullptr, error);
+#else
+            error = "source files are not read by shipping builds (cook the game again)";
+#endif
+        }
+        if (ok && model.clips.empty()) ok = false, error = "no animations";
+        if (ok) entry.file = std::make_shared<const AnimationFile>(AnimationFile{std::move(model.skeleton), std::move(model.clips), model.scale, model.vrm.version == 2});
+        else MEALKIT_WARN("Animation file %s: %s", path.c_str(), error.c_str());
+        return entries.emplace(path, std::move(entry)).first->second.file;
+    }
+};
+
+ModelCache::ModelCache() : m_animations(std::make_unique<AnimationFiles>()) {}
+
+void ModelCache::takeAnimations(Model& model) {
+    std::erase_if(model.clips, [](const AnimationClip& c) { return c.shared != nullptr; });
+    if (!model.skinned()) {
+        if (!model.animations.empty()) MEALKIT_WARN("Model %s: animation files are for models with a skeleton (ignored)", model.path.c_str());
+        return;
+    }
+    for (const std::string& path : model.animations) {
+        std::vector<std::string> problems;
+        const u32 added = shareClips(m_animations->get(path, true), model.skeleton, model.importScale, model.clips, problems, model.vrm.version == 2);
+        for (const std::string& p : problems) MEALKIT_WARN("Model %s, animation file %s: %s", model.path.c_str(), path.c_str(), p.c_str());
+        MEALKIT_INFO("Model %s: %u clip(s) from %s", model.path.c_str(), added, path.c_str());
+    }
+}
 
 ModelCache::~ModelCache() {
     m_pending.clear(); // a Pending's Task waits for its job
@@ -519,7 +631,7 @@ const Model* ModelCache::view(const std::string& path) {
     pending->path = path;
     Pending* raw = pending.get();
     if (jobs::workerCount() > 0) {
-        pending->task = jobs::run([raw] { prepare(raw->path, raw->data); }); // raw stays valid: ~Pending's Task waits, and nothing else touches data until it is ready
+        pending->task = jobs::run([raw, files = m_animations.get()] { prepare(raw->path, raw->data, files); }); // raw stays valid: ~Pending's Task waits, and nothing else touches data until it is ready
     }
     m_pending.push_back(std::move(pending));
     return nullptr;
@@ -537,7 +649,7 @@ u32 ModelCache::pump(f64 budgetMs) {
             }
             p.task.wait();
         } else {
-            prepare(p.path, p.data); // no workers: the read and parse happen here, and the budget below stops after this one
+            prepare(p.path, p.data, m_animations.get()); // no workers: the read and parse happen here, and the budget below stops after this one
         }
         if (m_models.find(p.path) == m_models.end()) { // get() may have loaded it in the meantime: then this result is dropped
             auto done = std::make_unique<Model>();
@@ -552,6 +664,13 @@ u32 ModelCache::pump(f64 budgetMs) {
     return published;
 }
 
+namespace {
+unsigned long long pictureTime(const std::string& path) {
+    const std::string file = ModelCache::resolve(path);
+    return file.empty() ? 0 : fileWriteTime(file);
+}
+} // namespace
+
 // The renderer material of an instance file, made or updated. false (warns) when the file, its base file or material isn't there:
 // a material made before stays as it was
 bool ModelCache::readInstance(const std::string& path, Instance& out) {
@@ -564,6 +683,9 @@ bool ModelCache::readInstance(const std::string& path, Instance& out) {
         return false;
     }
     out.base = instance.base;
+    out.pictures.clear();
+    for (const MaterialPicture& p : kMaterialPictures)
+        if (const auto& own = instance.*p.path; own && !own->empty()) out.pictures.emplace_back(*own, pictureTime(*own));
     std::string name;
     const std::string from = materialFile(instance.base, name);
     const Model* source = from.empty() ? nullptr : get(from);
@@ -576,7 +698,14 @@ bool ModelCache::readInstance(const std::string& path, Instance& out) {
                 md.metallicRoughnessTexture = m.gpuTextures[2];
                 md.emissiveTexture = m.gpuTextures[3];
                 md.occlusionTexture = m.gpuOcclusionTexture;
+                size_t slot = 0;
+                for (const MaterialPicture& p : kMaterialPictures) {
+                    const auto& own = instance.*p.path;
+                    md.*p.texture = !own ? m.gpuToonTextures[slot] : own->empty() ? kNoTexture : m_gpu->pictureTexture(*own, p.usage);
+                    ++slot;
+                }
                 applyMaterialInstance(instance, md);
+                out.smoothHull = (md.features & kMaterialOutline) && md.outlineSmoothNormals;
                 if (out.made) m_gpu->updateMaterial(out.gpuIndex, md);
                 else out.gpuIndex = m_gpu->createMaterial(md);
                 out.made = true;
@@ -588,14 +717,17 @@ bool ModelCache::readInstance(const std::string& path, Instance& out) {
     return false;
 }
 
-void ModelCache::buildVariant(const std::string& path, const std::string& material, Model& out) {
+void ModelCache::buildVariant(const std::string& path, const std::string& material, MaterialVariant& made) {
+    Model& out = *made.model;
     out.valid = false;
+    made.smoothHull = false;
     u16 index = 0;
     if (isInstanceFile(material)) {
         const auto [it, added] = m_instances.try_emplace(material);
         if (added) readInstance(material, it->second);
         if (!it->second.made) return;
         index = static_cast<u16>(it->second.gpuIndex);
+        made.smoothHull = it->second.smoothHull;
     } else {
         std::string name;
         const std::string file = materialFile(material, name);
@@ -616,7 +748,7 @@ void ModelCache::buildVariant(const std::string& path, const std::string& materi
     const Model* base = get(path);
     if (!base) return;
     Prepared in;
-    prepare(path, in);
+    prepare(path, in, nullptr);
 #if MEALKIT_ASSET_IMPORT
     if (in.imported) in.ok = importModel(resolve(path), in.cooked, nullptr, in.error); // meshes only: no textures needed
 #endif
@@ -636,8 +768,8 @@ void ModelCache::buildVariant(const std::string& path, const std::string& materi
 }
 
 // The CPU half of a load: resolve, read and parse the cooked file, and make the physics triangles. Cooked files only here (a source model is
-// imported in finish(), which runs on the main thread). Static and touches no cache state, so a worker can run it
-void ModelCache::prepare(const std::string& path, Prepared& out) {
+// imported in finish(), which runs on the main thread). Static and touches no cache state but the locked animation files, so a worker can run it
+void ModelCache::prepare(const std::string& path, Prepared& out, AnimationFiles* animations) {
     const std::string file = resolve(path);
     const std::string cookedFile = file.empty() ? resolve(path + kCookedModelSuffix) : std::string();
     out.time = !file.empty() && cookedFile.empty() ? fileStamp(file) : cookedFile.empty() ? 0 : fileWriteTime(cookedFile);
@@ -647,6 +779,8 @@ void ModelCache::prepare(const std::string& path, Prepared& out) {
         out.ok = readTextFile(cookedFile, bytes) && readCookedModel(bytes, out.cooked, out.error);
         if (out.ok && !out.cooked.skeleton.valid() && !out.cooked.lods.empty())
             collisionTriangles(out.cooked.lods[0], out.cooked.materials, out.collision);
+        if (out.ok && animations)
+            for (const std::string& file : out.cooked.animations) animations->get(file, false);
     } else if (!file.empty()) {
 #if MEALKIT_ASSET_IMPORT
         out.ok = false; // imported by finish()
@@ -659,7 +793,7 @@ void ModelCache::prepare(const std::string& path, Prepared& out) {
 
 bool ModelCache::load(const std::string& path, Model& out) {
     Prepared prepared;
-    prepare(path, prepared);
+    prepare(path, prepared, m_animations.get());
     return finish(path, prepared, out);
 }
 
@@ -677,6 +811,7 @@ bool ModelCache::finish(const std::string& path, Prepared& in, Model& out) {
         if (ok && !cooked.skeleton.valid() && !cooked.lods.empty()) collisionTriangles(cooked.lods[0], cooked.materials, in.collision);
     }
 #endif
+    if (ok && cooked.lods.empty()) ok = false, error = "an animation file, nothing to draw: give it to a model (<model>.import, 'animations " + path + "')";
     if (!ok) {
         MEALKIT_WARN("Model %s: %s", path.c_str(), error.c_str());
         if (!out.valid) out = std::move(model); // first time, keep the failed model (on reload, keep the previous one)
@@ -692,10 +827,14 @@ bool ModelCache::finish(const std::string& path, Prepared& in, Model& out) {
     model.bones = cooked.bones;
     model.skeleton = std::move(cooked.skeleton);
     model.clips = std::move(cooked.clips);
+    model.animations = std::move(cooked.animations);
+    model.importScale = cooked.scale;
+    takeAnimations(model);
     model.materials = static_cast<u32>(cooked.materials.size());
     model.morphs = std::move(cooked.morphs);
     model.cloth = std::move(cooked.cloth);
     model.movedVertices = cooked.movedVertices;
+    model.vrm = std::move(cooked.vrm);
 
     // Textures → materials → vertex material indices into the renderer tables
     std::vector<u32> textureIds(cooked.textures.size(), kNoTexture);
@@ -709,7 +848,8 @@ bool ModelCache::finish(const std::string& path, Prepared& in, Model& out) {
     if (m_gpu)
         for (size_t i = 0; i < cooked.materials.size(); ++i) {
             MaterialData md = cooked.materials[i];
-            for (u32* t : {&md.baseColorTexture, &md.normalTexture, &md.metallicRoughnessTexture, &md.emissiveTexture, &md.occlusionTexture})
+            for (u32* t : {&md.baseColorTexture, &md.normalTexture, &md.metallicRoughnessTexture, &md.emissiveTexture, &md.occlusionTexture,
+                           &md.shadeMultiplyTexture, &md.shadingShiftTexture, &md.shadingRampTexture, &md.outlineWidthMultiplyTexture})
                 *t = *t < textureIds.size() ? textureIds[*t] : kNoTexture;
             remap[i] = static_cast<u16>(m_gpu->createMaterial(md));
             if (i < cooked.notes.size() && !cooked.notes[i].surface.empty()) m_gpu->setMaterialSurface(remap[i], cooked.notes[i].surface, cooked.notes[i].surfaceValues);
@@ -729,9 +869,13 @@ bool ModelCache::finish(const std::string& path, Prepared& in, Model& out) {
         info.gpuIndex = remap[i];
         for (int s = 0; s < 4; ++s) info.gpuTextures[s] = slots[s] < textureIds.size() ? textureIds[slots[s]] : kNoTexture;
         info.gpuOcclusionTexture = info.data.occlusionTexture < textureIds.size() ? textureIds[info.data.occlusionTexture] : kNoTexture;
+        for (size_t t = 0; t < std::size(kMaterialPictures); ++t)
+            if (const u32 texture = info.data.*kMaterialPictures[t].texture; texture < textureIds.size()) info.gpuToonTextures[t] = textureIds[texture];
         if (i < cooked.notes.size()) {
             info.surface = std::move(cooked.notes[i].surface);
             info.surfaceValues = std::move(cooked.notes[i].surfaceValues);
+            info.mtoon = cooked.notes[i].mtoon;
+            info.mtoon.shadeTexture = info.mtoon.shadeTexture < textureIds.size() ? textureIds[info.mtoon.shadeTexture] : kNoTexture;
         }
         model.materialInfo.push_back(std::move(info));
     }
@@ -757,6 +901,8 @@ bool ModelCache::finish(const std::string& path, Prepared& in, Model& out) {
     else if (!model.deforms())
         MEALKIT_INFO("Model %s: %u triangles, %u LOD(s)%s", path.c_str(), model.triangles[0], model.lodCount,
                      model.lodCount > 1 ? "" : " (too simple to reduce)");
+    if (model.vrm.valid())
+        MEALKIT_INFO("Model %s: VRM %s, %zu human bones, %zu expressions", path.c_str(), model.vrm.version == 1 ? "0.x" : "1.0", model.vrm.bones.size(), model.vrm.expressions.size());
     if (!model.pieces.empty()) MEALKIT_INFO("Model %s: breaks into %zu pieces", path.c_str(), model.pieces.size());
     if (model.deforms())
         MEALKIT_INFO("Model %s: %zu morph target(s), %zu cloth(s), %u moving vertices", path.c_str(), model.morphs.size(), model.cloth.size(), model.movedVertices);
@@ -793,7 +939,20 @@ std::vector<std::string> ModelCache::reloadChanged() {
         if (same) ++it;
         else it = m_terrains.erase(it); // reloaded on the next request (old GPU meshes remain, like models)
     }
-    std::vector<std::string> changed;
+    std::vector<std::string> changed, animations; // animations: changed animation files
+    {
+        const std::lock_guard lock(m_animations->mutex);
+        for (auto it = m_animations->entries.begin(); it != m_animations->entries.end();) {
+            std::string file;
+            bool cooked = false;
+            if (AnimationFiles::stamp(it->first, file, cooked) == it->second.time) {
+                ++it;
+                continue;
+            }
+            animations.push_back(it->first);
+            it = m_animations->entries.erase(it);
+        }
+    }
     for (auto& [path, model] : m_models) {
         std::string file = resolve(path);
         unsigned long long time = fileStamp(file);
@@ -801,7 +960,15 @@ std::vector<std::string> ModelCache::reloadChanged() {
             file = resolve(path + kCookedModelSuffix);
             time = file.empty() ? 0 : fileWriteTime(file);
         }
-        if (time == m_fileTimes[path]) continue;
+        if (time == m_fileTimes[path]) {
+            if (!model->valid || std::none_of(animations.begin(), animations.end(), [&](const std::string& a) {
+                    return std::find(model->animations.begin(), model->animations.end(), a) != model->animations.end();
+                }))
+                continue;
+            takeAnimations(*model); // the mesh stays
+            changed.push_back(path);
+            continue;
+        }
         if (load(path, *model)) changed.push_back(path);
     }
     const auto reread = [&](const std::string& path) { return std::find(changed.begin(), changed.end(), path) != changed.end(); };
@@ -810,18 +977,19 @@ std::vector<std::string> ModelCache::reloadChanged() {
     for (auto& [material, instance] : m_instances) {
         const std::string file = resolve(material);
         std::string name;
-        if ((file.empty() ? 0 : fileWriteTime(file)) == instance.time && !reread(materialFile(instance.base, name))) continue;
+        const bool pictures = std::any_of(instance.pictures.begin(), instance.pictures.end(), [](const auto& p) { return pictureTime(p.first) != p.second; });
+        if ((file.empty() ? 0 : fileWriteTime(file)) == instance.time && !pictures && !reread(materialFile(instance.base, name))) continue;
         if (readInstance(material, instance)) instances.push_back(material);
     }
     // Material variants of a reread model, or with a material from one (old GPU meshes remain, like models). An instance's meshes are
-    // only made anew when they couldn't be before
+    // only made anew when they couldn't be before, or when its outline wants the smoothed normals the renderer makes with a mesh
     for (auto& [material, byPath] : m_variants) {
         std::string name;
         const bool instance = isInstanceFile(material);
         const bool source = !instance && reread(materialFile(material, name));
         const bool appeared = instance && std::find(instances.begin(), instances.end(), material) != instances.end();
         for (auto& [path, variant] : byPath)
-            if (source || reread(path) || (appeared && !variant.model->valid)) buildVariant(path, material, *variant.model);
+            if (source || reread(path) || (appeared && (!variant.model->valid || (m_instances[material].smoothHull && !variant.smoothHull)))) buildVariant(path, material, variant);
     }
     changed.insert(changed.end(), instances.begin(), instances.end());
     return changed;

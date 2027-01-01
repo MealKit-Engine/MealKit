@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.27.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.29.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/MeshData.h"
@@ -26,6 +26,8 @@ public:
     }
     virtual u32 createTexture(const CompressedTexture& texture) = 0; // kNoTexture on failure
     virtual TextureCompressor textureCompressor() const = 0;
+    // A picture file under assets/ ("textures/face_shade.png") for a material: read again when the file has changed. kNoTexture on failure (warned)
+    virtual u32 pictureTexture(const std::string& path, TextureUsage usage) { return (void)path, (void)usage, kNoTexture; }
     // Files resolved under assets/ → renderer indices. On failure, 0 and a reason
     virtual u32 createEnvironment(const std::string& file, std::string& error) = 0; // sky HDRI (.hdr or cooked .mkenv)
     virtual u32 createProbe(const std::string& file, std::string& error) = 0;       // baked reflection probe (.mkprobe)
