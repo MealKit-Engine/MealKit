@@ -1,6 +1,7 @@
 # Binary data: no line ending conversion (core.autocrlf). Input recordings (.rec) are replayed by CI with identical bytes on every OS.
 *.rec binary
 *.glb binary
+*.vrm binary
 *.png binary
 *.ico binary
 *.wav binary

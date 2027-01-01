@@ -42,7 +42,7 @@ std::string lowerExtension(const std::string& name) {
 
 bool isModel(const std::string& name) {
     const std::string ext = lowerExtension(name);
-    return ext == ".glb" || ext == ".gltf";
+    return ext == ".glb" || ext == ".gltf" || ext == ".vrm";
 }
 
 bool isPrefab(const std::string& name) { return lowerExtension(name) == ".prefab"; }
@@ -56,6 +56,7 @@ struct AssetType {
 };
 const AssetType kAssetTypes[] = {
     {".glb", 1, icon::kModel},        {".gltf", 1, icon::kModel},
+    {".vrm", 1, icon::kModel},
     {".scene", 2, icon::kGlobe},      {".prefab", 2, icon::kPrefab},
     {".wav", 4, icon::kSound},        {".ogg", 4, icon::kSound},      {".mp3", 4, icon::kSound},   {".flac", 4, icon::kSound},
     {".events", 3, icon::kSound},     // sound events: data to the filter, a speaker to the eye

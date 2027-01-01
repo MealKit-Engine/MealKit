@@ -176,7 +176,7 @@ The user set the main audience: multiplayer games with a niche ("subculture") fo
 1. Done: characters load whole (up to 256 joints, every skin).
 2. See-through materials on characters and lit transparency (eyelashes, brows, blush, veils).
 3. Done: animation files shared between characters with the same skeleton.
-4. VRM import: humanoid bone map, expression presets, eye look-at, toon values; keep unlit materials, second UVs and texture transforms.
+4. Done: VRM avatars (0.x and 1.0) load like `.glb`; unlit materials, second UVs and texture transforms. Their toon values are kept for item 5; what was left out is in the changelog.
 5. Toon look per material: shade color, ramp, shadow threshold, receiving shadows.
 6. Outlines: screen-constant width, width mask, smoothed normals.
 7. Spring bones for hair, tails and skirts, with bone colliders.
