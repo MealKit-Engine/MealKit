@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.28.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.28.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/ModelDraw.h"
 
 #include <mkrender/Trail.h>
@@ -245,7 +245,8 @@ void addScatter(DrawList& out, asset::ModelCache& models, const scene::Entity& l
 
 PostParams postParams(asset::ModelCache& models, const scene::PostFields& f) {
     PostParams p;
-    p.toneMapping = f.toneMapping;
+    p.neutral = !f.toneMapping && f.neutral; // the scene says "without tone mapping", the renderer "another curve"
+    p.toneMapping = f.toneMapping || p.neutral;
     p.punchy = f.punchy;
     p.exposure = f.exposure;
     p.lut = models.lut(f.lut);
