@@ -7,6 +7,6 @@
 - **VRM avatars now show the matcap and rim light their author set**, so avatars that have them look different from before. Other content draws the same pixels: everything is off while its color is black or it has no picture.
 - glTF extras and Blender panel: `mealkit_parametricRimColor`, `mealkit_parametricRimFresnelPower`, `mealkit_parametricRimLift`, `mealkit_rimLightingMix`, `mealkit_hairHighlightColor`, `mealkit_hairHighlightPosition`, `mealkit_hairHighlightWidth`, `mealkit_hairHighlightSoftness`. Pictures and the face shadow are set in `.material` files only.
 - **Cooked format 12**: mods with models have to be cooked again with this engine's `mealkit_modcook`.
-- Limit: a `.material` on an object replaces all materials of its model. To give a face shadow picture to the face alone, the face has to be a model (and object) of its own.
+- A `.material` on an object replaces all materials of its model. For the face alone, see 2027-01-01-single-materials.md.
 - Left out: moving MToon textures.
 - Checked on Linux with a software Vulkan driver, also with a real VRM avatar split into face and hair. **Unchecked**: Windows, macOS, browsers, a real graphics card, the cost, a playing game.

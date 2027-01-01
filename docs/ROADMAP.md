@@ -183,7 +183,7 @@ The user set the main audience: multiplayer games with a niche ("subculture") fo
 8. Done: animation layers (upper-body mask and additive).
 9. Done: clips of an animation file are fitted to another skeleton when the model is loaded: bones are recognized by the VRM's list or by common names (Blender/Rigify, Mixamo, Unreal, VRoid, 3ds Max, MMD), `bone` lines in the `.import` file correct them, and MkRender's Animation window shows what was matched (docs/changelog/2027-01-01-retargeting.md).
 10. Done: toon look and outline in MkRender's material instances.
-11. Done: face shadow picture, matcap, rim light and hair highlight. Open: a `.material` for one material of a model instead of all of them, so a one-file avatar can have a face shadow picture.
+11. Done: face shadow picture, matcap, rim light and hair highlight, also on one material of a model alone: `material` lines in the `.import` file, set in MkRender's inspector (docs/changelog/2027-01-01-single-materials.md).
 12. Done: editor Play with simulated lag, jitter and loss.
 13. Done: dialogue with portraits, expressions, backlog and skip (module `dialogue` 0.7.0).
 14. Done: effects and weapon trails at attach points: `effect` and `trail` lines in the `.import` file, switched by animation events, edited and previewed in MkRender's Animation window (docs/changelog/2027-01-01-effects-at-attach-points.md). Open: particle effects are only marked there, not played.
