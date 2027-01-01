@@ -48,6 +48,29 @@ Since 2026-12-31 changes are only compiled on Linux while features are written, 
 
 Older Windows and graphics card checks are in the sections below. A release waits for green Linux, Windows and Mac tests; the scheduled ones are approved in advance (`docs/ROADMAP.md` "Versions").
 
+## iOS on the user's Mac mini (2027-01-01)
+
+The Simulator needs no iPhone and no Apple account. It shows whether a game starts, draws, lays out its screens and takes touches. It can't show speed, heat, memory limits or how touch feels, because it runs on the Mac's own processor and graphics.
+
+**What you set up, once**
+
+- [ ] **Xcode** from the App Store, started once, with its iOS Simulator (Xcode > Settings > Components).
+- [ ] The **Vulkan SDK** for macOS (vulkan.lunarg.com), and with Homebrew: `brew install cmake ninja powershell`.
+
+**What you do, or Claude over Remote Control**
+
+- [ ] `pwsh tools/ios_simulator.ps1` in the engine's folder, and with `-Device iPad`. Play the sandbox for some minutes: does a tap hit the button under it, do two fingers work, does the notch cover anything, does the game go on after the home gesture and back, does the keyboard type Korean into a text field?
+- [ ] `pwsh tools/ios_simulator.ps1 -Game coop`, and join a match that runs on the Mac.
+
+**What needs an iPhone or iPad** (probably an iPhone 11 or newer, for the GPU features the engine uses; nobody has checked the lower limit)
+
+- [ ] A free Apple Account is enough to put a game on your own device through Xcode; it stops starting after 7 days and has to be installed again. Build it with `build.ps1 -Config IosExport` and the signing values in MealKit-Docs "Building and shipping".
+- [ ] On the device: frame time, heat after 15 minutes, memory, touch, a gamepad, sound after a phone call, the microphone question, a match on Wi-Fi against the PC.
+
+**What needs a decision**
+
+- [ ] TestFlight and the App Store need the paid Apple Developer Program. Nothing before that does.
+
 ## Live edits (2026-12-30)
 
 - [ ] **Eyes and ears on Windows**: with a game running, change a screen in the MkUI Designer and an effect in MkFx without saving; both show within a second, and go back when the tool closes.

@@ -690,7 +690,7 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     target_link_libraries(mealkit PRIVATE mkrhi mkrender mkbake)
     # Shader hot reload (render/ShaderReload.cpp): dev builds only. Rebuilds this backend's format from MkRender's shaders/ with the
     # same DXC and options as its build (MKRENDER_SHADER_DIR, MKRENDER_HOT_FLAGS come from MkRender's CMakeLists.txt)
-    if(MEALKIT_DEBUG_UI)
+    if(MEALKIT_DEV_BUILD)
         # WebGPU: none (its shaders also go through Tint into WGSL headers)
         if(NOT MEALKIT_RHI STREQUAL "WebGPU")
         set_source_files_properties(../modules/render/src/mealkit/render/ShaderReload.cpp PROPERTIES COMPILE_DEFINITIONS
