@@ -136,7 +136,10 @@ std::vector<mkcontract::fuzz::Target> mkcontract::fuzz::targets() {
             {"feedback", feedbackFile, {"@format feedback 1\nreaction Hit\n    sound hit\n    shake 0.2 0.1\n    particles 8\n        color 0 #FFFFFF 1 #FF000000\n        size 0 1 1 0\n"}},
 #endif
             {"compose", compose, {"@format compose 1\nkind Crate\n    use health\n        max 5\norder health\nflow door\n    when opened\n        do say hello\n"}},
-            {"anim", anim, {"@format anim 1\nstate idle\n    clip Idle\n    loop\n    to run when speed > 0.1 blend 0.2\nstate run\n    clip Run\n    to idle when speed <= 0.1\n"}},
+            {"anim", anim, {"@format anim 1\nstate idle\n    clip Idle\n    loop\n    to run when speed > 0.1 blend 0.2\nstate run\n    clip Run\n    to idle when speed <= 0.1\n",
+                           "@format anim 1\nstate idle\n  clip Idle\n  -> run if speed > 0.1 and !down\nstate run\n  blend speed\n    Walk 1\n    Run 3\n  event 0.5 Step\n  -> idle if speed < 0.1\n"
+                           "layer upper\n  mask spine\n  mask head 0.5\n  weight aiming\nstate none\n  empty\n  -> shoot on fire\nstate shoot\n  clip Shoot\n  loop false\n  -> none if end\n"
+                           "layer aim\n  additive Aim\nstate aim\n  blend yaw pitch\n    Left -1 0\n    Up 0 1\n"}},
             {"cutscene", cutscene, {"@format cutscene 1\nlength 4\ncamera 0 pos 0 1 2 look 0 0 0\ncamera 4 pos 2 1 2 look 0 0 0\nat 1 sound door\nat 2 caption hello 1.5\n"}},
             {"recording", recording, {std::string("MKINPUT1\3\0\0\0\1\0\0\0", 16) + std::string(64, '\0')}},
             {"scenario", scenario, {"seed 4\nscene a.scene\nticks 100\ntick 10 slots[0].falls == 3\ntick 2s score >= 1\n"}},

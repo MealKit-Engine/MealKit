@@ -180,7 +180,7 @@ The user set the main audience: multiplayer games with a niche ("subculture") fo
 5. Done: toon look per material: shade color, ramp, shadow threshold, receiving shadows.
 6. Done: outlines: screen-constant width, width mask, smoothed normals.
 7. Done: spring bones for hair, tails and skirts, with sphere and capsule colliders, from VRM or the `.import` file.
-8. Animation layers: upper-body mask and additive.
+8. Done: animation layers (upper-body mask and additive).
 9. Retargeting between different skeletons.
 10. Done: toon look and outline in MkRender's material instances.
 11. Face shadow map, matcap and hair highlight.
