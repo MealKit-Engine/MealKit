@@ -24,5 +24,5 @@ foreach ($text in $texts) {
 }
 $version = [IO.File]::ReadAllText((Join-Path $root "VERSION")).Trim()
 if (-not $notes.Count) { $notes = @("Fixes only.") }
-[IO.File]::WriteAllText([IO.Path]::GetFullPath((Join-Path (Get-Location).Path $Out)), "# MealKit $version`n`n" + ($notes -join "`n`n") + "`n")
+[IO.File]::WriteAllText([IO.Path]::GetFullPath((Join-Path (Get-Location).Path $Out)), "# MealKit Engine $version`n`n" + ($notes -join "`n`n") + "`n")
 Write-Host "[MealKit] ${Out}: $($notes.Count) entries"

@@ -1,4 +1,4 @@
-# MealKit
+# MealKit Engine
 
 A lightweight 3D multiplayer game engine: a light default that runs fast even on integrated graphics, with heavier features opt-in per project.
 

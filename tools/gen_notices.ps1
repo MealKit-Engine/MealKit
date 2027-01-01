@@ -93,7 +93,7 @@ function Build-Versions($libs) {
 }
 
 function Build-EngineNotices($libs) {
-    $text = "MealKit uses the following third-party software. Their licenses require these notices to be distributed with the game.`n"
+    $text = "MealKit Engine uses the following third-party software. Their licenses require these notices to be distributed with the game.`n"
     $text += "Steamworks SDK and EOS SDK (when used) are covered by the Steamworks SDK Access Agreement and the Epic Online Services terms and are not reproduced here.`n`n"
     $blocks = @()
     foreach ($m in $libs) { $blocks += Notice-Block (Title-Of $m) (License-Text $m) }
@@ -115,9 +115,9 @@ if ($Project -ne "") {
     # ---------------------------------------------------------------- Shipping folder notices
     if ($Out -eq "") { Write-Error "-Out is required with -Project"; exit 1 }
     $Project = (Resolve-Path $Project).Path.TrimEnd("\")
-    $text = "This game is made with MealKit and uses the following software. Their licenses require these notices to be distributed with the game.`n"
+    $text = "This game is made with MealKit Engine and uses the following software. Their licenses require these notices to be distributed with the game.`n"
     $text += "Steamworks SDK and EOS SDK (when used) are covered by the Steamworks SDK Access Agreement and the Epic Online Services terms and are not reproduced here.`n`n"
-    $blocks = @(Notice-Block "MealKit $(([IO.File]::ReadAllText((Join-Path $engine 'VERSION'))).Trim())" (([IO.File]::ReadAllText((Join-Path $engine "LICENSE"), $utf8)).Replace("`r`n", "`n").TrimEnd()))
+    $blocks = @(Notice-Block "MealKit Engine $(([IO.File]::ReadAllText((Join-Path $engine 'VERSION'))).Trim())" (([IO.File]::ReadAllText((Join-Path $engine "LICENSE"), $utf8)).Replace("`r`n", "`n").TrimEnd()))
     foreach ($m in $engineLibs) { if ($m["inGame"] -eq "yes") { $blocks += Notice-Block (Title-Of $m) (License-Text $m) } }
     if ($Project -ine $engine) {
         foreach ($m in (Read-Libraries (Join-Path $Project "third_party"))) { $blocks += Notice-Block (Title-Of $m) (License-Text $m) }

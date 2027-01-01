@@ -403,7 +403,7 @@ void Editor::drawHelpMenu() {
     ImGui::Separator();
     commandMenuItem("Report a Problem...");
     ImGui::Separator();
-    ImGui::TextDisabled("MealKit %s", kEngineVersion);
+    ImGui::TextDisabled("MealKit Engine %s", kEngineVersion);
     ImGui::EndMenu();
 }
 
