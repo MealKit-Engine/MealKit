@@ -8,7 +8,8 @@
 #   coop, racing: a copy of the co-op or the racing sample (samples/coop, samples/racing), with its modules
 #   (templates/templates.txt lists the templates: a new genre is a block there and a line in samples.lock)
 #   <git address or folder of a sample repo>: a copy of that sample like arena (its sim/ view/ app/ assets/ modules/; its tag and commit go to .mealkit-template)
-#   powershell -ExecutionPolicy Bypass -File tools\new_project.ps1 -Name MyGame [-Path <folder, default: games\ beside the engine>] [-Template arena|empty|empty2d|rules|coop|racing|<sample repo address or folder>] [-Modules screens,matchflow,camrig]
+#   powershell -ExecutionPolicy Bypass -File tools\new_project.ps1 -Name MyGame [-Path <folder, default: games\ beside the engine>] [-Template arena|empty|empty2d|rules|coop|racing|<sample repo address or folder>] [-Modules screens,matchflow,camrig] [-Language en]
+#   -Language: the project's default language (assets/strings/<language>.txt). Without it the language of this PC when the template has it, else English.
 #   -Modules: source modules to add (registry names, module folders or git addresses; tools\module.ps1 add). The screen flow (screens),
 #   rounds and countdown (matchflow) and camera controls (camrig) are modules since 2026-11-15; each module's docs/index.md "Adding" says how to connect it.
 # Result: <Path>\<Name>\ (build.bat, editor.bat, source\sim|view|app\, assets\). The engine points to this folder (the script's parent folder).
@@ -17,7 +18,8 @@ param(
     [Parameter(Mandatory = $true)][string]$Name,
     [string]$Path = "",
     [string]$Template = "arena",
-    [string[]]$Modules = @()
+    [string[]]$Modules = @(),
+    [string]$Language = ""
 )
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\project_common.ps1"
@@ -34,6 +36,7 @@ function Write-Step([string]$what) { if ($env:MKKIT_JOB) { [Console]::Out.WriteL
 # Another sample repo (a folder or git address) is the template "sample"; the name is kept for the messages
 $templateRef = $Template
 $sampleInfo = $null
+$sampleProject = $null
 if ($MealKitTemplates -notcontains $Template) { $Template = "sample" }
 Write-Step "Getting the template"
 if (-not (Test-FolderTemplate $Template)) { $sampleInfo = Resolve-TemplateSample $Template $templateRef }
@@ -59,12 +62,21 @@ foreach ($entry in (Get-RenderedTemplate $Name).GetEnumerator()) {
         else {
             $sampleProject = Read-ProjectFile (Get-TemplateSampleDir $Template)
             $text = $text.Replace("scene scenes/arena.scene", "scene " + $sampleProject["scene"])
-            # Files only the code names (the car models): the export leaves them out without this line
-            if ($sampleProject["packInclude"]) { $text = $text -replace '(\r?\n)created ', "`$1packInclude $($sampleProject["packInclude"])`$1created " }
+            # Its other settings too: files only the code names (packInclude: the export leaves them out without it), photo mode, how the navigation
+            # mesh is baked, the game's own (game.*). Not what is about the sample itself or made for the new project
+            foreach ($key in $sampleProject.Keys) {
+                if ($key -match '^(format|name|engine\w*|scene|version|created|templateName|language|icon|sharedBuildFolder)$') { continue }
+                $line = "$key $($sampleProject[$key])"
+                $text = [regex]::Replace($text, '(\r?\n)created ', { param($m) "$($m.Groups[1].Value)$line$($m.Groups[1].Value)created " })
+            }
         }
         if ($Template -eq "empty2d") { $text = $text -replace '(\r?\n)created ', "`$1view2d true`$1lightingModel Unlit`$1created " }
         # Their scene has the anime look, whose thin outlines need more than FXAA
         if (@("empty", "rules") -contains $Template) { $text = $text -replace '(\r?\n)created ', "`$1taa true`$1created " }
+        # The language for players whose own the game doesn't have: -Language, the sample's, this PC's or English (without this line the engine's default, Korean)
+        if (-not $Language -and $sampleProject -and $sampleProject["language"]) { $Language = $sampleProject["language"] }
+        $Language = Get-ProjectLanguage $Language (Get-TemplateLanguages $Template)
+        $text = $text -replace '(\r?\n)created ', "`$1language $Language`$1created "
         $text = $text -replace '(\r?\n)created ', "`$1templateName $Template`$1created "
     }
     Write-TextFile (Join-Rel $dest $entry.Key) $text
@@ -85,6 +97,12 @@ foreach ($entry in $assets.GetEnumerator()) {
 }
 if (Test-FolderTemplate $Template) {
     foreach ($entry in (Get-TemplateStrings $Name $source $assets).GetEnumerator()) { Write-TextFile (Join-Rel $dest $entry.Key) $entry.Value }
+} else { # the window and the title screen show game.title: the project's name, not the sample's
+    foreach ($file in Get-ChildItem (Join-Path $dest "assets/strings") -Filter *.txt -ErrorAction SilentlyContinue) {
+        $text = [IO.File]::ReadAllText($file.FullName, $MealKitUtf8)
+        $named = [regex]::Replace($text, '(?m)^(game\.title[ \t]*=[ \t]*)[^\r\n]*', { param($m) $m.Groups[1].Value + $Name })
+        if ($named -cne $text) { [IO.File]::WriteAllText($file.FullName, $named, (New-Object Text.UTF8Encoding $false)) }
+    }
 }
 
 # 4) Source modules: modules/<name>/ used by the sample game (including the module.files install record; update later with tools\module.ps1 update)
