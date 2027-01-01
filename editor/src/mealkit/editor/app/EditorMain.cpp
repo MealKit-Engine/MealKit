@@ -21,6 +21,7 @@
 #include "mealkit/core/Profile.h"
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/app/Look.h"
+#include "mealkit/editor/app/Portrait.h"
 #include "mealkit/editor/app/Preferences.h"
 #include "mealkit/editor/app/StartScreen.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -111,6 +112,7 @@ struct Options {
     u32 windowHeight = 900;
     int coeditHost = 0;      // --coedit-host <port>: hosts a table co-edit session at start (automated runs)
     std::string coeditJoin;  // --coedit-join <addr:port>: joins one at start
+    editor::PortraitOptions portrait; // --portrait <model> <png> [--portrait-size WxH] [--portrait-frame bust|half|full] ...
     bool uiCheck = false;    // --ui-check: compare the layout of screens exported from Penpot with the Penpot boxes and exit (no window)
     mkcontract::WriteJob write; // --write <tables/x.table> --from <text file>, --undo-write <tables/x.table>: a table changed without a window (TableWrite.h)
     std::string uiRender, uiRenderOut; // --ui-render <ui/x.ui> <png>: draw just one screen, save, and exit (pixel comparison)
@@ -184,6 +186,11 @@ bool parseArgs(int argc, char** argv, Options& o) {
             }
         }
         else if (a == "--ui-check") o.uiCheck = true;
+        else if (a == "--portrait" && i + 2 < argc) o.portrait.model = argv[++i], o.portrait.png = argv[++i];
+        else if (a == "--portrait-size" && next(v)) std::sscanf(v, "%ux%u", &o.portrait.width, &o.portrait.height);
+        else if (a == "--portrait-frame" && next(v)) o.portrait.framing = v;
+        else if (a == "--portrait-yaw" && next(v)) o.portrait.yaw = static_cast<f32>(std::atof(v));
+        else if (a == "--portrait-clip" && next(v)) o.portrait.clip = v;
         else if (a == "--ui-render" && i + 2 < argc) o.uiRender = argv[++i], o.uiRenderOut = argv[++i];
         else if (!a.empty() && a[0] != '-') o.scenePath = a;
         else {
@@ -191,6 +198,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
                 "Usage: MkEditor [--project <folder>] [scene file] [--bodies n] [--debug]\n"
                 "  automation: --frames n --capture png --play [--players n] --replay rec [--replay-tick n] --bot --export --build-game --upgrade\n"
                 "              --project-settings --asset-select <path> --open-asset <path> --tables --sounds --lookdev [--lookdev-model <model>] [--lookdev-material <n>] [--lookdev-pixel x,y] [--pixel x,y] --look-through <id> --cutscene <name> --palette <text> --command <name> --feedback --composition --module-window <module>/<title> --ui --ui-check --ui-render <ui/x.ui> <png>\n"
+                "  portrait: --portrait <model> <png> [--portrait-size WxH] [--portrait-frame bust|half|full] [--portrait-yaw degrees] [--portrait-clip \"clip seconds\"]\n"
                 "  tables: --write <tables/x.table> --from <text file> [--base <text file>] [--dry-run], --undo-write <tables/x.table> [--dry-run],\n"
                 "          --check-files or --check-file <tables/x.table>: what is wrong with those that are there\n"
                 "          (all of these also for .bindings, .feedback, .anim, .cutscene and .compose files)\n"
@@ -253,6 +261,16 @@ int main(int argc, char** argv) {
         log::setDialogs(false);
         opt.write.project = opt.projectDir.empty() ? "." : opt.projectDir;
         return editor::writeTable(opt.write, engineDir);
+    }
+    if (!opt.portrait.model.empty()) {
+        log::setDialogs(false);
+        editor::ProjectInfo project;
+        std::string error;
+        if (!editor::loadProject(opt.projectDir.empty() ? "." : opt.projectDir, project, &error)) {
+            std::printf("Cannot open project: %s\n", error.c_str());
+            return 1;
+        }
+        return editor::renderPortrait(project, opt.portrait);
     }
     if (opt.uiCheck || !opt.uiRender.empty()) {
         log::setDialogs(false);

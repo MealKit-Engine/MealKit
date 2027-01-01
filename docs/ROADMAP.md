@@ -11,7 +11,7 @@ Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (
 2. **Module composition** leftovers (section below).
 3. **The pool**, picked before work starts (suggested order when nothing above is blocked; it interleaves with the tiers when the user picks): AI agents A5 → visual feedback A/C (decals, soft particles) → opt-in rendering features (1) → engine gaps → the rest of the tool suite rows ("Suite tools at commercial level" has the order between the tools) → optimization #5~#7 only after a measured bottleneck.
 
-Work that needs a person, a device, an account or a decision (the first beta release, gamepad rumble, multiplayer modes with the lobby browser, stage 5 and the hand checks of items written on Linux) is in `docs/ROADMAP_HUMAN.md`.
+Work that needs a person, a device, an account or a decision (the first beta release, multiplayer modes with the lobby browser, stage 5 and the hand checks of items written on Linux) is in `docs/ROADMAP_HUMAN.md`.
 
 ## Decision criteria
 
@@ -63,7 +63,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 **Multiplayer**
 - [x] M1. Three players run both samples with the same per-tick hashes; in the sandbox a late join and a leaving host keep the match going, and a forced desync is caught (`tools/check.ps1`, full round on 0.9.96).
 - [x] M2. Four players play for 3 hours: no desync, no crash, and no process uses over 10% more memory at the end than after the first 10 minutes (`tools/soak_test.ps1 -Minutes 180 -Players 4`, coop, 324,000 ticks with bots and without windows, Linux, 2027-01-01: the same final hash, under 1% more memory). Not covered: graphics memory and sound of a three hour match in a window.
-- [ ] M3. A check plays both samples with three players at 150 ms round trip, 30 ms jitter and 2% loss, and passes. Now: `mp_test.ps1` can simulate this, `check.ps1` does not.
+- [x] M3. A check plays both samples with three players at 150 ms round trip, 30 ms jitter and 2% loss, and passes (`tools/check.ps1` "Bad network sandbox" and "Bad network coop", also in CI's Linux front end job; `mp_test.ps1 -ClientLink`; Linux, headless, 2027-01-01).
 - [ ] M4. Two players in different homes join with a room code or an invite and change no router setting, in a released build of a new project. Now: the user has played a match with a friend over the internet (how the two connected is not recorded); direct UDP needs port forwarding; the WebSocket relay (`tools/relay.py`) has to be hosted by someone; the Steam and EOS paths have never run with real accounts. **Needs from the user first**: an account or a host (their line U3).
 
 **Making a game**
@@ -71,17 +71,17 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - [x] G2. A small 3D level with terrain, props, lights, an animated character, a cutscene and a navigation mesh is made with MkRender and Blender, without editing text (`samples/level`, picture test `mkrender_level_picture`).
 - [ ] G3. Saving the state on every tick during editor Play is a setting, off unless turned on.
 - [ ] G4. One tutorial goes from an empty project to a finished anime co-op game, in English and Korean; an agent that follows only its text, with a published release, reaches the end. Now: the manual and six cookbook recipes teach separate pieces.
-- [ ] G5. Each of the six tools has its own manual page that its Help opens. Now: MkFx has none (its effects are a section of the sound page).
+- [x] G5. Each of the six tools has its own manual page that its Help opens (MkRender `scene_editor`, MkUI `mkui`, MkFx `effects`, MkAudio `mkaudio`, MkManager `manager`, MkQA `qa`; Shift+F1 pressed in each tool on Linux and the pages built, 2027-01-01, with MkUI 0.45.4, MkAudio 0.31.1, MkManager 0.18.3, MkQA 0.19.1, MkFx 0.19.0, and MkRender from a build of that day; the new pages are online once MealKit-Docs is published, and no release has these versions yet).
 - [ ] G6. The tools, the New Project templates, the samples' menus, the manual and the website read in Japanese, Simplified and Traditional Chinese, Spanish, French, German and Brazilian Portuguese besides English and Korean, and a check finds no missing text. Now: English and Korean.
 - [x] G7. MkFx: width and height of a sprite apart and a mesh particle's orientation; sphere, box and plane colliders that can kill a particle; editing several emitters at once. (MkFx 0.19.0, MkRender 0.70.2, module feedback 0.9.1: `mkfx_tests` `heights`, `meshTurns`, `colliders`; several emitters tried by hand in the window on Linux with a software graphics driver; not yet in a release, and no reference sample uses them.)
 - [x] G8. MkAudio: a game value moves a bus (volume, effect, send) or a snapshot's intensity without C++ (MkAudio 0.31.0 `testValueMix` and the engine test `feedback/global_param` read the mixed level, Linux; no sample uses it yet).
 - [x] G9. MkQA: a frame hitch of a performance run shows which system took the time (MkQA 0.19.0, module game 0.2.115; checked on Linux with a software graphics driver: a registered system made slow in the coop sample was named by `--run-tests`, the window and the HTML report).
-- [ ] G10. Gamepad rumble is built (checking it with a pad is U2). Now: no rumble code.
+- [ ] G10. Gamepad rumble is built (checking it with a pad is U2). Now: built (changelog "Gamepad rumble") and checked on Linux with a fake device; the Windows code has not been compiled by MSVC. Tick when CI's Windows jobs are green with it.
 - [ ] G11. Every point of the feedback from the user's programmer friends (U5) is fixed, planned after 1.0 or answered.
 
 **Quality**
 - [ ] Q1. The commit to be released is green on Linux, Windows and macOS in every repository, and `tools/check.ps1` in full has no failure. Now: engine 0.9.110 is green; MkFx 0.18.0 fails its window picture test `mkfx_window_dark` on macOS.
-- [ ] Q2. No known fault that crashes, loses work, desyncs or stops a new user's first hour. Known now: gamepad A in a dialogue also jumps; nobody has loaded a character made in VRoid Studio.
+- [ ] Q2. No known fault that crashes, loses work, desyncs or stops a new user's first hour. Known now: nobody has loaded a character made in VRoid Studio.
 - [ ] Q3. A test takes a project made with the release everyone has (0.9.72) and one made with the newest preview, upgrades each with `upgrade_project.ps1`, builds it and plays its replays. Now: the check upgrades only a project it has just made.
 - [ ] Q4. `docs/CONTRACTS.md` says what 1.x versions keep compatible, and the manual and reference match the released version. Now: the contract is written for 0.9.x.
 - [ ] Q5. Every tool ships the licenses of what it links, generated the way the engine's are ("External library review follow-ups").

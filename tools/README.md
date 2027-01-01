@@ -49,6 +49,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `sample.ps1` | Reference samples: `status`, `sync`, `bump <name>`, `local on\|off` |
 | `update_tool.ps1` | Pulls a suite library (`mkaudio`, `mkcontract`, `mkfx`, `mkkit`, `mkrender`, `mkui`) from its checkout into `third_party/` and regenerates notices. `update_<name>.ps1` are the old names |
 | `gen_notices.ps1` | Regenerates `third_party/VERSIONS.txt` and `THIRD_PARTY_NOTICES.txt` (never edit those by hand) |
+| `check_avatar_notices.ps1` | Checks that the notices of a game name its VRM avatars' authors and licences |
 | `lock_repo.ps1`, `engine_modules_common.ps1`, `vendor_header.ps1`, `workspace_repo.ps1` | Dot-sourced: lock files, module locations, vendored-copy headers, finding repos in the workspace |
 
 ## Game projects

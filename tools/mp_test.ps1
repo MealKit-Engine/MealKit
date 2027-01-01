@@ -5,6 +5,9 @@
 # To test a game project's executable: -Exe <project>\build\windows\Release\bin\<name>.exe (build/<os>/<Config>, tools/build_dirs.ps1)
 # To pit against a build from another compiler: -ClientExe build\windows\ClangCL\bin\sandbox.exe (host is -Exe, clients use this)
 # To simulate distant peers/loss: -Lag <ms> -Jitter <ms> -Loss <%> (--net-lag etc. on all processes)
+# With -ClientLink the numbers describe the link between each client and the host: only the clients get them, so that
+#   "-ClientLink -Lag 150 -Jitter 30 -Loss 2" is 150 ms round trip, up to 30 ms jitter and 2% loss each way. Without it every process adds
+#   them, and a client to host link then has about twice the round trip, jitter and loss
 # To run without windows (headless): -Headless (adds --headless to each executable. Runs as fast as input allows)
 # Desync diagnostics test with -DesyncTest <tick>: client 1 perturbs physics slightly at that tick (--desync-test). PASS if everyone detects the desync, each peer
 #   writes a dump to build\desync, and tools\desync_diff.ps1 pinpoints that tick as the first diverged tick
@@ -32,6 +35,7 @@ param(
     [int]$Lag = 0,      # network condition simulation (ms, all processes: --net-lag)
     [int]$Jitter = 0,   # --net-jitter (ms)
     [double]$Loss = 0,  # --net-loss (%)
+    [switch]$ClientLink,
     [switch]$Headless,
     [int]$DesyncTest = 0,
     [switch]$LateJoin,
@@ -109,7 +113,8 @@ if ($Headless) { $common = "--headless $common" }
 if ($LocalPlayers -gt 1) { $common += " --local-players $LocalPlayers" }
 if ($Scene -ne "") { $common += " --scene `"$((Resolve-Path $Scene).Path)`"" }
 if ($Tuning -ne "") { $common += " --tuning `"$((Resolve-Path $Tuning).Path)`"" }
-if ($Lag -gt 0 -or $Jitter -gt 0 -or $Loss -gt 0) { $common += " --net-lag $Lag --net-jitter $Jitter --net-loss $Loss" }
+$conditions = if ($Lag -gt 0 -or $Jitter -gt 0 -or $Loss -gt 0) { " --net-lag $Lag --net-jitter $Jitter --net-loss $Loss" } else { "" }
+if (-not $ClientLink) { $common += $conditions }
 $hostExtra = if ($ClientExe -ne "") { " --any-build" } else { "" }
 if ($HostLeave -and $Clients -lt 2) { Write-Error "-HostLeave needs -Clients 2 or more"; exit 1 }
 $procs = @()
@@ -130,6 +135,7 @@ $leaver = $null
 for ($i = 1; $i -le $Clients; $i++) {
     $extra = if ($DesyncTest -gt 0 -and $i -eq 1) { " --desync-test $DesyncTest" } else { "" }
     $clientArgs = "--join 127.0.0.1:$Port --threads $i $common$extra"
+    if ($ClientLink) { $clientArgs += $conditions }
     if ($LateJoin -and $i -eq 1) { $clientArgs = ($clientArgs -replace "--exit-tick $Ticks", "--exit-tick $([int]($Ticks / 4))") + " --name c1" }
     if ($HostLeave) { $clientArgs += " --abort-host-at $([int]($Ticks / 2))" }
     $p = Start-Process -FilePath $clientPath -PassThru -NoNewWindow -ArgumentList $clientArgs `
@@ -139,11 +145,11 @@ for ($i = 1; $i -le $Clients; $i++) {
 if ($LateJoin) {
     # Newcomer: shortly after the match starts. Rejoiner: with the same name after client 1 leaves
     Start-Sleep -Milliseconds 1500
-    $procs += Start-Process -FilePath $clientPath -PassThru -NoNewWindow -ArgumentList "--join 127.0.0.1:$Port --threads 2 $common" `
+    $procs += Start-Process -FilePath $clientPath -PassThru -NoNewWindow -ArgumentList "--join 127.0.0.1:$Port --threads 2 $common$(if ($ClientLink) { $conditions })" `
         -RedirectStandardOutput "$logDir/late.txt" -RedirectStandardError "$logDir/late_err.txt"
     if (-not $leaver.WaitForExit(60000)) { $leaver.Kill() }
     Start-Sleep -Milliseconds 1500 # restart time: even if the disconnect notice is lost (-Loss, -Lag), the old connection goes quiet so the same name gets the slot
-    $procs += Start-Process -FilePath $clientPath -PassThru -NoNewWindow -ArgumentList "--join 127.0.0.1:$Port --threads 1 --name c1 $common" `
+    $procs += Start-Process -FilePath $clientPath -PassThru -NoNewWindow -ArgumentList "--join 127.0.0.1:$Port --threads 1 --name c1 $common$(if ($ClientLink) { $conditions })" `
         -RedirectStandardOutput "$logDir/rejoin.txt" -RedirectStandardError "$logDir/rejoin_err.txt"
 }
 

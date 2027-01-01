@@ -1,4 +1,4 @@
-// Vendored copy of module-settings v0.3.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-settings v0.3.2; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the settings module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only settings
 #include <limits>
@@ -440,6 +440,25 @@ TEST_CASE(settings, settings_rebinding) {
     TEST_CHECK(actions.down("fire"));
     setProjectRoot(oldRoot);
 }
+
+// The rumble strength: 1 for a file from before it, kept when set (what it does to the rumble: feedback's gamepad_rumble test)
+TEST_CASE(settings, settings_pad_rumble) {
+    const std::string file = executableDirectory() + "/test_settings_rumble/settings.ini";
+    createDirectories(parentDirectory(file));
+    TEST_CHECK(writeTextFile(file, "@format settings 1\ncontrols.padSensitivity 2\n"));
+    {
+        settings::Service s;
+        s.init({}, file);
+        TEST_CHECK(s.values().controls.padRumble == 1.0f && s.values().controls.padSensitivity == 2.0f);
+        settings::Settings value = s.values();
+        value.controls.padRumble = 0.0f;
+        s.set(value);
+    }
+    settings::Service again;
+    again.init({}, file);
+    TEST_CHECK(again.values().controls.padRumble == 0.0f);
+}
+
 #endif
 
 } // namespace

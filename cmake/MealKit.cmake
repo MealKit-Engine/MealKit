@@ -1416,7 +1416,7 @@ function(mealkit_add_game name)
         COMMAND mealkit_layoutcheck --engine "${MEALKIT_ENGINE_DIR}" --project "${project_dir}"
         COMMAND "${export_cooker}" --cook "${export_pack}" ${export_cook_args}
         COMMAND "${mealkit_powershell}" -NoProfile -ExecutionPolicy Bypass -File "${MEALKIT_ENGINE_DIR}/tools/gen_notices.ps1"
-            -Project "${project_dir}" -Out "${export_notices}"
+            -Project "${project_dir}" -Out "${export_notices}" -Pack "${export_pack}.txt"
         COMMAND ${CMAKE_COMMAND}
             -DGAME_EXE=$<TARGET_FILE:${name}>
             -DPACK=${export_pack}

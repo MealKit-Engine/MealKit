@@ -96,7 +96,7 @@ The Simulator needs no iPhone and no Apple account. It shows whether a game star
 ## Hardware (devices the user has to own and run on)
 
 - [ ] **Intel↔AMD determinism run**: not run yet (assumed passed, 2026-10-18). (The minimum spec PC re-measurement is gone: no minimum spec since `docs/DECISIONS.md` 2026-11-25; costs are measured on the reference PC.)
-- [ ] **A real gamepad**: XInput is untested with a pad; gamepad rumble (E2) is not written yet (no rumble or vibration code in the engine) and is built and checked with the pad.
+- [ ] **A real gamepad**: XInput is untested with a pad; gamepad rumble is written (changelog "Gamepad rumble") and has never run on a pad: on Windows and Linux, does a push or a fall in `sandbox` rumble, does it stop at once on Alt+Tab, pause and the setting at 0?
 - [ ] **Real Steam connection tests** (assumed passed, 2026-10-18), **PIX capture** (code only).
 - [ ] **Steam login on Linux** (Linux editor, `docs/CHANGELOG.md` "Linux editor").
 - [ ] **Cross-platform determinism between real devices**: Windows ↔ Linux/Steam Deck, Windows ↔ macOS ARM64 with `mp_test.ps1 -Peer host|join -Remote <address>`; record the results, then merge the passing groups. Windows ↔ Linux can start now that the Linux game exe exists. If it fails: start "Fixed-point gameplay math" (`docs/ROADMAP.md` "Deferred features, now planned" #32) earlier.
@@ -206,5 +206,5 @@ What the planned items need from a person. The code side stays in `ROADMAP.md`.
 Once the blocker above is resolved, move the item back to `docs/ROADMAP.md`.
 
 - [ ] **Multiplayer modes** (Relay) with the lobby browser and quick match (E3) and spectator slots (E4): Relay and the lobby browser need EOS and two PCs. Dedicated is done (`docs/CHANGELOG.md` "Dedicated server").
-- [ ] **Gamepad rumble (E2)**: not written yet (no rumble code in the engine); needs a real pad to check.
+- [ ] **Gamepad rumble (E2)**: written, needs a real pad to check (the line "A real gamepad" above).
 - [ ] R3. **Free camera in replays**: built as photo mode (CHANGELOG "Faces, cloth and photo mode"). Claude answered the open question on 2026-12-29 (`docs/DECISIONS.md`): shipping exe and editor play, for players, off until a project turns `photoMode` on. Change it if you want it otherwise. By hand on Windows: a gamepad, the mouse capture, a 4x picture.

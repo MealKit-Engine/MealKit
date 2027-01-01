@@ -11,17 +11,18 @@
  platform/FileDialog.h:14 std::string openFileDialog(void* owner, const std::string& initialPath, const std::string& initialFolder, const FileFilter* filters, int...
  platform/FileDialog.h:17 std::string saveFileDialog(void* owner, const std::string& initialPath, const std::string& initialFolder, const FileFilter* filters, int...  // defaultExtension: appended when only a name without an extension is typed ("scene")
  platform/FileDialog.h:19 std::string pickFolderDialog(void* owner, const std::string& initialFolder)
- platform/Gamepad.h:13 inline constexpr u16 A
- platform/Gamepad.h:14 inline constexpr u16 LeftShoulder
- platform/Gamepad.h:15 inline constexpr u16 LeftThumb
- platform/Gamepad.h:16 inline constexpr u16 DPadUp
- platform/Gamepad.h:19 struct PadState
- platform/Gamepad.h:26 class Gamepads
- platform/Gamepad.h:28 static constexpr u32 Gamepads::kSlots
- platform/Gamepad.h:31 void Gamepads::update(f64 dt)  // Once per frame.
- platform/Gamepad.h:32 const PadState& Gamepads::state(u32 slot) const
- platform/Gamepad.h:34 const PadState& Gamepads::first() const  // First connected pad (disconnected state if none).
- platform/Gamepad.h:35 u32 Gamepads::connectedCount() const
+ platform/Gamepad.h:15 inline constexpr u16 A
+ platform/Gamepad.h:16 inline constexpr u16 LeftShoulder
+ platform/Gamepad.h:17 inline constexpr u16 LeftThumb
+ platform/Gamepad.h:18 inline constexpr u16 DPadUp
+ platform/Gamepad.h:21 struct PadState
+ platform/Gamepad.h:28 class Gamepads
+ platform/Gamepad.h:30 static constexpr u32 Gamepads::kSlots
+ platform/Gamepad.h:33 void Gamepads::update(f64 dt)  // Once per frame.
+ platform/Gamepad.h:34 const PadState& Gamepads::state(u32 slot) const
+ platform/Gamepad.h:36 const PadState& Gamepads::first() const  // First connected pad (disconnected state if none).
+ platform/Gamepad.h:37 u32 Gamepads::connectedCount() const
+ platform/Gamepad.h:42 void Gamepads::rumble(u32 slot, f32 low, f32 high)  // Rumbles the pad in a slot: low is the heavy motor, high the light one, 0..1.
  platform/ImGuiPlatform.h:12 bool imguiPlatformInit(Window& window)  // Call after creating the ImGui context.
  platform/ImGuiPlatform.h:13 void imguiPlatformShutdown(Window& window)
  platform/ImGuiPlatform.h:14 void imguiPlatformNewFrame()

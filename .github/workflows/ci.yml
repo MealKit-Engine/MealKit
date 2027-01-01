@@ -55,6 +55,10 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: tools/gen_notices.ps1 -Check
+      - name: Avatar notices (check_avatar_notices)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: tools/check_avatar_notices.ps1
 
   windows:
     name: Windows ${{ matrix.name }}
@@ -276,6 +280,11 @@ jobs:
           tools/mp_test.ps1 -Headless -Clients 3 -Ticks 900
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           tools/mp_test.ps1 -Headless -Clients 1 -LocalPlayers 2 -LateJoin # two players on each peer (split screen), and peers that join a running match
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Both reference samples with three players, each client 150 ms of round trip from the host, 30 ms jitter, 2% loss (tools/check.ps1 has the same)
+          tools/mp_test.ps1 -Headless -Clients 2 -Ticks 900 -ClientLink -Lag 150 -Jitter 30 -Loss 2
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          tools/mp_test.ps1 -Exe build/linux/Release/bin/coop_headless -Headless -Clients 2 -Ticks 1800 -ClientLink -Lag 150 -Jitter 30 -Loss 2
       - name: Shipping export of both samples
         if: github.event_name != 'pull_request'
         shell: pwsh

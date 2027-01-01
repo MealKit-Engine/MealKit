@@ -135,7 +135,7 @@ character.weapon models/weapons/sword.glb
 character.weaponPoint grip
 ```
 
-- **`character.model`**: a `.vrm`, `.glb` or `.gltf` with a skeleton. Empty draws boxes. A VRM avatar has no animations of its own: give it files that have some in MkRender (Inspector, **Animation files**). The template's `models/characters/rig_figure.glb` has `idle`, `run` and `wave`, and they are fitted to another skeleton.
+- **`character.model`**: a `.vrm`, `.glb` or `.gltf` with a skeleton. Empty draws boxes. A VRM avatar has no animations of its own: give it files that have some in MkRender (Inspector, **Animation files**). The template's `models/characters/rig_figure.glb` has `idle`, `run` and `wave`, and they are fitted to another skeleton. Every 3D project also has `models/animations/starter_clips.glb`, a plain figure with elbows and knees and the clips `idle`, `walk`, `run`, `sit`, `clap`, `nod` and `cheer`: name it there too. A clip whose name the model already has is left out.
 - **`character.animation`**: the states in `assets/animation/<name>.anim`, which name the model's clips.
 - **`character.weapon`**: held by every player at the attach point `character.weaponPoint`, or in the right hand when the model has no point of that name. To hold something only part of the time, or to give a thing a weapon, use a `hold` line in the model's `.import` file instead (MkRender, [View] > Animation, **Hold a model at a joint**).
 - `playerColor`, `scale`, `footOffset` and the others are explained in the window.

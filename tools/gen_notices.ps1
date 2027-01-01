@@ -3,10 +3,12 @@
 #   powershell -ExecutionPolicy Bypass -File tools\gen_notices.ps1 -Check       only checks that both files match mealkit.txt/LICENSE (check.ps1, exit code 1 if different)
 #   powershell -ExecutionPolicy Bypass -File tools\gen_notices.ps1 -Project <folder> -Out <file>
 #       notices for the shipping folder: MealKit itself (MIT) + engine libraries in the game exe (inGame yes) + project third_party/ + font licenses in assets/fonts
+#       + the author and licence that each shipped VRM avatar says of itself. -Pack <pack>.txt (game/Cook.h): only the avatars that were packed
 param(
     [switch]$Check,
     [string]$Project = "",
-    [string]$Out = ""
+    [string]$Out = "",
+    [string]$Pack = ""
 )
 $ErrorActionPreference = "Stop"
 $engine = Split-Path -Parent $PSScriptRoot
@@ -100,6 +102,72 @@ function Build-EngineNotices($libs) {
     return $text + ($blocks -join "`n")
 }
 
+# ---------------------------------------------------------------- Avatars (.vrm): what the file says about its author and licence
+# The JSON of a .glb/.vrm (its first chunk) or .gltf. $null when it isn't a VRM; throws when the file is damaged
+function Read-VrmJson([string]$path) {
+    if ([IO.Path]::GetExtension($path) -ieq ".gltf") { $json = [IO.File]::ReadAllText($path, $utf8) }
+    else {
+        $stream = [IO.File]::OpenRead($path)
+        try {
+            $read = New-Object IO.BinaryReader($stream)
+            if ($read.ReadUInt32() -ne 0x46546C67) { throw "not a binary glTF file" }
+            [void]$read.ReadUInt32(); [void]$read.ReadUInt32() # version, total length
+            $length = $read.ReadUInt32()
+            if ($read.ReadUInt32() -ne 0x4E4F534A -or $length -gt $stream.Length) { throw "no JSON chunk" }
+            $json = $utf8.GetString($read.ReadBytes([int]$length))
+        } finally { $stream.Dispose() }
+    }
+    if ($json.IndexOf('"VRM"') -lt 0 -and $json.IndexOf('"VRMC_vrm"') -lt 0) { return $null }
+    if ($PSVersionTable.PSVersion.Major -ge 6) { return $json | ConvertFrom-Json -AsHashtable }
+    # Windows PowerShell's ConvertFrom-Json stops at 2 MB, which an avatar's JSON can be larger than
+    Add-Type -AssemblyName System.Web.Extensions
+    $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+    $serializer.MaxJsonLength = [int]::MaxValue
+    return $serializer.DeserializeObject($json)
+}
+
+# A notice per VRM avatar under assets/ (VRM 0.x: extension VRM, 1.0: VRMC_vrm), in the file's own words
+function Avatar-Blocks([string]$assets, [string]$packList) {
+    $blocks = @()
+    if (-not (Test-Path $assets)) { return $blocks }
+    $packed = $null
+    if ($packList -and (Test-Path $packList)) {
+        $packed = @{} # keys compare without case
+        foreach ($line in [IO.File]::ReadAllLines($packList, $utf8)) { if ($line -match '^(asset|file) (.+)$') { $packed[$Matches[2]] = $true } }
+    }
+    $root = (Resolve-Path $assets).Path.TrimEnd("\", "/")
+    foreach ($f in (Get-ChildItem $root -Recurse -File | Where-Object { ".vrm", ".glb", ".gltf" -contains $_.Extension } | Sort-Object FullName)) {
+        $rel = $f.FullName.Substring($root.Length + 1).Replace("\", "/")
+        if ($null -ne $packed -and -not $packed.ContainsKey($rel)) { continue }
+        try {
+            $json = Read-VrmJson $f.FullName
+            if ($null -eq $json) { continue }
+            $extensions = $json["extensions"]
+            if ($null -eq $extensions) { continue }
+            $meta = $null
+            foreach ($name in "VRMC_vrm", "VRM") { if ($null -eq $meta -and $null -ne $extensions[$name]) { $meta = $extensions[$name]["meta"] } }
+        } catch {
+            Write-Warning "assets/${rel}: could not read what the avatar says about its licence, so the notices do not have it: $($_.Exception.Message)"
+            continue
+        }
+        if ($null -eq $meta) { continue }
+        $lines = @("File: assets/$rel")
+        # 1.0 names, then those of 0.x
+        foreach ($field in @(
+                @("Name", "name", "title"), @("Author", "authors", "author"), @("Version", "version"), @("Copyright", "copyrightInformation"),
+                @("License", "licenseName"), @("License URL", "licenseUrl"), @("Other license URL", "otherLicenseUrl"), @("Other permissions", "otherPermissionUrl"),
+                @("References", "references", "reference"), @("Third party licenses", "thirdPartyLicenses"))) {
+            foreach ($key in $field[1..($field.Count - 1)]) {
+                $value = (@($meta[$key]) | Where-Object { "$_".Trim() } | ForEach-Object { "$_".Trim() }) -join ", "
+                if ($value) { $lines += "$($field[0]): $($value.Replace("`r`n", "`n"))"; break }
+            }
+        }
+        $title = @($meta["name"], $meta["title"], $f.BaseName) | Where-Object { "$_".Trim() } | Select-Object -First 1
+        $blocks += Notice-Block "Avatar: $("$title".Trim() -replace '\s+', ' ')" ($lines -join "`n")
+    }
+    return $blocks
+}
+
 function Write-Crlf([string]$path, [string]$text) {
     [IO.File]::WriteAllText($path, $text.Replace("`n", "`r`n"), $utf8)
 }
@@ -128,6 +196,7 @@ if ($Project -ne "") {
             $blocks += Notice-Block "Font: $($f.BaseName)" (([IO.File]::ReadAllText($f.FullName, $utf8)).Replace("`r`n", "`n").TrimEnd())
         }
     }
+    $blocks += @(Avatar-Blocks (Join-Path $Project "assets") $Pack)
     New-Item -ItemType Directory -Force (Split-Path -Parent ([IO.Path]::GetFullPath($Out))) | Out-Null
     Write-Crlf $Out ($text + ($blocks -join "`n"))
     Write-Host "Notices: $Out ($($blocks.Count) entries)"

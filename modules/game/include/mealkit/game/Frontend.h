@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.115; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.116; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -106,12 +106,16 @@ public:
     const TouchControls& touch() const { return m_touch; }
 
 private:
+    template <class Feedback>
+    void rumblePads(const Feedback& feedback);
     FrontendConfig m_config;
     input::Actions m_actions;
     Gamepads m_pads;
     input::Actions m_guests[kMaxLocalPlayers - 1]; // the other players on this PC: the same bindings, a gamepad each
     bool m_guestsLoaded = false;
     i32 m_padOf[kMaxLocalPlayers] = {-1, -1, -1, -1};
+    u8 m_rumblePlayer[kMaxLocalPlayers] = {}; // the player number behind each of them
+    u32 m_rumblePlayers = 0;                  // how many pads may rumble now (0: window not focused, replay, photo mode, no match)
     loc::Strings m_strings;
     ui::System m_ui;
     settings::Service m_settings;
