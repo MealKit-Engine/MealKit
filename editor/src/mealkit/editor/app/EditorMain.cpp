@@ -33,6 +33,7 @@
 #include "mealkit/editor/project/TableWrite.h"
 #include "mealkit/editor/project/Tools.h"
 #include "mealkit/editor/Panel.h"
+#include "mealkit/core/Services.h"
 #include "mealkit/game/EffectWorld.h"
 #include "mealkit/game/GameInstance.h"
 #include "mealkit/session/Session.h"
@@ -332,6 +333,8 @@ int main(int argc, char** argv) {
     game::setEffectAssets(feedback, models);
     feedback.setEffectRenderer(&renderer);
     editor.setFeedback(&feedback);
+    game::AttachedEffects attachedEffects(feedback, [&editor](const std::string& image) { return editor.pictureIndex(image); }); // at models' attach points
+    const ServiceScope<asset::EffectSink> attachedEffectsScope{attachedEffects};
     // engine tables shown in the [Tables] panel: IK chains (bindings, animation, cutscenes are text files). A 2D project has no skeletons to put them on
     if (!project.settings.view2d) editor.setEngineTables(asset::engineTables());
     editor.setToolPaths(opt.toolPaths);
@@ -530,6 +533,7 @@ int main(int argc, char** argv) {
         }
 
         audio.update(dt);
+        attachedEffects.update();
         feedback.update(playing && play.active() ? play.viewDt(dt) : dt);
 
         views.clear();
