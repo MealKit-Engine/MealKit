@@ -22,11 +22,11 @@ jobs:
       - run: cmake -S trials/luau/bench -B b -DMEALKIT_ROOT="$GITHUB_WORKSPACE"
       - run: cmake --build b --config Release --parallel 4
       - run: |
-          X=$(ls b/Release/luau_bench.exe b/luau_bench 2>/dev/null | head -1)
+          X=b/luau_bench; [ -f b/Release/luau_bench.exe ] && X=b/Release/luau_bench.exe
           R=trials/luau/assets/rules/main.luau
           "$X" $R hash | tee hash.txt
           "$X" $R torture | tee -a hash.txt
+          "$X" $R speed
           "$X" $R twin
           "$X" $R hostile
-          "$X" $R speed
-          tr -d '\r' < hash.txt | diff - trials/luau/bench/expected.txt
+          diff --strip-trailing-cr hash.txt trials/luau/bench/expected.txt && echo "SAME as expected.txt"
