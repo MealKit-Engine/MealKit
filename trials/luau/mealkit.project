@@ -6,3 +6,4 @@ engineVersion 0.9.96
 scene scenes/main.scene
 templateName empty
 created 2027-01-01
+packInclude rules/main.luau
