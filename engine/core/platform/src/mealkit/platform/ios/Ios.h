@@ -38,5 +38,7 @@ struct Shared {
 Shared& shared();
 // Shows a dialog with a text field and the system's keyboard; its answer arrives in Shared. Any thread
 void showTextDialog(const std::string& current, u32 maxChars);
+// Takes the loading screen away: the game draws. Any thread
+void hideLoading();
 
 } // namespace mealkit::ios

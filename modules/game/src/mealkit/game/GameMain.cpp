@@ -866,6 +866,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
     f64 idleSeconds = 0.0; // the limiters' part of the last frame
     // The wait for the graphics card comes first, then the input is read: what a player does shows a frame's wait sooner
     while (renderer.waitForFrame(), window.pumpMessages()) {
+        if (win.touch) window.input().setTouch(true);
         if (!win.playInput.empty()) playInput(window, win.playInput, frameCount);
         const f64 now = win.fixedFps > 0.0 ? (fixedTime += 1.0 / win.fixedFps) : nowSeconds();
         const f64 dt = std::min(now - lastTime, 0.25);
