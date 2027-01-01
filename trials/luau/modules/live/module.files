@@ -1,0 +1,8 @@
+# MealKit module files (sha256  path). tools\module.ps1 update replaces a file only while its hash matches.
+source engine live 0.2.0 v0.2.0 20655bacf5dd4f2c1919a288f0fdf6d91d82cb89 https://github.com/MealKit-Engine/module-live
+9bf966857c1a63d9139b6849a6c940ea142aa9fd6d93f9b2762f9cfd742a5039  API.txt
+fe6f0dedddcc6991fcba9f8ae73dbfc6f7c100ffe865bc2ce966f08f9cf77d35  include/mealkit/live/Server.h
+f6f4c6eac2951520252a60a045ac4a2b0f6b6c65b345021dd2870212027187eb  LICENSE
+12299611213b7fcc103a281208eb7946d0041e8b4ecddb07de5dc701f48bc55c  module.txt
+72a604e21a746e6cfe8dc7a134e7211fc06bca703bc93e19e545ba4b2d8505ca  src/mealkit/live/Server.cpp
+add8d6ff30a86251b4e89e2e6505fbb6a7603bc0e1e9bd04ed280f9e36ddb7a0  tests/LiveTests.cpp

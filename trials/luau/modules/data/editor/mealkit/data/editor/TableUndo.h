@@ -1,0 +1,11 @@
+// Vendored copy of module-data 0.1.26; change it in that repo (tools\module.ps1 update), not here.
+#pragma once
+
+#include "mealkit/data/SnapshotUndo.h"
+#include "mealkit/data/Tables.h"
+
+namespace mealkit::editor {
+
+using TableUndo = data::SnapshotUndo<data::TableText>;
+
+} // namespace mealkit::editor

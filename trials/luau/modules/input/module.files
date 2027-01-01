@@ -1,0 +1,8 @@
+# MealKit module files (sha256  path). tools\module.ps1 update replaces a file only while its hash matches.
+source engine input 0.3.2 v0.3.2 bd96ff618b2c8ae478dab854fdd7ac2177fc0526 https://github.com/MealKit-Engine/module-input
+1c7c49ce0bda67a9d0a493cb527ec0455ea567c4b5076a9c257008d9a33d04ed  API.txt
+5c4d169eebbcba2ed47d170b6fe369ce306382aaa23b03cb1d4f9c9f8e1bb3da  include/mealkit/input/Actions.h
+f6f4c6eac2951520252a60a045ac4a2b0f6b6c65b345021dd2870212027187eb  LICENSE
+e429ec5029741587929bfd06f4a993c9c6928ad257478608d894fa81793ed514  module.txt
+25ff56fc95adcc5f600969ab7e52b1e13f82aaf13f4f7428535da1430593aba9  src/mealkit/input/Actions.cpp
+bca8d05117956bd42ad2c4b6685cf3daabcec44de73749315d506678d60355fe  tests/InputTests.cpp

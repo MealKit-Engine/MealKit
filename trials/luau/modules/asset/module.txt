@@ -1,0 +1,12 @@
+# MealKit module manifest, engine module (docs/ENGINE_MODULES.md "Manifest"; source modules: docs/MODULES.md). Checked by tools\check_modules.ps1.
+# requires: modules this folder may include besides the kernel (core, platform, jobs), as name minVersion.
+@format module 1
+type engine
+name asset
+version 0.27.0
+engine 0.9.78
+kind sim
+layer core
+requires data 0.1 physics 0.6 scene 0.8.0 sim 0.9
+tags asset
+summary Models, mesh and material data, animation, cutscenes, terrain, cooking, navmesh bake, models that break

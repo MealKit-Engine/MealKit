@@ -1,0 +1,89 @@
+diff -ru /tmp/luau/VM/src/laux.cpp VM/src/laux.cpp
+--- /tmp/luau/VM/src/laux.cpp	2027-01-01 04:11:34.904839504 +0000
++++ VM/src/laux.cpp	2027-01-01 04:14:54.808641341 +0000
+@@ -638,9 +638,7 @@
+         break;
+     default:
+     {
+-        const void* ptr = lua_topointer(L, idx);
+-        unsigned long long enc = lua_encodepointer(L, uintptr_t(ptr));
+-        lua_pushfstring(L, "%s: 0x%016llx", luaL_typename(L, idx), enc);
++        lua_pushstring(L, luaL_typename(L, idx)); // MealKit: no address, it differs on every PC
+         break;
+     }
+     }
+diff -ru /tmp/luau/VM/src/lnumutils.h VM/src/lnumutils.h
+--- /tmp/luau/VM/src/lnumutils.h	2027-01-01 04:11:34.904839504 +0000
++++ VM/src/lnumutils.h	2027-01-01 04:14:54.806488763 +0000
+@@ -9,7 +9,8 @@
+ #define luai_numsub(a, b) ((a) - (b))
+ #define luai_nummul(a, b) ((a) * (b))
+ #define luai_numdiv(a, b) ((a) / (b))
+-#define luai_numpow(a, b) (pow(a, b))
++#include "Luau/DetPow.h"
++#define luai_numpow(a, b) (luauDetPow(a, b)) // MealKit: same bits on every platform
+ #define luai_numunm(a) (-(a))
+ #define luai_numisnan(a) ((a) != (a))
+ #define luai_numeq(a, b) ((a) == (b))
+diff -ru /tmp/luau/VM/src/ltable.cpp VM/src/ltable.cpp
+--- /tmp/luau/VM/src/ltable.cpp	2027-01-01 04:11:34.904839504 +0000
++++ VM/src/ltable.cpp	2027-01-01 04:14:54.808751005 +0000
+@@ -24,6 +24,10 @@
+  */
+ 
+ #include "ltable.h"
++#include "ltm.h"
++
++extern const bool luauDetStrictKeys;
++const bool luauDetStrictKeys = true;
+ 
+ #include "lobject.h"
+ #include "ldebug.h"
+@@ -1131,6 +1135,8 @@
+     case LUA_TSTRING:
+         return newkeytagged<LUA_TSTRING, false>(L, t, key, tsvalue(key), -1);
+     default:
++        if (luauDetStrictKeys) // MealKit: such keys are ordered by address, so pairs() would differ on every PC
++            luaG_runerror(L, "a %s can't be a table key in game rules (its order would differ between players); use a number or a name", luaT_objtypename(L, key));
+         return newkeytagged<LUA_TGCO, false>(L, t, key, gcvalue(key), -1);
+     }
+ }
+diff -ru /tmp/luau/VM/src/lvmexecute.cpp VM/src/lvmexecute.cpp
+--- /tmp/luau/VM/src/lvmexecute.cpp	2027-01-01 04:11:34.904839504 +0000
++++ VM/src/lvmexecute.cpp	2027-01-01 04:14:54.808054234 +0000
+@@ -2045,7 +2045,7 @@
+                 // fast-path
+                 if (ttisnumber(rb) && ttisnumber(rc))
+                 {
+-                    setnvalue(ra, pow(nvalue(rb), nvalue(rc)));
++                    setnvalue(ra, luai_numpow(nvalue(rb), nvalue(rc)));
+                     VM_NEXT();
+                 }
+                 else
+@@ -2280,7 +2280,7 @@
+                     double nk = nvalue(kv);
+ 
+                     // pow is very slow so we specialize this for ^2, ^0.5 and ^3
+-                    double r = (nk == 2.0) ? nb * nb : (nk == 0.5) ? sqrt(nb) : (nk == 3.0) ? nb * nb * nb : pow(nb, nk);
++                    double r = (nk == 2.0) ? nb * nb : (nk == 0.5) ? sqrt(nb) : (nk == 3.0) ? nb * nb * nb : luai_numpow(nb, nk);
+ 
+                     setnvalue(ra, r);
+                     VM_NEXT();
+diff -ru /tmp/luau/Compiler/src/ConstantFolding.cpp Compiler/src/ConstantFolding.cpp
+--- /tmp/luau/Compiler/src/ConstantFolding.cpp	2027-01-01 04:11:34.902324518 +0000
++++ Compiler/src/ConstantFolding.cpp	2027-01-01 04:14:54.808547009 +0000
+@@ -1,4 +1,5 @@
+ // This file is part of the Luau programming language and is licensed under MIT License; see LICENSE.txt for details
++#include "Luau/DetPow.h"
+ #include "ConstantFolding.h"
+ 
+ #include "BuiltinFolding.h"
+@@ -458,7 +459,7 @@
+         if (la.type == Constant::Type_Number && ra.type == Constant::Type_Number)
+         {
+             result.type = Constant::Type_Number;
+-            result.valueNumber = pow(la.valueNumber, ra.valueNumber);
++            result.valueNumber = luauDetPow(la.valueNumber, ra.valueNumber);
+         }
+         break;
+ 

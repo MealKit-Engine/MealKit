@@ -1,0 +1,12 @@
+# MealKit module manifest, engine module (docs/ENGINE_MODULES.md "Manifest"; source modules: docs/MODULES.md). Checked by tools\check_modules.ps1.
+# requires: modules this folder may include besides the kernel (core, platform, jobs), as name minVersion.
+@format module 1
+type engine
+name live
+version 0.2.0
+engine 0.9
+kind tool
+layer framework
+requires
+tags live
+summary Dev live connection server (dev builds and the editor only)

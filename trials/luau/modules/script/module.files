@@ -1,0 +1,12 @@
+# MealKit module files (sha256  path). tools\module.ps1 update replaces a file only while its hash matches.
+source engine script 0.1.1 v0.1.1 1dc6579daf8abeb51ea168978cdd111b9695b0f6 https://github.com/MealKit-Engine/module-script
+04e02405c777894015a58d1233d95e6b39e8ca8e62933863be8dc205234dabb9  API.txt
+be0fb4561c2c2a3cc94018b8a5784b875879528b4dfd10d8acaa69d6320a8a5e  include/mealkit/script/Feedback.h
+aa1b966d35e0d3c27a421297413f782628fec14562b724786a2dc3f69c7a5d29  include/mealkit/script/Script.h
+f6f4c6eac2951520252a60a045ac4a2b0f6b6c65b345021dd2870212027187eb  LICENSE
+c046fd75ab8be5b56151d90adb803f901260b2ba7e1b9cd8c3e59f6a578986c2  module.txt
+d26fa4082de08a86f9cfc5480d042cb7b7f300aa152639068e29992307e5f3bd  sdk/example.c
+923a589f19a74aea7f7f07ffc4c3eb281ef633a6168202f2c9aefa6d1ef1892e  sdk/mk.h
+f01e588d265fb7cc2d48337baed6478bc91544f04878aa6af92e3a827ec20c89  src/mealkit/script/Feedback.cpp
+c934e14e91eaaeda2ae9c99d8badc2906886f8baa5e7a48749a9d8d8809604de  src/mealkit/script/Script.cpp
+663ecb0c20205d3ab05872a93008b5eb3c6f45963a411c7ac22d49d8929af53b  tests/ScriptTests.cpp

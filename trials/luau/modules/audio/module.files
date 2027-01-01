@@ -1,0 +1,12 @@
+# MealKit module files (sha256  path). tools\module.ps1 update replaces a file only while its hash matches.
+source engine audio 0.1.21 - - -
+172bc1e3c231996ecf5db3c74d605a03e06b05e3e57cbaee2a4be7c549268731  editor/mealkit/audio/editor/Register.cpp
+77f07f7b54cc8a390895302bbe2b053b190695eaaff394e17992f761242706eb  editor/mealkit/audio/editor/SoundPanel.cpp
+007000558a763f4223ed22bf88d817432d4b027cd588cc4fb611d34ba74ad988  editor/mealkit/audio/editor/SoundPanel.h
+0bc223a38c2ec686b243a011b35f6f1d757bd4183c38ee5e0ef79f164b7f3dcc  include/mealkit/audio/Audio.h
+ceca1d7fe0fbb0fec6db3dfab37b44ace9c7b3da1d0bb41e5e8e128dbb6d674f  include/mealkit/audio/Hrtf.h
+f77193e052578bfa021cc3baeecfb388c784961dbbe0e6fc0be58d5cdbc8f0bc  module.txt
+3c51688eb08b18dc2d0f49e676bce31002c9bf5049d1b38d4dba24c5e819d60b  src/mealkit/audio/Audio.cpp
+717a1f44b9156350221dae86d3c436dd91acdcb97bf5e8c4caaf5c992b3ad2b7  src/mealkit/audio/hrtf/Hrtf.cpp
+ac025a1da0843c7a2df7bca6391acdbda9d5378bfddd01852e060856fa8a14d3  src/mealkit/audio/opus/Register.cpp
+346cb2ec60602fd54bb50669e0ddf910b9ad8b2ea9b7bbf0a3ce50c8d6469752  tests/AudioTests.cpp

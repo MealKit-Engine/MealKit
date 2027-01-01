@@ -1,0 +1,32 @@
+# Trial only (branch claude/project-thread-fs53wa): do the Luau rules give the same numbers on real Windows and Mac machines?
+name: Luau trial
+on:
+  push:
+    branches: [claude/project-thread-fs53wa]
+    paths: ["trials/luau/**", ".github/workflows/luau-trial.yml"]
+permissions:
+  contents: read
+jobs:
+  same-results:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S trials/luau/bench -B b -DMEALKIT_ROOT="$GITHUB_WORKSPACE"
+      - run: cmake --build b --config Release --parallel 4
+      - run: |
+          X=$(ls b/Release/luau_bench.exe b/luau_bench 2>/dev/null | head -1)
+          R=trials/luau/assets/rules/main.luau
+          "$X" $R hash | tee hash.txt
+          "$X" $R torture | tee -a hash.txt
+          "$X" $R twin
+          "$X" $R hostile
+          "$X" $R speed
+          tr -d '\r' < hash.txt | diff - trials/luau/bench/expected.txt

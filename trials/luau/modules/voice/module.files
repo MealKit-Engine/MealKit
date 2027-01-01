@@ -1,0 +1,12 @@
+# MealKit module files (sha256  path). tools\module.ps1 update replaces a file only while its hash matches.
+source engine voice 0.8.6 v0.8.6 14ba47ee383c079cf1758cb3362ce8bce14d874a https://github.com/MealKit-Engine/module-voice
+3e195101771528076f7c86503d8a2c1c6d4429a10522a0840a1d127c7f107c37  API.txt
+a38bdde550ff6cecadc9988be1e083ed74da1f02b0dceb8773814cc9a875fa26  include/mealkit/voice/Device.h
+1a50160933fcb19d4819e64e47c82cf7415b1366a553dafccfac2985232b12ef  include/mealkit/voice/Service.h
+c90ed4435348e04e5da2a778fe3a7274a8b399bfcccc5a0aa317e94dfb236615  include/mealkit/voice/Voice.h
+f6f4c6eac2951520252a60a045ac4a2b0f6b6c65b345021dd2870212027187eb  LICENSE
+3798fa3433357d5c120f1d6a3088b98cace24c3966267afe9940a96a3e7bd10f  module.txt
+b0e44ee372b89d18dd600166a6cdcc66b96f095f9670f6c5e4506ae695f9be74  src/mealkit/voice/Device.cpp
+30dcd6d0e933ec1d3c70fb8b8ecd6227a632c75d27e4b02d0cc6a8ec57897da0  src/mealkit/voice/Service.cpp
+fdaa7611f99bdb2f153449ae616f256cd725be0d38305d41d5a39a485a0c7637  src/mealkit/voice/Voice.cpp
+80c2586414b8dc99ad76fcbfec5164e0bebc9172bd514e7a1e6f9c3e6ed5af0e  tests/VoiceTests.cpp

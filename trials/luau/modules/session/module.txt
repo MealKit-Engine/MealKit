@@ -1,0 +1,12 @@
+# MealKit module manifest, engine module (docs/ENGINE_MODULES.md "Manifest"; source modules: docs/MODULES.md). Checked by tools\check_modules.ps1.
+# requires: modules this folder may include besides the kernel (core, platform, jobs), as name minVersion.
+@format module 1
+type engine
+name session
+version 0.1.11
+engine 0.9
+kind sim
+layer core
+requires
+tags session
+summary The match session interface the game sees (inputs per tick, commands, lobby, chat) and its shared types; net implements it

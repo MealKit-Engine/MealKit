@@ -1,0 +1,1490 @@
+// Vendored copy of module-asset 0.27.0; change it in that repo (tools\module.ps1 update), not here.
+// Unit tests of the asset module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
+//   mealkit_tests --only asset
+#include <set>
+#include <limits>
+#include <atomic>
+
+#include "mealkit/core/SystemRegistry.h"
+#include "mealkit/core/Composition.h"
+#include "mealkit/core/DetMath.h"
+#include "mealkit/core/Hash.h"
+#include "mealkit/core/Log.h"
+#include "mealkit/core/Memory.h"
+#include "mealkit/core/Random.h"
+#include "mealkit/asset/MaterialInstance.h"
+#include "mealkit/asset/Animation.h"
+#if MEALKIT_TEST_FRONT // front end (bug reports, audio): not in the Linux/macOS headless build
+#include "mealkit/platform/ProcessPool.h"
+#endif
+#include <chrono>
+#include <thread>
+#include "mealkit/core/Zip.h"
+#include "mealkit/jobs/Jobs.h"
+#include "mealkit/core/Clock.h"
+#include "mealkit/platform/Socket.h"
+#include "mealkit/core/Reflect.h"
+#include "mealkit/core/TextFormat.h"
+#include "mealkit/physics/PhysicsWorld.h"
+#include "mealkit/platform/Input.h"
+#include "mealkit/platform/Pack.h"
+#include "mealkit/platform/Paths.h"
+#include "mealkit/scene/Scene.h"
+#include "mealkit/scene/SceneParts.h"
+#include "mealkit/sim/Commands.h"
+#include "mealkit/sim/Movement.h"
+#include "mealkit/sim/NavGrid.h"
+#include "mealkit/sim/Pool.h"
+#include "mealkit/sim/TickEvents.h"
+#include "mealkit/sim/TickTimer.h"
+#include "mealkit/asset/AnimIk.h"
+#include "mealkit/asset/AnimStates.h"
+#include "mealkit/asset/Cooked.h"
+#include "mealkit/asset/ModelCollision.h"
+#include "mealkit/asset/Deform.h"
+#include "mealkit/asset/Fracture.h"
+#include "mealkit/asset/NavMeshBake.h"
+#include "mealkit/asset/RootMotion.h"
+#include "mealkit/asset/SceneNavMesh.h"
+#include "mealkit/sim/NavMesh.h"
+#include "mealkit/asset/Cutscene.h"
+#include "mealkit/render/Environment.h"
+#include "mealkit/render/TextureCache.h"
+#include "mealkit/render/SceneLights.h"
+#include "mealkit/render/Sprites.h"
+#include "mealkit/render/ModelDraw.h" // asset::ModelCache + its drawing
+#include "mealkit/asset/Scatter.h"
+#include "mealkit/asset/Terrain.h"
+#include "mealkit/render/Culling.h"
+#if MEALKIT_TEST_UI
+#include "mealkit/camera/Brain.h"
+#endif
+
+#include "TestRegistry.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+using namespace mealkit;
+
+namespace {
+
+#if MEALKIT_ASSET_IMPORT
+// Shape keys: a face without a skeleton (glTF written here), its clip, the cooked file and the blended offsets
+TEST_CASE(asset, morph_targets) {
+    // Two triangles per lip that meet at y = 0 with the same vertices at rest; "open" moves the lower lip down (sparse accessor, like Blender writes),
+    // "smile" the upper one along z (glTF +z = MealKit -z), "nothing" is a key that moves nothing. The clip opens the mouth over a second
+    std::string bin;
+    const auto floats = [&](std::initializer_list<f32> v) {
+        const size_t at = bin.size();
+        for (f32 f : v) bin.append(reinterpret_cast<const char*>(&f), 4);
+        return at;
+    };
+    floats({-1, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0, 0, 0, -1, 0, 1, 0, 0}); // 0: positions (6 vertices, 72 bytes)
+    floats({0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1});    // 72: normals
+    floats({0, 0, 0.5f, 0, 0, 0.5f, 0, 0, 0.5f, 0, 0, 0, 0, 0, 0, 0, 0, 0}); // 144: smile
+    const u16 lower[4] = {3, 4, 5, 0};
+    bin.append(reinterpret_cast<const char*>(lower), 8); // 216: open's sparse indices
+    floats({0, -1, 0, 0, -1, 0, 0, -1, 0});              // 224: and values
+    floats({0, 1});                                      // 260: key times
+    floats({0, 0, 0, 1, 0, 0});                          // 268: weights (open, smile, nothing) per key, 24 bytes
+    const std::string gltf =
+        R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0,"scale":[2,2,2]}],
+"buffers":[{"uri":"face.bin","byteLength":292}],
+"bufferViews":[{"buffer":0,"byteLength":292},{"buffer":0,"byteOffset":216,"byteLength":6},{"buffer":0,"byteOffset":224,"byteLength":36}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":6,"type":"VEC3","min":[-1,-1,0],"max":[1,1,0]},
+{"bufferView":0,"byteOffset":72,"componentType":5126,"count":6,"type":"VEC3"},
+{"bufferView":0,"byteOffset":144,"componentType":5126,"count":6,"type":"VEC3"},
+{"componentType":5126,"count":6,"type":"VEC3","sparse":{"count":3,"indices":{"bufferView":1,"componentType":5123},"values":{"bufferView":2}}},
+{"componentType":5126,"count":6,"type":"VEC3"},
+{"bufferView":0,"byteOffset":260,"componentType":5126,"count":2,"type":"SCALAR","min":[0],"max":[1]},
+{"bufferView":0,"byteOffset":268,"componentType":5126,"count":6,"type":"SCALAR"}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0,"NORMAL":1},"targets":[{"POSITION":3},{"POSITION":2},{"POSITION":4}]}],
+"weights":[0,0.25,0],"extras":{"targetNames":["open","smile","nothing"]}}],
+"animations":[{"name":"talk","samplers":[{"input":5,"output":6}],"channels":[{"sampler":0,"target":{"node":0,"path":"weights"}}]}]})";
+    const std::string dir = executableDirectory() + "/test_morphs";
+    TEST_CHECK(createDirectories(dir) && writeTextFile(dir + "/face.gltf", gltf) && writeTextFile(dir + "/face.bin", bin));
+    asset::CookedModel cooked, back;
+    std::string error;
+    TEST_CHECK(asset::importModel(dir + "/face.gltf", cooked, nullptr, error));
+    TEST_CHECK(asset::readCookedModel(asset::writeCookedModel(cooked), back, error));
+    TEST_CHECK(back.morphs.size() == 2 && back.morphs[0].name == "open" && back.morphs[1].name == "smile" && back.morphs[1].rest == 0.25f);
+    TEST_CHECK(back.movedVertices == 6 && back.lods.size() == 1 && back.lods[0].vertices.size() == 6); // the lips' shared corners stay apart
+    TEST_CHECK(back.clips.size() == 1 && back.clips[0].frames == 31 && back.clips[0].morphs.size() == 62);
+    if (back.morphs.size() != 2 || back.clips.empty()) return;
+    std::vector<f32> weights;
+    asset::sampleMorphs(back.clips[0], 2, 0.5f, false, weights);
+    TEST_CHECK(weights.size() == 2 && std::abs(weights[0] - 0.5f) < 1e-3f && weights[1] == 0.0f);
+
+    asset::Model model;
+    model.morphs = back.morphs;
+    model.movedVertices = back.movedVertices;
+    asset::restMorphs(model.morphs, weights);
+    TEST_CHECK(weights[0] == 0.0f && weights[1] == 0.25f);
+    TEST_CHECK(asset::setMorph(model.morphs, weights, "open", 0.5f) && !asset::setMorph(model.morphs, weights, "ears", 1.0f));
+    asset::DeformState state;
+    asset::DeformInput in;
+    in.weights = &weights;
+    TEST_CHECK(asset::deform(model, state, in) && !state.hadPrevious);
+    u32 upper = 0, under = 0;
+    for (size_t i = 0; i < 6; ++i) { // the node's scale of 2 is in the offsets
+        const Vec3 o = state.offsets[i].position;
+        if (std::abs(o.z + 0.25f) < 1e-5f && o.y == 0.0f) ++upper;
+        if (std::abs(o.y + 1.0f) < 1e-5f && o.z == 0.0f) ++under;
+    }
+    TEST_CHECK(upper == 3 && under == 3);
+    weights = {0.0f, 0.0f};
+    in.seconds = 0.1;
+    TEST_CHECK(asset::deform(model, state, in) && state.hadPrevious); // back to rest: drawn once more for its velocity
+    in.seconds = 0.2;
+    TEST_CHECK(!asset::deform(model, state, in));
+    f32 most = 0.0f, least = 1.0f;
+    u32 blinks = 0;
+    for (int i = 0; i < 6000; ++i) {
+        const f32 b = asset::blinkWeight(i * 0.01, 5), t = asset::talkWeight(i * 0.01, 5);
+        most = std::max({most, b, t}), least = std::min({least, b, t});
+        blinks += b > 0.0f && asset::blinkWeight((i - 1) * 0.01, 5) == 0.0f ? 1 : 0;
+    }
+    TEST_CHECK(least >= 0.0f && most <= 1.0f && blinks >= 14 && blinks <= 16); // one in each 4 s of a minute
+}
+
+// A mouth's shape goes into the keys a face has: five vowels, a jaw with lips, or one that opens
+TEST_CASE(asset, mouth_shapes) {
+    const auto face = [](std::initializer_list<const char*> names) {
+        std::vector<asset::MorphTarget> targets;
+        for (const char* n : names) targets.push_back({n, 0.0f, {}});
+        return targets;
+    };
+    const asset::MouthShape m{0.8f, 0.1f, 0.0f, 0.2f, 0.0f, 0.5f};
+    std::vector<f32> w;
+    TEST_CHECK(asset::setMouth(face({"blink", "oh", "ee", "ou", "ih", "aa"}), w, m));
+    TEST_CHECK(w.size() == 6 && w[0] == 0.0f && w[1] == 0.5f && w[2] == 0.0f && w[3] == 0.2f && w[5] == 0.1f);
+    w.clear();
+    TEST_CHECK(asset::setMouth(face({"viseme_aa", "viseme_O"}), w, m) && w[0] == 0.1f && w[1] == 0.5f);
+    w.clear();
+    TEST_CHECK(asset::setMouth(face({"jawOpen", "mouthFunnel", "mouthPucker"}), w, m) && w[0] > 0.2f && w[0] < 0.6f && w[1] > w[2] && w[2] > 0.0f);
+    w.clear();
+    TEST_CHECK(asset::setMouth(face({"smile", "mouthOpen"}), w, m) && w[0] == 0.0f && w[1] > 0.4f && w[1] < 0.8f);
+    struct Other { // audio's
+        f32 open = 0.6f, a = 0.0f, i = 0.0f, u = 0.0f, e = 0.0f, o = 0.0f;
+    };
+    TEST_CHECK(asset::setMouth(face({"mouthOpen"}), w, Other{}) && w[0] == 0.6f); // no vowel known: how far alone
+    TEST_CHECK(!asset::setMouth(face({"smile"}), w, m));
+    f32 used[5] = {};
+    for (int n = 0; n < 600; ++n) {
+        const asset::MouthShape t = asset::talkShape(n * 0.05, 3);
+        TEST_CHECK(t.open == asset::talkWeight(n * 0.05, 3) && std::abs(t.a + t.i + t.u + t.e + t.o - t.open) < 1e-6f);
+        used[0] += t.a, used[1] += t.i, used[2] += t.u, used[3] += t.e, used[4] += t.o;
+    }
+    for (f32 u : used) TEST_CHECK(u > 1.0f);
+}
+
+// A model that breaks: two halves of a box marked as pieces, with and without the whole box beside them. The pieces stay out of the whole mesh,
+// survive cooking, load with their materials, and become the shape the simulation breaks
+TEST_CASE(asset, model_pieces) {
+    std::string bin;
+    const auto put = [&](const void* data, size_t bytes) { bin.append(static_cast<const char*>(data), bytes); };
+    const f32 corners[24] = {0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1}; // a 1 m cube at 0..1
+    const u16 faces[36] = {0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5};
+    put(corners, sizeof(corners));
+    put(faces, sizeof(faces));
+    const auto gltf = [](const char* nodes, const char* roots) {
+        return std::string(R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":)") + roots + R"(}],"nodes":)" + nodes + R"(,
+"buffers":[{"uri":"cube.bin","byteLength":168}],
+"bufferViews":[{"buffer":0,"byteLength":96},{"buffer":0,"byteOffset":96,"byteLength":72}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":8,"type":"VEC3","min":[0,0,0],"max":[1,1,1]},
+{"bufferView":1,"componentType":5123,"count":36,"type":"SCALAR"}],
+"materials":[{"name":"skin"},{"name":"core","pbrMetallicRoughness":{"baseColorFactor":[1,0,0,1]}}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]},{"primitives":[{"attributes":{"POSITION":0},"indices":1,"material":1}]}]})";
+    };
+    const std::string dir = executableDirectory() + "/test_pieces";
+    TEST_CHECK(createDirectories(dir + "/assets/models") && writeTextFile(dir + "/cube.bin", bin));
+    TEST_CHECK(writeTextFile(dir + "/both.gltf", gltf(R"([{"mesh":0,"scale":[2,1,1]},{"name":"left","mesh":1,"extras":{"mealkit_piece": 1}},
+{"name":"right","translation":[1,0,0],"extras":{"other":2,"mealkit_piece":true},"children":[3]},{"mesh":1},{"mesh":0,"extras":{"mealkit_piece":0},"translation":[0,5,0]}])",
+                                                      "[0,1,2,4]")));
+    TEST_CHECK(writeTextFile(dir + "/alone.gltf", gltf(R"([{"mesh":0,"extras":{"mealkit_piece":1}},{"mesh":1,"translation":[1,0,0],"extras":{"mealkit_piece":1}}])", "[0,1]")));
+    asset::CookedModel both, alone, back;
+    std::string error;
+    TEST_CHECK(asset::importModel(dir + "/both.gltf", both, nullptr, error) && asset::importModel(dir + "/alone.gltf", alone, nullptr, error));
+    TEST_CHECK(both.pieces.size() == 2 && alone.pieces.size() == 2);
+    TEST_CHECK(both.lods[0].indices.size() == 72 && alone.lods[0].indices.size() == 72); // the box and the node that says 0; both pieces together
+    const std::string bytes = asset::writeCookedModel(both);
+    TEST_CHECK(asset::readCookedModel(bytes, back, error) && back.pieces.size() == 2);
+    if (back.pieces.size() != 2) return;
+    TEST_CHECK(back.pieces[0].name == "left" && back.pieces[1].name == "right" && back.pieces[1].mesh.indices == both.pieces[1].mesh.indices);
+    TEST_CHECK(back.pieces[0].center.x == 0.5f && back.pieces[1].center.x == 1.5f && std::abs(back.pieces[1].volume - 1.0f) < 1e-5f);
+    TEST_CHECK(back.pieces[1].hullPoints.size() == 8 && std::abs(back.pieces[1].hullPoints[0].x) == 0.5f);
+
+    PackWriter w;
+    w.add(std::string("assets/models/pieces.glb") + asset::kCookedModelSuffix, bytes);
+    TEST_CHECK(w.write(dir + "/p.pak", error) && mountPack(dir + "/p.pak", error));
+    {
+        asset::ModelCache models;
+        const asset::Model* m = models.get("models/pieces.glb");
+        TEST_CHECK(m && m->pieces.size() == 2 && m->pieces[1].triangles == 12);
+        if (m) {
+            const sim::BreakShape shape = asset::breakShape(*m);
+            TEST_CHECK(shape.pieces.size() == 2 && shape.hull.size() == m->hullPoints.size() && shape.pieces[1].points.size() == 8);
+            TEST_CHECK(shape.pieces[0].center.x == 0.5f && shape.pieces[0].volume == m->pieces[0].volume);
+        }
+    }
+    unmountPacks();
+    removeFile(dir + "/p.pak");
+}
+
+namespace {
+// Keeps the materials each uploaded mesh's vertices are on
+struct RecordingGpu final : asset::ModelGpu {
+    std::vector<std::set<u16>> meshes;
+    u32 materials = 0;
+    asset::MeshId createMesh(const asset::MeshData& mesh) override {
+        std::set<u16> used;
+        for (const asset::Vertex& v : mesh.vertices) used.insert(v.material);
+        meshes.push_back(used);
+        return static_cast<asset::MeshId>(meshes.size() - 1);
+    }
+    void replaceMesh(asset::MeshId, const asset::MeshData&) override {}
+    u32 createMaterial(const asset::MaterialData&) override { return ++materials; }
+    u32 createTexture(const asset::CompressedTexture&) override { return asset::kNoTexture; }
+    asset::TextureCompressor textureCompressor() const override { return nullptr; }
+    u32 createEnvironment(const std::string&, std::string&) override { return 0; }
+    u32 createProbe(const std::string&, std::string&) override { return 0; }
+    u32 createLut(const std::string&, std::string&) override { return 0; }
+};
+} // namespace
+
+// A model drawn with one material of another file (the object's material field): every vertex on it, the model itself unchanged
+TEST_CASE(asset, material_variant) {
+    const std::string dir = executableDirectory() + "/test_material";
+    const f32 corners[9] = {0, 0, 0, 1, 0, 0, 0, 1, 0};
+    TEST_CHECK(createDirectories(dir) && writeTextFile(dir + "/tri.bin", std::string(reinterpret_cast<const char*>(corners), sizeof(corners))));
+    const auto gltf = [](const char* materials, int primitives) {
+        std::string prims = R"({"attributes":{"POSITION":0},"material":0})";
+        if (primitives == 2) prims += R"(,{"attributes":{"POSITION":0},"material":1})";
+        return std::string(R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],"buffers":[{"uri":"tri.bin","byteLength":36}],
+"bufferViews":[{"buffer":0,"byteLength":36}],"accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}],
+"materials":)") + materials + R"(,"meshes":[{"primitives":[)" + prims + "]}]}";
+    };
+    const std::string model = dir + "/two.gltf", paint = dir + "/paint.gltf";
+    TEST_CHECK(writeTextFile(model, gltf(R"([{"name":"a"},{"name":"b"}])", 2)) && writeTextFile(paint, gltf(R"([{"name":"red #2"}])", 1)));
+
+    asset::ModelCache headless;
+    TEST_CHECK(headless.withMaterial(model, paint + "#red #2") == headless.get(model));
+
+    RecordingGpu gpu;
+    asset::ModelCache models;
+    models.setGpu(&gpu);
+    const asset::Model* base = models.get(model);
+    TEST_CHECK(base && gpu.meshes[base->lods[0]].size() == 2);
+    if (!base) return;
+    TEST_CHECK(models.withMaterial(model, "") == base && models.withMaterial(model, "nonsense") == base);
+    TEST_CHECK(models.withMaterial(model, paint + "#blue") == base);
+
+    const asset::Model* red = models.withMaterial(model, paint + "#red #2");
+    const asset::Model* source = models.get(paint);
+    TEST_CHECK(red && source && red != base && red->lodCount == base->lodCount);
+    if (!red || !source || red == base) return;
+    const std::set<u16> only{static_cast<u16>(source->materialInfo[0].gpuIndex)};
+    for (u32 i = 0; i < red->lodCount; ++i) TEST_CHECK(gpu.meshes[red->lods[i]] == only);
+    TEST_CHECK(gpu.meshes[base->lods[0]].size() == 2 && models.withMaterial(model, paint + "#red #2") == red);
+
+    // A reread material file: the same variant, on the new material
+    std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    TEST_CHECK(writeTextFile(paint, gltf(R"([{"name":"red #2","doubleSided":true}])", 1)));
+    TEST_CHECK(models.reloadChanged().size() == 1);
+    const std::set<u16> again{static_cast<u16>(models.get(paint)->materialInfo[0].gpuIndex)};
+    TEST_CHECK(again != only && models.withMaterial(model, paint + "#red #2") == red && gpu.meshes[red->lods[0]] == again);
+}
+
+TEST_CASE(asset, material_instance_text) {
+    asset::MaterialInstance m;
+    std::string error;
+    TEST_CHECK(asset::parseMaterialInstance("@format material 1\r\nbase a.glb#red #2\nbaseColor 1 0 0 1\nroughness 0.25\n", m, error));
+    TEST_CHECK(m.base == "a.glb#red #2" && m.baseColor && m.roughness && !m.metallic && !m.emissive);
+    asset::MaterialData d;
+    d.metallic = 0.5f;
+    asset::applyMaterialInstance(m, d);
+    TEST_CHECK(d.baseColor[1] == 0.0f && d.roughness == 0.25f && d.metallic == 0.5f);
+    TEST_CHECK(!asset::parseMaterialInstance("base a.glb#red\n", m, error) && !asset::parseMaterialInstance("@format material 1\n", m, error));
+}
+
+// Import settings (<model>.import): parsing, the content hash, cooking and the bodies made from them
+TEST_CASE(asset, model_collision) {
+    const std::string dir = executableDirectory() + "/test_collision";
+    const std::string file = dir + "/assets/models/box.gltf", sidecar = file + asset::kImportSuffix;
+    std::string bin;
+    const auto put = [&](const void* data, size_t bytes) { bin.append(static_cast<const char*>(data), bytes); };
+    const f32 corners[24] = {0, 0, 0, 2, 0, 0, 0, 1, 0, 2, 1, 0, 0, 0, 1, 2, 0, 1, 0, 1, 1, 2, 1, 1}; // glTF 2 x 1 x 1 from the origin
+    const u16 faces[36] = {0, 2, 3, 0, 3, 1, 4, 5, 7, 4, 7, 6, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3, 0, 4, 6, 0, 6, 2, 1, 3, 7, 1, 7, 5};
+    put(corners, sizeof(corners));
+    put(faces, sizeof(faces));
+    TEST_CHECK(createDirectories(dir + "/assets/models") && writeTextFile(dir + "/assets/models/box.bin", bin));
+    TEST_CHECK(writeTextFile(file, R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],
+"buffers":[{"uri":"box.bin","byteLength":168}],
+"bufferViews":[{"buffer":0,"byteLength":96},{"buffer":0,"byteOffset":96,"byteLength":72}],
+"accessors":[{"bufferView":0,"componentType":5126,"count":8,"type":"VEC3","min":[0,0,0],"max":[2,1,1]},
+{"bufferView":1,"componentType":5123,"count":36,"type":"SCALAR"}],
+"meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1}]}]})"));
+    removeFile(sidecar);
+
+    // Parsing
+    std::vector<std::string> problems;
+    const Vec3 lo{0, 0, -1}, hi{2, 1, 0};
+    const auto read = [&](const char* text) {
+        problems.clear();
+        return asset::readModelCollision(text, "x.import", lo, hi, problems);
+    };
+    TEST_CHECK(read("").kind == asset::CollisionKind::Hull && problems.empty());
+    TEST_CHECK(read("@format import 1\r\ncollision mesh\r\n").kind == asset::CollisionKind::Mesh && problems.empty());
+    TEST_CHECK(read("collision none\n").primitives.empty() && problems.empty());
+    asset::ModelCollision c = read("@format import 1\ncollision box\n");
+    TEST_CHECK(c.primitives.size() == 1 && c.primitives[0].center.x == 1.0f && c.primitives[0].center.z == -0.5f && c.primitives[0].size.x == 1.0f);
+    c = read("collision sphere\n");
+    TEST_CHECK(c.primitives.size() == 1 && c.primitives[0].type == asset::CollisionPrimitiveType::Sphere && c.primitives[0].size.x == 1.0f);
+    c = read("collision capsule\n");
+    TEST_CHECK(c.primitives.size() == 1 && c.primitives[0].size.x == 1.0f && c.primitives[0].size.y == 0.0f);
+    c = read("@format import 1\ncollision none\nbox 1 2 3 2 4 6 0 90 0\nsphere 0 0 0 0.5\ncapsule 0 1 0 0.25 2\n");
+    TEST_CHECK(problems.empty() && c.kind == asset::CollisionKind::Shapes && c.primitives.size() == 3);
+    if (c.primitives.size() == 3)
+        TEST_CHECK(c.primitives[0].size.y == 2.0f && std::abs(c.primitives[0].rotation.y - 0.70710677f) < 1e-6f &&
+                   c.primitives[2].size.y == 0.75f);
+    c = read("collision cube\nbox 1 2 3 0 1 1\nsphere 1 2 3\nsphere 0 0 0 nan\nlater 5\n");
+    TEST_CHECK(c.kind == asset::CollisionKind::Hull && c.primitives.empty() && problems.size() == 5);
+
+    // The hash, and what is loaded
+    const std::string root = dir + "/assets/models/box.gltf";
+    scene::Scene scene;
+    scene::Entity e;
+    e.type = scene::kTypeSolid;
+    e.model = root;
+    scene.entities.push_back(e);
+    u64 hash = 0;
+    const auto load = [&](const char* text) {
+        if (text) TEST_CHECK(writeTextFile(sidecar, text));
+        else removeFile(sidecar);
+        asset::ModelCache models;
+        hash = models.hashModels(scene);
+        const asset::Model* m = models.get(root);
+        TEST_CHECK(m);
+        return m ? *m : asset::Model{};
+    };
+    const asset::Model plain = load(nullptr);
+    const u64 base = hash;
+    {
+        Hasher h; // without settings: what was hashed before there were any
+        h.add(static_cast<u64>(plain.hullPoints.size()));
+        h.bytes(plain.hullPoints.data(), plain.hullPoints.size() * sizeof(Vec3));
+        h.add(static_cast<u64>(plain.collisionTriangles.size()));
+        h.bytes(plain.collisionTriangles.data(), plain.collisionTriangles.size() * sizeof(Vec3));
+        TEST_CHECK(base == h.value && plain.collision.kind == asset::CollisionKind::Hull);
+    }
+    load("@format import 1\ncollision hull\n");
+    TEST_CHECK(hash == base);
+    std::vector<u64> seen{base};
+    for (const char* text : {"collision box\n", "collision sphere\n", "collision capsule\n", "collision mesh\n", "collision none\n",
+                             "box 0 0 0 1 1 1\n", "box 0 0 0 1 1 1.5\n"}) {
+        load(text);
+        TEST_CHECK(std::find(seen.begin(), seen.end(), hash) == seen.end());
+        seen.push_back(hash);
+    }
+
+    // Cooked: the pack has no sidecar
+    TEST_CHECK(writeTextFile(sidecar, "collision capsule\n"));
+    asset::CookedModel cooked, back;
+    std::string error;
+    TEST_CHECK(asset::importModel(file, cooked, nullptr, error) && asset::readCookedModel(asset::writeCookedModel(cooked), back, error));
+    TEST_CHECK(back.collision.kind == asset::CollisionKind::Capsule && back.collision.primitives.size() == 1 &&
+               std::memcmp(back.collision.primitives.data(), cooked.collision.primitives.data(), sizeof(asset::CollisionPrimitive)) == 0);
+    // A changed or new sidecar is read again while the editor runs
+    {
+        removeFile(sidecar);
+        asset::ModelCache models;
+        TEST_CHECK(models.get(root) && models.reloadChanged().empty());
+        TEST_CHECK(writeTextFile(sidecar, "collision none\n"));
+        TEST_CHECK(models.reloadChanged().size() == 1 && models.get(root)->collision.kind == asset::CollisionKind::None);
+    }
+
+    // Import lines: a scale changes every length, the bounds with it
+    problems.clear();
+    TEST_CHECK(asset::readImportOptions("scale 2\nlods off\ntexturesize 512\n", "x.import", problems).textureSize == 512 && problems.empty());
+    problems.clear();
+    TEST_CHECK(asset::readImportOptions("scale 0\nlods maybe\n", "x.import", problems).isDefault() && problems.size() == 2);
+    TEST_CHECK(writeTextFile(sidecar, "scale 2\ncollision box\n"));
+    TEST_CHECK(asset::importModel(file, cooked, nullptr, error) && cooked.boundsMax.x == 2.0f * plain.boundsMax.x &&
+               cooked.collision.primitives.size() == 1 && cooked.collision.primitives[0].size.x == 2.0f);
+    removeFile(sidecar);
+
+    // Attach points: read, cooked, and placed on a joint
+    TEST_CHECK(writeTextFile(sidecar, "attach grip 1 0 0 0 0 0 right hand\n"));
+    asset::CookedModel held, loaded;
+    TEST_CHECK(asset::importModel(file, held, nullptr, error) && asset::readCookedModel(asset::writeCookedModel(held), loaded, error));
+    TEST_CHECK(loaded.attachPoints.size() == 1 && loaded.attachPoints[0].joint == "right hand" && loaded.attachPoints[0].position.x == 1.0f);
+    {
+        asset::Skeleton skeleton;
+        skeleton.joints.resize(1);
+        skeleton.joints[0].name = "right hand";
+        skeleton.joints[0].rest.translation = {0.0f, 2.0f, 0.0f};
+        Vec3 at;
+        Quat turned;
+        TEST_CHECK(!loaded.attachPoints.empty() &&
+                   asset::attachPlace(skeleton, {}, loaded.attachPoints[0], {0, 0, 5}, {}, {1, 1, 1}, at, turned) && at.x == 1.0f && at.y == 2.0f &&
+                   at.z == 5.0f);
+    }
+    removeFile(sidecar);
+
+    // Bodies. The model is 2 x 1 x 1 m with its corner at the origin (z mirrored by the import)
+    physics::PhysicsWorld world;
+    TEST_CHECK(world.init(256, 1));
+    const auto near3 = [](Vec3 a, Vec3 b) { return length(a - b) < 0.08f; };
+    const auto body = [&](const char* text, Vec3 scale, Vec3 wantLo, Vec3 wantHi, physics::Motion motion = physics::Motion::Static) {
+        const asset::Model m = load(text);
+        physics::BodyDesc d;
+        d.motion = motion;
+        d.position = {10.0f, 0.0f, 0.0f};
+        const physics::BodyId id = asset::createModelBody(world, &m, scale, d);
+        TEST_CHECK(id != physics::kInvalidBody);
+        if (id == physics::kInvalidBody) return;
+        TEST_CHECK(near3(world.position(id), d.position)); // the model's origin, whatever the shape
+        Vec3 min, max;
+        world.bounds(id, min, max);
+        TEST_CHECK(near3(min - d.position, wantLo) && near3(max - d.position, wantHi));
+        world.destroy(id);
+    };
+    const Vec3 one{1, 1, 1}, big{2, 3, 4};
+    for (const char* text : {static_cast<const char*>(nullptr), "collision box\n", "collision mesh\n"}) {
+        body(text, one, {0, 0, -1}, {2, 1, 0});
+        body(text, big, {0, 0, -4}, {4, 3, 0});
+    }
+    body("collision sphere\n", one, {0, -0.5f, -1.5f}, {2, 1.5f, 0.5f});
+    body("collision capsule\n", one, {0, -0.5f, -1.5f}, {2, 1.5f, 0.5f});
+    body("collision mesh\n", one, {0, 0, -1}, {2, 1, 0}, physics::Motion::Dynamic);
+    body("box 0 2 0 1 1 1\n", big, {-1, 4.5f, -2}, {1, 7.5f, 2});
+    body("box 0 0 0 2 1 1 0 90 0\n", one, {-0.5f, -0.5f, -1}, {0.5f, 0.5f, 1});
+    body("box 0 0 0 2 1 1 0 90 0\n", big, {-1, -1.5f, -4}, {1, 1.5f, 4}); // turned under an uneven scale: corners
+    body("capsule 0 0 0 0.5 3 0 0 90\n", one, {-1.5f, -0.5f, -0.5f}, {1.5f, 0.5f, 0.5f});
+    body("box -3 0 0 1 1 1\nsphere 3 0 0 0.5\n", one, {-3.5f, -0.5f, -0.5f}, {3.5f, 0.5f, 0.5f}, physics::Motion::Dynamic);
+    {
+        const asset::Model none = load("collision none\n");
+        TEST_CHECK(asset::createModelBody(world, &none, one, {}) == physics::kInvalidBody && world.bodyCount() == 0);
+        physics::BodyDesc d;
+        const physics::BodyId id = asset::createModelBody(world, nullptr, big, d); // no model: the object's box
+        Vec3 min, max;
+        world.bounds(id, min, max);
+        TEST_CHECK(near3(min, big * -0.5f) && near3(max, big * 0.5f));
+    }
+
+    // Compound bodies: the same on any thread count, and through a snapshot's bytes
+    const asset::Model shapes = load("box -1 0 0 1 1 1\ncapsule 1 0 0 0.3 1.5 30 0 45\nsphere 0 1 0 0.4\n");
+    const auto run = [&](u32 threads) {
+        physics::PhysicsWorld w;
+        TEST_CHECK(w.init(256, threads));
+        physics::BodyDesc ground;
+        ground.motion = physics::Motion::Static;
+        ground.position = {0, -5, 0};
+        w.createBox({30, 1, 30}, ground);
+        for (int i = 0; i < 12; ++i) {
+            physics::BodyDesc d;
+            d.position = {static_cast<f32>(i % 3), static_cast<f32>(i) * 1.5f, 0.1f * static_cast<f32>(i)};
+            asset::createModelBody(w, &shapes, {1.0f, i % 2 ? 1.0f : 1.5f, 1.0f}, d);
+        }
+        std::vector<u64> hashes;
+        physics::PhysicsSnapshot snapshot;
+        std::vector<u8> bytes;
+        for (int t = 0; t < 120; ++t) {
+            if (t == 60) {
+                w.save(snapshot);
+                snapshot.write(bytes);
+                physics::PhysicsSnapshot read;
+                TEST_CHECK(read.read(bytes.data(), bytes.size()));
+                w.clearBodies();
+                TEST_CHECK(w.restore(read));
+            }
+            w.step(1.0f / 30.0f, 2);
+            Hasher h;
+            w.hashState(h);
+            hashes.push_back(h.value);
+        }
+        return hashes;
+    };
+    TEST_CHECK(run(1) == run(4));
+    removeFile(sidecar);
+}
+
+// Cloth: a sheet pinned at its top edge hangs, keeps its size, follows, stays off the body and the floor, and never blows up
+TEST_CASE(asset, cloth) {
+    constexpr u32 kSide = 11; // 1 m x 1 m, 10 cm cells, standing up at z = 0.3
+    asset::MeshData mesh;
+    for (u32 y = 0; y < kSide; ++y)
+        for (u32 x = 0; x < kSide; ++x) {
+            asset::Vertex v;
+            v.position = {x * 0.1f - 0.5f, 2.0f - y * 0.1f, 0.3f};
+            v.normal = {0, 0, 1};
+            v.color = (y == 0 ? 0u : 255u) << 24 | 0xFFFFFFu;
+            mesh.vertices.push_back(v);
+            mesh.skin.push_back({});
+        }
+    for (u32 y = 0; y + 1 < kSide; ++y)
+        for (u32 x = 0; x + 1 < kSide; ++x) {
+            const u32 a = y * kSide + x, b = a + 1, c = a + kSide, d = c + 1;
+            for (u32 i : {a, b, c, b, d, c}) mesh.indices.push_back(i);
+        }
+    const u32 sheet = kSide * kSide;
+    for (int i = 0; i < 32; ++i) { // the body: a column of 0.2 m radius, the same bone
+        asset::Vertex v;
+        const f32 at = static_cast<f32>(i % 8) * 0.7853982f;
+        v.position = {0.2f * std::cos(at), 0.8f + static_cast<f32>(i / 8) * 0.4f, 0.2f * std::sin(at)};
+        v.normal = {std::cos(at), 0, std::sin(at)};
+        v.material = 1;
+        mesh.vertices.push_back(v);
+        mesh.skin.push_back({});
+    }
+    std::vector<asset::MaterialData> materials(2);
+    materials[0].features = asset::kMaterialCloth;
+    materials[0].clothReach = 5.0f;
+    std::vector<asset::ClothProblem> problems;
+    asset::Model model;
+    model.cloth = asset::buildCloth(mesh, materials, true, problems);
+    TEST_CHECK(problems.empty() && model.cloth.size() == 1 && model.cloth[0].particles.size() == sheet && model.cloth[0].body.size() == 1);
+    if (model.cloth.size() != 1 || model.cloth[0].body.empty()) return;
+    TEST_CHECK(std::abs(model.cloth[0].body[0].radius - 0.2f) < 0.02f);
+    model.movedVertices = sheet;
+    std::vector<asset::BoneMatrix> palette(1, asset::BoneMatrix{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}});
+    asset::DeformState state;
+    asset::DeformInput in;
+    in.palette = &palette;
+    in.floor = 0.0f;
+    const auto at = [&](u32 i) { return mesh.vertices[i].position + state.offsets[i].position; }; // identity skin and instance rotation
+    const auto run = [&](f32 seconds, f32 dt, auto&& each) {
+        for (f32 t = 0.0f; t < seconds; t += dt) {
+            in.seconds += dt;
+            each();
+            asset::deform(model, state, in);
+        }
+    };
+    TEST_CHECK(asset::deform(model, state, in) && lengthSq(state.offsets[60].position) < 1e-10f); // starts as modeled
+    run(4.0f, 1.0f / 60.0f, [] {});
+    TEST_CHECK(lengthSq(state.offsets[5].position) < 1e-9f);
+    const f32 hangs = length(at(sheet - 6) - at(5)); // the middle of the bottom edge under the middle of the top
+    TEST_CHECK(hangs > 0.98f && hangs < 1.05f && std::abs(at(sheet - 6).z - 0.3f) < 0.05f);
+    // Wind from the front lifts it; a slower and a faster screen give about the same picture
+    f32 depth[2] = {};
+    for (int k = 0; k < 2; ++k) {
+        state = {};
+        in.seconds = 0.0;
+        in.wind = {0, 0, 6.0f};
+        asset::deform(model, state, in);
+        f32 sum = 0.0f;
+        u32 frames = 0;
+        run(6.0f, k ? 1.0f / 144.0f : 1.0f / 30.0f, [&] {
+            if (in.seconds > 2.0) sum += at(sheet - 6).z, ++frames;
+        });
+        depth[k] = sum / static_cast<f32>(frames);
+    }
+    TEST_CHECK(depth[0] > 0.6f && std::abs(depth[0] - depth[1]) < 0.12f);
+    // Blown against the body: outside of it, and its links hold
+    in.wind = {0, 0, -8.0f};
+    run(3.0f, 1.0f / 60.0f, [] {});
+    f32 nearest = 10.0f, longest = 0.0f;
+    for (u32 i = 0; i < sheet; ++i) {
+        const Vec3 p = at(i);
+        if (p.y < 1.9f && p.y > 1.0f) nearest = std::min(nearest, std::sqrt(p.x * p.x + p.z * p.z));
+        if (i % kSide) longest = std::max(longest, length(at(i) - at(i - 1)));
+    }
+    TEST_CHECK(nearest > 0.18f && longest < 0.13f);
+    // Runs, turns, falls to the floor and is thrown 100 m away: finite and near its owner
+    in.wind = {};
+    run(3.0f, 1.0f / 60.0f, [&] {
+        in.position.x += 8.0f / 60.0f;
+        in.rotation = quatFromAxisAngle({0, 1, 0}, static_cast<f32>(in.seconds) * 6.0f);
+    });
+    in.position = {100.0f, -1.5f, 0.0f};
+    run(2.0f, 1.0f / 60.0f, [] {});
+    f32 lowest = 10.0f, farthest = 0.0f;
+    for (u32 i = kSide; i < sheet; ++i) {
+        const Vec3 p = in.position + rotate(in.rotation, at(i));
+        lowest = std::min(lowest, p.y), farthest = std::max(farthest, length(p - in.position));
+    }
+    TEST_CHECK(lowest >= 0.0f && farthest < 4.0f);
+    // The same time again moves nothing
+    const Vec3 before = state.offsets[60].position;
+    asset::deform(model, state, in);
+    TEST_CHECK(lengthSq(before - state.offsets[60].position) == 0.0f);
+    // Nothing painted: held at the top, and says so
+    for (u32 i = 0; i < sheet; ++i) mesh.vertices[i].color = 0xFFFFFFFFu;
+    model.cloth = asset::buildCloth(mesh, materials, true, problems);
+    TEST_CHECK(problems.size() == 1 && model.cloth[0].particles[3].reach == 0.0f && model.cloth[0].particles[40].reach > 0.0f);
+}
+
+TEST_CASE(asset, cooked_assets) {
+    // Import → cooked bytes → read back gives the same model (shipping reads only this), and the loaded model matches the source path
+    asset::CookedModel cooked;
+    std::string error;
+    const std::string file = asset::ModelCache::resolve("models/characters/rig_figure.glb");
+    TEST_CHECK(asset::importModel(file, cooked, nullptr, error));
+    const std::string bytes = asset::writeCookedModel(cooked);
+    asset::CookedModel back;
+    TEST_CHECK(asset::readCookedModel(bytes, back, error));
+    TEST_CHECK(back.fileHash == cooked.fileHash && back.hullPoints.size() == cooked.hullPoints.size() &&
+               std::memcmp(back.hullPoints.data(), cooked.hullPoints.data(), back.hullPoints.size() * sizeof(Vec3)) == 0);
+    TEST_CHECK(back.skeleton.joints.size() == 8 && back.skeleton.joints[0].name == "root" && back.clips.size() == 3 &&
+               back.clips[0].poses.size() == cooked.clips[0].poses.size() && back.lods.size() == cooked.lods.size() &&
+               back.lods[0].indices == cooked.lods[0].indices && back.lods[0].skin.size() == back.lods[0].vertices.size() &&
+               back.materials.size() == cooked.materials.size());
+    // Material notes (names, glTF meshes using each material) survive cooking: the [Materials] page of [Look Dev] reads them
+    TEST_CHECK(!cooked.notes.empty() && back.notes.size() == cooked.materials.size());
+    for (size_t i = 0; i < back.notes.size(); ++i)
+        TEST_CHECK(back.notes[i].name == cooked.notes[i].name && back.notes[i].meshes == cooked.notes[i].meshes &&
+                   back.notes[i].ignored == cooked.notes[i].ignored && !back.notes[i].meshes.empty());
+    TEST_CHECK(!asset::readCookedModel(bytes.substr(0, bytes.size() - 1), back, error));
+    TEST_CHECK(!asset::readCookedModel("junk", back, error));
+
+    std::vector<asset::CameraClip> clips, clipsBack;
+    TEST_CHECK(asset::loadCameraClips(findAssetFile("models/cutscenes/intro.glb"), clips, error) && !clips.empty());
+    TEST_CHECK(asset::readCameraClips(asset::writeCameraClips(clips), clipsBack, error) && clipsBack.size() == clips.size() &&
+               clipsBack[0].keys.size() == clips[0].keys.size() && clipsBack[0].duration == clips[0].duration);
+
+    // A cooked file next to a missing source loads like the source (pack files put only cooked files in)
+    const std::string dir = executableDirectory() + "/test_cooked";
+    createDirectories(dir + "/assets/models");
+    PackWriter w;
+    for (const char* name : {"rig", "rig2", "rig3", "rig4"}) w.add(std::string("assets/models/") + name + ".glb" + asset::kCookedModelSuffix, bytes);
+    TEST_CHECK(w.write(dir + "/c.pak", error) && mountPack(dir + "/c.pak", error));
+    {
+        asset::ModelCache models;
+        const asset::Model* m = models.get("models/rig.glb");
+        TEST_CHECK(m && m->skinned() && m->bones == 8 && m->fileHash == cooked.fileHash && m->lodCount == cooked.lods.size());
+    }
+    // Streaming: view() queues and returns nullptr, pump() publishes (a worker prepares, or pump does without one), a missing file fails once,
+    // get() wins over a queued request, a zero budget publishes one model per call, and dropping a cache with requests pending is safe
+    {
+        asset::ModelCache s;
+        s.setStreaming(true);
+        TEST_CHECK(!s.view("models/rig.glb") && s.pending() == 1 && !s.view("models/rig.glb") && s.pending() == 1);
+        TEST_CHECK(!s.view("models/rig2.glb") && !s.view("models/none.glb") && s.pending() == 3);
+        u32 published = 0;
+        for (int i = 0; i < 4000 && s.pending() > 0; ++i) {
+            published += s.pump(1000.0);
+            if (s.pending() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        TEST_CHECK(s.pending() == 0 && published == 3); // the failed one is published too, as a model that isn't valid
+        const asset::Model* a = s.view("models/rig.glb");
+        TEST_CHECK(a && a->skinned() && a->bones == 8 && a->fileHash == cooked.fileHash && s.view("models/rig2.glb") && !s.view("models/none.glb"));
+        TEST_CHECK(s.pending() == 0); // the missing path isn't queued again
+
+        TEST_CHECK(!s.view("models/rig3.glb") && s.pending() == 1);
+        const asset::Model* g = s.get("models/rig3.glb"); // the simulation's synchronous read comes first
+        TEST_CHECK(g && g->valid);
+        for (int i = 0; i < 4000 && s.pending() > 0; ++i) {
+            s.pump(1000.0);
+            if (s.pending() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        TEST_CHECK(s.pending() == 0 && s.view("models/rig3.glb") == g); // the queued result was dropped, the address is the same
+
+        asset::ModelCache t;
+        t.setStreaming(true);
+        TEST_CHECK(!t.view("models/rig4.glb") && !t.view("models/rig5.glb") && t.pending() == 2);
+        // t goes away with both pending
+        asset::ModelCache plain; // without streaming view() is get()
+        TEST_CHECK(plain.view("models/rig4.glb") && plain.pending() == 0 && plain.pump(0.0) == 0);
+    }
+    unmountPacks();
+    removeFile(dir + "/c.pak");
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+// The Blender add-on's supported range schema matches engine loading. If different, rewrite the file with mealkit_tests --write-asset-schema
+TEST_CASE(asset, asset_schema) {
+    const std::string path = std::string(MEALKIT_ENGINE_DIR) + "/tools/blender-addon/mealkit/schema.json";
+    const std::string expected = asset::modelSchemaJson();
+    std::string text;
+    TEST_CHECK(readTextFile(path, text));
+    std::erase(text, '\r'); // git autocrlf
+    TEST_CHECK(text == expected);
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+// Style preset material features: mealkit_ keys in glTF extras (Blender custom properties) → material bits and values, bad keys/values become problems
+TEST_CASE(asset, material_extras) {
+    render::MaterialData m;
+    std::vector<std::string> problems;
+    asset::applyMaterialExtras(R"({"mealkit_outline": 0.05, "mealkit_outlineColor": [0.1, 0.2, 0.3], "other": {"a": [1, "x"]},
+                                   "mealkit_rimColor": [1, 0, 0], "mealkit_wind": 1e-1})",
+                               m, problems);
+    TEST_CHECK(problems.empty());
+    TEST_CHECK(m.features == (render::kMaterialOutline | render::kMaterialWind)); // a rim with only color isn't turned on
+    TEST_CHECK(m.outlineWidth == 0.05f && m.outlineColor[2] == 0.3f && m.rimColor[1] == 0.0f && m.windStrength == 0.1f);
+
+    render::MaterialData d;
+    asset::applyMaterialExtras(R"({"mealkit_dissolve": [1, 2], "mealkit_rim": "big", "mealkit_sparkle": 1, "mealkit_rimColor": 2})", d,
+                               problems);
+    TEST_CHECK(problems.size() == 4 && d.features == 0);
+    render::MaterialData g; // animated emissive: speed and flicker alone leave it off, the main key turns it on
+    std::vector<std::string> glowProblems;
+    asset::applyMaterialExtras(R"({"mealkit_glowSpeed": 2, "mealkit_glowFlicker": 0.5})", g, glowProblems);
+    TEST_CHECK(glowProblems.empty() && g.features == 0 && g.glowSpeed == 2.0f && g.glowFlicker == 0.5f);
+    asset::applyMaterialExtras(R"({"mealkit_glow": 0.8})", g, glowProblems);
+    TEST_CHECK(glowProblems.empty() && g.features == render::kMaterialGlow && g.glowDepth == 0.8f);
+    render::MaterialData s;
+    std::vector<std::string> sssProblems;
+    asset::applyMaterialExtras(R"({"mealkit_subsurfaceTint": [1, 0.2, 0.1]})", s, sssProblems);
+    TEST_CHECK(sssProblems.empty() && s.features == 0 && s.subsurfaceTint[1] == 0.2f); // color alone leaves it off
+    asset::applyMaterialExtras(R"({"mealkit_subsurface": 0.7})", s, sssProblems);
+    TEST_CHECK(sssProblems.empty() && s.features == render::kMaterialSubsurface && s.subsurfaceWrap == 0.7f);
+    render::MaterialData w;
+    std::vector<std::string> waterProblems;
+    asset::applyMaterialExtras(R"({"mealkit_waterDeepColor": [0.1, 0.2, 0.3], "mealkit_waterFoam": 0.5})", w, waterProblems);
+    TEST_CHECK(waterProblems.empty() && w.features == 0 && w.waterDeepColor[2] == 0.3f && w.waterSurface[3] == 0.5f); // values alone leave it off
+    asset::applyMaterialExtras(R"({"mealkit_water": 0.2})", w, waterProblems);
+    TEST_CHECK(waterProblems.empty() && w.features == render::kMaterialWater && w.waterWave[0] == 0.2f);
+    asset::applyMaterialExtras(nullptr, d, problems); // no extras
+    asset::applyMaterialExtras("not json", d, problems);
+    TEST_CHECK(problems.size() == 4 && d.features == 0);
+
+    // Instance values in the upper 16 bits of flags (still 48 bytes)
+    const u32 flags = render::instanceDissolve(render::instanceFlash(render::kInstanceHighlight, 1.0f), 0.5f);
+    TEST_CHECK((flags & 0xFFFFu) == render::kInstanceHighlight && ((flags >> render::kInstanceFlashShift) & 0xFFu) == 255 &&
+               (flags >> render::kInstanceDissolveShift) == 128);
+    TEST_CHECK(render::instanceFlash(flags, 0.0f) >> render::kInstanceFlashShift == 128u << 8);
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+// Sky HDRI baking: RGB9E5 round trip, cube face directions, a uniform sky of brightness 1 gives 1 for ambient/reflection/sky
+// Color grading LUT (.cube): tables of other sizes are trilinearly resampled to 32 cells, DOMAIN is honored, 1D/short tables are rejected
+TEST_CASE(asset, terrain_heightmap) {
+    // The test data's 16-bit PNG loads square (writing heightmaps is MkRender's), and bytes that aren't a PNG fail with a reason
+    asset::Heightmap hills;
+    std::string error;
+    TEST_CHECK(asset::loadHeightmap(std::string(MEALKIT_ENGINE_DIR) + "/engine/tests/data/assets/terrain/hills.png", hills, error) && hills.valid());
+    const u8 junk[8] = {1, 2, 3, 4, 5, 6, 7, 8};
+    asset::Heightmap bad;
+    TEST_CHECK(!asset::decodeHeightmap(junk, sizeof(junk), bad, error) && !error.empty());
+    asset::Heightmap map = asset::flatHeightmap(33, 1000);
+    for (u32 z = 0; z < 33; ++z)
+        for (u32 x = 0; x < 33; ++x) map.samples[z * 33 + x] = static_cast<u16>(x * 1900 + z * 7);
+
+    // Surface height matches the samples, and the physics height field agrees with it
+    const Vec3 center{10.0f, 5.0f, -4.0f}, size{64.0f, 20.0f, 64.0f};
+    f32 y = 0.0f;
+    TEST_CHECK(asset::terrainHeightAt(map, center, size, center.x - 32.0f, center.z - 32.0f, &y));
+    TEST_CHECK(std::fabs(y - (center.y - 10.0f + 20.0f * map.at(0, 0) / 65535.0f)) < 1e-3f);
+    TEST_CHECK(!asset::terrainHeightAt(map, center, size, center.x + 40.0f, center.z, &y));
+    physics::PhysicsWorld w;
+    w.init(64, 1);
+    std::vector<f32> heights;
+    asset::terrainHeights(map, size.y, heights);
+    physics::BodyDesc d;
+    d.position = center;
+    TEST_CHECK(w.createHeightField(heights.data(), map.size, size * -0.5f, size.x / 32.0f, size.z / 32.0f, d) != physics::kInvalidBody);
+    const f32 px = center.x + 7.3f, pz = center.z - 3.1f;
+    TEST_CHECK(asset::terrainHeightAt(map, center, size, px, pz, &y));
+    physics::RayHit hit;
+    TEST_CHECK(w.castRay({px, 100.0f, pz}, {0.0f, -200.0f, 0.0f}, hit));
+    TEST_CHECK(std::fabs((100.0f - 200.0f * hit.fraction) - y) < 0.05f); // Jolt quantizes heights slightly
+    const f32 t = asset::raycastTerrain(map, center, size, {px, 100.0f, pz}, {0.0f, -1.0f, 0.0f}, 1000.0f);
+    TEST_CHECK(std::fabs((100.0f - t) - y) < 0.01f);
+    w.shutdown();
+
+    // Chunks: 32 cells -> one chunk, LODs halve the grid
+    TEST_CHECK(asset::terrainChunks(map) == 1);
+    render::MeshData lod0, lod1;
+    asset::buildTerrainChunk(map, size, 0, 0, 0, lod0);
+    asset::buildTerrainChunk(map, size, 0, 0, 1, lod1);
+    TEST_CHECK(lod0.vertices.size() == 33 * 33 + 4 * 33 && lod1.vertices.size() == 17 * 17 + 4 * 17);
+}
+#endif
+
+TEST_CASE(asset, terrain_holes) {
+    // Gray + alpha, 8 bit, 3x3: alpha 0 at the middle. The same heights without alpha load with no holes and the same hash as ever
+    const u8 cut[] = {0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x03,
+                      0x00, 0x00, 0x00, 0x03, 0x08, 0x04, 0x00, 0x00, 0x00, 0xfc, 0x21, 0x7d, 0x34, 0x00, 0x00, 0x00, 0x13, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x70, 0xf8, 0x0f, 0x82, 0x0c, 0x40, 0x82, 0x01, 0x42, 0x01, 0x21, 0x00, 0x68, 0x85, 0x0a, 0x39, 0x12, 0x60, 0xef, 0x6e, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82};
+    asset::Heightmap small;
+    std::string error;
+    TEST_CHECK(asset::decodeHeightmap(cut, sizeof(cut), small, error) && small.size == 3 && small.hasHoles());
+    TEST_CHECK(small.hole(1, 1) && !small.hole(0, 0) && small.at(0, 0) == 0x4040);
+    asset::Heightmap solid = small;
+    solid.holes.clear();
+    TEST_CHECK(solid.hash() == asset::flatHeightmap(3, 0x4040).hash() && small.hash() != solid.hash());
+
+    // A hole in the middle of a flat 32 x 32 m terrain: queries, rays, meshes and collision agree
+    asset::Heightmap map = asset::flatHeightmap(33, 32768);
+    map.holes.assign(map.samples.size(), 0);
+    for (u32 z = 14; z <= 18; ++z)
+        for (u32 x = 14; x <= 18; ++x) map.holes[z * 33 + x] = 1;
+    const Vec3 center{}, size{32.0f, 10.0f, 32.0f};
+    f32 y = 0.0f;
+    TEST_CHECK(!asset::terrainHeightAt(map, center, size, 0.3f, 0.2f, &y) && asset::terrainHeightAt(map, center, size, 8.0f, 8.0f, &y));
+    TEST_CHECK(asset::raycastTerrain(map, center, size, {0.3f, 20.0f, 0.2f}, {0.0f, -1.0f, 0.0f}, 100.0f) < 0.0f);
+    TEST_CHECK(std::fabs(asset::raycastTerrain(map, center, size, {8.0f, 20.0f, 8.0f}, {0.0f, -1.0f, 0.0f}, 100.0f) - 20.0f) < 0.01f);
+    // Slanting down through the hole and on under the ground: nothing is hit
+    TEST_CHECK(asset::raycastTerrain(map, center, size, {-2.0f, 2.0f, 0.2f}, normalize(Vec3{1.0f, -1.0f, 0.0f}), 100.0f) < 0.0f);
+    physics::PhysicsWorld w;
+    w.init(64, 1);
+    std::vector<f32> heights;
+    asset::terrainHeights(map, size.y, heights);
+    physics::BodyDesc d;
+    TEST_CHECK(w.createHeightField(heights.data(), map.size, size * -0.5f, 1.0f, 1.0f, d) != physics::kInvalidBody);
+    physics::RayHit hit;
+    TEST_CHECK(!w.castRay({0.3f, 20.0f, 0.2f}, {0.0f, -40.0f, 0.0f}, hit));
+    TEST_CHECK(w.castRay({8.0f, 20.0f, 8.0f}, {0.0f, -40.0f, 0.0f}, hit));
+    std::vector<Vec3> solidTriangles;
+    w.staticTriangles(solidTriangles);
+    render::MeshData mesh, coarse;
+    asset::buildTerrainChunk(map, size, 0, 0, 0, mesh);
+    asset::buildTerrainChunk(map, size, 0, 0, 2, coarse); // holes: full detail at every LOD
+    TEST_CHECK(mesh.indices == coarse.indices && solidTriangles.size() < 32 * 32 * 6);
+    // Neither has a triangle on a hole sample; 36 cells around the hole lose 70 of their triangles (Jolt's list may repeat some)
+    for (const Vec3& p : solidTriangles) TEST_CHECK(!map.hole(static_cast<u32>(std::lround(p.x + 16.0f)), static_cast<u32>(std::lround(p.z + 16.0f))));
+    TEST_CHECK(mesh.indices.size() == (32 * 32 * 2 - 70) * 3 + 4 * 32 * 12); // surface + skirts
+    w.shutdown();
+
+    // All hole: nothing to stand on, and still a mesh the renderer takes
+    map.holes.assign(map.samples.size(), 1);
+    asset::terrainHeights(map, size.y, heights);
+    w.init(64, 1);
+    w.createHeightField(heights.data(), map.size, size * -0.5f, 1.0f, 1.0f, d);
+    TEST_CHECK(!w.castRay({8.0f, 20.0f, 8.0f}, {0.0f, -40.0f, 0.0f}, hit));
+    asset::buildTerrainChunk(map, size, 0, 0, 0, mesh);
+    TEST_CHECK(mesh.indices.size() == 3);
+    w.shutdown();
+}
+
+#if MEALKIT_TEST_UI
+
+TEST_CASE(asset, scatter_layer) {
+    // Grouping into 32 m cells and the file round trip (painting is MkRender's)
+    asset::Scatter s;
+    for (u32 i = 0; i < 40; ++i) {
+        asset::ScatterInstance a;
+        a.position = {11.0f + static_cast<f32>(i % 8), 2.0f, 6.0f + static_cast<f32>(i / 8)};
+        a.scale = 0.8f + 0.01f * static_cast<f32>(i);
+        s.items.push_back(a);
+    }
+    asset::groupScatter(s);
+    u32 grouped = 0;
+    for (const asset::ScatterCell& c : s.cells) grouped += c.count;
+    TEST_CHECK(s.grouped && grouped == s.items.size() && s.cells.size() == 1); // all inside one 32 m cell
+    const std::string file = executableDirectory() + "/test_layer.scatter";
+    std::string error;
+    TEST_CHECK(asset::saveScatter(file, s, error));
+    asset::Scatter back;
+    TEST_CHECK(asset::loadScatter(file, back, error) && back.items.size() == s.items.size());
+    TEST_CHECK(std::fabs(back.items[0].position.x - s.items[0].position.x) < 1e-3f);
+    removeFile(file);
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+TEST_CASE(asset, cube_lut) {
+    // 2-cell table: swaps red and blue (interpolation is linear, so it swaps exactly anywhere in the 32 cells)
+    const std::string swap = "TITLE \"swap\"\n# comment\nLUT_3D_SIZE 2\n"
+                             "0 0 0\n0 0 1\n0 1 0\n0 1 1\n1 0 0\n1 0 1\n1 1 0\n1 1 1\n";
+    std::vector<f32> lut;
+    std::string error;
+    TEST_CHECK(render::parseCubeLut(swap, lut, error));
+    constexpr u32 n = render::kLutSize;
+    TEST_CHECK(lut.size() == static_cast<size_t>(n) * n * n * 3);
+    const auto at = [&](u32 r, u32 g, u32 b, u32 c) { return lut[((static_cast<size_t>(b) * n + g) * n + r) * 3 + c]; };
+    TEST_CHECK(std::abs(at(31, 0, 0, 2) - 1.0f) < 1e-5f && at(31, 0, 0, 0) < 1e-5f); // red → blue
+    TEST_CHECK(std::abs(at(10, 20, 5, 0) - 5.0f / 31.0f) < 1e-5f && std::abs(at(10, 20, 5, 1) - 20.0f / 31.0f) < 1e-5f);
+
+    // The neutral LUT file reads back as identity
+    const std::string path = std::string(MEALKIT_ENGINE_DIR) + "/build/check/neutral_test.cube";
+    createDirectories(parentDirectory(path));
+    TEST_CHECK(render::saveNeutralCubeLut(path));
+    TEST_CHECK(render::loadCubeLut(path, lut, error));
+    TEST_CHECK(std::abs(at(7, 13, 29, 0) - 7.0f / 31.0f) < 1e-5f && std::abs(at(7, 13, 29, 2) - 29.0f / 31.0f) < 1e-5f);
+    removeFile(path);
+
+    TEST_CHECK(!render::parseCubeLut("LUT_1D_SIZE 4\n0 0 0\n", lut, error));
+    TEST_CHECK(!render::parseCubeLut("LUT_3D_SIZE 2\n0 0 0\n", lut, error) && error.find("expected 8") != std::string::npos);
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+TEST_CASE(asset, environment_bake) {
+    for (const f32 v : {0.0f, 0.001f, 0.5f, 1.0f, 3.7f, 250.0f}) {
+        f32 back[3];
+        render::unpackRgb9e5(render::packRgb9e5(v, v * 0.5f, 0.0f), back);
+        TEST_CHECK(std::abs(back[0] - v) <= v * 0.01f + 1e-6f && std::abs(back[1] - v * 0.5f) <= v * 0.01f + 1e-6f && back[2] == 0.0f);
+    }
+    f32 neg[3];
+    render::unpackRgb9e5(render::packRgb9e5(-1.0f, 1e9f, 0.25f), neg); // negatives become 0, too large becomes max (the shared exponent makes small channels 0)
+    TEST_CHECK(neg[0] == 0.0f && neg[1] > 60000.0f && neg[2] < 1.0f);
+    const Vec3 px = render::cubeDirection(0, 0, 0), py = render::cubeDirection(2, 0, 0), nz = render::cubeDirection(5, 0, 0);
+    TEST_CHECK(px.x > 0.99f && py.y > 0.99f && nz.z < -0.99f);
+    const Vec3 corner = render::cubeDirection(4, 1, -1); // top right of the +Z face = +x, +y
+    TEST_CHECK(corner.x > 0.5f && corner.y > 0.5f && corner.z > 0.5f);
+
+    std::vector<f32> flat(64 * 32 * 3, 1.0f);
+    render::EnvironmentMap env;
+    render::bakeEnvironment(flat.data(), 64, 32, env);
+    TEST_CHECK(env.skySize == 16 && env.sky.size() == 16u * 16 * 6 && env.reflectMips == 6);
+    for (const Vec3 n : {Vec3{0, 1, 0}, Vec3{0, -1, 0}, Vec3{1, 0, 0}, normalize(Vec3{1, 1, -1})}) {
+        const Vec3 a = render::evalSh(env.sh, n);
+        TEST_CHECK(std::abs(a.x - 1.0f) < 0.03f && std::abs(a.y - 1.0f) < 0.03f && std::abs(a.z - 1.0f) < 0.03f);
+    }
+    f32 texel[3];
+    render::unpackRgb9e5(env.sky[123], texel);
+    TEST_CHECK(std::abs(texel[0] - 1.0f) < 0.02f);
+    render::unpackRgb9e5(env.reflect.back(), texel); // roughest mip
+    TEST_CHECK(std::abs(texel[1] - 1.0f) < 0.02f);
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+// Reflection probes: the cube face cameras the editor draws have the same layout as cubeDirection, and baking/file round trips preserve values
+TEST_CASE(asset, reflection_probe) {
+    static const Vec3 kForward[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}; // same as editor/Editor.cpp
+    static const Vec3 kUp[6] = {{0, 1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {0, 1, 0}, {0, 1, 0}};
+    const Mat4 proj = perspectiveReversedZ(3.14159265f * 0.5f, 1.0f, 0.05f, 100.0f);
+    for (u32 face = 0; face < 6; ++face) {
+        const Mat4 viewProj = lookAtLH({}, kForward[face], kUp[face]) * proj;
+        for (const f32 s : {-0.5f, 0.25f})
+            for (const f32 t : {-0.75f, 0.5f}) {
+                const Vec3 d = render::cubeDirection(face, s, t);
+                const f32 x = d.x * viewProj.m[0][0] + d.y * viewProj.m[1][0] + d.z * viewProj.m[2][0] + viewProj.m[3][0];
+                const f32 y = d.x * viewProj.m[0][1] + d.y * viewProj.m[1][1] + d.z * viewProj.m[2][1] + viewProj.m[3][1];
+                const f32 w = d.x * viewProj.m[0][3] + d.y * viewProj.m[1][3] + d.z * viewProj.m[2][3] + viewProj.m[3][3];
+                TEST_CHECK(std::abs(x / w - s) < 1e-4f && std::abs(y / w + t) < 1e-4f); // image rows go top to bottom (t = -NDC y)
+            }
+    }
+    // A different color per face: the mirror mip is that face's color, the roughest mip the blended color
+    const u32 size = 32;
+    std::vector<f32> faces(size * size * 18);
+    for (u32 face = 0; face < 6; ++face)
+        for (u32 i = 0; i < size * size; ++i) faces[(face * size * size + i) * 3 + face % 3] = 1.0f;
+    render::ProbeMap probe;
+    render::bakeProbe(faces.data(), size, probe);
+    TEST_CHECK(probe.size == 32 && probe.mips == 4); // 32 → 4
+    f32 texel[3];
+    render::unpackRgb9e5(probe.reflect[size * size / 2 + size / 2], texel); // center of the +X face = red
+    TEST_CHECK(texel[0] > 0.95f && texel[1] < 0.05f && texel[2] < 0.05f);
+    const std::string path = executableDirectory() + "/test_probe.mkprobe";
+    TEST_CHECK(render::saveProbe(path, probe));
+    render::ProbeMap back;
+    std::string error;
+    TEST_CHECK(render::loadProbe(path, back, error) && back.size == probe.size && back.mips == probe.mips && back.reflect == probe.reflect);
+    removeFile(path);
+    TEST_CHECK(!render::loadProbe(path, back, error) && !error.empty());
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+// Skeletal animation: skin/clips of the sample figure (rig_figure.glb), rest pose palette = identity, tick sampling = seconds sampling of the same frame
+TEST_CASE(asset, skeletal_animation) {
+    asset::ModelCache models; // without a renderer (CPU data only)
+    const asset::Model* rig = models.get("models/characters/rig_figure.glb");
+    TEST_CHECK(rig && rig->skinned() && rig->bones == 8 && rig->clips.size() == 3);
+    if (!rig || !rig->skinned()) return;
+    for (size_t j = 0; j < rig->skeleton.joints.size(); ++j) // parents first
+        TEST_CHECK(rig->skeleton.joints[j].parent < static_cast<i32>(j));
+    TEST_CHECK(rig->skeleton.joints[0].name == "root" && asset::findClip(rig->clips, "run") && !asset::findClip(rig->clips, "fly"));
+    std::vector<asset::JointPose> pose;
+    std::vector<asset::BoneMatrix> palette;
+    asset::restPose(rig->skeleton, pose);
+    asset::skinPalette(rig->skeleton, pose, palette);
+    for (const asset::BoneMatrix& b : palette)
+        for (int r = 0; r < 3; ++r)
+            for (int c = 0; c < 4; ++c) TEST_CHECK(std::abs(b.rows[r][c] - (r == c ? 1.0f : 0.0f)) < 1e-5f);
+    const asset::AnimationClip& run = *asset::findClip(rig->clips, "run");
+    TEST_CHECK(run.frames == 19 && std::abs(run.duration - 0.6f) < 1e-5f); // 0.6 s × 30 Hz + 1
+    std::vector<asset::JointPose> byTick, bySeconds;
+    asset::samplePoseTick(rig->skeleton, run, 9, 30, true, byTick); // tick 9 @30 Hz = frame 9
+    asset::samplePose(rig->skeleton, run, 9.0f / 30.0f, true, bySeconds);
+    for (size_t j = 0; j < byTick.size(); ++j)
+        TEST_CHECK(std::abs(byTick[j].rotation.x - bySeconds[j].rotation.x) < 1e-5f && std::abs(byTick[j].translation.y - bySeconds[j].translation.y) < 1e-5f);
+    // Leg-swinging frame: the left leg joint moved, and the toe transformed by the palette differs from the rest pose (including z flip)
+    asset::samplePose(rig->skeleton, run, 0.15f, true, pose);
+    asset::skinPalette(rig->skeleton, pose, palette);
+    const i32 leg = [&] { for (size_t j = 0; j < rig->skeleton.joints.size(); ++j) if (rig->skeleton.joints[j].name == "leg.L") return static_cast<i32>(j); return -1; }();
+    TEST_CHECK(leg > 0);
+    const asset::BoneMatrix& m = palette[static_cast<size_t>(leg)];
+    const Vec3 foot{0.15f, 0.0f, 0.0f}; // MealKit coordinates (z-flipped vertex)
+    const Vec3 moved{m.rows[0][0] * foot.x + m.rows[0][1] * foot.y + m.rows[0][2] * foot.z + m.rows[0][3],
+                     m.rows[1][0] * foot.x + m.rows[1][1] * foot.y + m.rows[1][2] * foot.z + m.rows[1][3],
+                     m.rows[2][0] * foot.x + m.rows[2][1] * foot.y + m.rows[2][2] * foot.z + m.rows[2][3]};
+    TEST_CHECK(std::abs(moved.z) > 0.2f && moved.y > 0.0f); // 35 degree swing: the foot moves forward or back, and up
+    std::vector<Mat4> world;
+    asset::jointMatrices(rig->skeleton, pose, world);
+    const Mat4& hip = world[static_cast<size_t>(leg)]; // leg joint = beside the hip (z flip of 0 is the same)
+    TEST_CHECK(std::abs(length(moved - Vec3{hip.m[3][0], hip.m[3][1], -hip.m[3][2]}) - 0.7f) < 1e-3f); // leg length unchanged
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+// Animation state table: parsing, transitions (conditions, triggers, end), 1D blend, crossfade, events once per cycle crossing
+TEST_CASE(asset, camera_clip) {
+    const std::string path = findAssetFile("models/cutscenes/intro.glb");
+    TEST_CHECK(!path.empty());
+    std::vector<asset::CameraClip> clips;
+    std::string error;
+    TEST_CHECK(asset::loadCameraClips(path, clips, error));
+    if (clips.empty()) return;
+    TEST_CHECK(clips[0].name == "intro");
+    TEST_CHECK(std::fabs(clips[0].duration - 3.0f) < 1e-4f && clips[0].keys.size() == 91);
+    // First key: generator eye (sin(-60) * 34, 20, cos(-60) * 34) in glTF → z flipped, looking at the arena center
+    const asset::CameraKey k = asset::sampleCamera(clips[0], 0.0f);
+    TEST_CHECK(std::fabs(k.position.x + 29.4449f) < 1e-3f && std::fabs(k.position.y - 20.0f) < 1e-3f &&
+               std::fabs(k.position.z + 17.0f) < 1e-3f);
+    TEST_CHECK(dot(rotate(k.rotation, Vec3{0, 0, 1}), normalize(Vec3{0, 1, 0} - k.position)) > 0.9999f);
+    TEST_CHECK(std::fabs(k.fovDegrees - 50.0f) < 1e-3f);
+    TEST_CHECK(!asset::loadCameraClips(findAssetFile("models/tree.glb"), clips, error) && error == "no camera node");
+
+    asset::Cutscenes cutscenes;
+    std::vector<std::string> errs;
+    TEST_CHECK(cutscenes.parse("@format cutscene 1\nfile models/cutscenes/intro.glb\nevent 2 B\nevent 0.5 A\n", "intro.cutscene", "intro", errs));
+    TEST_CHECK(!cutscenes.parse("@format cutscene 1\nfile models/missing.glb\nevent x A\nfrob 1\n", "broken.cutscene", "broken", errs));
+    std::string warnings;
+    for (const std::string& e : errs) warnings += e + "\n";
+    TEST_CHECK(warnings.find("broken.cutscene(3): expected \"event") != std::string::npos && warnings.find("not found") != std::string::npos &&
+               warnings.find("frob") != std::string::npos);
+    const asset::Cutscenes::Cutscene* intro = cutscenes.find("intro");
+    TEST_CHECK(intro && intro->clip && intro->events.size() == 2 && intro->events[0].second == "A");
+
+    // Brain playback: events in order, input blocked, back to the game camera at the end
+    camera::Brain brain;
+    brain.load(scene::Scene{});
+    TEST_CHECK(brain.playCutscene(cutscenes, "intro") && !brain.playCutscene(cutscenes, "broken") && brain.blocksInput());
+    std::vector<std::string> events;
+    camera::BrainInput in;
+    in.dt = 0.1f;
+    for (int i = 0; i < 29; ++i) brain.update(in, &events);
+    TEST_CHECK(events.size() == 2 && events[0] == "A" && events[1] == "B" && brain.cutscenePlaying());
+    for (int i = 0; i < 3; ++i) brain.update(in, &events);
+    TEST_CHECK(!brain.cutscenePlaying() && !brain.blocksInput() && brain.currentName().empty());
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+TEST_CASE(asset, animation_states) {
+    asset::ModelCache models;
+    const asset::Model* rig = models.get("models/characters/rig_figure.glb");
+    TEST_CHECK(rig && rig->skinned());
+    if (!rig || !rig->skinned()) return;
+    asset::AnimStates states;
+    std::vector<std::string> errs;
+    states.parse("@format anim 1\n"
+                 "state idle\n  clip idle\n  -> move if speed > 0.6 and grounded\n  -> wave on push\n  -> nowhere if x\n"
+                 "state move\n  blend speed\n    run 3\n    idle 0\n  blendIn 0.2\n  event 0.25 Footstep\n  event 0.75 Footstep\n"
+                 "  -> idle if speed < 0.4\n  -> bad\n"
+                 "state wave\n  clip wave\n  loop false\n  blendIn 0\n  -> idle if end\n"
+                 "frob\n",
+                 "pawn.anim", "pawn", errs);
+    std::string warnings;
+    for (const std::string& e : errs) warnings += e + "\n";
+    TEST_CHECK(states.setCount() == 1 && states.findSet("pawn") == 0 && states.findSet("crate") < 0);
+    TEST_CHECK(warnings.find("unknown state 'nowhere'") != std::string::npos && warnings.find("pawn.anim(15)") != std::string::npos &&
+               warnings.find("pawn.anim(21): expected \"state") != std::string::npos);    const asset::AnimStates::Set& set = states.set(0);
+    TEST_CHECK(set.states.size() == 3 && set.states[1].points.size() == 2 && set.states[1].points[0].clip == "idle"); // sorted by value
+    TEST_CHECK(set.states[0].transitions.size() == 2 && set.states[0].transitions[0].conds.size() == 2);
+
+    asset::AnimInstance anim;
+    asset::AnimParams params;
+    std::vector<std::string> events;
+    const f32 dt = 1.0f / 60.0f;
+    asset::updateAnim(states, 0, rig->clips, anim, params, dt, &events);
+    TEST_CHECK(anim.set == 0 && anim.state == 0 && anim.fade == 1.0f);
+    params.set("speed", 2.0f); // not grounded yet: both conditions must hold
+    asset::updateAnim(states, 0, rig->clips, anim, params, dt, &events);
+    TEST_CHECK(anim.state == 0);
+    params.set("grounded", true);
+    asset::updateAnim(states, 0, rig->clips, anim, params, dt, &events);
+    TEST_CHECK(anim.state == 1 && anim.from == 0 && anim.fade > 0.0f && anim.fade < 1.0f && anim.blend == 2.0f);
+    std::vector<asset::JointPose> pose;
+    asset::animPose(states, rig->skeleton, rig->clips, anim, pose);
+    TEST_CHECK(pose.size() == rig->skeleton.joints.size());
+    // Two full cycles (cycle = lerp of idle/run lengths at speed 2): four footsteps, fade finished
+    const f32 cycle = [&] {
+        const f32 i = asset::findClip(rig->clips, "idle")->duration, r = asset::findClip(rig->clips, "run")->duration;
+        return i + (r - i) * (2.0f / 3.0f);
+    }();
+    events.clear();
+    for (f32 t = 0.0f; t < cycle * 2.0f - dt; t += dt) asset::updateAnim(states, 0, rig->clips, anim, params, dt, &events);
+    TEST_CHECK(events.size() == 4 && events[0] == "Footstep" && anim.fade == 1.0f && anim.state == 1);
+    // Trigger from move isn't listed → stays; slowing down returns to idle, then the trigger plays wave until its end
+    params.trigger("push");
+    asset::updateAnim(states, 0, rig->clips, anim, params, dt, &events);
+    TEST_CHECK(anim.state == 1 && params.triggers.empty());
+    params.set("speed", 0.0f);
+    asset::updateAnim(states, 0, rig->clips, anim, params, dt, &events);
+    TEST_CHECK(anim.state == 0);
+    params.trigger("push");
+    asset::updateAnim(states, 0, rig->clips, anim, params, dt, &events);
+    TEST_CHECK(anim.state == 2 && anim.fade == 1.0f);
+    const f32 waveSeconds = asset::findClip(rig->clips, "wave")->duration;
+    for (f32 t = 0.0f; t < waveSeconds + 0.1f; t += dt) asset::updateAnim(states, 0, rig->clips, anim, params, dt, &events);
+    TEST_CHECK(anim.state == 0);
+    // Unknown set resets
+    asset::updateAnim(states, 5, rig->clips, anim, params, dt, &events);
+    TEST_CHECK(anim.set == -1);
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+// Two-bone IK, 2D blend space, root motion and motion warping (view side, docs/DECISIONS.md 2026-11-25)
+TEST_CASE(asset, animation_ik_rootmotion) {
+    // hip(0) → knee(1) → ankle(2): a leg hanging down, thigh and shin 1 long, hip at height 2; "hips" root joint above
+    asset::Skeleton sk;
+    const auto joint = [&](const char* name, i32 parent, Vec3 t) {
+        asset::Skeleton::Joint j;
+        j.name = name;
+        j.parent = parent;
+        j.rest.translation = t;
+        sk.joints.push_back(j);
+    };
+    joint("hips", -1, {0, 2, 0});
+    joint("knee", 0, {0, -1, 0});
+    joint("ankle", 1, {0, -1, 0});
+    std::vector<asset::JointPose> pose;
+    asset::restPose(sk, pose);
+    asset::IkJoints leg;
+    leg.root = 0, leg.mid = 1, leg.tip = 2;
+    leg.pole = {0, 0, 1};
+    leg.hasPole = true;
+    // Forward kinematics here must agree with the skinning matrices
+    std::vector<Mat4> world;
+    asset::jointMatrices(sk, pose, world);
+    TEST_CHECK(length(asset::jointPosition(sk, pose, 2) - Vec3{0, 0, 0}) < 1e-5f && std::fabs(world[2].m[3][1]) < 1e-5f);
+    // Reachable target: the ankle lands on it, the knee bends towards the pole
+    const Vec3 target{0.5f, 0.6f, 0.3f};
+    TEST_CHECK(asset::solveTwoBone(sk, leg, target, 1.0f, pose));
+    TEST_CHECK(length(asset::jointPosition(sk, pose, 2) - target) < 1e-3f);
+    const Vec3 knee = asset::jointPosition(sk, pose, 1);
+    TEST_CHECK(std::fabs(length(knee - Vec3{0, 2, 0}) - 1.0f) < 1e-3f && knee.z > 0.3f); // bone length kept, bends forward
+    // Out of reach: stretches straight towards the target and reports false
+    asset::restPose(sk, pose);
+    TEST_CHECK(!asset::solveTwoBone(sk, leg, {3.0f, 2.0f, 0.0f}, 1.0f, pose));
+    const Vec3 far = asset::jointPosition(sk, pose, 2);
+    TEST_CHECK(far.x > 1.9f && std::fabs(far.y - 2.0f) < 0.05f);
+    // Weight 0 leaves the pose; 0.5 is part of the way
+    asset::restPose(sk, pose);
+    asset::solveTwoBone(sk, leg, target, 0.0f, pose);
+    TEST_CHECK(length(asset::jointPosition(sk, pose, 2)) < 1e-5f);
+    asset::solveTwoBone(sk, leg, target, 0.5f, pose);
+    const f32 half = length(asset::jointPosition(sk, pose, 2) - target);
+    TEST_CHECK(half > 1e-3f && half < length(target));
+    // Feet on terrain: ground target keeps x/z, height = ground + ankle; hips offset lowers the whole leg
+    leg.ankle = 0.1f;
+    asset::restPose(sk, pose);
+    const Vec3 g = asset::groundTarget(sk, leg, pose, 0.4f);
+    TEST_CHECK(std::fabs(g.y - 0.5f) < 1e-5f && std::fabs(g.x) < 1e-5f);
+    asset::offsetJoint(sk, 0, -0.25f, pose);
+    TEST_CHECK(std::fabs(asset::jointPosition(sk, pose, 2).y + 0.25f) < 1e-5f);
+
+    // IK table: ids, joint resolution, bad rows
+    sim::Table<asset::IkChain> table;
+    const auto row = [&](const char* id, const char* r, const char* m, const char* t, const char* pole) {
+        asset::IkChain c;
+        c.root = r, c.mid = m, c.tip = t, c.pole = pole;
+        table.ids.push_back(id);
+        table.rows.push_back(c);
+    };
+    row("pawn.legL", "hips", "knee", "ankle", "0 0 1");
+    row("pawn.bad", "hips", "knee", "nope", "x");
+    row("nodot", "hips", "knee", "ankle", "");
+    asset::IkChains chains;
+    std::string warnings;
+    chains.build(table, &warnings);
+    TEST_CHECK(chains.find("pawn", "legL", sk).valid() && chains.find("pawn", "legL", sk).hasPole);
+    TEST_CHECK(!chains.find("pawn", "bad", sk).valid() && !chains.find("pawn", "legR", sk).valid());
+    TEST_CHECK(chains.names("pawn").size() == 2 && warnings.find("nodot") != std::string::npos && warnings.find("pole") != std::string::npos);
+
+    // Root motion: a 1 s looping clip whose hips travel 2 units along x per cycle
+    asset::AnimationClip walk;
+    walk.name = "walk";
+    walk.frames = asset::kClipFrameRate + 1;
+    walk.duration = 1.0f;
+    for (u32 f = 0; f < walk.frames; ++f) {
+        std::vector<asset::JointPose> p;
+        asset::restPose(sk, p);
+        p[0].translation.x = 2.0f * static_cast<f32>(f) / static_cast<f32>(asset::kClipFrameRate);
+        walk.poses.insert(walk.poses.end(), p.begin(), p.end());
+    }
+    TEST_CHECK(length(asset::clipRootTravel(sk, walk, 0) - Vec3{2, 0, 0}) < 1e-4f);
+    TEST_CHECK(length(asset::clipRootDelta(sk, walk, 0, 0.75f, 1.25f, true) - Vec3{1, 0, 0}) < 1e-4f); // across the loop point
+    std::vector<asset::JointPose> moved;
+    asset::samplePose(sk, walk, 0.5f, true, moved);
+    const Vec3 removed = asset::stripRootMotion(sk, 0, moved);
+    TEST_CHECK(std::fabs(removed.x - 1.0f) < 1e-4f && std::fabs(moved[0].translation.x) < 1e-6f && moved[0].translation.y == 2.0f);
+
+    // State with rootMotion: pose stays in place, the per-update delta sums to the clip travel; a 2D blend space picks clips by weight
+    asset::AnimStates anims;
+    std::vector<std::string> aw;
+    anims.parse("@format anim 1\nstate walk\n  blend x y\n    walk 0 0\n    walk 1 1\n  rootMotion hips\n", "pawn.anim", "pawn", aw);
+    TEST_CHECK(aw.empty() && anims.set(0).states[0].points.size() == 2 && anims.set(0).states[0].points[1].at2 == 1.0f);
+    std::vector<asset::AnimationClip> clips{walk};
+    asset::AnimInstance inst;
+    asset::AnimParams params;
+    Vec3 sum{};
+    const f32 dt = 1.0f / 60.0f;
+    for (int i = 0; i < 120; ++i) { // two cycles
+        asset::updateAnim(anims, 0, clips, inst, params, dt);
+        sum += asset::animRootDelta(anims, sk, clips, inst);
+    }
+    TEST_CHECK(std::fabs(sum.x - 4.0f) < 0.02f && std::fabs(sum.y) < 1e-6f);
+    asset::animPose(anims, sk, clips, inst, moved);
+    TEST_CHECK(std::fabs(moved[0].translation.x) < 1e-6f);
+
+    // Root offset eases back to the simulation position; warp scales and turns the travel onto a target
+    asset::RootOffset off;
+    off.add({1, 0, 0});
+    for (int i = 0; i < 600; ++i) off.update(dt, 0.5f);
+    TEST_CHECK(length(off.offset) == 0.0f);
+    const asset::MotionWarp warp = asset::MotionWarp::make({2, 0, 0}, {0, 0, 3});
+    const Vec3 warped = warp.apply({2, 0, 0});
+    TEST_CHECK(warp.active && length(warped - Vec3{0, 0, 3}) < 1e-4f && std::fabs(warp.apply({0, 0.5f, 0}).y - 0.5f) < 1e-6f);
+    TEST_CHECK(!asset::MotionWarp::make({0, 0, 0}, {1, 0, 0}).active);
+    TEST_CHECK(asset::MotionWarp::make({1, 0, 0}, {10, 0, 0}, 2.0f).scale == 2.0f); // scale is capped
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+// Texture cache mipmaps: size halves, sRGB averages in linear, normals renormalize to length 1. half conversion
+TEST_CASE(asset, texture_mips) {
+    std::vector<u8> rgba(4 * 2 * 4); // 4x2: left half white, right half black
+    for (u32 y = 0; y < 2; ++y)
+        for (u32 x = 0; x < 4; ++x)
+            for (u32 c = 0; c < 4; ++c) rgba[(y * 4 + x) * 4 + c] = (x < 2 || c == 3) ? 255 : 0;
+    std::vector<std::vector<u8>> mips;
+    render::buildMips(rgba.data(), 4, 2, true, false, mips);
+    TEST_CHECK(mips.size() == 3 && mips[1].size() == 2 * 1 * 4 && mips[2].size() == 4);
+    TEST_CHECK(mips[2][0] == 188 && mips[2][3] == 255); // linear average of white/black 0.5 = sRGB 188
+    render::buildMips(rgba.data(), 4, 2, false, false, mips);
+    TEST_CHECK(mips[2][0] == 128);
+    std::vector<u8> normals = {255, 128, 128, 255, 0, 128, 128, 255}; // +x, -x → average points toward z
+    render::buildMips(normals.data(), 2, 1, false, true, mips);
+    TEST_CHECK(mips.size() == 2 && mips[1][0] == 128);
+    TEST_CHECK(render::packHalf2(1.0f, 0.5f) == (0x3C00u | (0x3800u << 16)) && render::packHalf2(0.0f, -2.0f) == (0xC000u << 16));
+}
+#endif
+
+#if MEALKIT_TEST_UI
+
+// Model kinds: kind is the first folder under models/
+TEST_CASE(asset, asset_model_kind) {
+    TEST_CHECK(asset::modelKind("models/characters/hero.glb") == asset::ModelKind::Character);
+    TEST_CHECK(asset::modelKind("models/environment/cliff.glb") == asset::ModelKind::Environment);
+    TEST_CHECK(asset::modelKind("models/tree.glb") == asset::ModelKind::Prop);
+    TEST_CHECK(asset::modelKind("models\\environment\\rock.glb") == asset::ModelKind::Environment); // backslashes
+    TEST_CHECK(asset::modelKind("models/other/x.glb") == asset::ModelKind::Prop);
+}
+#endif
+
+
+#if MEALKIT_ASSET_IMPORT
+// Recast bake: a 20 x 20 m floor with a wall (x 0..1 m, z -10..4 m, 3 m high) that leaves a gap at z 4..10. A path from one side to the other
+// must go through the gap; the same input bakes to the same mesh; the baked bytes load back.
+TEST_CASE(asset, navmesh_bake) {
+    std::vector<Vec3> tris;
+    const auto quad = [&](Vec3 a, Vec3 b, Vec3 c, Vec3 d) { // a, b, c, d around a face, normal = cross(b - a, c - a) points out
+        tris.insert(tris.end(), {a, b, c, a, c, d});
+    };
+    quad({-10, 0, -10}, {-10, 0, 10}, {10, 0, 10}, {10, 0, -10}); // floor, facing up
+    const f32 x0 = 0.0f, x1 = 1.0f, z0 = -10.0f, z1 = 4.0f, h = 3.0f;
+    quad({x0, h, z0}, {x0, h, z1}, {x1, h, z1}, {x1, h, z0}); // top
+    quad({x0, 0, z1}, {x0, h, z1}, {x0, h, z0}, {x0, 0, z0}); // -x side
+    quad({x1, 0, z0}, {x1, h, z0}, {x1, h, z1}, {x1, 0, z1}); // +x side
+    quad({x0, 0, z1}, {x1, 0, z1}, {x1, h, z1}, {x0, h, z1}); // +z end
+    quad({x0, 0, z0}, {x0, h, z0}, {x1, h, z0}, {x1, 0, z0}); // -z end
+
+    asset::NavMeshBakeSettings s;
+    sim::NavMesh mesh, again;
+    TEST_CHECK(asset::bakeNavMesh(tris.data(), static_cast<u32>(tris.size() / 3), s, mesh) && !mesh.empty());
+    TEST_CHECK(asset::bakeNavMesh(tris.data(), static_cast<u32>(tris.size() / 3), s, again));
+    Hasher h1, h2;
+    mesh.hash(h1);
+    again.hash(h2);
+    TEST_CHECK(h1.value == h2.value);
+
+    sim::NavMeshSearch search;
+    Vec3 out[32];
+    u32 n = 0;
+    TEST_CHECK(sim::findNavPath(mesh, search, {-5.0f, 0.0f, -5.0f}, {5.0f, 0.0f, -5.0f}, out, 32, n) == sim::PathResult::Found);
+    bool aroundWall = false;
+    for (u32 i = 0; i < n; ++i) aroundWall = aroundWall || out[i].z >= 4.0f; // the route turns at the wall's free end
+    TEST_CHECK(n >= 2 && aroundWall);
+    TEST_CHECK(sim::findNavPath(mesh, search, {-5.0f, 0.0f, 5.0f}, {5.0f, 0.0f, 5.0f}, out, 32, n) == sim::PathResult::Found && n == 1); // gap: straight
+
+    // The agent radius keeps the mesh off the wall and the edge of the floor
+    sim::NavVert at;
+    TEST_CHECK(mesh.locate({0.5f, 3.0f, -5.0f}, at, 0.5f, 0.0f) == sim::NavMesh::kNone); // on top of the wall: no floor there
+    TEST_CHECK(mesh.locate({-9.9f, 0.0f, 0.0f}, at, 0.5f, 0.0f) == sim::NavMesh::kNone);
+
+    const std::vector<u8> bytes = mesh.serialize();
+    sim::NavMesh loaded;
+    TEST_CHECK(loaded.deserialize(bytes.data(), bytes.size()));
+    Hasher h3;
+    loaded.hash(h3);
+    TEST_CHECK(h3.value == h1.value);
+
+    // A hill (a 4 m high dome, 20 m across, on the floor's grid): the mesh follows it within maxHeightError, and stays in one piece
+    const auto height = [](i32 x, i32 z) { return std::max(0.0f, 4.0f - 0.04f * static_cast<f32>(x * x + z * z)); };
+    std::vector<Vec3> hill;
+    for (i32 x = -16; x < 16; ++x)
+        for (i32 z = -16; z < 16; ++z) {
+            const auto at3 = [&](i32 i, i32 j) { return Vec3{static_cast<f32>(i), height(i, j), static_cast<f32>(j)}; };
+            hill.insert(hill.end(), {at3(x, z), at3(x, z + 1), at3(x + 1, z + 1), at3(x, z), at3(x + 1, z + 1), at3(x + 1, z)});
+        }
+    sim::NavMesh rough, fine;
+    asset::NavMeshBakeSettings any = s;
+    any.maxHeightError = 0.0f;
+    TEST_CHECK(asset::bakeNavMesh(hill.data(), static_cast<u32>(hill.size() / 3), any, rough));
+    TEST_CHECK(asset::bakeNavMesh(hill.data(), static_cast<u32>(hill.size() / 3), s, fine) && fine.polyCount() > rough.polyCount());
+    u32 missed = 0;
+    for (i32 x = -14; x <= 14; ++x)
+        for (i32 z = -14; z <= 14; ++z) // 0.8 m: the allowed error, a voxel of height and the slope over half a cell
+            missed += fine.locate({static_cast<f32>(x), height(x, z), static_cast<f32>(z)}, at, 0.8f, 0.0f) == sim::NavMesh::kNone ? 1u : 0u;
+    TEST_CHECK(missed == 0);
+    TEST_CHECK(rough.locate({0.0f, 4.0f, 0.0f}, at, 0.75f, 0.0f) == sim::NavMesh::kNone); // without it the top is far above the mesh
+    TEST_CHECK(sim::findNavPath(fine, search, {-14.0f, 0.0f, -13.0f}, {14.0f, 0.0f, 13.0f}, out, 32, n) == sim::PathResult::Found);
+
+    sim::NavMesh none;
+    TEST_CHECK(!asset::bakeNavMesh(nullptr, 0, s, none) && none.empty());
+    asset::NavMeshBakeSettings bad = s;
+    bad.cellSize = 0.0f;
+    TEST_CHECK(!asset::bakeNavMesh(tris.data(), static_cast<u32>(tris.size() / 3), bad, none));
+}
+#endif
+
+// A baked mesh as a project file: found by the scene's name, the same bytes read back, damaged files refused, and the geometry fingerprint of a
+// physics world's static collision tells a changed scene from an unchanged one
+#if MEALKIT_ASSET_IMPORT
+TEST_CASE(asset, navmesh_scene_file) {
+    physics::PhysicsWorld world;
+    world.init(64, 1);
+    physics::BodyDesc d;
+    d.motion = physics::Motion::Static;
+    d.position = {0.0f, -0.5f, 0.0f};
+    world.createBox({8.0f, 0.5f, 8.0f}, d);
+    std::vector<Vec3> triangles;
+    world.staticTriangles(triangles);
+    const asset::NavMeshBakeSettings settings;
+    asset::NavMeshFile file;
+    TEST_CHECK(asset::bakeNavMesh(triangles.data(), static_cast<u32>(triangles.size() / 3), settings, file.mesh));
+    file.geometry = asset::navMeshGeometry(triangles);
+    file.settings = asset::navMeshSettingsHash(settings);
+
+    const std::string bytes = file.write();
+    asset::NavMeshFile back;
+    TEST_CHECK(back.read(bytes) && back.geometry == file.geometry && back.settings == file.settings && back.write() == bytes);
+    TEST_CHECK(!back.read(bytes.substr(0, bytes.size() - 1)) && back.mesh.empty() && !back.read("MKNF") && !back.read({}));
+
+    // The order of the triangles doesn't matter, a moved corner does
+    std::vector<Vec3> other(triangles.begin() + 3, triangles.end());
+    other.insert(other.end(), triangles.begin(), triangles.begin() + 3);
+    TEST_CHECK(asset::navMeshGeometry(other) == file.geometry);
+    other[0].y += 0.01f;
+    TEST_CHECK(asset::navMeshGeometry(other) != file.geometry);
+    asset::NavMeshBakeSettings thin = settings;
+    thin.agentRadius = 0.2f;
+    TEST_CHECK(asset::navMeshSettingsHash(thin) != file.settings);
+
+    TEST_CHECK(asset::navMeshFileFor("arena") == "navmesh/arena.navmesh" && asset::navMeshFileFor({}).empty());
+    const std::string before = projectRoot(), root = userDataDirectory() + "/mealkit-test-navmesh";
+    TEST_CHECK(createDirectories(root + "/assets/navmesh") && writeTextFile(root + "/assets/navmesh/arena.navmesh", bytes));
+    setProjectRoot(root);
+    scene::Scene s;
+    sim::NavMesh mesh;
+    TEST_CHECK(!asset::loadSceneNavMesh(s, world, mesh) && asset::hashSceneNavMesh(s) == 0); // a scene without a file name
+    s.name = "arena";
+    TEST_CHECK(asset::loadSceneNavMesh(s, world, mesh) && mesh.polyCount() == file.mesh.polyCount() && asset::hashSceneNavMesh(s) != 0);
+    s.name = "other";
+    TEST_CHECK(!asset::loadSceneNavMesh(s, world, mesh) && mesh.empty() && asset::hashSceneNavMesh(s) == 0);
+    setProjectRoot(before);
+    removeFile(root + "/assets/navmesh/arena.navmesh");
+}
+#endif
+
+// Root motion as whole millimeters per tick: the travel comes out exactly whatever the tick rate, speed and scale only change what they say, and
+// the velocity follows the facing. `rootMotion <joint> sim` takes the travel out of the pose without a visual offset
+TEST_CASE(asset, root_motion_curve) {
+    asset::Skeleton sk;
+    asset::Skeleton::Joint hips;
+    hips.name = "hips";
+    hips.rest.translation = {0.0f, 1.0f, 0.0f};
+    sk.joints.push_back(hips);
+    asset::AnimationClip lunge; // half a second: 2 m forward (glTF -z), 0.3 m right, hopping 0.5 m halfway
+    lunge.name = "lunge";
+    lunge.frames = 16;
+    lunge.duration = 0.5f;
+    for (u32 f = 0; f < 16; ++f) {
+        const f32 t = static_cast<f32>(f) / 15.0f;
+        asset::JointPose p = hips.rest;
+        p.translation = {0.3f * t, 1.0f + 2.0f * t * (1.0f - t), -2.0f * t * t};
+        lunge.poses.push_back(p);
+    }
+    const asset::RootMotion at30 = asset::bakeRootMotion(sk, lunge, 0, 1.0f, 1.0f, true, 30);
+    TEST_CHECK(at30.ticks() == 15 && at30.travel() == (asset::RootStep{300, 0, 2000}) && at30.at[0] == asset::RootStep{});
+    const asset::RootMotion at60 = asset::bakeRootMotion(sk, lunge, 0, 1.0f, 1.0f, true, 60);
+    TEST_CHECK(at60.ticks() == 30 && at60.travel() == at30.travel() && at60.at[20] == at30.at[10]);
+    const asset::RootMotion slow = asset::bakeRootMotion(sk, lunge, 0, 0.7f, 2.0f, false, 30);
+    TEST_CHECK(slow.ticks() == 22 && slow.travel() == (asset::RootStep{600, 0, 4000})); // 15 / 0.7 = 21.4: the last tick is cut short
+    TEST_CHECK(asset::bakeRootMotion(sk, lunge, -1, 1.0f, 1.0f, false, 30).ticks() == 0);
+
+    // The velocities of all ticks add up to the travel, turned to the facing: +x is forward here, so right is -z
+    Vec3 moved{};
+    for (u32 t = 0; t < at30.ticks(); ++t) moved += at30.velocity(t, {1.0f, 0.0f, 0.0f}) * (1.0f / 30.0f);
+    TEST_CHECK(length(moved - Vec3{2.0f, 0.0f, -0.3f}) < 1e-3f && at30.velocity(3, {0, 0, 1}).y > 0.0f);
+    TEST_CHECK(slow.velocity(3, {0, 0, 1}).y == 0.0f && lengthSq(at30.velocity(15, {0, 0, 1})) == 0.0f);
+
+    // An armature in centimeters, turned upright by the node above it (Blender export): the same travel
+    asset::Skeleton cm = sk;
+    asset::JointPose above;
+    above.scale = {0.01f, 0.01f, 0.01f};
+    cm.root = asset::composeTrs(above);
+    asset::AnimationClip big = lunge;
+    for (asset::JointPose& p : big.poses) p.translation = p.translation * 100.0f;
+    TEST_CHECK(asset::bakeRootMotion(cm, big, 0, 1.0f, 1.0f, true, 30).travel() == at30.travel());
+
+    asset::AnimStates states;
+    std::vector<std::string> errors;
+    TEST_CHECK(states.parse("@format anim 1\nstate a\n  clip lunge\n  loop false\n  rootMotion hips sim\nstate b\n  clip lunge\n  rootMotion hips sim y\n"
+                            "state c\n  clip lunge\n  loop false\n  rootMotion hips\n", "t.anim", "t", errors));
+    TEST_CHECK(!states.parse("@format anim 1\nstate a\n  clip lunge\n  rootMotion hips simulate\n", "u.anim", "u", errors) && errors.size() == 1);
+    const std::vector<asset::AnimationClip> clips = {lunge};
+    for (u32 i = 0; i < 3; ++i) {
+        asset::AnimInstance anim;
+        anim.set = 0;
+        anim.state = i;
+        asset::AnimParams params;
+        asset::updateAnim(states, 0, clips, anim, params, 0.25f);
+        std::vector<asset::JointPose> pose;
+        asset::animPose(states, sk, clips, anim, pose);
+        TEST_CHECK(pose[0].translation.x == 0.0f && pose[0].translation.z == 0.0f);
+        TEST_CHECK(i == 1 ? pose[0].translation.y == 1.0f : pose[0].translation.y > 1.4f);
+        TEST_CHECK((lengthSq(asset::animRootDelta(states, sk, clips, anim)) > 0.0f) == (i == 2));
+    }
+}
+
+} // namespace
+
+TEST_CASE(asset, surface_param_extras) {
+    asset::MaterialData data;
+    std::vector<std::string> problems;
+    std::string surface;
+    std::vector<asset::SurfaceValue> values;
+    asset::applyMaterialExtras(R"({"mealkit_surface": "lava", "mealkit_param_glow": 7.5, "mealkit_param_tint": [1, 0.5, 0], "mealkit_param_bad": "../x.png"})",
+                               data, problems, &surface, &values);
+    TEST_CHECK(surface == "lava" && values.size() == 2 && problems.size() == 1);
+    TEST_CHECK(values[0].name == "glow" && values[0].count == 1 && values[0].value[0] == 7.5f && values[1].count == 3);
+
+    values.clear(), problems.clear();
+    asset::applyMaterialExtras(R"({"mealkit_param_foam": "textures/foam.png", "mealkit_param_unset": ""})", data, problems, &surface, &values);
+    TEST_CHECK(values.size() == 1 && values[0].path == "textures/foam.png" && values[0].count == 0 && problems.empty());
+}

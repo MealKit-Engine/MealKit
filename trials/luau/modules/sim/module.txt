@@ -1,0 +1,12 @@
+# MealKit module manifest, engine module (docs/ENGINE_MODULES.md "Manifest"; source modules: docs/MODULES.md). Checked by tools\check_modules.ps1.
+# requires: modules this folder may include besides the kernel (core, platform, jobs), as name minVersion.
+@format module 1
+type engine
+name sim
+version 0.9.1
+engine 0.9
+kind sim
+layer core
+requires physics 0.5 scene 0.3.21 session 0.1
+tags sim
+summary Simulation tools: Pool, tick events and timers, commands, movement, ragdoll, water, things that break, nav grid, navmesh, tables

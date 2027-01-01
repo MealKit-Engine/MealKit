@@ -1,0 +1,11 @@
+name luau
+version 0.751
+license MIT
+licenseFile LICENSE
+source https://github.com/luau-lang/luau
+usedIn LuauTrial (rules in assets/rules/*.luau)
+inGame yes
+kept VM, Compiler, Ast, Common, Bytecode; no native code generation, type checker or command line
+why trial of game rules without C++
+patched patches/determinism.patch, Common/include/Luau/DetPow.h: same results on every platform
+cmakeTarget luau_rules

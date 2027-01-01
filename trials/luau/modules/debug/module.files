@@ -1,0 +1,10 @@
+# MealKit module files (sha256  path). tools\module.ps1 update replaces a file only while its hash matches.
+source engine debug 0.1.7 v0.1.7 11d780557525a0f70396502151c11e98d09ac612 https://github.com/MealKit-Engine/module-debug
+24d24b7ed8da71756087965cd368f6bf4cc75ed897c13a61799ec76a7c3f168c  API.txt
+aa6349089cf1b2b89601f819ce2ad872255b442c88cdb362e55df69c7d5d3590  include/mealkit/debug/DebugDraw.h
+e5d658cb0b3021528e15d69862bdfd703047228aa421b76462a991d87e947ea9  include/mealkit/debug/DebugDrawRender.h
+99de7c912ee45adc4996063b214c634eb26c48c759f3fae8eb419ff8bfea47e9  include/mealkit/debug/ImGuiLayer.h
+f6f4c6eac2951520252a60a045ac4a2b0f6b6c65b345021dd2870212027187eb  LICENSE
+ee7ff091c2ddccc69f9fb687bfd1610e3b7f1fb201ac4ffb694df78e5be49cb6  module.txt
+36a5c911e9b8ebe4518c92d8553c3a0ce8135b5335a6edebc948bde1d7112a2a  src/mealkit/debug/DebugDraw.cpp
+aca8e05319f390730102c9cd3ff915549db1f7334ba8c5e58192bfa8b2a3b06b  src/mealkit/debug/ImGuiLayer.cpp

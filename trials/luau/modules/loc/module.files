@@ -1,0 +1,8 @@
+# MealKit module files (sha256  path). tools\module.ps1 update replaces a file only while its hash matches.
+source engine loc 0.2.5 v0.2.5 7ae4127d976dc373fa24a2ac21106b20b241088b https://github.com/MealKit-Engine/module-loc
+4cd4407a3380b6601cfdee814607e65d3f9a1fdadcfa68f452c050627d29d91d  API.txt
+4906e8a12050c32dbea72986a68e46aa4cc57c4f3bfc63ad1a90ffab3bdfbafc  include/mealkit/loc/Strings.h
+f6f4c6eac2951520252a60a045ac4a2b0f6b6c65b345021dd2870212027187eb  LICENSE
+00e139860ab3800fc47c10829bc4af8ee6f7e32cb56dd327683248288f9801b2  module.txt
+6085bce0f5f3b016e7d76e2b23d72bc190a832b7d3965a088f48ddfd4dd73182  src/mealkit/loc/Strings.cpp
+3bb4d37700572f5aa2ce4632b472259ccf13a4097bb9cef2a12314534221f263  tests/LocTests.cpp

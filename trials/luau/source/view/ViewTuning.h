@@ -1,0 +1,56 @@
+#pragma once
+
+#include "sim/World.h"
+
+#include "mealkit/core/Reflect.h"
+#include "mealkit/scene/Scene.h"
+
+#include <array>
+
+// View tuning: assets/view.tuning (edited in the "View" tab of the editor [Tuning] panel). Holds display-only values (camera, colors).
+// Not in the content hash, so it changes immediately even during multiplayer play. The view side reads it with ctx.viewTuning<ViewTuning>().
+// Can't be read from sim/ (SimCheck blocks view/ headers). Game rule values are in sim/Tuning.h.
+namespace luautrial {
+
+using mealkit::Color;
+
+// Third-person camera when the scene has no active virtual camera (scene virtual_camera objects override it)
+inline mealkit::scene::VirtualCameraFields defaultFollowCamera() {
+    mealkit::scene::VirtualCameraFields f;
+    f.yaw = 45.0f;
+    f.pitch = 30.0f;
+    f.collisionRadius = 0.3f;
+    return f;
+}
+
+// Camera before the match starts: slowly circles the scene center
+inline mealkit::scene::VirtualCameraFields defaultMenuCamera() {
+    mealkit::scene::VirtualCameraFields f;
+    f.body = mealkit::scene::CameraBody::Orbit;
+    f.distance = 20.0f;
+    f.yaw = 45.0f;
+    f.pitch = 30.0f;
+    f.orbitSpeed = 4.0f;
+    return f;
+}
+
+MEALKIT_STRUCT(CameraTuning) {
+    MEALKIT_FIELD(f32, nearPlane, 0.1f, "Near plane (m)");
+    MEALKIT_FIELD(f32, farPlane, 1000.0f, "Far plane (m)");
+    MEALKIT_FIELD(mealkit::scene::VirtualCameraFields, fallback, defaultFollowCamera(), "Default camera (scenes without a virtual camera)");
+    MEALKIT_FIELD(mealkit::scene::VirtualCameraFields, menu, defaultMenuCamera(), "Camera before the match starts");
+};
+
+using PlayerColors = std::array<Color, mealkit::session::kMaxPlayers>;
+
+MEALKIT_STRUCT(ViewTuning) {
+    MEALKIT_FIELD(CameraTuning, camera, {}, "Camera");
+    MEALKIT_FIELD(Vec3, pawnSize, (Vec3{0.8f, 1.8f, 0.8f}), "Character size (m, drawn as a box)");
+    MEALKIT_FIELD(PlayerColors, playerColors,
+                  (PlayerColors{Color::rgb(66, 135, 245), Color::rgb(235, 64, 52), Color::rgb(52, 199, 89),
+                                Color::rgb(250, 204, 21), Color::rgb(168, 85, 247), Color::rgb(236, 72, 153),
+                                Color::rgb(20, 184, 166), Color::rgb(249, 115, 22)}),
+                  "Player color");
+};
+
+} // namespace luautrial

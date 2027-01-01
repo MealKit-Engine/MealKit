@@ -1,0 +1,13 @@
+# MealKit module manifest, engine module (docs/ENGINE_MODULES.md "Manifest"; source modules: docs/MODULES.md). Checked by tools\check_modules.ps1.
+# requires: modules this folder may include besides the kernel (core, platform, jobs), as name minVersion.
+@format module 1
+type engine
+name online-steam
+version 0.4.0
+engine 0.9
+kind view
+layer framework
+requires online 0.4
+provides online-backend
+tags online
+summary Steam backend of online::Service (SDK outside the repo; built when the SDK is present, MEALKIT_ONLINE)

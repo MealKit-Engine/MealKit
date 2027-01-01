@@ -1,0 +1,9 @@
+# MealKit module files (sha256  path). tools\module.ps1 update replaces a file only while its hash matches.
+source engine physics 0.6.2 v0.6.2 16f3413be76c562e2505c57cf6f011aa9531e9d1 https://github.com/MealKit-Engine/module-physics
+0dcf75ba93f320da5a5231b72adbe53b82209a4d8d460ec759097b9dd4c09998  .gitattributes
+287627a3d01a4d47de0e14a556a6760de7cc51ada2f9d9de1e7bf88b5d5ebc9a  API.txt
+05838100e6729e47820ff143bfc3c757f980235ba5fdc8f9f1feda3267f76a8d  include/mealkit/physics/PhysicsWorld.h
+f6f4c6eac2951520252a60a045ac4a2b0f6b6c65b345021dd2870212027187eb  LICENSE
+9aae3f214c4dd4d743a74fa6813bbe49092bc7271d1d60145e4aa2e9d4daeb9f  module.txt
+14dbfb871c33de8ec456ec53f6029aaf923cd14b9f1c48f39092508b9ab8a244  src/mealkit/physics/PhysicsWorld.cpp
+f1c8e6667fe58d5ec4f14064ae1b35899eed0f3eabfb9e431e4b35155494a472  tests/PhysicsTests.cpp
