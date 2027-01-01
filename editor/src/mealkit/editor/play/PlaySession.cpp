@@ -163,6 +163,8 @@ bool PlaySession::start(const PlayConfig& config, PlayHost& editor, GameModuleHo
         }
         matchConfig.contentHash =
             playContentHash(editor.scene(), models, *host.module(), m_options.tuningPath, editor.project(), matchConfig.contentParts);
+        // A slow network would stall every tick at the fixed delay: choose it from the ping, as the released game does
+        if (m_config.simulatesNetwork()) matchConfig.autoDelay = game::autoDelayOf(editor.project().settings, 1000.0f / static_cast<f32>(reflect::tickRate()));
         m_match->init(matchConfig);
         const std::string viewTuningPath = editor.writePlayViewTuning(); // join windows reread this copy whenever it changes
         editor.takeViewTuningChanged();
@@ -180,6 +182,11 @@ bool PlaySession::start(const PlayConfig& config, PlayHost& editor, GameModuleHo
             if (!viewTuningPath.empty()) args += " --view-tuning \"" + viewTuningPath + "\"";
             args += " --vsync 0"; // see EditorMain.cpp: windows sharing one GPU stall on FIFO present
             if (config.clientBots) args += " --bot";
+            if (m_config.simulatesNetwork()) {
+                char net[128];
+                snprintf(net, sizeof(net), " --net-lag %g --net-jitter %g --net-loss %g", m_config.netLagMs, m_config.netJitterMs, m_config.netLossPercent);
+                args += net;
+            }
             const std::string log = dir + MEALKIT_SEP "player" + std::to_string(i) + ".log";
             if (!m_clients.launch(exe, args, config.projectDir, log)) {
                 error = tr("Could not start the player windows");
@@ -340,7 +347,12 @@ void PlaySession::update(f64 now, f64 dt, PlayHost& editor, Window& window, rend
         const game::FrameSample& perf = m_perf.sample();
         editor.setPlaySample(perf);
         char text[256];
-        const std::string players = multiplayer() ? " " + trf("%u players", m_config.players) : std::string();
+        std::string players = multiplayer() ? " " + trf("%u players", m_config.players) : std::string();
+        if (m_config.simulatesNetwork()) { // first, where it shows on a narrow view: the measured ping (farthest player) and the delay chosen for it
+            u32 ping = 0;
+            for (u32 i = 0; i < session.playerCount(); ++i) ping = std::max(ping, session.pingMs(i));
+            players += " | " + trf("simulated ping %u ms, input delay %u ticks", ping, session.inputDelay());
+        }
         const std::string sync =
             !multiplayer() ? std::string() : " | " + trf("tick %u", perf.tick) + " | " + (session.desynced() ? tr("Desync!") : tr("In sync")); // solo: the tick is on the play bar's timeline
         snprintf(text, sizeof(text), tr("Playing%s | sim %.2f ms/tick | moving bodies %u%s"),

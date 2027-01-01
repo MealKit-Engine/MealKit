@@ -94,6 +94,39 @@ void Editor::setupDefaultLayout(u32 dockId, LayoutPreset preset) {
     }
 }
 
+void Editor::drawPlayNetworkOptions() {
+    struct Preset {
+        const char* name;
+        f32 lag, jitter, loss;
+    };
+    const Preset presets[] = {{tr("Off"), 0.0f, 0.0f, 0.0f}, {tr("Home line"), 40.0f, 5.0f, 0.0f}, {tr("Mobile"), 100.0f, 30.0f, 1.0f},
+                              {tr("Far abroad"), 200.0f, 30.0f, 2.0f}, {tr("Bad"), 250.0f, 80.0f, 8.0f}};
+    ImGui::SeparatorText(tr("Simulated network"));
+    ImGui::BeginDisabled(m_playPlayers == 1);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, ImGui::GetColorU32(ImGuiCol_Text, 0.08f)); // the bar's own frames are see-through
+    for (const Preset& preset : presets) {
+        if (&preset != presets) ImGui::SameLine();
+        const bool on = m_prefs.playLagMs == preset.lag && m_prefs.playJitterMs == preset.jitter && m_prefs.playLossPercent == preset.loss;
+        if (on) ImGui::PushStyleColor(ImGuiCol_Button, mkkit::accent());
+        if (ImGui::SmallButton(preset.name)) {
+            setPlayNetwork(preset.lag, preset.jitter, preset.loss);
+            savePreferences(m_prefs);
+        }
+        if (on) ImGui::PopStyleColor();
+    }
+    const auto value = [&](const char* label, f32& v, f32 max, const char* format, const char* tip) {
+        ImGui::SetNextItemWidth(ImGui::GetFontSize() * 9.0f);
+        ImGui::SliderFloat(label, &v, 0.0f, max, format, ImGuiSliderFlags_AlwaysClamp);
+        if (ImGui::IsItemDeactivatedAfterEdit()) savePreferences(m_prefs);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal | ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("%s", tip);
+    };
+    value(tr("Lag"), m_prefs.playLagMs, 500.0f, "%.0f ms", tr("Added round-trip time between the editor and each player window"));
+    value(tr("Jitter"), m_prefs.playJitterMs, 200.0f, "%.0f ms", tr("Each packet is late by a random 0 to this much more, so packets can arrive out of order"));
+    value(tr("Packet loss"), m_prefs.playLossPercent, 20.0f, "%.1f%%", tr("Share of packets dropped, both ways"));
+    ImGui::PopStyleColor();
+    ImGui::EndDisabled();
+}
+
 void Editor::drawMenuBar() {
     const bool editing = m_mode == Mode::Edit;
     if (!editing) ImGui::PushStyleColor(ImGuiCol_MenuBarBg, playColor()); // so it's clear you're in play
@@ -282,8 +315,12 @@ void Editor::drawMenuBar() {
         const char* counts[] = {tr("Solo"), tr("2 players"), tr("3 players"), tr("4 players")};
         const int players = static_cast<int>(m_playPlayers) - 1;
         const std::string countLabel = multiplayer ? std::string(icon::kPeople) + "  " + counts[players] : std::string();
-        ImGui::SetNextItemWidth(multiplayer ? ImGui::CalcTextSize(counts[1]).x + ImGui::GetFrameHeight() * 2.6f : ImGui::GetFrameHeight() * 1.2f);
-        if (beginCombo("##playOptions", countLabel.c_str(), ImGuiComboFlags_HeightLargest)) {
+        std::string shownCount = countLabel;
+        const bool slowed = m_playPlayers > 1 && (m_prefs.playLagMs > 0.0f || m_prefs.playJitterMs > 0.0f || m_prefs.playLossPercent > 0.0f);
+        if (slowed) shownCount += std::string("  ") + tr("(slow net)"); // so a setting left on isn't a surprise
+        ImGui::SetNextItemWidth(multiplayer ? ImGui::CalcTextSize(counts[1]).x + (slowed ? ImGui::CalcTextSize(tr("(slow net)")).x + ImGui::CalcTextSize("  ").x : 0.0f) + ImGui::GetFrameHeight() * 2.6f
+                                            : ImGui::GetFrameHeight() * 1.2f);
+        if (beginCombo("##playOptions", shownCount.c_str(), ImGuiComboFlags_HeightLargest)) {
             if (multiplayer) {
                 for (int i = 0; i < 4; ++i)
                     if (ImGui::Selectable(counts[i], i == players)) m_playPlayers = static_cast<u32>(i + 1);
@@ -291,6 +328,7 @@ void Editor::drawMenuBar() {
                 ImGui::BeginDisabled(m_playPlayers == 1);
                 checkbox(tr("Bots in player windows"), &m_playClientBots);
                 ImGui::EndDisabled();
+                drawPlayNetworkOptions();
             }
             ImGui::BeginDisabled(m_playPlayers != 1);
             if (checkbox(tr("Start at the first screen"), &m_prefs.playMenus)) savePreferences(m_prefs);
