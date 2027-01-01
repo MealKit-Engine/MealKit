@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.28.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.28.1; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the render module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only render
 #include <limits>
@@ -292,6 +292,18 @@ TEST_CASE(render, scene_draw) {
     draw.draw(models, frame, 0.0, list);
     TEST_CHECK(xs() == (std::vector<f32>{1, 2, 3}));
     TEST_CHECK(render::SceneDraw::poseRate(0.5f, true) == 0.0f && render::SceneDraw::poseRate(0.01f, true) == 15.0f && render::SceneDraw::poseRate(0.5f, false) == 10.0f);
+}
+
+TEST_CASE(render, post_neutral) {
+    asset::ModelCache models;
+    scene::PostFields fields;
+    const auto curve = [&](bool toneMapping, bool neutral) {
+        fields.toneMapping = toneMapping, fields.neutral = neutral;
+        const render::PostParams p = render::postParams(models, fields);
+        return (p.toneMapping ? 1 : 0) + (p.neutral ? 2 : 0);
+    };
+    TEST_CHECK(curve(true, false) == 1 && curve(false, false) == 0); // as before the field was there
+    TEST_CHECK(curve(false, true) == 3 && curve(true, true) == 1);   // neutral counts only without tone mapping
 }
 
 // Trails at attach points: drawn with the model, also for one without a skeleton, and not without a DeformState

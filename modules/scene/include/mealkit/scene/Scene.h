@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.11.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.12.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -310,6 +310,9 @@ struct Entity {
 // In scene files as "post <field> <value>" lines (all of them, even when equal to defaults)
 MEALKIT_STRUCT(PostFields) {
     MEALKIT_FIELD(bool, toneMapping, true, "Tone mapping (AgX)|group=Tone");
+    // Counts while tone mapping is off: colors up to white stay as painted, and exposure, bloom, LUT, lens effects, FXAA and the player's picture
+    // settings work (render::PostParams::neutral). Apart from toneMapping so that an older engine still shows the painted colors
+    MEALKIT_FIELD(bool, neutral, false, "Neutral: effects without tone mapping");
     MEALKIT_FIELD(bool, punchy, true, "Punchy look (contrast, saturation)");
     MEALKIT_FIELD(f32, exposure, 0.0f, "Exposure (EV)");
     MEALKIT_FIELD(std::string, lut, {}, "Color LUT (.cube)");
