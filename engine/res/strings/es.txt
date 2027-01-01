@@ -323,6 +323,7 @@ Field value at full strength = Valor del campo a fuerza total
 Position from event field (empty is everywhere) = Posición desde campo de evento (vacío es en todas partes)
 Sound event = Evento de sonido
 Sound parameter set to the strength field = Parámetro de sonido fijado al campo de fuerza
+Global sound parameter set to the strength field: moves buses, snapshots, music = Parámetro de sonido global fijado al campo de fuerza: mueve buses, snapshots y música
 Camera shake at full strength (m) = Temblor de cámara a fuerza total (m)
 Shake time (s) = Duración del temblor (s)
 Root joint name (hip, shoulder) = Nombre de la articulación raíz (cadera, hombro)

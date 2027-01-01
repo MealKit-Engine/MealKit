@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.9.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.9.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/render/Fwd.h"
@@ -35,6 +35,7 @@ MEALKIT_STRUCT(Reaction) {
     MEALKIT_FIELD(std::string, positionFrom, "position", "Position from event field (empty is everywhere)");
     MEALKIT_FIELD(std::string, sound, {}, "Sound event|pick=sound|group=Sound");
     MEALKIT_FIELD(std::string, soundParam, {}, "Sound parameter set to the strength field|showIf=sound");
+    MEALKIT_FIELD(std::string, globalParam, {}, "Global sound parameter set to the strength field: moves buses, snapshots, music");
     MEALKIT_FIELD(f32, shake, 0.0f, "Camera shake at full strength (m)|group=Camera and screen");
     MEALKIT_FIELD(f32, shakeSeconds, 0.25f, "Shake time (s)|showIf=shake>0");
     MEALKIT_FIELD(f32, shakeFrequency, 18.0f, "Shake frequency (Hz)|showIf=shake>0");

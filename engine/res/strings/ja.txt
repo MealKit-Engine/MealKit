@@ -323,6 +323,7 @@ Field value at full strength = 最大強度となるフィールド値
 Position from event field (empty is everywhere) = 位置の元のイベントフィールド(空はどこでも)
 Sound event = サウンドイベント
 Sound parameter set to the strength field = 強さフィールドを設定するサウンドパラメーター
+Global sound parameter set to the strength field: moves buses, snapshots, music = 強さフィールドを設定するグローバルなサウンドパラメーター: バス、スナップショット、音楽を動かします
 Camera shake at full strength (m) = 最大強度時のカメラの揺れ (m)
 Shake time (s) = 揺れ時間(秒)
 Root joint name (hip, shoulder) = 根元ジョイント名(股関節、肩)

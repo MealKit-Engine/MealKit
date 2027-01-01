@@ -278,7 +278,8 @@ public:
     bool bankLoaded(std::string_view bank) const;
     void banks(std::vector<BankInfo>& out) const; // the banks events name (an empty name: events without one)
 
-    // Value used when an event looks up an unknown parameter (e.g. "music_intensity"); also music stem parameters (e.g. "tension")
+    // Value used when an event looks up an unknown parameter (e.g. "music_intensity"); also music stem parameters (e.g. "tension"), and what the
+    // curves of a "mixbus" or "snapshot" block go by: a game value then moves a bus or a snapshot's intensity (resetMatch forgets those)
     void setGlobalParam(std::string_view name, f32 value);
     void setGlobalParam(std::string_view name, std::string_view state); // each event looks the state up in its own parameter (one weather for all)
 

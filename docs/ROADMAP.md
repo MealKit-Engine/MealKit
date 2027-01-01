@@ -74,7 +74,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - [ ] G5. Each of the six tools has its own manual page that its Help opens. Now: MkFx has none (its effects are a section of the sound page).
 - [ ] G6. The tools, the New Project templates, the samples' menus, the manual and the website read in Japanese, Simplified and Traditional Chinese, Spanish, French, German and Brazilian Portuguese besides English and Korean, and a check finds no missing text. Now: English and Korean.
 - [ ] G7. MkFx: width and height of a sprite apart and a mesh particle's orientation; sphere, box and plane colliders that can kill a particle; editing several emitters at once.
-- [ ] G8. MkAudio: a game value moves a bus (volume, effect, send) or a snapshot's intensity without C++.
+- [x] G8. MkAudio: a game value moves a bus (volume, effect, send) or a snapshot's intensity without C++ (MkAudio 0.31.0 `testValueMix` and the engine test `feedback/global_param` read the mixed level, Linux; no sample uses it yet).
 - [ ] G9. MkQA: a frame hitch of a performance run shows which system took the time.
 - [ ] G10. Gamepad rumble is built (checking it with a pad is U2). Now: no rumble code.
 - [ ] G11. Every point of the feedback from the user's programmer friends (U5) is fixed, planned after 1.0 or answered.

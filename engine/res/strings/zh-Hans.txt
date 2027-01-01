@@ -323,6 +323,7 @@ Field value at full strength = 满强度时的字段值
 Position from event field (empty is everywhere) = 位置取自事件字段（空为全局）
 Sound event = 声音事件
 Sound parameter set to the strength field = 设为强度字段的声音参数
+Global sound parameter set to the strength field: moves buses, snapshots, music = 设为强度字段的全局声音参数:控制总线、快照和音乐
 Camera shake at full strength (m) = 满强度时的摄像机震动（米）
 Shake time (s) = 震动时间（秒）
 Root joint name (hip, shoulder) = 根关节名称（髋、肩）

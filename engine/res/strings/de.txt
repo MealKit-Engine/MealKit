@@ -323,6 +323,7 @@ Field value at full strength = Feldwert bei voller Stärke
 Position from event field (empty is everywhere) = Position aus Event-Feld (leer ist überall)
 Sound event = Sound-Event
 Sound parameter set to the strength field = Sound-Parameter, auf das Stärkefeld gesetzt
+Global sound parameter set to the strength field: moves buses, snapshots, music = Globaler Sound-Parameter, auf das Stärkefeld gesetzt: bewegt Busse, Snapshots, Musik
 Camera shake at full strength (m) = Kamerawackeln bei voller Stärke (m)
 Shake time (s) = Wackeldauer (s)
 Root joint name (hip, shoulder) = Name Wurzel-Joint (Hüfte, Schulter)
