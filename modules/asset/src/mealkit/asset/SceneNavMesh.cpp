@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.27.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.27.2; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/SceneNavMesh.h"
 
 #include "mealkit/asset/Cooked.h" // MEALKIT_ASSET_IMPORT
@@ -89,7 +89,8 @@ bool loadSceneNavMesh(const scene::Scene& scene, [[maybe_unused]] const physics:
     std::vector<Vec3> triangles;
     physics.staticTriangles(triangles);
     if (navMeshGeometry(triangles) != file.geometry)
-        MEALKIT_WARN("assets/%s was baked before the scene's collision changed - bake it again (Scene > Bake Navigation Mesh)", asset.c_str());
+        MEALKIT_WARN("assets/%s doesn't fit this match's collision: the scene changed since the bake, or MkRender baked it without the built game and "
+                     "the game's code adds walls or floors - bake it again (MkEditor: Scene > Bake Navigation Mesh)", asset.c_str());
 #endif
     out = std::move(file.mesh);
     return true;
