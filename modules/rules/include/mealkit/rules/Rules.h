@@ -1,4 +1,4 @@
-// Vendored copy of module-rules v0.1.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-rules v0.1.3; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -74,12 +74,14 @@ struct PlayerChange { // what the rules want done to a player's character: the g
 };
 
 // emit("Name", who, strength): for sound and effects. view() makes it an event feedback::Player::trigger takes, so a `reaction Name` of
-// assets/game.feedback plays without any C++
+// assets/game.feedback plays without any C++. The game's drawing can play an animation by it on the character or thing `who` is
 struct Event {
     u32 kind = 0;     // index into eventNames()
     i32 player = -1;
     Vec3 position;
     f32 strength = 1.0f;
+    i32 thingKind = -1; // who was a thing: its ThingView::kind, slot, generation. -1: a player or nobody
+    u32 thingSlot = 0, thingGeneration = 0;
 };
 
 enum class Shape : u8 { None, Box, Ball, Capsule };
@@ -87,6 +89,7 @@ enum class Shape : u8 { None, Box, Ball, Capsule };
 struct KindInfo { // rules.things.<name>
     std::string name;
     std::string model;        // assets/models/..., empty: a plain shape
+    std::string animation;    // its animation states, assets/animation/<animation>.anim; empty: the game chooses
     Color color;
     Vec3 size{0.5f, 0.5f, 0.5f};
     Shape body = Shape::None;
@@ -146,6 +149,11 @@ public:
     reflect::View view(const Event& event) const; // fields kind, player, position, strength
     // "state.timer", "player.0.hearts" (an index from 0); a list of names gives the number of the name from 0. NaN: no such field
     f64 number(const u64* cells, const std::string& path) const;
+    // The script's own fields of a player or a thing, by name: what the animation states of its model go by. true is 1, a list of names
+    // gives the number of the name from 0
+    using Values = std::vector<std::pair<std::string_view, f64>>;
+    void playerValues(const u64* cells, u32 player, Values& out) const;
+    void thingValues(const u64* cells, const ThingView& thing, Values& out) const;
     // Every state and player value as text, for the editor and debug views: {"state.timer", "2.5"}
     void describe(const u64* cells, u32 playerCount, std::vector<std::pair<std::string, std::string>>& out) const;
 

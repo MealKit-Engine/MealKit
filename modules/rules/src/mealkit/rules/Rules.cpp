@@ -1,4 +1,4 @@
-// Vendored copy of module-rules v0.1.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-rules v0.1.3; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/rules/Rules.h"
 
 #include "Luau/Ast.h"
@@ -479,6 +479,11 @@ int fnEmit(lua_State* L) { // emit("Pickup", thing or player, strength)
     if (!lua_isnoneornil(L, 2)) {
         e.position = handlePosition(L, s, 2);
         if (lua_lightuserdatatag(L, 2) == kTagPlayer) e.player = static_cast<i32>(handleValue(L, 2));
+        else {
+            e.thingKind = lua_lightuserdatatag(L, 2) - kTagKind;
+            e.thingSlot = handleValue(L, 2) & 0xFFFFu;
+            e.thingGeneration = handleValue(L, 2) >> 16;
+        }
     }
     e.strength = static_cast<f32>(luaL_optnumber(L, 3, 1.0));
     if (s.events.size() < kMaxEventsPerTick) s.events.push_back(e);
@@ -920,11 +925,11 @@ bool readFields(lua_State* L, std::vector<Field>& out, const std::string& where,
     return true;
 }
 
-// rules.things.<name> = { max = , size = , color = , model = , body = , fixed = , upright = , mass = , friction = , bounce = , fields = { } }
+// rules.things.<name> = { max = , size = , color = , model = , animation = , body = , fixed = , upright = , mass = , friction = , bounce = , fields = { } }
 bool readKind(lua_State* L, Kind& k, std::string& error) { // its table is at the top of the stack
     KindInfo& info = k.info;
     const std::string where = "rules.things." + info.name;
-    constexpr const char* kOptions[] = {"max", "size", "color", "model", "body", "fixed", "upright", "mass", "friction", "bounce", "fields"};
+    constexpr const char* kOptions[] = {"max", "size", "color", "model", "animation", "body", "fixed", "upright", "mass", "friction", "bounce", "fields"};
     lua_pushnil(L);
     while (lua_next(L, -2)) { // a typing mistake would otherwise do nothing, silently
         lua_pop(L, 1);
@@ -950,6 +955,7 @@ bool readKind(lua_State* L, Kind& k, std::string& error) { // its table is at th
         if (!((&info.size.x)[i] >= 0.01f && (&info.size.x)[i] <= 1000.0f)) return error = where + ": size is a number or {x, y, z}, from 0.01 to 1000", false;
     if (const std::string c = words(L, "color"); !c.empty()) info.color = parseColor(c.c_str());
     info.model = words(L, "model");
+    info.animation = words(L, "animation");
     const std::string body = words(L, "body");
     if (body == "box") info.body = Shape::Box;
     else if (body == "ball") info.body = Shape::Ball;
@@ -1461,6 +1467,21 @@ f64 Rules::number(const u64* cells, const std::string& path) const {
             if (m->player[i].name == path.substr(9) && !m->player[i].engine) return toDouble(cells[m->playerBase + p * m->playerStride + i]);
     }
     return std::nan("");
+}
+
+void Rules::playerValues(const u64* cells, u32 player, Values& out) const {
+    out.clear();
+    for (size_t i = static_cast<size_t>(m->speedField()) + 1; i < m->player.size() && player < kMaxPlayers; ++i) // behind the built-in ones
+        out.emplace_back(m->player[i].name, toDouble(cells[m->playerBase + player * m->playerStride + i]));
+}
+
+void Rules::thingValues(const u64* cells, const ThingView& thing, Values& out) const {
+    out.clear();
+    if (thing.kind >= m->kinds.size()) return;
+    const Kind& k = m->kinds[thing.kind];
+    if (thing.slot >= k.info.max) return;
+    const u64* c = cells + k.base + thing.slot * k.stride() + 1;
+    for (size_t i = k.hasBody() ? 6 : 3; i < k.fields.size(); ++i) out.emplace_back(k.fields[i].name, toDouble(c[i])); // behind the place and speed
 }
 
 void Rules::describe(const u64* cells, u32 playerCount, std::vector<std::pair<std::string, std::string>>& out) const {

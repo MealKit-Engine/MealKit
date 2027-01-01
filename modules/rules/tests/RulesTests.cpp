@@ -1,4 +1,4 @@
-// Vendored copy of module-rules v0.1.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-rules v0.1.3; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the rules module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only rules
 #include "TestRegistry.h"
@@ -356,6 +356,30 @@ TEST_CASE(rules, change_while_playing) {
     std::vector<ThingView> things;
     g.rules.things(g.cells.data(), things);
     TEST_CHECK(things.size() == 1 && g.rules.kinds()[things[0].kind].name == "box");
+}
+
+// What a game's drawing goes by to play animations: who an event is about, and the script's own fields of players and things
+TEST_CASE(rules, for_the_drawing) {
+    Game g;
+    TEST_CHECK(g.load("local rules = { player = { down = false, hp = 3 }, events = { 'Bite', 'Wave' } }\n"
+                      "rules.things = { slime = { max = 4, size = 1, model = 'models/slime.glb', animation = 'slime', body = 'box', fields = { angry = false, mood = { 'calm', 'mad' } } } }\n"
+                      "function rules.start() spawn('slime') spawn('slime', { x = 4, angry = true, mood = 'mad' }) end\n"
+                      "function rules.tick() for p in players() do if p.index == 2 then p.down = true emit('Wave', p) end end\n"
+                      "  for s in things('slime') do if s.angry then emit('Bite', s) end end emit('Bite') end\nreturn rules"));
+    TEST_CHECK(g.tick() && g.tick()); // what start() made is visited from the next tick
+    TEST_CHECK(g.rules.kinds()[0].animation == "slime");
+    std::vector<ThingView> things;
+    g.rules.things(g.cells.data(), things);
+    const std::vector<Event>& events = g.rules.events();
+    TEST_CHECK(things.size() == 2 && events.size() == 3);
+    if (things.size() != 2 || events.size() != 3) return;
+    TEST_CHECK(events[0].player == 1 && events[0].thingKind == -1 && events[1].player == -1 && events[1].thingKind == 0 && events[1].thingSlot == things[1].slot &&
+               events[1].thingGeneration == things[1].generation && events[2].player == -1 && events[2].thingKind == -1);
+    Rules::Values values;
+    g.rules.playerValues(g.cells.data(), 1, values);
+    TEST_CHECK(values == (Rules::Values{{"down", 1.0}, {"hp", 3.0}}));
+    g.rules.thingValues(g.cells.data(), things[1], values);
+    TEST_CHECK(values == (Rules::Values{{"angry", 1.0}, {"mood", 1.0}}));
 }
 
 // A text for the screen only reads, and too much work there ends the text, not the game
