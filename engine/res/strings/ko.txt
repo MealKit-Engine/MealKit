@@ -1527,7 +1527,9 @@ Moved by the graphics card, for thousands of particles (up to 262144). View only
 Rate = 초당 개수
 Particles per second while it runs = 도는 동안 1초에 나오는 파티클 수
 Bursts = 한꺼번에 방출
-More particles at a time: seconds and count, like 0.2 10, 0.5 20 = 정한 때에 파티클을 더 내보내요: 초와 개수, 예: 0.2 10, 0.5 20
+More particles at a time: seconds and count, like 0.2 10, 0.5 20. Again: 0.2 10 every 0.1 x5. By chance: 0.2 10 50% = 정한 때에 파티클을 더 내보내요: 초와 개수, 예: 0.2 10, 0.5 20. 반복: 0.2 10 every 0.1 x5. 확률: 0.2 10 50%
+Rate over time = 방출 곡선
+The rate times this, from the start of the duration to its end (1: as it is) = 지속 시간의 처음부터 끝까지 초당 방출에 곱해요 (1: 그대로)
 Per meter = 미터당 개수
 Particles per meter the effect moves = 이펙트가 1 m 움직일 때마다 나오는 파티클 수
 Duration = 지속 시간
