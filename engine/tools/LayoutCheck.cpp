@@ -59,7 +59,7 @@ const std::vector<Kind> kKinds = {
     {"shaders", {".hlsl", ".matgraph"}}, // project surface shaders (<name>.surface.hlsl) and their material graphs (MkRender)
     {"terrain", {".png", ".scatter"}},
     {"navmesh", {".navmesh"}}, // written by [Scene] > Bake Navigation Mesh, which makes the folder
-    {"rules", {".luau"}}, // trial on this branch: game rules in Luau (trials/luau)
+    {"rules", {".luau"}}, // game rules in Luau (module rules, docs/RULES.md)
 };
 const std::vector<std::string> kSingleFiles = {"game.tuning", "view.tuning", "input.bindings", "game.feedback", "game.compose", "sounds.events"};
 const std::vector<std::string> kSourceFormats = {".blend", ".blend1", ".psd", ".psb", ".kra", ".xcf", ".penpot", ".fig", ".spp",

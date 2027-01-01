@@ -1,8 +1,0 @@
-# MealKit module files (sha256  path). tools\module.ps1 update replaces a file only while its hash matches.
-source engine camera 0.1.7 v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 https://github.com/MealKit-Engine/module-camera
-612ef51ac83a824dea79b542be369d65a47ce9200d64b6c3d21291009812bf23  API.txt
-c0705a9ad003dd4d8dd5363402e0983a7e9df3032c163c015191d2fd4da8bfed  include/mealkit/camera/Brain.h
-f6f4c6eac2951520252a60a045ac4a2b0f6b6c65b345021dd2870212027187eb  LICENSE
-f4e7cd44675d14cabe738240e4366a8b12f2a8cd0ca2cb7fdb70e73e2049d127  module.txt
-f77ef4ce59d6e5f08a293a6366fe7bed6f56398aa535e1c3b072c66ffff4e63c  src/mealkit/camera/Brain.cpp
-ef44d30462b88e4d9215480e2dea1a9d915c74153fa34a893f26a56a37076445  tests/CameraTests.cpp

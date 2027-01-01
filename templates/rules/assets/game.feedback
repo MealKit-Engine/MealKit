@@ -1,0 +1,50 @@
+# What an event looks and sounds like (editor [Feedback] panel). One block per reaction; its name is an event of the rules (emit("Pickup", p) in
+# assets/rules/main.luau) or of the engine side (Spawn, Jump, Fall). "Hurt.local" is a second reaction to Hurt, here for the hurt player only.
+@format feedback 1
+
+reaction Spawn
+  sound spawn
+
+reaction Jump
+  sound jump
+
+reaction Fall
+  sound fall
+
+reaction Pickup
+  sound pickup
+  effect spark
+
+reaction Deliver
+  sound bounce
+  effect spark
+  light 3
+  lightColor #FFB050
+
+reaction Kick
+  sound push
+  effect dust
+
+reaction Hurt
+  sound hurt
+  shake 0.1
+  shakeRange 12
+
+reaction Hurt.local
+  players local
+  flash 0.25
+  flashColor #E04030
+
+reaction Stun
+  sound hurt
+  effect dust
+  strengthFrom strength
+  strengthFull 8
+
+reaction Won
+  sound won
+  positionFrom
+
+reaction Lost
+  sound fall
+  positionFrom

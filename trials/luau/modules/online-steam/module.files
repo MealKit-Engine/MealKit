@@ -1,4 +1,0 @@
-# MealKit module files (sha256  path). tools\module.ps1 update replaces a file only while its hash matches.
-source engine online-steam 0.4.0 v0.4.0 87909d0a9db81aa500054e4051512a3479846671 https://github.com/MealKit-Engine/module-online
-67814f1b5e983ef5776f5db9e8ad9c500b592586594c0f42e8df0d68216e4208  module.txt
-de3b271ff7eb105ebe46a1e04ab87d25bbc57bf8b6801fc28489395334c80990  src/mealkit/online/OnlineSteam.cpp

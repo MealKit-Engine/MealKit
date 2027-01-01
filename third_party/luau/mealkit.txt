@@ -1,0 +1,10 @@
+name luau
+version 0.751
+license MIT
+licenseFile LICENSE
+source https://github.com/luau-lang/luau
+usedIn engine (rules module)
+inGame yes
+kept VM, Compiler, Ast, Common, Bytecode; no native code generation, type checker or command line
+why runs the rules of a game written in Luau inside the simulation (docs/DECISIONS.md 2027-01-01 "Rules in Luau"): interpreter with a step limit, small, MIT, made for untrusted scripts.
+patched patches/determinism.patch, Common/include/Luau/DetPow.h: same results on every platform

@@ -65,7 +65,7 @@ const AssetType kAssetTypes[] = {
     {".dds", 5, icon::kImage},     {".ktx", 5, icon::kImage},   {".ktx2", 5, icon::kImage},
     {".table", 3, icon::kData},       {".tuning", 3, icon::kData},    {".bindings", 3, icon::kData}, {".scatter", 6, icon::kData},
     {".txt", 3, icon::kDocument},     {".dialogue", 3, icon::kDocument}, {".anim", 3, icon::kDocument}, {".cutscene", 3, icon::kDocument},
-    {".material", 3, icon::kDocument},
+    {".material", 3, icon::kDocument}, {".luau", 3, icon::kDocument},
     {".feedback", 3, icon::kEffect}, {".md", 3, icon::kDocument},   {".csv", 3, icon::kDocument},
     {".ui", 3, icon::kScreen},        {".fx", 3, icon::kEffect},
     {".otf", 6, icon::kFont},         {".ttf", 6, icon::kFont},
@@ -131,7 +131,7 @@ std::vector<std::string> readLines(const std::string& path) {
 bool textFile(const std::string& name) {
     const std::string ext = lowerExtension(name);
     for (const char* e : {".txt", ".md", ".csv", ".json", ".dialogue", ".anim", ".cutscene", ".bindings", ".feedback", ".table", ".tuning",
-                          ".events", ".ui", ".fx", ".scene", ".prefab", ".scatter", ".material"})
+                          ".events", ".ui", ".fx", ".scene", ".prefab", ".scatter", ".material", ".luau"})
         if (ext == e) return true;
     return false;
 }
@@ -234,6 +234,7 @@ std::vector<std::pair<std::string, std::string>> Editor::assetOpeners(const std:
         out.emplace_back("editor", tr("Viewport"));
     }
     if (ext == ".ui") out.emplace_back("mkui", "MkUI");
+    if (ext == ".luau") out.emplace_back("text", tr("Text Window")); // few systems have a program for it, and saving here lists the mistakes
     if (textFile(name) && !m_prefs.externalEditor.empty()) out.emplace_back("ide", tr("Code Editor"));
     out.emplace_back("system", tr("System Default App"));
     return out;
@@ -248,6 +249,10 @@ bool Editor::openAssetWith(const std::string& relative, const std::string& fullP
         return true;
     }
     if (opener == "ide") return !m_prefs.externalEditor.empty() && openInCodeEditor(m_prefs.externalEditor, fullPath, 1);
+    if (opener == "text") {
+        m_textEditor.open(fullPath, relative);
+        return true;
+    }
     if (opener == "mkui") return openInDesigner(relative);
     if (opener == "mkrender") return openInSceneTool(relative);
     if (opener != "editor") return false;
@@ -731,6 +736,7 @@ void Editor::openAsset(const std::string& relative, const std::string& fullPath)
     const auto openers = assetOpeners(relative);
     for (const auto& [id, label] : openers) {
         if (id == "system" || id == "ide") break;
+        if (id == "text" && m_prefs.textInCodeEditor) continue;
         if (openAssetWith(relative, fullPath, id)) return;
     }
     if (textFile(name) && m_prefs.textInCodeEditor && openAssetWith(relative, fullPath, "ide")) return;

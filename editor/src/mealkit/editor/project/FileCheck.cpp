@@ -5,6 +5,7 @@
 #include "mealkit/core/Composition.h"
 #include "mealkit/feedback/Feedback.h"
 #include "mealkit/input/Actions.h"
+#include "mealkit/rules/Rules.h"
 
 #include <cstdlib>
 
@@ -30,6 +31,8 @@ void checkAssetText(std::string_view text, const std::string& label, std::vector
     } else if (is(".compose")) {
         systems::Composition composition;
         systems::parseComposition(text, label, composition, problems);
+    } else if (is(".luau")) {
+        rules::checkFile(text, label, problems);
     }
 }
 

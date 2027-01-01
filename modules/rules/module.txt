@@ -1,0 +1,12 @@
+# MealKit module manifest, engine module (docs/ENGINE_MODULES.md "Manifest"; source modules: docs/MODULES.md). Checked by tools\check_modules.ps1.
+# requires: modules this folder may include besides the kernel (core, platform, jobs), as name minVersion.
+@format module 1
+type engine
+name rules
+version 0.1.0
+engine 0.9
+kind sim
+layer core
+requires physics 0.6 session 0.1
+tags rules script luau sim
+summary Game rules written in Luau (assets/rules/*.luau) that run inside the simulation: same results on every PC, kept in the game's state, changed while playing

@@ -1,0 +1,23 @@
+# MealKit UI (hand-written): HUD during a match. View model: HudVm (source/view/Hud.h). Text: assets/strings.
+@format ui 1
+board hud 1920 1080
+  frame top
+    pos 0 24
+    size 1920 hug
+    constraints leftright top
+    layout row
+    justify center
+    frame textPanel
+      size hug hug
+      layout row
+      padding 8 16
+      fill $panel
+      radius $radius
+      text line
+        content {text}
+        fontSize 32
+        color $text
+      end
+    end
+  end
+end

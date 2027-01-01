@@ -1350,6 +1350,7 @@ Automatic = 자동
 Add a file type = 파일 형식 추가
 An extension such as .txt; it starts with the system's default app = .txt 같은 확장자. 처음에는 시스템 기본 앱으로 엽니다
 Data Window = 데이터 창
+Text Window = 텍스트 창
 System Default App = 시스템 기본 앱
 Open With = 연결 프로그램
 Always Open %s Files With = %s 파일을 항상 열 프로그램

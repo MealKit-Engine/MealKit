@@ -94,4 +94,5 @@ loc/Strings.h
 settings/Settings.h
 voice/Service.h
 script/Feedback.h
+rules/Rules.h
 debug/DebugDraw.h

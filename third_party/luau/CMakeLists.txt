@@ -1,0 +1,18 @@
+# Luau (VM and compiler, interpreter only) for the rules module: see mealkit.txt and patches/determinism.patch.
+# Errors in scripts are C++ exceptions, so this and modules/rules are built with them on every compiler.
+file(GLOB mealkit_luau_sources CONFIGURE_DEPENDS VM/src/*.cpp Compiler/src/*.cpp Ast/src/*.cpp Common/src/*.cpp Bytecode/src/*.cpp)
+add_library(mealkit_luau STATIC ${mealkit_luau_sources})
+target_include_directories(mealkit_luau SYSTEM PUBLIC VM/include Compiler/include Ast/include Common/include Bytecode/include)
+target_include_directories(mealkit_luau PRIVATE VM/src ${CMAKE_CURRENT_LIST_DIR}/../../engine/core/core/include)
+target_compile_features(mealkit_luau PRIVATE cxx_std_20)
+set_target_properties(mealkit_luau PROPERTIES POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(mealkit_luau PRIVATE /EHsc /W0 $<IF:$<CXX_COMPILER_ID:Clang>,/clang:-ffp-contract=off,/fp:precise>)
+    target_compile_definitions(mealkit_luau PRIVATE _CRT_SECURE_NO_WARNINGS)
+else()
+    target_compile_options(mealkit_luau PRIVATE -ffp-contract=off -fno-fast-math -fno-math-errno -fexceptions -w)
+endif()
+if(EMSCRIPTEN)
+    target_compile_options(mealkit_luau PUBLIC -fwasm-exceptions)
+    target_link_options(mealkit_luau INTERFACE -fwasm-exceptions)
+endif()

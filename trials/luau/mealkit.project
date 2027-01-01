@@ -1,9 +1,0 @@
-# MealKit project (path value). Edit in the editor via [File] > [Project Settings]. Game items use game.
-@format project 1
-name LuauTrial
-engine ../..
-engineVersion 0.9.96
-scene scenes/main.scene
-templateName empty
-created 2027-01-01
-packInclude rules/main.luau
