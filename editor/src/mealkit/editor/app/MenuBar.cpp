@@ -243,7 +243,14 @@ void Editor::drawMenuBar() {
         ImGui::EndMenu();
     }
     // Tool suite (editor/Tools.h): opens MealKit tools from separate repos with this project
-    if ((!m_tools.empty() || !m_installableTools.empty()) && !m_project.directory.empty() && ImGui::BeginMenu(tr("Tools"))) { // installing and rescanning are in [Settings]
+    if (!m_project.directory.empty() && ImGui::BeginMenu(tr("Tools"))) { // installing and rescanning are in [Settings]
+        // Nothing installed and nothing MkManager has listed yet (a PC without it, or before it first read the releases): say how to get them
+        if (m_tools.empty() && m_installableTools.empty()) {
+            ImGui::TextDisabled("%s", tr("No tools installed"));
+            ImGui::Separator();
+            if (ImGui::MenuItem(tr("Get Tools with MkManager...")) && !openManagerTools()) openWebPage("https://mealkit-engine.github.io/download/");
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tr("Opens MkManager's Tools page. Without MkManager, opens its download page."));
+        }
         for (const ToolInfo& t : m_tools) {
             const std::string label = t.version.empty() ? t.name : t.name + "  " + t.version;
             if (ImGui::MenuItem(label.c_str(), nullptr, false, t.problem == ToolInfo::Problem::None))

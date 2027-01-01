@@ -54,7 +54,7 @@ if (Get-Command ccache -ErrorAction SilentlyContinue) { $launcher = @("-DCMAKE_C
 
 if ($repoDir -eq $engine) {
     [void](Step "samples" { & "$PSScriptRoot/sample.ps1" sync })
-    foreach ($check in "check_strings", "check_platform", "check_modules") { [void](Step $check { & pwsh -NoProfile -File "$PSScriptRoot/$check.ps1" }) }
+    foreach ($check in "check_strings", "check_platform", "check_modules", "check_avatar_notices") { [void](Step $check { & pwsh -NoProfile -File "$PSScriptRoot/$check.ps1" }) }
     [void](Step "gen_notices -Check" { & pwsh -NoProfile -File "$PSScriptRoot/gen_notices.ps1" -Check })
     if (-not (Step "build (headless, tests)" { & pwsh -NoProfile -Command "& '$engine/build.ps1' Headless -Target sandbox_headless, coop_headless, racing_headless, mealkit_tests, mealkit_layoutcheck, mealkit_navbake; exit `$LASTEXITCODE" })) { Finish }
     # Export refuses a sample with files in the wrong folder, and only CI builds exports

@@ -814,6 +814,186 @@ def make_rig(out_dir, lunge, hero=False):
     print("wrote %s (%d triangles, %d joints, %d clips, %d bytes)" % (os.path.relpath(path, ROOT), tris, len(joints), len(clips), total))
 
 
+# The starter clips of a new 3D project (templates/shared, tools/project_common.ps1): a plain figure with elbows and knees and one clip for each move.
+# The joints have the names of VRM 1.0, so the clips fit another humanoid (a VRM avatar, asset/Retarget.h): name the file in its "animations"
+STARTER_JOINTS = [("hips", None, (0.0, 0.95, 0.0)), ("spine", "hips", (0.0, 1.07, 0.0)), ("chest", "spine", (0.0, 1.22, 0.0)),
+                  ("neck", "chest", (0.0, 1.45, 0.0)), ("head", "neck", (0.0, 1.52, 0.0))]
+for _side, _x in (("left", 1.0), ("right", -1.0)):
+    STARTER_JOINTS += [(_side + "UpperArm", "chest", (0.2 * _x, 1.40, 0.0)), (_side + "LowerArm", _side + "UpperArm", (0.2 * _x, 1.12, 0.0)),
+                       (_side + "Hand", _side + "LowerArm", (0.2 * _x, 0.86, 0.0)), (_side + "UpperLeg", "hips", (0.1 * _x, 0.92, 0.0)),
+                       (_side + "LowerLeg", _side + "UpperLeg", (0.1 * _x, 0.50, 0.0)), (_side + "Foot", _side + "LowerLeg", (0.1 * _x, 0.08, 0.0))]
+
+
+def starter_clips():
+    """name: (seconds, pose(t) -> ({joint: [(axis, degrees), ...] applied in order}, hips (up, forward))). Every clip loops.
+    Forward is -z: a positive turn about x swings a hanging limb forward, a negative one leans the spine and nods the head.
+    The right side mirrors the left: turns about y and z change sign."""
+
+    def limbs(pose, side, shoulder=(), elbow=0.0, thigh=0.0, knee=0.0):
+        mirror = 1.0 if side == "left" else -1.0
+        pose[side + "UpperArm"] = [(axis, degrees if axis == "x" else mirror * degrees) for axis, degrees in shoulder]
+        pose[side + "LowerArm"] = [("x", elbow)]
+        pose[side + "UpperLeg"] = [("x", thigh)]
+        pose[side + "LowerLeg"] = [("x", -knee)]
+        pose[side + "Foot"] = [("x", knee - thigh)]  # the sole stays level
+
+    def idle(t):
+        breathe = math.sin(2 * math.pi * t / 4.0)
+        pose = {"chest": [("x", 1.5 * breathe)], "head": [("y", 5.0 * math.sin(2 * math.pi * t / 4.0))]}
+        for side in ("left", "right"):
+            limbs(pose, side, shoulder=[("z", 5.0 + 1.5 * breathe)], elbow=8.0)
+        return pose, (0.0, 0.0)
+
+    def gait(t, period, stride, knee, swing, elbow, lean, bob):
+        phase = 2 * math.pi * t / period
+        pose = {"spine": [("x", -lean)], "chest": [("y", 5.0 * math.sin(phase))]}
+        for side, offset in (("left", 0.0), ("right", math.pi)):
+            forward, moving = math.sin(phase + offset), math.cos(phase + offset)
+            limbs(pose, side, shoulder=[("z", 6.0), ("x", -swing * forward)], elbow=elbow + 0.3 * swing * max(0.0, -forward),
+                  thigh=stride * forward, knee=4.0 + knee * max(0.0, moving))
+        return pose, (bob * (abs(math.cos(phase)) - 1.0), 0.0)
+
+    def sit(t):  # on a seat as high as the knee; the thighs level, the shins down, the hands on the lap
+        breathe = math.sin(2 * math.pi * t / 4.0)
+        pose = {"chest": [("x", 1.5 * breathe)], "head": [("y", 4.0 * breathe)]}
+        for side in ("left", "right"):
+            limbs(pose, side, shoulder=[("x", 20.0), ("z", 4.0)], elbow=55.0, thigh=90.0, knee=90.0)
+        return pose, (-0.42, 0.0)
+
+    def clap(t):  # hands in front of the chest, apart and together once
+        closed = 0.5 - 0.5 * math.cos(2 * math.pi * t / 0.5)
+
+        def between(a, b):
+            return a + (b - a) * closed
+
+        pose = {"head": [("x", -4.0)]}
+        for side in ("left", "right"):
+            limbs(pose, side, shoulder=[("x", between(18.0, 27.0)), ("y", between(5.0, 26.0))], elbow=between(96.0, 84.0))
+        return pose, (0.0, 0.0)
+
+    def nod(t):  # twice, then a breath
+        dip = math.sin(math.pi * t / 0.4) ** 2 if t < 0.8 else 0.0
+        pose = {"neck": [("x", -8.0 * dip)], "head": [("x", -18.0 * dip)]}
+        for side in ("left", "right"):
+            limbs(pose, side, shoulder=[("z", 5.0)], elbow=8.0)
+        return pose, (0.0, 0.0)
+
+    def cheer(t):  # both arms up and a hop
+        up = math.sin(math.pi * t / 0.8) ** 2
+        pose = {"chest": [("x", 4.0)], "head": [("x", 8.0 + 4.0 * up)]}
+        for side in ("left", "right"):
+            limbs(pose, side, shoulder=[("z", 140.0 + 25.0 * up)], elbow=35.0 - 25.0 * up, thigh=14.0 * (1.0 - up), knee=28.0 * (1.0 - up))
+        # crouched by the bent knees between the hops
+        return pose, (0.14 * up - 0.025 * (1.0 - up), 0.0)
+
+    return {"idle": (4.0, idle), "walk": (1.0, lambda t: gait(t, 1.0, 25.0, 40.0, 22.0, 15.0, 3.0, 0.03)),
+            "run": (0.6, lambda t: gait(t, 0.6, 45.0, 85.0, 45.0, 75.0, 12.0, 0.06)), "sit": (4.0, sit), "clap": (0.5, clap), "nod": (1.6, nod),
+            "cheer": (0.8, cheer)}
+
+
+def quat_mul(a, b):  # b first, then a
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx, aw * bz + ax * by - ay * bx + az * bw,
+            aw * bw - ax * bx - ay * by - az * bz)
+
+
+def make_starter_clips(out_dir):
+    os.makedirs(out_dir, exist_ok=True)
+    J = {name: i for i, (name, _, _) in enumerate(STARTER_JOINTS)}
+    world = {name: at for name, _, at in STARTER_JOINTS}
+    body = pbr("starter_body", (0.72, 0.76, 0.86), roughness=0.7)
+    skin = pbr("starter_skin", (0.93, 0.74, 0.6), roughness=0.5)
+    dark = pbr("starter_dark", (0.16, 0.17, 0.24), roughness=0.6)
+    parts = [("hips", (0.0, 0.98, 0.0), (0.15, 0.1, 0.11), dark), ("spine", (0.0, 1.12, 0.0), (0.14, 0.12, 0.1), body),
+             ("chest", (0.0, 1.32, 0.0), (0.18, 0.15, 0.12), body), ("neck", (0.0, 1.48, 0.0), (0.05, 0.06, 0.05), skin),
+             ("head", (0.0, 1.65, 0.0), (0.13, 0.15, 0.13), skin), ("head", (0.0, 1.63, -0.13), (0.025, 0.03, 0.03), dark)]  # nose: marks the front
+    for side, x in (("left", 1.0), ("right", -1.0)):
+        parts += [(side + "UpperArm", (0.2 * x, 1.26, 0.0), (0.055, 0.16, 0.055), body), (side + "LowerArm", (0.2 * x, 0.99, 0.0), (0.045, 0.15, 0.045), skin),
+                  (side + "Hand", (0.2 * x, 0.80, 0.0), (0.035, 0.07, 0.045), skin), (side + "UpperLeg", (0.1 * x, 0.71, 0.0), (0.075, 0.23, 0.075), dark),
+                  (side + "LowerLeg", (0.1 * x, 0.29, 0.0), (0.06, 0.22, 0.06), dark), (side + "Foot", (0.1 * x, 0.045, -0.04), (0.06, 0.045, 0.12), body)]
+    blob = bytearray()
+    views, accessors, materials, primitives = [], [], [], []
+
+    def add(values, count, kind, ctype=5126, target=None, extra=None):
+        while len(blob) % 4:
+            blob.append(0)
+        data = struct.pack("<%d%s" % (len(values), {5121: "B", 5123: "H", 5126: "f"}[ctype]), *values)
+        view = {"buffer": 0, "byteOffset": len(blob), "byteLength": len(data)}
+        if target:
+            view["target"] = target
+        views.append(view)
+        blob.extend(data)
+        acc = {"bufferView": len(views) - 1, "componentType": ctype, "count": count, "type": kind}
+        acc.update(extra or {})
+        accessors.append(acc)
+        return len(accessors) - 1
+
+    for joint, center, radii, material in parts:
+        positions, normals, indices = ellipsoid(center, radii, 8, 10)
+        if material not in materials:
+            materials.append(material)
+        count = len(positions)
+        lo, hi = [min(p[k] for p in positions) for k in range(3)], [max(p[k] for p in positions) for k in range(3)]
+        attributes = {"POSITION": add([c for p in positions for c in p], count, "VEC3", target=34962, extra={"min": lo, "max": hi}),
+                      "NORMAL": add([c for n in normals for c in n], count, "VEC3", target=34962),
+                      "JOINTS_0": add([J[joint], 0, 0, 0] * count, count, "VEC4", ctype=5121, target=34962),
+                      "WEIGHTS_0": add([1.0, 0.0, 0.0, 0.0] * count, count, "VEC4", target=34962)}
+        primitives.append({"attributes": attributes, "indices": add(indices, len(indices), "SCALAR", ctype=5123, target=34963),
+                           "material": materials.index(material)})
+    ibm = []
+    for name, _, _ in STARTER_JOINTS:
+        w = world[name]
+        ibm += [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -w[0], -w[1], -w[2], 1]
+    ibm_acc = add(ibm, len(STARTER_JOINTS), "MAT4")
+    nodes = [{"name": "starter_clips", "mesh": 0, "skin": 0}]
+    for name, parent, at in STARTER_JOINTS:
+        node = {"name": name, "translation": [at[k] - (world[parent][k] if parent else 0.0) for k in range(3)]}
+        children = [1 + k for k, (_, p, _) in enumerate(STARTER_JOINTS) if p == name]
+        if children:
+            node["children"] = children
+        nodes.append(node)
+    animations = []
+    for clip, (seconds, pose) in starter_clips().items():
+        keys = max(2, int(round(seconds * 20)))  # 20 Hz, the last key = the first (looping)
+        times = [seconds * k / keys for k in range(keys + 1)]
+        poses = [pose(0.0 if k == keys else t) for k, t in enumerate(times)]
+        time_acc = add(times, len(times), "SCALAR", extra={"min": [0.0], "max": [times[-1]]})
+        samplers, channels = [], []
+
+        def channel(joint, path, values, kind):
+            samplers.append({"input": time_acc, "output": add(values, len(times), kind), "interpolation": "LINEAR"})
+            channels.append({"sampler": len(samplers) - 1, "target": {"node": 1 + J[joint], "path": path}})
+
+        for name, _, _ in STARTER_JOINTS:  # every joint in every clip: a clip says the whole pose
+            values = []
+            for turns, _ in poses:
+                q = (0.0, 0.0, 0.0, 1.0)
+                for axis, degrees in turns.get(name, []):
+                    q = quat_mul(quat_axis({"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}[axis], degrees), q)
+                values += q
+            channel(name, "rotation", values, "VEC4")
+        base = world["hips"]
+        channel("hips", "translation", [c for _, (up, forward) in poses for c in (base[0], base[1] + up, base[2] - forward)], "VEC3")
+        animations.append({"name": clip, "samplers": samplers, "channels": channels})
+    while len(blob) % 4:
+        blob.append(0)
+    gltf = {"asset": {"version": "2.0", "generator": "MealKit make_sample_models.py"}, "scene": 0, "scenes": [{"nodes": [0, 1]}], "nodes": nodes,
+            "skins": [{"name": "starter", "joints": list(range(1, 1 + len(STARTER_JOINTS))), "inverseBindMatrices": ibm_acc, "skeleton": 1}],
+            "meshes": [{"name": "starter_clips", "primitives": primitives}], "materials": materials, "animations": animations,
+            "buffers": [{"byteLength": len(blob)}], "bufferViews": views, "accessors": accessors}
+    js = json.dumps(gltf, separators=(",", ":")).encode("utf-8")
+    js += b" " * ((4 - len(js) % 4) % 4)
+    path = os.path.join(out_dir, "starter_clips.glb")
+    with open(path, "wb") as f:
+        f.write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(blob)))
+        f.write(struct.pack("<II", len(js), 0x4E4F534A))
+        f.write(js)
+        f.write(struct.pack("<II", len(blob), 0x004E4942))
+        f.write(blob)
+    print("wrote %s (%d joints, %d clips)" % (os.path.relpath(path, ROOT), len(STARTER_JOINTS), len(animations)))
+
+
 def make_intro_cutscene():
     """Camera animation like one exported from Blender: a camera node with translation/rotation keys (models/cutscenes/intro.glb)."""
     out = os.path.join(OUT_DIR, "cutscenes")
@@ -1127,6 +1307,7 @@ if __name__ == "__main__":
     make_rig(os.path.join(ROOT, "templates", "rules", "assets", "models"), lunge=False)  # the players of the template Rules in Luau
     make_rig(os.path.join(ROOT, "samples", "coop", "assets", "models"), lunge=True)
     make_rig(os.path.join(ROOT, "samples", "coop", "assets", "models"), lunge=False, hero=True)
+    make_starter_clips(os.path.join(ROOT, "templates", "shared", "assets", "models", "animations"))
     make_intro_cutscene()
     make_buggy()
     make_racing()

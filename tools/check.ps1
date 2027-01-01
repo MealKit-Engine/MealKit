@@ -198,6 +198,12 @@ Invoke-Check static "Project layout + notices" {
     $output | Out-File -Encoding utf8 $log
     return $code -eq 0 -and $LASTEXITCODE -eq 0
 }
+Invoke-Check static "Avatar notices" {
+    param($log)
+    $output = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/check_avatar_notices.ps1" 2>&1
+    $output | Out-File -Encoding utf8 $log
+    return $LASTEXITCODE -eq 0
+}
 # API.txt (agent API index, tools/gen_api_index.py) matches the headers of the kernel folders and vendored modules
 Invoke-Check static "API index (API.txt)" {
     param($log)

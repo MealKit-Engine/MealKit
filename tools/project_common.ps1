@@ -261,6 +261,11 @@ function Get-SampleAssets([string]$template = "arena") {
         $sampleAssets = Join-Path (Get-TemplateSampleDir $template) "assets"
         & $add $sampleAssets $sampleAssets
     }
+    # The starter clips (models/animations/starter_clips.glb, made by tools/make_sample_models.py) come with every 3D project
+    if ($template -ne "empty2d") {
+        $shared = Join-Path $MealKitEngine "templates/shared/assets"
+        & $add $shared $shared
+    }
     return $files
 }
 
