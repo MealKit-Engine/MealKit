@@ -255,6 +255,7 @@ public:
     }
     bool shadowCheck() const { return m_shadowCheck; }
     bool playMenus() const { return m_prefs.playMenus; } // solo: start at the game's first screen (games with menus; saved)
+    bool playRewind() const { return m_prefs.playRewind; } // solo: keep the past to rewind to (saved; also changed during play)
     // Debug controls for the running simulation (pause/rewind/shadow simulation). nullptr when play ends
     void setSimDebug(game::SimDebug* debug, bool canPause) override;
     // Notification window in the center of the screen (closes on OK)

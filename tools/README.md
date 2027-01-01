@@ -30,6 +30,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `ci_test.ps1`, `ci_compare.ps1` | CI: tests of one build; comparison of detmath bits and tick hashes across builds |
 | `android_test.ps1` | `ci_test.ps1`'s tests on an Android device over adb |
 | `codefree_test.ps1` | What a designer does by editing data only, checked on a copy of the sandbox's data without rebuilding |
+| `soak_test.ps1` | Long matches without a window, solo and multiplayer: memory that keeps growing, players that drift apart |
 | `mp_test.ps1` | Multiplayer determinism test (host + N clients, lag/loss, desync, late join, two devices) |
 | `record_replay.ps1` | Fixed input recordings for CI (`samples/*/replays/*.rec`) |
 | `desync_diff.ps1` | Compares two desync dumps |
