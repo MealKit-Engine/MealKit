@@ -224,6 +224,7 @@ set(MEALKIT_CORE_SOURCES
     ../modules/asset/include/mealkit/asset/AnimStates.h
     ../modules/asset/src/mealkit/asset/AnimStates.cpp
     ../modules/asset/src/mealkit/asset/AnimIk.cpp
+    ../modules/asset/include/mealkit/asset/Vrm.h
     ../modules/asset/src/mealkit/asset/Vrm.cpp
     ../modules/asset/src/mealkit/asset/VrmImport.cpp
     ../modules/asset/include/mealkit/asset/Cutscene.h
