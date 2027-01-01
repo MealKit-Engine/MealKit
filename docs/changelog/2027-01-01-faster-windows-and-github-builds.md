@@ -2,6 +2,8 @@
 
 - **Release builds with MSVC link without link-time optimization by default** (`cmake/MealKit.cmake`, `MEALKIT_LTO`). With it MSVC compiles the whole program again in every link: on GitHub's Windows machines the Release build of the engine with its samples took 16 minutes with it and 6 without (medians of 13 and 29 runs, with a compiler cache). Exports always have it, as before. `MEALKIT_LTO=1` in the environment turns it on for a Release build. A build tree made before keeps its setting until it is deleted.
 - **Every editor link on Windows waited a minute for a small script** (`cmake/FixExportsDef.cmake`, which cleans the list of what `mealkit.dll` exports): it went through 46,000 lines one by one in CMake, 61 of the link's 63 seconds on GitHub's machine. It now replaces the lines in the whole text, in 0.1 s, with the same result. Each edit of an engine file waited for it.
+- **Precompiled standard headers on Windows too** (`MEALKIT_ENGINE_PCH`, editor builds), for the engine library and the editor: about 15% less per engine or editor file. CI builds without them, so a missing include still fails there.
+- **Editor build on GitHub's Windows machine, before and after**: one engine `.cpp` 72 s, now 7.5 s; an engine module's header 233 s, now 198 s; the most used core header 298 s, now 263 s; a first build 615 to 646 s, now 584 s. Game and editor files take 4 to 6 s as before.
 - **sccache on a Windows PC stays off by default** (`MEALKIT_SCCACHE`), now that it is measured: a full rebuild takes 233 s instead of 615 s, but everyday edits take longer (a game header 45 s instead of 35 s, the most used core header 411 s instead of 298 s) and the first build 908 s instead of 646 s. It is worth turning on for someone who often switches branches or deletes build trees.
 - **`tools/build_times.ps1`** shows the slowest steps under each time, and `-Only` times some of the files.
 - **`build.bat Export` builds only what the export runs** (targets `game_cook` and `<name>_cook`): the game's Release program, which cooks the assets, and the build tools. Before, it also built the headless programs, the unit tests and the mod tools. `build.ps1 -Config Export -Target <name>_export` exports one game of several.
@@ -12,3 +14,4 @@
 
 Where the time went (945 runs from 2026-12-31 19:00 to 2027-01-01 17:00 UTC): all 20 machines of the plan were busy at the worst times; a job waited up to 72 minutes for one. Pull requests, which are merged without waiting, took half of the machine time.
 
+**Checked**: on Windows the unit tests of that editor build, and main's full run of engine 0.9.115 (MSVC Release and Editor, clang-cl, presets, export, Linux, macOS); on Linux an editor build and the export of two samples.
