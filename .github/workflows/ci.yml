@@ -55,6 +55,10 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: tools/gen_notices.ps1 -Check
+      - name: Avatar notices (check_avatar_notices)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: tools/check_avatar_notices.ps1
 
   windows:
     name: Windows ${{ matrix.name }}
