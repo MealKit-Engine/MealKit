@@ -179,7 +179,7 @@ The user set the main audience: multiplayer games with a niche ("subculture") fo
 4. Done: VRM avatars (0.x and 1.0) load like `.glb`; unlit materials, second UVs and texture transforms. Their MToon materials are drawn with items 5 and 6; what was left out is in the changelog.
 5. Done: toon look per material: shade color, ramp, shadow threshold, receiving shadows.
 6. Done: outlines: screen-constant width, width mask, smoothed normals.
-7. Spring bones for hair, tails and skirts, with bone colliders.
+7. Done: spring bones for hair, tails and skirts, with sphere and capsule colliders, from VRM or the `.import` file.
 8. Animation layers: upper-body mask and additive.
 9. Retargeting between different skeletons.
 10. Done: toon look and outline in MkRender's material instances.

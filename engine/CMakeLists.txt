@@ -193,6 +193,8 @@ set(MEALKIT_CORE_SOURCES
     ../modules/asset/include/mealkit/asset/Budget.h
     ../modules/asset/include/mealkit/asset/Cloth.h
     ../modules/asset/src/mealkit/asset/Cloth.cpp
+    ../modules/asset/include/mealkit/asset/SpringBone.h
+    ../modules/asset/src/mealkit/asset/SpringBone.cpp
     ../modules/asset/include/mealkit/asset/Deform.h
     ../modules/asset/src/mealkit/asset/Deform.cpp
     ../modules/asset/include/mealkit/asset/MeshData.h
