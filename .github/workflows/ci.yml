@@ -85,8 +85,11 @@ jobs:
         shell: pwsh
         run: tools/sample.ps1 sync
       - name: Build (${{ matrix.config }})
-        shell: cmd
-        run: call build.bat ${{ matrix.config }}
+        shell: powershell
+        # Release on main links with link-time optimization, minutes for each program: only what the tests run. The other jobs link the rest
+        run: >
+          tools\build.ps1 -Project . -Config ${{ matrix.config }}
+          ${{ github.event_name != 'pull_request' && matrix.config == 'Release' && '-Target sandbox,sandbox_headless,coop_headless,racing_headless,mealkit_tests,mealkit_navbake,mealkit_layoutcheck' || '' }}
       - name: Compiler cache statistics
         run: sccache --show-stats
       - name: Save the compiler cache

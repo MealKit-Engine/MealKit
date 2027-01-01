@@ -268,6 +268,10 @@ else()
         message(STATUS "Link-time optimization is off (MEALKIT_LTO)")
     elseif(MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
+        # Such a link compiles the program with four threads and takes gigabytes: with one per core, GitHub's machine (4 cores, 16 GB) ran out of
+        # memory and needed 25 minutes for 16 links. Two at a time
+        set_property(GLOBAL APPEND PROPERTY JOB_POOLS mealkit_link=2)
+        set(CMAKE_JOB_POOL_LINK mealkit_link)
     elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND NOT ANDROID AND NOT EMSCRIPTEN
             AND ((CMAKE_SYSTEM_NAME STREQUAL "Linux" AND MEALKIT_LLD_PROGRAM) OR (WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux")))
         set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
