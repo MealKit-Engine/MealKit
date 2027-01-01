@@ -1705,3 +1705,13 @@ Record for rewind = Gravar para retroceder
 Record for rewind (from this tick on) = Gravar para retroceder (a partir deste tick)
 Solo play keeps its last minutes in memory, so that you can pause and go back to an earlier tick.\nPausing and stepping work without it. It can also be turned on during play. = O jogo solo mantém os últimos minutos na memória, para você pausar e voltar a um tick anterior.\nPausar e avançar passo a passo funcionam sem isso. Também dá para ativar durante o jogo.
 Stop recording for rewind = Parar de gravar para retroceder
+
+# Effect fields: colliders, a sprite's height, mesh orientation (mkfx 0.19)
+Colliders = Colisores
+Planes, spheres and boxes in the way, from the effect's place: particles bounce off them, or are gone where they touch one = Planos, esferas e caixas no caminho, a partir do lugar do efeito: as partículas quicam neles ou somem ao tocá-los
+Model angle = Ângulo do modelo
+Degrees the model is turned by about X, then Y, then Z = Graus em que o modelo é girado em X, depois em Y e depois em Z
+Height = Altura
+A sprite's height: its size (the width) times this. 1: as high as wide = Altura de um sprite: o tamanho (a largura) vezes este valor. 1: tão alto quanto largo
+Orientation = Orientação
+Tumbling: each turns about an axis of its own. Fixed: as the angle below says. Along its way: the model's up points where it moves = Cambalhota: cada uma gira no próprio eixo. Fixa: como diz o ângulo abaixo. No rumo: o topo do modelo aponta para onde ele vai

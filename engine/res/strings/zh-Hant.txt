@@ -1705,3 +1705,13 @@ Record for rewind = 錄製以供倒轉
 Record for rewind (from this tick on) = 錄製以供倒轉（從此 Tick 起）
 Solo play keeps its last minutes in memory, so that you can pause and go back to an earlier tick.\nPausing and stepping work without it. It can also be turned on during play. = 單人遊玩時會在記憶體中保留最近幾分鐘，讓您暫停後回到較早的 Tick。\n暫停和逐格前進不需要此功能。也可以在遊玩中開啟。
 Stop recording for rewind = 停止倒轉錄製
+
+# Effect fields: colliders, a sprite's height, mesh orientation (mkfx 0.19)
+Colliders = 碰撞體
+Planes, spheres and boxes in the way, from the effect's place: particles bounce off them, or are gone where they touch one = 擋在路上的平面、球體和方塊，位置以特效所在處為基準。粒子會彈開，或在碰到時消失
+Model angle = 模型角度
+Degrees the model is turned by about X, then Y, then Z = 模型依序繞 X、Y、Z 旋轉的角度（度）
+Height = 高度
+A sprite's height: its size (the width) times this. 1: as high as wide = 精靈圖的高度: 大小（寬度）乘以此值。1 表示高寬相同
+Orientation = 朝向
+Tumbling: each turns about an axis of its own. Fixed: as the angle below says. Along its way: the model's up points where it moves = 翻滾: 各自繞自己的軸旋轉。固定: 依下面的角度。沿移動方向: 模型的上方指向移動方向
