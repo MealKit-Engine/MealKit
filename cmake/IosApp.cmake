@@ -1,6 +1,6 @@
 # Makes an iOS app out of an export folder (included by MealKitExport.cmake when IOS is set).
 #   every file in OUT_DIR        -> <OUT_DIR>/../<GAME_NAME>.app/ (the program finds its pack beside itself, as on desktops)
-#   MOLTENVK_FRAMEWORK           -> <GAME_NAME>.app/Frameworks/
+#   MOLTENVK_FRAMEWORK           -> <GAME_NAME>.app/Frameworks/ (devices; the Simulator draws with Dawn, linked in)
 # No Xcode project: Info.plist from cmake/ios/Info.plist.in, icons resized by sips, codesign.
 # Simulator (IOS_SIMULATOR): signed ad hoc, installs as it is (tools/ios_simulator.ps1).
 # Devices: needs a signing identity and a provisioning profile of an Apple account, from the environment:
@@ -8,7 +8,7 @@
 #   MEALKIT_IOS_PROFILE    the .mobileprovision file, whose app id fits MEALKIT_IOS_BUNDLE_ID
 # Without them the .app is made and left unsigned. MEALKIT_IOS_BUNDLE_ID: default com.mealkit.<name>.
 foreach(var OUT_DIR GAME_NAME ENGINE_DIR MOLTENVK_FRAMEWORK MIN_IOS)
-    if(NOT ${var})
+    if(NOT ${var} AND NOT (IOS_SIMULATOR AND var STREQUAL "MOLTENVK_FRAMEWORK"))
         message(FATAL_ERROR "IosApp: ${var} is not set")
     endif()
 endforeach()
@@ -61,12 +61,16 @@ set(SDK_VERSION "${run_output}")
 get_filename_component(app_dir "${OUT_DIR}" DIRECTORY)
 set(app "${app_dir}/${GAME_NAME}.app")
 file(REMOVE_RECURSE "${app}")
-file(MAKE_DIRECTORY "${app}/Frameworks")
+file(MAKE_DIRECTORY "${app}")
 file(GLOB game_files LIST_DIRECTORIES false "${OUT_DIR}/*")
 file(COPY ${game_files} DESTINATION "${app}")
-file(COPY "${MOLTENVK_FRAMEWORK}" DESTINATION "${app}/Frameworks")
+if(NOT IOS_SIMULATOR)
+    file(COPY "${MOLTENVK_FRAMEWORK}" DESTINATION "${app}/Frameworks")
+endif()
 get_filename_component(moltenvk_dir "${MOLTENVK_FRAMEWORK}" DIRECTORY)
-if(EXISTS "${moltenvk_dir}/LICENSE")
+if(IOS_SIMULATOR)
+    # Dawn is only in the Simulator's .app, which never ships
+elseif(EXISTS "${moltenvk_dir}/LICENSE")
     file(READ "${moltenvk_dir}/LICENSE" license)
     file(APPEND "${app}/THIRD_PARTY_NOTICES.txt" "\n==============================================================================\nMoltenVK (Apache License 2.0), https://github.com/KhronosGroup/MoltenVK\n==============================================================================\n${license}\n")
 else()
@@ -87,7 +91,6 @@ endforeach()
 set(identity "$ENV{MEALKIT_IOS_IDENTITY}")
 set(profile "$ENV{MEALKIT_IOS_PROFILE}")
 if(IOS_SIMULATOR)
-    run(codesign --force --sign - --timestamp=none "${app}/Frameworks/MoltenVK.framework")
     run(codesign --force --sign - --timestamp=none "${app}")
 elseif(identity AND profile)
     file(COPY_FILE "${profile}" "${app}/embedded.mobileprovision")

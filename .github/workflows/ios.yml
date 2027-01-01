@@ -9,6 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   probe:
+    if: false
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -23,7 +24,7 @@ jobs:
           id=$(xcrun simctl list devices available | grep "iPhone 17 (" | head -1 | grep -oE "[0-9A-F-]{36}")
           xcrun simctl boot $id; xcrun simctl bootstatus $id > /dev/null; echo "== simulator"; xcrun simctl spawn $id "$PWD/sim" 2>&1 | head -60; echo "== end"
   simulator:
-    if: false
+    if: true
     strategy:
       fail-fast: false
       matrix:

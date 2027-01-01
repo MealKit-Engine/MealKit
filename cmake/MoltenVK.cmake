@@ -1,21 +1,12 @@
 # MoltenVK (Vulkan on Metal) for iOS: the official release with a pinned version, downloaded once and hash-verified like DXC (cmake/Dxc.cmake).
 # A game's .app carries its framework (cmake/IosApp.cmake); nothing links to it (MkRender opens it at start). Apache 2.0: its license goes into the .app.
-#   Cache: ~/.local/share/MealKit/tools/moltenvk-<version>-<device|simulator>
+#   Cache: ~/.local/share/MealKit/tools/moltenvk-<version>
 # Another build of it: -DMEALKIT_MOLTENVK_FRAMEWORK=<path to MoltenVK.framework> (its LICENSE is then looked for beside it).
 set(MEALKIT_MOLTENVK_VERSION v1.4.2)
-if(MEALKIT_IOS_SIMULATOR)
-    set(mealkit_moltenvk_archive MoltenVK-all.tar) # the only one with the simulator's (180 MB)
-    set(mealkit_moltenvk_sha256 562a15a29bc358446a56a4091c5f7e08f604184187c1d34f712148b61ef17276)
-    set(mealkit_moltenvk_slice ios-arm64_x86_64-simulator)
-    set(mealkit_moltenvk_kind simulator)
-else()
-    set(mealkit_moltenvk_archive MoltenVK-ios.tar)
-    set(mealkit_moltenvk_sha256 b5d947b1660e6e9fed40b9cd2387e160aaab9e80b775c0cef7e14059405178c1)
-    set(mealkit_moltenvk_slice ios-arm64)
-    set(mealkit_moltenvk_kind device)
-endif()
+set(mealkit_moltenvk_archive MoltenVK-ios.tar) # devices only: the Simulator draws with Dawn (cmake/DawnSimulator.cmake)
+set(mealkit_moltenvk_sha256 b5d947b1660e6e9fed40b9cd2387e160aaab9e80b775c0cef7e14059405178c1)
 if(NOT MEALKIT_MOLTENVK_FRAMEWORK)
-    set(mealkit_moltenvk_dir "$ENV{HOME}/.local/share/MealKit/tools/moltenvk-${MEALKIT_MOLTENVK_VERSION}-${mealkit_moltenvk_kind}")
+    set(mealkit_moltenvk_dir "$ENV{HOME}/.local/share/MealKit/tools/moltenvk-${MEALKIT_MOLTENVK_VERSION}")
     if(NOT EXISTS "${mealkit_moltenvk_dir}/MoltenVK.framework/MoltenVK")
         set(url "https://github.com/KhronosGroup/MoltenVK/releases/download/${MEALKIT_MOLTENVK_VERSION}/${mealkit_moltenvk_archive}")
         set(archive "${mealkit_moltenvk_dir}.tar")
@@ -30,7 +21,7 @@ if(NOT MEALKIT_MOLTENVK_FRAMEWORK)
         file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${mealkit_moltenvk_dir}.part")
         file(MAKE_DIRECTORY "${mealkit_moltenvk_dir}")
         file(COPY "${mealkit_moltenvk_dir}.part/MoltenVK/LICENSE"
-            "${mealkit_moltenvk_dir}.part/MoltenVK/MoltenVK/dynamic/MoltenVK.xcframework/${mealkit_moltenvk_slice}/MoltenVK.framework"
+            "${mealkit_moltenvk_dir}.part/MoltenVK/MoltenVK/dynamic/MoltenVK.xcframework/ios-arm64/MoltenVK.framework"
             DESTINATION "${mealkit_moltenvk_dir}")
         file(REMOVE_RECURSE "${mealkit_moltenvk_dir}.part")
         file(REMOVE "${archive}")

@@ -89,13 +89,19 @@ else()
             endif()
         endif()
     elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
-        # iPhone and iPad (cmake/toolchains/ios.cmake; build.ps1 IosSimulator, IosExport): the shipping game only, Vulkan through the MoltenVK
-        # framework inside the .app (platform/ios/, cmake/IosApp.cmake). No debug UI, live connection or online backend
+        # iPhone and iPad (cmake/toolchains/ios.cmake; build.ps1 IosSimulator, IosExport): the shipping game only (platform/ios/,
+        # cmake/IosApp.cmake). Devices: Vulkan through the MoltenVK framework inside the .app. Simulator: WebGPU through Dawn, because its
+        # Metal has no argument buffers, which Vulkan's texture arrays need. No debug UI, live connection or online backend
         set(MEALKIT_HEADLESS_ONLY OFF)
-        set(MEALKIT_RHI "Vulkan" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
         set(MEALKIT_ONLINE "None" CACHE STRING "Online backend: Auto, Steam, EOS, None" FORCE)
         enable_language(OBJCXX)
-        include("${CMAKE_CURRENT_LIST_DIR}/MoltenVK.cmake")
+        if(MEALKIT_IOS_SIMULATOR)
+            set(MEALKIT_RHI "WebGPU" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
+            include("${CMAKE_CURRENT_LIST_DIR}/DawnSimulator.cmake")
+        else()
+            set(MEALKIT_RHI "Vulkan" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
+            include("${CMAKE_CURRENT_LIST_DIR}/MoltenVK.cmake")
+        endif()
     elseif(APPLE)
         # macOS: a Cocoa window with a CAMetalLayer, Vulkan through MoltenVK (platform/macos/; build.ps1 passes ON for every front end
         # configuration). The Vulkan SDK supplies MoltenVK, the loader and DXC. No debug UI, editor or online backend there yet
@@ -290,8 +296,8 @@ set_property(CACHE MEALKIT_RHI PROPERTY STRINGS DX12 Vulkan WebGPU)
 if(NOT MEALKIT_RHI MATCHES "^(DX12|Vulkan|WebGPU)$")
     message(FATAL_ERROR "MEALKIT_RHI must be DX12, Vulkan or WebGPU (got '${MEALKIT_RHI}')")
 endif()
-if(MEALKIT_RHI STREQUAL "WebGPU" AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
-    message(FATAL_ERROR "MEALKIT_RHI WebGPU is built on Linux (Dawn, X11) and in the browser (Emscripten) for now")
+if(MEALKIT_RHI STREQUAL "WebGPU" AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN AND NOT IOS)
+    message(FATAL_ERROR "MEALKIT_RHI WebGPU is built on Linux (Dawn, X11), in the browser (Emscripten) and for the iOS Simulator for now")
 endif()
 
 option(MEALKIT_PROFILE "Enable Tracy profiling markers (build.bat Profile)" OFF)
