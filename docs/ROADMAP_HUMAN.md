@@ -10,7 +10,7 @@ The lines 1.0 waits for that an agent can't finish alone. The others are in `doc
 
 - [ ] U1. **Windows PC with a real graphics card**: the list in "Building and testing on the user's Windows PC" passes with the 1.0 candidate, and the default preset's frame time is measured again (last: 2026-10-27).
 - [ ] U2. **By hand and by ear**: the small game or the tutorial's game played to the end with keyboard, mouse and a gamepad, with sound and rumble.
-- [ ] U3. **Internet play** (M4): choose and open what carries it (an Epic Online Services account, a Steam app, or a host for the relay), then play one match between two homes. Playing on your own computer does not show this.
+- [ ] U3. **Internet play** (M4): choose and open what carries it (an Epic Online Services account, a Steam app, or a host for the relay), then play one match between two homes with no router setting changed. One internet match with a friend has worked (2027-01-01); how it connected is not recorded.
 - [ ] U4. **Outside testers**: at least three people who have never seen MealKit install the published release and follow the tutorial without help; what stopped them is fixed.
 - [ ] U5. **Programmer friends' feedback** on ease of use, reported to Claude.
 - [ ] U6. **Clean machines**: install with the Manager, make, build, play and export a game on a Windows PC and a Linux PC that never had the source.
