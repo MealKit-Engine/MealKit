@@ -164,7 +164,8 @@ TEST_CASE(core, zone_timing) {
     }).join();
     TEST_CHECK(takeZoneTimes(times) == 2);
     TEST_CHECK(std::string(zoneName(0)) == "outer" && std::string(zoneName(1)) == "inner");
-    TEST_CHECK(times[1] >= 0.010 && times[0] >= 0.002);
+    // A nanosecond of room: Windows' clock steps in 100 ns, and the difference of two times in seconds can round just short
+    TEST_CHECK(times[1] >= 0.010 - 1e-9 && times[0] >= 0.002 - 1e-9);
     TEST_CHECK(times[0] < 0.008); // its own time, without the zones in it
     TEST_CHECK(takeZoneTimes(times) == 2 && times[0] == 0.0 && times[1] == 0.0);
     // More names than there is room for, and deeper than is followed: the rest counts for the zone around it
