@@ -423,7 +423,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.65.1 (e3ccbbe)
+mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.66.0 (62498f1)
 ==============================================================================
 MIT License
 

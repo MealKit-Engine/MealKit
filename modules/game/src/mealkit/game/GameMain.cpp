@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.108; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.110; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -645,6 +645,8 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
     render::SceneWater sceneWater; // water objects with a drawn surface
     render::SpriteTextures decalTextures(renderer); // feedback decal images (premultiplied alpha PNGs, same loader as sprites)
     feedback.setDecalTextures([&decalTextures](const std::string& image) { return decalTextures.get(image).index; });
+    AttachedEffects attachedEffects(feedback, [&decalTextures](const std::string& image) { return decalTextures.get(image).index; }); // at models' attach points
+    const ServiceScope<asset::EffectSink> attachedEffectsScope{attachedEffects};
 
     // View-side services: input actions (assets/input.bindings + keys rebound by the player), string tables, game UI, player settings, view tuning.
     // Automated runs (--exit-tick) use default settings and don't save (so this PC's settings don't change test results; window size from the command line)
@@ -1016,6 +1018,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
         audio.update(dt);
 #endif
         setEffectWorld(feedback, game->started() ? game->physics() : nullptr);
+        attachedEffects.update();
         feedback.update(gameDt);
         if (game->captureDue()) renderer.requestCapture(win.capturePath.c_str());
         ++frameCount;

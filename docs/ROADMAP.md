@@ -186,8 +186,8 @@ The user set the main audience: multiplayer games with a niche ("subculture") fo
 11. Done: face shadow picture, matcap, rim light and hair highlight. Open: a `.material` for one material of a model instead of all of them, so a one-file avatar can have a face shadow picture.
 12. Done: editor Play with simulated lag, jitter and loss.
 13. Done: dialogue with portraits, expressions, backlog and skip (module `dialogue` 0.7.0).
-14. Effects and weapon trails tied to attach points from data.
-15. A graph view of animation state machines with live parameters.
+14. Done: effects and weapon trails at attach points: `effect` and `trail` lines in the `.import` file, switched by animation events, edited and previewed in MkRender's Animation window (docs/changelog/2027-01-01-effects-at-attach-points.md). Open: particle effects are only marked there, not played.
+15. Done: a graph view of animation state machines with live parameters, in MkRender (docs/changelog/2027-01-01-animation-graph.md).
 
 ## Editor usability (proposed 2026-11-04, 2026-11-09 and 2026-11-25, not scheduled)
 

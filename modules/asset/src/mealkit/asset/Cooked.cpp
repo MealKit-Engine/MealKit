@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.33.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.34.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/Cooked.h"
 #include "mealkit/asset/Retarget.h"
 
@@ -216,6 +216,17 @@ std::string writeCookedModel(const CookedModel& m) {
             w.pod(p.position);
             w.pod(p.rotation);
         }
+        if (!m.effects.empty()) { // the same
+            w.pod(static_cast<u32>(m.effects.size()));
+            for (const ImportEffect& e : m.effects) {
+                for (const std::string* s : {&e.effect, &e.point, &e.tip, &e.on, &e.off, &e.picture}) w.text(*s);
+                w.pod(e.seconds);
+                w.pod(e.color);
+                w.pod(e.colorEnd);
+                w.pod(static_cast<u8>(e.stay));
+                w.pod(static_cast<u8>(e.add));
+            }
+        }
     }
     return std::move(w.out);
 }
@@ -396,6 +407,20 @@ bool readCookedModel(std::string_view bytes, CookedModel& m, std::string& error)
             r.pod(p.position);
             r.pod(p.rotation);
             m.attachPoints.push_back(std::move(p));
+        }
+        if (r.ok && r.at < bytes.size()) r.pod(count);
+        else count = 0;
+        for (u32 i = 0; i < count && r.ok; ++i) {
+            ImportEffect e;
+            for (std::string* s : {&e.effect, &e.point, &e.tip, &e.on, &e.off, &e.picture}) r.text(*s);
+            u8 flags[2] = {};
+            r.pod(e.seconds);
+            r.pod(e.color);
+            r.pod(e.colorEnd);
+            r.pod(flags);
+            e.stay = flags[0] != 0, e.add = flags[1] != 0;
+            if (!(e.seconds > 0.0f && e.seconds <= 10.0f)) r.ok = false;
+            m.effects.push_back(std::move(e));
         }
     }
     if (!r.ok || r.at != bytes.size() || (m.lods.empty() && m.clips.empty())) return error = "damaged cooked model", false;
