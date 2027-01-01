@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.33.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.34.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/Deform.h"
 
 #include "mealkit/asset/ModelCache.h"
@@ -124,6 +124,7 @@ bool deform(const Model& model, DeformState& state, const DeformInput& in) {
         if (!updateSprings(model.springs, state.springs, {in.palette, in.position, in.rotation, in.scale, dt}, state.palette)) state.palette.clear();
     }
     const std::vector<BoneMatrix>* palette = state.palette.empty() ? in.palette : &state.palette;
+    updateAttached(model.effects, state.attached, {palette, in.anim, in.position, in.rotation, in.scale, in.seconds, fresh || dt > 0.0f});
     if (count == 0) {
         state.active = false;
         return false;

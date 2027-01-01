@@ -1,7 +1,8 @@
-// Vendored copy of module-asset v0.33.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.34.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
+#include "mealkit/asset/Attached.h"
 #include "mealkit/asset/Budget.h"
 #include "mealkit/asset/CollisionImport.h"
 #include "mealkit/asset/Deform.h"
@@ -101,8 +102,9 @@ struct Model {
     std::vector<ClothPart> cloth;
     u32 movedVertices = 0;
     VrmData vrm; // a VRM avatar's bones, expressions and eyes (asset/Vrm.h)
+    std::vector<AttachedEffect> effects; // particle effects and trails at its attach points (<model>.import; asset/Attached.h)
     SpringBones springs; // hair, tails and skirts that swing (asset/SpringBone.h)
-    bool deforms() const { return movedVertices > 0 || springs.valid(); } // draw with a DeformState
+    bool deforms() const { return movedVertices > 0 || springs.valid() || !effects.empty(); } // draw with a DeformState
     // What it breaks into, in file order. The model itself is drawn whole: its other meshes, or all pieces together when there are none
     std::vector<ModelPiece> pieces;
     u32 textureSize = 0; // longest side of the largest texture (when there is a renderer)
