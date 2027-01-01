@@ -19,6 +19,10 @@
 #include <unwind.h>
 #endif
 #if defined(__APPLE__)
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#include <os/log.h>
+#endif
 #include <mach-o/loader.h>
 #include <mach/mach.h>
 #elif defined(MEALKIT_CRASH_STACK)
@@ -38,6 +42,8 @@ namespace mealkit {
 
 #if defined(__ANDROID__)
 void debugOutput(const char* line) { __android_log_write(ANDROID_LOG_INFO, "MealKit", line); } // stdout goes nowhere in an app
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+void debugOutput(const char* line) { os_log(OS_LOG_DEFAULT, "%{public}s", line); } // the Console app, `simctl spawn booted log stream`
 #else
 void debugOutput(const char*) {}
 #endif

@@ -49,6 +49,11 @@ struct Finger {
     f32 x = 0, y = 0;
 };
 
+// Pixels at each edge that a notch, rounded corners or system bars cover
+struct SafeArea {
+    f32 top = 0, right = 0, bottom = 0, left = 0;
+};
+
 // What the game runs on, as far as the window can tell
 enum class DeviceKind : u8 { Desktop, Phone, Tablet, Handheld, Tv, Headset };
 
@@ -71,17 +76,18 @@ public:
     // Text typed this frame (UTF-8, including characters finished composing in the Korean IME, no control characters) and backspace count (including key repeat). For text input widgets
     const std::string& text() const { return m_text; }
     u32 backspaces() const { return m_backspaces; }
-    // The text is a whole new value of the field being typed in, not something typed at its caret (Android's text dialog)
+    // The text is a whole new value of the field being typed in, not something typed at its caret (the text dialog of Android and iOS)
     bool textReplaces() const { return m_textReplaces; }
     // The keys pressed this frame, repeats included (keyPressed gives a held key once)
     const std::vector<KeyPress>& presses() const { return m_presses; }
-    // The pointer is a finger (Android): UI scroll areas scroll by dragging, and there may be no hardware keyboard
+    // The pointer is a finger (Android, iOS): UI scroll areas scroll by dragging, and there may be no hardware keyboard
     bool touch() const { return m_touch; }
-    // The fingers on the screen besides the first one, which is the mouse (Android). The second is the right mouse button too
+    // The fingers on the screen besides the first one, which is the mouse (Android, iOS). The second is the right mouse button too
     const std::vector<Finger>& fingers() const { return m_fingers; }
     // How fine the screen is, in dots an inch: what the system reports, times 96 per scale step on a desktop and in a browser. And what it is
     f32 dpi() const { return m_dpi; }
     DeviceKind device() const { return m_device; }
+    const SafeArea& safeArea() const { return m_safeArea; } // iOS. Elsewhere nothing is covered
 
     // --- Used internally by Window ---
     void beginFrame() {
@@ -130,6 +136,7 @@ public:
         m_dpi = dpi > 0.0f ? dpi : 96.0f;
         m_device = device;
     }
+    void setSafeArea(const SafeArea& area) { m_safeArea = area; }
     void setTextReplaces() { m_textReplaces = true; }
     void setKey(u8 vk, bool down) {
         m_keys[vk] = down;
@@ -169,6 +176,7 @@ private:
     std::vector<Finger> m_fingers;
     f32 m_dpi = 96.0f;
     DeviceKind m_device = DeviceKind::Desktop;
+    SafeArea m_safeArea;
     std::string m_text;
     u32 m_backspaces = 0;
     bool m_textReplaces = false;

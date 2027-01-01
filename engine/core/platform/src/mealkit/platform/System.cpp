@@ -1,6 +1,9 @@
 #include "mealkit/platform/System.h"
 
 #include <cstring>
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 
 #if defined(_M_X64) || defined(__x86_64__)
 #if defined(_MSC_VER)
@@ -39,8 +42,8 @@ std::string cpuName() {
 #endif
 }
 
-#ifndef __ANDROID__
-MicrophonePermission microphonePermission(bool) { return MicrophonePermission::Granted; } // Android: platform/android/Window.cpp
+#if !defined(__ANDROID__) && !(defined(__APPLE__) && TARGET_OS_IPHONE)
+MicrophonePermission microphonePermission(bool) { return MicrophonePermission::Granted; } // Android: platform/android/Window.cpp, iOS: platform/ios/Window.mm
 #endif
 
 } // namespace mealkit

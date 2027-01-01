@@ -88,6 +88,20 @@ else()
                 set(MEALKIT_RHI "Vulkan" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
             endif()
         endif()
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+        # iPhone and iPad (cmake/toolchains/ios.cmake; build.ps1 IosSimulator, IosExport): the shipping game only (platform/ios/,
+        # cmake/IosApp.cmake). Devices: Vulkan through the MoltenVK framework inside the .app. Simulator: WebGPU through Dawn, because its
+        # Metal has no argument buffers, which Vulkan's texture arrays need. No debug UI, live connection or online backend
+        set(MEALKIT_HEADLESS_ONLY OFF)
+        set(MEALKIT_ONLINE "None" CACHE STRING "Online backend: Auto, Steam, EOS, None" FORCE)
+        enable_language(OBJCXX)
+        if(MEALKIT_IOS_SIMULATOR)
+            set(MEALKIT_RHI "WebGPU" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
+            include("${CMAKE_CURRENT_LIST_DIR}/DawnSimulator.cmake")
+        else()
+            set(MEALKIT_RHI "Vulkan" CACHE STRING "RHI backend: DX12 / Vulkan / WebGPU" FORCE)
+            include("${CMAKE_CURRENT_LIST_DIR}/MoltenVK.cmake")
+        endif()
     elseif(APPLE)
         # macOS: a Cocoa window with a CAMetalLayer, Vulkan through MoltenVK (platform/macos/; build.ps1 passes ON for every front end
         # configuration). The Vulkan SDK supplies MoltenVK, the loader and DXC. No debug UI, editor or online backend there yet
@@ -144,7 +158,7 @@ if(ANDROID AND MEALKIT_BUILD_KIND STREQUAL "Editor")
     message(FATAL_ERROR "The Android build is the game only (build.ps1 AndroidExport); the editor runs on Windows and Linux.")
 endif()
 if(APPLE AND MEALKIT_BUILD_KIND STREQUAL "Editor")
-    message(FATAL_ERROR "The macOS build is the game only for now (no ImGui platform layer); the editor runs on Windows and Linux.")
+    message(FATAL_ERROR "The macOS and iOS builds are the game only for now (no ImGui platform layer); the editor runs on Windows and Linux.")
 endif()
 if(EMSCRIPTEN AND MEALKIT_BUILD_KIND STREQUAL "Editor")
     message(FATAL_ERROR "The browser build is the game only (build.ps1 WebExport); the editor runs on Windows and Linux.")
@@ -282,8 +296,8 @@ set_property(CACHE MEALKIT_RHI PROPERTY STRINGS DX12 Vulkan WebGPU)
 if(NOT MEALKIT_RHI MATCHES "^(DX12|Vulkan|WebGPU)$")
     message(FATAL_ERROR "MEALKIT_RHI must be DX12, Vulkan or WebGPU (got '${MEALKIT_RHI}')")
 endif()
-if(MEALKIT_RHI STREQUAL "WebGPU" AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
-    message(FATAL_ERROR "MEALKIT_RHI WebGPU is built on Linux (Dawn, X11) and in the browser (Emscripten) for now")
+if(MEALKIT_RHI STREQUAL "WebGPU" AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN AND NOT IOS)
+    message(FATAL_ERROR "MEALKIT_RHI WebGPU is built on Linux (Dawn, X11), in the browser (Emscripten) and for the iOS Simulator for now")
 endif()
 
 option(MEALKIT_PROFILE "Enable Tracy profiling markers (build.bat Profile)" OFF)
@@ -314,7 +328,7 @@ set(MEALKIT_DEV_BUILD ${MEALKIT_DEBUG_UI})
 if(MEALKIT_HEADLESS_ONLY OR MEALKIT_BUILD_KIND STREQUAL "Editor")
     set(MEALKIT_DEV_BUILD ON)
 endif()
-if(MEALKIT_HEADLESS_ONLY OR ANDROID OR APPLE) # Android, macOS: no ImGui platform layer yet
+if(MEALKIT_HEADLESS_ONLY OR ANDROID OR APPLE) # Android, macOS, iOS: no ImGui platform layer yet
     set(MEALKIT_DEBUG_UI OFF)
 elseif(MEALKIT_BUILD_KIND STREQUAL "Editor")
     set(MEALKIT_DEBUG_UI ON) # the editor draws with ImGui
@@ -1321,7 +1335,13 @@ function(mealkit_add_game name)
     # Pre-ship checks: folder layout (mealkit_layoutcheck, engine/tools/LayoutCheck.cpp, fails on violation) → merge notices (MealKit + engine libraries in the game exe + game libraries + fonts)
     # → shipping folder (MealKitExport.cmake also checks the exe size budget)
     # Windows PowerShell where it exists, else PowerShell 7 (Linux has only "pwsh" unless an alias was installed)
-    find_program(MEALKIT_POWERSHELL NAMES powershell pwsh NO_CMAKE_FIND_ROOT_PATH)
+    if(CMAKE_HOST_WIN32)
+        set(powershell_names powershell pwsh)
+    else()
+        set(powershell_names pwsh)
+    endif()
+    # NO_CMAKE_FIND_ROOT_PATH: a host program, also when cross-compiling. Only pwsh off Windows: a Mac's "powershell" is the app that opens a Terminal
+    find_program(MEALKIT_POWERSHELL NAMES ${powershell_names} NO_CMAKE_FIND_ROOT_PATH)
     if(NOT MEALKIT_POWERSHELL)
         set(mealkit_powershell powershell)
     else()
@@ -1334,6 +1354,10 @@ function(mealkit_add_game name)
         set(export_os web)
     elseif(ANDROID)
         set(export_os android)
+    elseif(IOS AND MEALKIT_IOS_SIMULATOR)
+        set(export_os ios-simulator)
+    elseif(IOS)
+        set(export_os ios)
     elseif(WIN32)
         set(export_os windows) # also when cross-compiled from Linux, whose build trees stay in build/linux
     endif()
@@ -1365,8 +1389,8 @@ function(mealkit_add_game name)
     get_filename_component(build_root "${CMAKE_BINARY_DIR}" DIRECTORY)
     get_filename_component(export_symbols "${build_root}/../symbols" ABSOLUTE) # build/symbols: every OS and configuration in one place
     set(export_cooker "${build_root}/Release/bin/${name}${CMAKE_EXECUTABLE_SUFFIX}")
-    if(EMSCRIPTEN OR ANDROID OR (WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux"))
-        set(export_cooker "${build_root}/Release/bin/${name}") # the Linux host's Release build cooks for the browser, Android and Windows too
+    if(EMSCRIPTEN OR ANDROID OR IOS OR (WIN32 AND CMAKE_HOST_SYSTEM_NAME STREQUAL "Linux"))
+        set(export_cooker "${build_root}/Release/bin/${name}") # the host's Release build cooks: Linux for the browser, Android and Windows, a Mac for iOS
     endif()
     set(export_pack "${build_root}/cook/${name}.pak")
     set(export_cook_args "")
@@ -1403,6 +1427,11 @@ function(mealkit_add_game name)
             -DANDROID_JDK=${MEALKIT_ANDROID_JDK}
             -DANDROID_MIN_SDK=${ANDROID_PLATFORM_LEVEL}
             -DENGINE_DIR=${MEALKIT_ENGINE_DIR}
+            -DIOS=${IOS}
+            -DIOS_SIMULATOR=${MEALKIT_IOS_SIMULATOR}
+            -DMIN_IOS=${CMAKE_OSX_DEPLOYMENT_TARGET}
+            -DMOLTENVK_FRAMEWORK=${MEALKIT_MOLTENVK_FRAMEWORK}
+            -DICON=${icon_image}
             -P ${MEALKIT_ENGINE_DIR}/cmake/MealKitExport.cmake
         DEPENDS ${name}
         COMMENT "Exporting ${name}"

@@ -1,10 +1,14 @@
-// Vendored copy of module-session v0.1.11; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-session v0.1.12; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/session/Session.h"
 
 #include "mealkit/core/Hash.h"
 
 #include <algorithm>
 #include <cmath>
+
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 
 namespace mealkit::session {
 
@@ -35,6 +39,8 @@ const char* platformName() {
     return "android";
 #elif defined(__EMSCRIPTEN__)
     return "web";
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+    return "ios";
 #elif defined(__APPLE__)
     return "macos";
 #elif defined(__linux__)

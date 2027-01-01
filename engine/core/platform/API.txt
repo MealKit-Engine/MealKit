@@ -57,39 +57,42 @@
  platform/Input.h:37 struct KeyPress  // One press of a key as text editing needs it: in order, key repeat included
  platform/Input.h:44 enum class MouseButton : u8
  platform/Input.h:47 struct Finger  // A finger on the screen, in pixels of the window.
- platform/Input.h:53 enum class DeviceKind : u8  // What the game runs on, as far as the window can tell
- platform/Input.h:55 class Input
- platform/Input.h:57 bool Input::keyDown(u8 vk) const
- platform/Input.h:58 bool Input::keyPressed(u8 vk) const
- platform/Input.h:59 bool Input::mouseDown(MouseButton b) const
- platform/Input.h:60 bool Input::mousePressed(MouseButton b) const
- platform/Input.h:64 f32 Input::mouseDeltaX() const
- platform/Input.h:65 f32 Input::mouseDeltaY() const  // Raw Input: pixel movement without acceleration
- platform/Input.h:66 f32 Input::wheelDelta() const
- platform/Input.h:68 f32 Input::mouseX() const  // in notches (+ = up) Cursor position (pixels inside the window, top left is 0).
- platform/Input.h:69 f32 Input::mouseY() const
- platform/Input.h:70 bool Input::mouseMoved() const
- platform/Input.h:72 const std::string& Input::text() const  // Text typed this frame (UTF-8, including characters finished composing in the Korean IME...
- platform/Input.h:73 u32 Input::backspaces() const
- platform/Input.h:75 bool Input::textReplaces() const  // The text is a whole new value of the field being typed in, not something typed at its c...
- platform/Input.h:77 const std::vector<KeyPress>& Input::presses() const  // The keys pressed this frame, repeats included (keyPressed gives a held key once)
- platform/Input.h:79 bool Input::touch() const  // The pointer is a finger (Android): UI scroll areas scroll by dragging, and there may be...
- platform/Input.h:81 const std::vector<Finger>& Input::fingers() const  // The fingers on the screen besides the first one, which is the mouse (Android).
- platform/Input.h:83 f32 Input::dpi() const  // How fine the screen is, in dots an inch: what the system reports, times 96 per scale st...
- platform/Input.h:84 DeviceKind Input::device() const
- platform/Input.h:87 void Input::beginFrame()  // --- Used internally by Window ---
- platform/Input.h:97 void Input::addText(u32 codepoint)
- platform/Input.h:119 void Input::setTouch(bool touch)
- platform/Input.h:120 void Input::setFinger(u32 id, f32 x, f32 y)
- platform/Input.h:125 void Input::liftFinger(u32 id)
- platform/Input.h:129 void Input::setDisplay(f32 dpi, DeviceKind device)
- platform/Input.h:133 void Input::setTextReplaces()
- platform/Input.h:134 void Input::setKey(u8 vk, bool down)
- platform/Input.h:143 void Input::setMouse(MouseButton b, bool down)
- platform/Input.h:144 void Input::addMouseDelta(f32 dx, f32 dy)
- platform/Input.h:148 void Input::addWheel(f32 notches)
- platform/Input.h:149 void Input::setMousePosition(f32 x, f32 y)
- platform/Input.h:154 void Input::clear()
+ platform/Input.h:53 struct SafeArea  // Pixels at each edge that a notch, rounded corners or system bars cover
+ platform/Input.h:58 enum class DeviceKind : u8  // What the game runs on, as far as the window can tell
+ platform/Input.h:60 class Input
+ platform/Input.h:62 bool Input::keyDown(u8 vk) const
+ platform/Input.h:63 bool Input::keyPressed(u8 vk) const
+ platform/Input.h:64 bool Input::mouseDown(MouseButton b) const
+ platform/Input.h:65 bool Input::mousePressed(MouseButton b) const
+ platform/Input.h:69 f32 Input::mouseDeltaX() const
+ platform/Input.h:70 f32 Input::mouseDeltaY() const  // Raw Input: pixel movement without acceleration
+ platform/Input.h:71 f32 Input::wheelDelta() const
+ platform/Input.h:73 f32 Input::mouseX() const  // in notches (+ = up) Cursor position (pixels inside the window, top left is 0).
+ platform/Input.h:74 f32 Input::mouseY() const
+ platform/Input.h:75 bool Input::mouseMoved() const
+ platform/Input.h:77 const std::string& Input::text() const  // Text typed this frame (UTF-8, including characters finished composing in the Korean IME...
+ platform/Input.h:78 u32 Input::backspaces() const
+ platform/Input.h:80 bool Input::textReplaces() const  // The text is a whole new value of the field being typed in, not something typed at its c...
+ platform/Input.h:82 const std::vector<KeyPress>& Input::presses() const  // The keys pressed this frame, repeats included (keyPressed gives a held key once)
+ platform/Input.h:84 bool Input::touch() const  // The pointer is a finger (Android, iOS): UI scroll areas scroll by dragging, and there m...
+ platform/Input.h:86 const std::vector<Finger>& Input::fingers() const  // The fingers on the screen besides the first one, which is the mouse (Android, iOS).
+ platform/Input.h:88 f32 Input::dpi() const  // How fine the screen is, in dots an inch: what the system reports, times 96 per scale st...
+ platform/Input.h:89 DeviceKind Input::device() const
+ platform/Input.h:90 const SafeArea& Input::safeArea() const
+ platform/Input.h:93 void Input::beginFrame()  // --- Used internally by Window ---
+ platform/Input.h:103 void Input::addText(u32 codepoint)
+ platform/Input.h:125 void Input::setTouch(bool touch)
+ platform/Input.h:126 void Input::setFinger(u32 id, f32 x, f32 y)
+ platform/Input.h:131 void Input::liftFinger(u32 id)
+ platform/Input.h:135 void Input::setDisplay(f32 dpi, DeviceKind device)
+ platform/Input.h:139 void Input::setSafeArea(const SafeArea& area)
+ platform/Input.h:140 void Input::setTextReplaces()
+ platform/Input.h:141 void Input::setKey(u8 vk, bool down)
+ platform/Input.h:150 void Input::setMouse(MouseButton b, bool down)
+ platform/Input.h:151 void Input::addMouseDelta(f32 dx, f32 dy)
+ platform/Input.h:155 void Input::addWheel(f32 notches)
+ platform/Input.h:156 void Input::setMousePosition(f32 x, f32 y)
+ platform/Input.h:161 void Input::clear()
  platform/Pack.h:26 class PackWriter  // Builds a pack (cook step).
  platform/Pack.h:29 void PackWriter::add(const std::string& path, std::string_view bytes, bool compress = true, u32 chunk = 0)  // chunk 0: in the pack itself; n > 0: in chunk file n (packChunkFile)
  platform/Pack.h:31 bool PackWriter::write(const std::string& file, std::string& error) const  // Also writes the chunk files and removes older <stem>.*.chunk files beside it
@@ -252,7 +255,7 @@
 +platform/Window.h:65 bool Window::create(const WindowDesc& desc)
 +platform/Window.h:68 bool Window::pumpMessages()  // Processes messages and updates input state.
 +platform/Window.h:70 void* Window::nativeHandle() const
-+platform/Window.h:71 u32 Window::width() const  // Windows: HWND, Linux: XlibWindowHandle*, macOS: CAMetalLayer*, Android: ANativeWindow*,...
++platform/Window.h:71 u32 Window::width() const  // Windows: HWND, Linux: XlibWindowHandle*, macOS, iOS: CAMetalLayer*, Android: ANativeWin...
 +platform/Window.h:72 u32 Window::height() const
 +platform/Window.h:73 bool Window::minimized() const
 +platform/Window.h:74 bool Window::focused() const

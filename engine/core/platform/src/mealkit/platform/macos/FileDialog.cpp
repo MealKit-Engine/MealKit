@@ -1,4 +1,4 @@
-// macOS: no file dialogs yet (the game only reads its pack; the editor does not run here). Every dialog is cancelled.
+// macOS and iOS: no file dialogs yet (the game only reads its pack; the editor does not run here). Every dialog is cancelled.
 #include "mealkit/platform/FileDialog.h"
 
 namespace mealkit {

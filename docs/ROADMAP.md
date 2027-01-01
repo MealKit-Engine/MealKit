@@ -227,7 +227,13 @@ Stand-ins that were written down only in code comments. None blocks the current 
 - [ ] **macOS file dialogs** (`platform/macos/FileDialog.cpp`): every dialog returns "cancelled". `NSOpenPanel` / `NSSavePanel` (an `.mm` file, ARC) is needed before the macOS editor (stage 5).
 - [ ] **macOS text input without IME composition** (`platform/macos/Window.mm`): Korean text arrives only once composed, so the composing syllable isn't shown. Needs `NSTextInputClient` on the view.
 - [ ] **macOS and Android have no ImGui platform layer** (`cmake/MealKit.cmake`: "no ImGui platform layer yet"): no debug UI. Android also has no online backend and no live connection; macOS no online backend and no editor.
-- [ ] **WebGPU on Windows and macOS**: the surface exists only for X11 and Emscripten (`WgpuDevice.cpp`: "WebGPU surfaces aren't implemented on this OS yet"; `MealKit.cmake` stops with `FATAL_ERROR`). WebGPU also has no depth read (`depthTextureIndex` is 0), so soft particles (`kParticleSoftShift`) don't fade there.
+- [ ] **WebGPU on Windows and macOS**: the surface exists only for X11, Emscripten and the iOS Simulator (`WgpuDevice.cpp`: "WebGPU surfaces aren't implemented on this OS yet"; `MealKit.cmake` stops with `FATAL_ERROR`). WebGPU also has no depth read (`depthTextureIndex` is 0), so soft particles (`kParticleSoftShift`) don't fade there.
+- [ ] **iOS, what is left after the first version** (`docs/changelog/2027-01-01-ios.md`; the user asked for iOS on 2027-01-01, the Simulator first; it doesn't hold up 1.0). In this order:
+  1. On-screen controls for playing in the samples (touch moves the mouse today), with `input::safeArea()` kept free and `input::fingers()` for two thumbs. Android gets them too.
+  2. ASTC textures in the pack: a GPU without BC decodes them to RGBA8 at load, which takes 4 to 8 times the memory.
+  3. An app for the store: an asset catalog with the icons, a privacy manifest, `.ipa` packing. Signing needs the user's Apple account (`docs/ROADMAP_HUMAN.md`).
+  4. A player who leaves the app: iOS stops an app in the background, loading included, and a host who leaves stops the match for everyone. That is G18 below ("Mobile suspend and resume in a match").
+  5. No online backend and no debug UI, like Android.
 - [ ] **Android store release** (`cmake/AndroidApk.cmake`): the APK is signed with a debug-style key; a store release needs an app bundle (AAB) and its own signing key.
 - [ ] **Android gamepad limits** (`platform/android/Gamepad.cpp`): one pad; no connect or disconnect (the NDK has no event for it, `InputManager.InputDeviceListener` through JNI would give one); buttons held at a focus loss stay down.
 

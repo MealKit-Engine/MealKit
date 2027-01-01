@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.27.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.27.2; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/Environment.h"
 #include "mealkit/asset/Cooked.h"
 
@@ -10,7 +10,7 @@
 #include <algorithm>
 #include <string_view>
 
-#if MEALKIT_DEBUG_UI
+#if MEALKIT_ASSET_IMPORT
 #include "stb_image.h"
 #endif
 
@@ -90,7 +90,7 @@ bool loadEnvironment(const std::string& hdrPath, EnvironmentMap& out, std::strin
     const std::string written = environmentCacheFolder() + "/" + name;
     if (readCache(written, out) || readCache(executableDirectory() + "/cache/environments/" + name, out)) return true;
 
-#if MEALKIT_DEBUG_UI
+#if MEALKIT_ASSET_IMPORT
     int w = 0, h = 0, channels = 0;
     f32* rgb = stbi_loadf_from_memory(reinterpret_cast<const stbi_uc*>(file.data()), static_cast<int>(file.size()), &w, &h, &channels, 3);
     if (!rgb) {

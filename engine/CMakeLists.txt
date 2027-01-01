@@ -332,6 +332,7 @@ set(MEALKIT_FRONT_SOURCES
 # posix/ has what headless (Linux/macOS) needs (time, files, UDP, logging), dynamic libraries, child processes and images.
 # linux/ is the X11 window, input, gamepads and file dialogs (docs/DECISIONS.md 2026-11-22).
 # macos/ is the Cocoa window with a CAMetalLayer (Vulkan through MoltenVK), keyboard, mouse and gamepads (GameController); file dialogs are a stub yet.
+# ios/ is the UIKit app around the game (touch, the text dialog, voice); macos/ has the gamepads and the file dialog stub of both.
 # web/ is the browser (Emscripten): the page's canvas, its input events, the Gamepad API and fetching the game pack; posix/ covers the rest.
 # android/ is the NativeActivity (window, touch, the APK's game files, logcat) through the NDK's native_app_glue; posix/ covers the rest.
 if(EMSCRIPTEN)
@@ -383,6 +384,14 @@ else()
             core/platform/src/mealkit/platform/android/Speech.cpp
             core/platform/src/mealkit/platform/android/Window.cpp
             ${ANDROID_NDK}/sources/android/native_app_glue/android_native_app_glue.c)
+    elseif(IOS)
+        list(APPEND MEALKIT_FRONT_SOURCES
+            core/platform/src/mealkit/platform/ios/App.mm
+            core/platform/src/mealkit/platform/ios/Ios.h
+            core/platform/src/mealkit/platform/ios/Speech.mm
+            core/platform/src/mealkit/platform/ios/Window.mm
+            core/platform/src/mealkit/platform/macos/FileDialog.cpp
+            core/platform/src/mealkit/platform/macos/Gamepad.mm)
     elseif(APPLE)
         list(APPEND MEALKIT_FRONT_SOURCES
             core/platform/src/mealkit/platform/macos/FileDialog.cpp
@@ -683,7 +692,7 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     target_link_libraries(mealkit PRIVATE mkrhi mkrender mkbake)
     # Shader hot reload (render/ShaderReload.cpp): dev builds only. Rebuilds this backend's format from MkRender's shaders/ with the
     # same DXC and options as its build (MKRENDER_SHADER_DIR, MKRENDER_HOT_FLAGS come from MkRender's CMakeLists.txt)
-    if(MEALKIT_DEBUG_UI)
+    if(MEALKIT_DEV_BUILD)
         # WebGPU: none (its shaders also go through Tint into WGSL headers)
         if(NOT MEALKIT_RHI STREQUAL "WebGPU")
         set_source_files_properties(../modules/render/src/mealkit/render/ShaderReload.cpp PROPERTIES COMPILE_DEFINITIONS
@@ -754,6 +763,12 @@ if(NOT MEALKIT_HEADLESS_ONLY)
     elseif(ANDROID)
         target_include_directories(mealkit PRIVATE ${MEALKIT_THIRD_PARTY}/stb ${ANDROID_NDK}/sources/android/native_app_glue)
         target_link_libraries(mealkit PUBLIC android ${CMAKE_DL_LIBS})
+    elseif(IOS)
+        target_include_directories(mealkit PRIVATE ${MEALKIT_THIRD_PARTY}/stb) # posix/Image.cpp
+        target_link_libraries(mealkit PUBLIC "-framework UIKit" "-framework Foundation" "-framework QuartzCore" "-framework Metal" "-framework AVFoundation"
+            "-framework GameController" ${CMAKE_DL_LIBS})
+        set_source_files_properties(core/platform/src/mealkit/platform/ios/App.mm core/platform/src/mealkit/platform/ios/Speech.mm
+            core/platform/src/mealkit/platform/ios/Window.mm core/platform/src/mealkit/platform/macos/Gamepad.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
     elseif(APPLE)
         # Cocoa window (platform/macos/Window.mm); the Vulkan loader or MoltenVK is opened at runtime by volk
         target_include_directories(mealkit PRIVATE ${MEALKIT_THIRD_PARTY}/stb) # posix/Image.cpp
@@ -872,7 +887,7 @@ endif()
 
 # --- NavBake: a scene's navigation mesh without a built game (MkRender runs it). Next to MkEditor, whose engine library it uses; in the engine package
 # (tools/package_engine.ps1). Headless builds have it for tools/ci_test.ps1, which compares it with what the samples' own exes bake ---
-if(MEALKIT_IS_ENGINE AND MEALKIT_DEV_BUILD AND NOT EMSCRIPTEN AND NOT ANDROID)
+if(MEALKIT_IS_ENGINE AND MEALKIT_DEV_BUILD AND NOT EMSCRIPTEN AND NOT ANDROID AND NOT IOS)
     add_executable(mealkit_navbake tools/NavBake.cpp)
     target_link_libraries(mealkit_navbake PRIVATE ${mealkit_core_target})
     if(NOT WIN32)
