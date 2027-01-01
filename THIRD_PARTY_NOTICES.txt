@@ -1,4 +1,4 @@
-MealKit uses the following third-party software. Their licenses require these notices to be distributed with the game.
+MealKit Engine uses the following third-party software. Their licenses require these notices to be distributed with the game.
 Steamworks SDK and EOS SDK (when used) are covered by the Steamworks SDK Access Agreement and the Epic Online Services terms and are not reproduced here.
 
 ==============================================================================

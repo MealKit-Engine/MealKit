@@ -21,6 +21,10 @@ Contributions are accepted under the [Developer Certificate of Origin](https://d
 - Simulation code (`samples/*/sim/`, a project's `source/sim/`, `modules/physics`) follows the determinism rules in `docs/CODING_MODEL.md`: no CRT trigonometry (`mealkit/core/DetMath.h`), `/fp:precise`, only `Pcg32` for randomness, fixed iteration and body creation order, and state that lives across ticks is a `MEALKIT_FIELD` inside `WorldState`. Game `sim/` is checked by SimCheck at build time.
 - Don't change `CROSS_PLATFORM_DETERMINISTIC=ON` or the disabled AVX/FMA in the Jolt options (`cmake/MealKit.cmake`). Clang/GCC use `-ffp-contract=off`; `-ffast-math` is forbidden. No platform branches (`#ifdef`, per-platform libraries) in simulation code.
 
+## The product's name
+
+The product is **MealKit Engine**. Use the full name in every place people see it first: a page's or README's title and first mention, window titles, about and help text, the installer, release titles and store listings. Later mentions on the same page may say MealKit. "MealKit" alone is also a word for food, so the full name is the one to search for and protect. Repository and folder names, code (`mealkit::`, `MEALKIT_`), commands, file names and formats, the user folder and the Mk tool names don't change: changing them would break projects and installs.
+
 ## Code style
 
 - C++20, `.clang-format` at the root. Comments, log messages and scene file keys are English.

@@ -444,7 +444,7 @@ int runPlayer(int argc, char** argv) {
     spec.build = host.module()->build;
     game::GameRunOptions run;
     run.project = &project;
-    run.title = "MealKit - " + project.name() + " - " + trf("Player %u", static_cast<unsigned>(index));
+    run.title = "MealKit Engine - " + project.name() + " - " + trf("Player %u", static_cast<unsigned>(index));
     run.captionColor = kEditorCaptionColor;
     run.viewTuningPath = viewTuningPath;
     run.playerFiles = false; // settings/rebound keys are defaults and not saved (so multiple windows on the same PC don't share one file)

@@ -50,7 +50,7 @@ void fatal(const char* fmt, ...) {
     vsnprintf(message, sizeof(message), fmt, args);
     va_end(args);
     emit(Level::Error, message);
-    if (g_dialogs) showErrorDialog("MealKit - fatal error", message);
+    if (g_dialogs) showErrorDialog("MealKit Engine - fatal error", message);
     exitProcess(1);
 }
 
