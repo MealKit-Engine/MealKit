@@ -15,6 +15,7 @@
 #include "mealkit/core/Hash.h"
 #include "mealkit/core/Log.h"
 #include "mealkit/core/Memory.h"
+#include "mealkit/core/Profile.h"
 #include "mealkit/core/Random.h"
 #include "mealkit/asset/Animation.h"
 #include "mealkit/data/Tables.h"
@@ -138,6 +139,50 @@ TEST_CASE(core, memory) {
 }
 
 // The state hash is compared between platforms and stored in recordings: fixed values, and every bit and the size count
+TEST_CASE(core, zone_timing) {
+    using namespace mealkit::profile;
+    const auto busy = [](f64 seconds) {
+        for (const f64 until = nowSeconds() + seconds; nowSeconds() < until;) {}
+    };
+    f64 times[kMaxZones];
+    { MEALKIT_ZONE("off"); }
+    TEST_CHECK(!zoneTiming());
+    setZoneTiming(true);
+    TEST_CHECK(takeZoneTimes(times) == 0); // nothing from before it was on
+    {
+        MEALKIT_ZONE("outer");
+        busy(0.002);
+        const std::string inner = "inner";
+        for (int i = 0; i < 2; ++i) {
+            MEALKIT_ZONE_NAMED(inner.c_str());
+            busy(0.005);
+        }
+    }
+    std::thread([] {
+        MEALKIT_ZONE("other thread");
+        TEST_CHECK(!zoneTiming());
+    }).join();
+    TEST_CHECK(takeZoneTimes(times) == 2);
+    TEST_CHECK(std::string(zoneName(0)) == "outer" && std::string(zoneName(1)) == "inner");
+    TEST_CHECK(times[1] >= 0.010 && times[0] >= 0.002);
+    TEST_CHECK(times[0] < 0.008); // its own time, without the zones in it
+    TEST_CHECK(takeZoneTimes(times) == 2 && times[0] == 0.0 && times[1] == 0.0);
+    // More names than there is room for, and deeper than is followed: the rest counts for the zone around it
+    {
+        MEALKIT_ZONE("outer");
+        for (u32 i = 0; i < kMaxZones + 8; ++i) {
+            const std::string name = "zone " + std::to_string(i);
+            zoneBegin(name.c_str());
+            zoneEnd();
+        }
+        for (int i = 0; i < 100; ++i) zoneBegin("inner");
+        for (int i = 0; i < 100; ++i) zoneEnd();
+    }
+    TEST_CHECK(takeZoneTimes(times) == kMaxZones);
+    setZoneTiming(false);
+    TEST_CHECK(!zoneTiming());
+}
+
 TEST_CASE(core, hasher) {
     u8 data[48];
     for (u32 i = 0; i < 48; ++i) data[i] = static_cast<u8>(i + 1);

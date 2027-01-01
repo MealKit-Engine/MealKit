@@ -158,6 +158,15 @@
  core/Modules.h:12 struct EngineModuleInfo
  core/Modules.h:18 std::span<const EngineModuleInfo> engineModules()
  core/Modules.h:19 void logEngineModules()
++core/Profile.h:21 inline constexpr u32 kMaxZones
++core/Profile.h:23 void setZoneTiming(bool on)
++core/Profile.h:24 bool zoneTiming()  // turning it on forgets the zones and times of before
++core/Profile.h:25 void zoneBegin(const char* name)
++core/Profile.h:26 void zoneEnd()  // the name is copied (up to 47 characters).
++core/Profile.h:27 const char* zoneName(u32 zone)
++core/Profile.h:28 u32 takeZoneTimes(f64 (&seconds)[kMaxZones])  // in the order they first ran; a zone keeps its place
++core/Profile.h:30 class ZoneScope
++core/Profile.h:32 explicit ZoneScope::ZoneScope(const char* name)
 +core/Reflect.h:46 struct Ticks  // Time values (docs/CODING_MODEL.md "Time values"): integer ticks in memory/hash/sim/, se...
 +core/Reflect.h:49 static Ticks Ticks::seconds(f32 seconds)
 +core/Reflect.h:50 f32 Ticks::toSeconds() const  // rounded by the tick rate (negatives become 0)
