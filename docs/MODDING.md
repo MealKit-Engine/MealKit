@@ -65,8 +65,10 @@ mealkit_modcook my-mod
 
 `mealkit_modcook` writes `tree.glb.mkmodel` (and `.mkcam` for camera clips, `.mkenv` for an HDR image) next to each source and skips ones that are
 up to date. The pictures a `.material` file names become `<picture>.color.mktex` or `.data.mktex`. `--make-mod` then packs those files and leaves the sources out; it refuses a model without them, or with older ones, and says to run the tool.
-An engine update can change the format (0.32.0 of module asset did: version 13). The game then refuses older files; run the new engine's `mealkit_modcook`, which makes them again, and pack the mod again.
+An engine update can change the format (0.33.0 of module asset did: version 14). The game then refuses older files; run the new engine's `mealkit_modcook`, which makes them again, and pack the mod again.
 A model's collision shape is part of the content hash, so a pack with a `.mkmodel` is one that **everyone in a match needs** (`--make-mod` lists it).
+
+A mod's character can use the clips of the game's animation files even when its skeleton has other names and proportions: name the file on an `animations` line in `<model>.import`, and the clips are fitted when the game loads the model (after a cook too). If a bone is not recognized, pick it in MkRender under **Animation > Bones** or write `bone <human bone> <joint>` in the same file, before cooking.
 
 ## 3. Install it
 
