@@ -1720,3 +1720,11 @@ Height = Altura
 A sprite's height: its size (the width) times this. 1: as high as wide = Altura de un sprite: su tamaño (el ancho) por este valor. 1: tan alto como ancho
 Orientation = Orientación
 Tumbling: each turns about an axis of its own. Fixed: as the angle below says. Along its way: the model's up points where it moves = Volteo: cada una gira sobre su propio eje. Fija: según el ángulo de abajo. Según su avance: la parte superior del modelo apunta hacia donde se mueve
+
+# ---- Gamepad rumble
+Gamepad rumble at full strength, the heavy motor (0 to 1) = Vibración del mando a máxima intensidad, el motor pesado (0 a 1)
+Gamepad = Mando
+Gamepad rumble at full strength, the light motor (0 to 1) = Vibración del mando a máxima intensidad, el motor ligero (0 a 1)
+Gamepad rumble time (s) = Duración de la vibración del mando (s)
+Event field with the player whose gamepad rumbles (empty is player, all is every gamepad on this PC) = Campo del evento con el jugador cuyo mando vibra (vacío es player, all son todos los mandos de este PC)
+Gamepad rumble = Vibración del mando

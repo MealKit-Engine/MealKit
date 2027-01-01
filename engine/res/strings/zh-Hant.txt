@@ -1720,3 +1720,11 @@ Height = 高度
 A sprite's height: its size (the width) times this. 1: as high as wide = 精靈圖的高度: 大小（寬度）乘以此值。1 表示高寬相同
 Orientation = 朝向
 Tumbling: each turns about an axis of its own. Fixed: as the angle below says. Along its way: the model's up points where it moves = 翻滾: 各自繞自己的軸旋轉。固定: 依下面的角度。沿移動方向: 模型的上方指向移動方向
+
+# ---- Gamepad rumble
+Gamepad rumble at full strength, the heavy motor (0 to 1) = 最大強度時的手把震動，重馬達 (0~1)
+Gamepad = 手把
+Gamepad rumble at full strength, the light motor (0 to 1) = 最大強度時的手把震動，輕馬達 (0~1)
+Gamepad rumble time (s) = 手把震動時間 (秒)
+Event field with the player whose gamepad rumbles (empty is player, all is every gamepad on this PC) = 事件中表示哪位玩家的手把震動的欄位（留空為 player，all 為本機所有手把）
+Gamepad rumble = 手把震動
