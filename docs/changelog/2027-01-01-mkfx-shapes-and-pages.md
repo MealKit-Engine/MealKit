@@ -1,0 +1,5 @@
+## 2027-01-01 — MkFx: sprite height, mesh orientation, colliders, several emitters, its own manual page (1.0 G7 and MkFx's part of G5)
+
+- **Effect files** (additions only; old files read and look the same): `aspect` (a sprite's height as `size` times this, a curve over the particle's life), `orient` (`tumble`, `fixed`, `velocity`) and `meshAngle` for mesh particles, and `colliders` per emitter: planes, spheres and boxes from the effect's place that bounce particles off, or with `kill` remove them. An emitter that uses `aspect` or `colliders` is moved by the processor. Older engines skip the new lines.
+- **MkFx 0.19.0**: these in the inspector, colliders drawn in the preview, and Ctrl/Shift+click selects several emitters whose settings change together. **Help** opens the manual's new page about particle effects (moved out of the sound page).
+- **MkRender 0.70.2** (`kLookTall`: a particle square that is a rectangle) and **module feedback 0.9.1** (the Feedback panel shows colliders as text).
