@@ -211,8 +211,8 @@ if(MEALKIT_CCACHE AND NOT MSVC AND NOT EMSCRIPTEN AND NOT CMAKE_CXX_COMPILER_LAU
 endif()
 # MSVC through sccache on a developer PC (build.bat with MEALKIT_SCCACHE=1 in the environment, when the build tree is made): debug info goes
 # into the objects (/Z7), and Jolt gives up its precompiled header so its files are cached. Game view/ and app/ files keep theirs
-# (MEALKIT_GAME_PCH below) and are compiled as before: sccache passes precompiled-header compiles through. OFF until it is measured
-# (.github/workflows/build-times.yml).
+# (MEALKIT_GAME_PCH below) and are compiled as before: sccache passes precompiled-header compiles through. OFF: on
+# GitHub's Windows machines a full rebuild took 233 s instead of 615 s with it, but everyday edits 15 to 40% longer (2027-01-01).
 option(MEALKIT_SCCACHE "Compile through sccache when it is installed (MSVC)" OFF)
 set(MEALKIT_SCCACHE_ACTIVE OFF)
 if(MEALKIT_SCCACHE AND MSVC AND NOT CMAKE_CXX_COMPILER_LAUNCHER)
