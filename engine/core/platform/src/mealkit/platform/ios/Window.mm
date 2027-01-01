@@ -128,7 +128,18 @@ bool Window::pumpMessages() {
     // A button, finger or key released in the same frame it went down (a quick tap) is released next frame, so pressed checks see it
     bool buttonNow[3] = {}, keyNow[256] = {};
     std::vector<u32> fingersNow;
-    for (const Event& e : events) {
+    // One that comes down in the frame another was lifted is another touch: it and what follows wait for the next frame, which sees the release
+    bool buttonUp[3] = {};
+    std::vector<u32> fingersUp;
+    for (size_t i = 0; i < events.size(); ++i) {
+        const Event& e = events[i];
+        const bool finger = e.kind == EventKind::Finger, button = e.kind == EventKind::Button;
+        if (e.down && ((button && buttonUp[e.value]) || (finger && std::find(fingersUp.begin(), fingersUp.end(), e.value) != fingersUp.end()))) {
+            state->later.insert(state->later.end(), events.begin() + static_cast<std::ptrdiff_t>(i), events.end());
+            break;
+        }
+        if (button && !e.down) buttonUp[e.value] = true;
+        if (finger && !e.down) fingersUp.push_back(e.value);
         if (e.kind == EventKind::Finger) {
             const bool now = std::find(fingersNow.begin(), fingersNow.end(), e.value) != fingersNow.end();
             if (!e.down && now) {

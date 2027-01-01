@@ -6,6 +6,6 @@ A game gets controls for thumbs with one screen, `assets/ui/touch.ui`, edited in
 - `TouchControlsVm` has where a stick's knob is and which buttons are held, for the look.
 - `--touch` tries it on a PC: the mouse is the finger.
 - New: `input::Actions::addLook`, `mkui::System::coveredAt`.
-- iOS and Android: a second finger no longer moves the mouse position, which stays at the first finger.
+- iOS and Android: a second finger no longer moves the mouse position, which stays at the first finger, and a finger that lands in the frame another was lifted counts as a new touch.
 - The sandbox, co-op and racing samples have their controls, in English and Korean.
 - iOS shows the game's icon and a turning wheel until the first picture: at the first start the system compiles the shaders for many seconds.
