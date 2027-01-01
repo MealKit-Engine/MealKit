@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.10.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.11.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the scene module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only scene
 #include <limits>
@@ -248,6 +248,29 @@ TEST_CASE(scene, scene_prefab_link) {
     prefab.entities[0].prefab = "7 1 prefabs/inner.prefab"; // a nested one written by MkRender
     const std::vector<u32> placed = scene::placePrefab(s, prefab, {});
     TEST_CHECK(placed.size() == 1 && s.entities.back().prefab.empty());
+}
+
+// A scene made of smaller ones, as MkRender writes it: whole objects under a group. The game needs no other file
+TEST_CASE(scene, scene_placed_scene) {
+    const std::string path = executableDirectory() + "/test_placed.scene";
+    TEST_CHECK(writeTextFile(path, "@format scene 6\n"
+                                   "\nentity\nid 1\nname West room\nkind group\nprefab 1 4294967295 scenes/room.scene\nposition 10 0 0\nrotation 0 1 0 0\nscale 2 2 2\ncolor FFC8C8C8\nflags 0\nend\n"
+                                   "\nentity\nid 2\nname Floor\nkind solid\nparent 1\nprefab 1 1 scenes/room.scene\nposition 1 0 3\nrotation 0 0 0 1\nscale 4 1 4\ncolor FFC8C8C8\nflags 0\nend\n"
+                                   "\nentity\nid 3\nname Start\nkind spawn\nparent 1\nprefab 1 2 scenes/room.scene\nposition 0 1 0\nrotation 0 0 0 1\nscale 1 1 1\ncolor FFC8C8C8\nflags 0\nend\n"));
+    scene::Scene s;
+    TEST_CHECK(scene::load(s, path));
+    removeFile(path);
+    TEST_CHECK(s.entities.size() == 3 && s.nextId == 4 && s.entities[0].is(scene::kTypeGroup));
+    const reflect::TypeInfo* type = scene::findType(scene::kTypeGroup, nullptr);
+    TEST_CHECK(type && !scene::visibleInGame(s.entities[0], nullptr) && scene::visibleInGame(s.entities[1], nullptr));
+    const scene::Scene flat = scene::flattened(s);
+    TEST_CHECK(near(flat.entities[1].position, {8.0f, 0.0f, -6.0f}) && near(flat.entities[1].scale, {8.0f, 2.0f, 8.0f}) && flat.entities[1].parent == 0);
+    TEST_CHECK(near(flat.entities[2].position, {10.0f, 2.0f, 0.0f}));
+    const u64 before = s.contentHash(); // where the placed scene stands changes the result, where it came from doesn't
+    s.entities[0].prefab.clear();
+    TEST_CHECK(s.contentHash() == before);
+    s.entities[0].position.x = 11.0f;
+    TEST_CHECK(s.contentHash() != before);
 }
 
 TEST_CASE(scene, scene_prefab) {
