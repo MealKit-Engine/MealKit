@@ -1700,3 +1700,7 @@ Left shoulder button is held (0 or 1) = Botón superior izquierdo presionado (0 
 Right shoulder button is held (0 or 1) = Botón superior derecho presionado (0 o 1)
 Left trigger is held (0 or 1) = Gatillo izquierdo presionado (0 o 1)
 Right trigger is held (0 or 1) = Gatillo derecho presionado (0 o 1)
+Record for rewind = Grabar para rebobinar
+Record for rewind (from this tick on) = Grabar para rebobinar (desde este tick)
+Solo play keeps its last minutes in memory, so that you can pause and go back to an earlier tick.\nPausing and stepping work without it. It can also be turned on during play. = El juego en solitario guarda en memoria los últimos minutos para que puedas pausar y volver a un tick anterior.\nPausar y avanzar paso a paso funcionan sin ello. También se puede activar durante la partida.
+Stop recording for rewind = Dejar de grabar para rebobinar

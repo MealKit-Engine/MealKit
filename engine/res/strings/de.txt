@@ -1700,3 +1700,7 @@ Left shoulder button is held (0 or 1) = Linke Schultertaste gehalten (0 oder 1)
 Right shoulder button is held (0 or 1) = Rechte Schultertaste gehalten (0 oder 1)
 Left trigger is held (0 or 1) = Linker Trigger gehalten (0 oder 1)
 Right trigger is held (0 or 1) = Rechter Trigger gehalten (0 oder 1)
+Record for rewind = Für Rückspulen aufzeichnen
+Record for rewind (from this tick on) = Für Rückspulen aufzeichnen (ab diesem Tick)
+Solo play keeps its last minutes in memory, so that you can pause and go back to an earlier tick.\nPausing and stepping work without it. It can also be turned on during play. = Das Solospiel behält die letzten Minuten im Speicher, damit du pausieren und zu einem früheren Tick zurückgehen kannst.\nPause und Einzelschritt gehen auch ohne. Lässt sich auch während des Spiels einschalten.
+Stop recording for rewind = Aufzeichnung für Rückspulen beenden

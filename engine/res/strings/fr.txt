@@ -1700,3 +1700,7 @@ Left shoulder button is held (0 or 1) = Bouton d'épaule gauche tenu (0 ou 1)
 Right shoulder button is held (0 or 1) = Bouton d'épaule droit tenu (0 ou 1)
 Left trigger is held (0 or 1) = Gâchette gauche tenue (0 ou 1)
 Right trigger is held (0 or 1) = Gâchette droite tenue (0 ou 1)
+Record for rewind = Enregistrer pour rembobiner
+Record for rewind (from this tick on) = Enregistrer pour rembobiner (à partir de ce tick)
+Solo play keeps its last minutes in memory, so that you can pause and go back to an earlier tick.\nPausing and stepping work without it. It can also be turned on during play. = Le jeu en solo garde en mémoire ses dernières minutes, pour pouvoir mettre en pause et revenir à un tick antérieur.\nLa pause et le pas à pas fonctionnent sans cela. On peut aussi l’activer en cours de jeu.
+Stop recording for rewind = Arrêter l’enregistrement pour rembobiner
