@@ -4,6 +4,22 @@ Items from `docs/ROADMAP.md` that an agent cannot finish alone: a real device, a
 
 Each line says **what is needed** (device, account, eyes, clean PC, decision) and which ROADMAP item it belongs to.
 
+## 1.0 checklist: what needs you (2027-01-01)
+
+The lines 1.0 waits for that an agent can't finish alone. The others are in `docs/ROADMAP.md` "1.0 checklist". The details of each check are in the sections below.
+
+- [ ] U1. **Windows PC with a real graphics card**: the list in "Building and testing on the user's Windows PC" passes with the 1.0 candidate, and the default preset's frame time is measured again (last: 2026-10-27).
+- [ ] U2. **By hand and by ear**: the small game or the tutorial's game played to the end with keyboard, mouse and a gamepad, with sound and rumble.
+- [ ] U3. **Internet play** (M4): choose and open what carries it (an Epic Online Services account, a Steam app, or a host for the relay), then play one match between two homes. Playing on your own computer does not show this.
+- [ ] U4. **Outside testers**: at least three people who have never seen MealKit install the published release and follow the tutorial without help; what stopped them is fixed.
+- [ ] U5. **Programmer friends' feedback** on ease of use, reported to Claude.
+- [ ] U6. **Clean machines**: install with the Manager, make, build, play and export a game on a Windows PC and a Linux PC that never had the source.
+- [ ] U7. **Platforms**: say which platforms 1.0 calls finished. Until then: editor and games on Windows and Linux; macOS, browser, Android and iOS are labeled experimental.
+- [ ] U8. **Windows code signing**: get a certificate, or decide to ship with the SmartScreen warning.
+- [ ] U9. **GitHub**: turn on private vulnerability reporting for `MealKit` (off on 2027-01-01; `SECURITY.md`).
+- [ ] U10. **Promotion**: record the video and screenshots on a real graphics card, approve the website and texts.
+- [ ] U11. **The yes** for the official release.
+
 ## Building and testing on the user's Windows PC (2026-12-31)
 
 Since 2026-12-31 changes are only compiled on Linux while features are written, and drawn at most by a software renderer. Nothing in the list below has run on Windows with a real graphics card. The PC gives us that, and may build faster than the cloud.
@@ -156,7 +172,6 @@ The Simulator needs no iPhone and no Apple account. It shows whether a game star
 - [ ] **Manager jobs by hand on Windows** (HUB0): drag a project folder and a `mealkit.project` file into the window; stop and resume an engine install, a [Get Game...] with big files and a [Sync]; look at the window at 75 % and 200 %. Once a version after 0.14.0 is out: leave 0.14.0 open for a minute, close it, open it again, and it is the new one (changelog "MkManager updates itself"). On Arch Linux: `makepkg -si` in `packaging/aur/mealkit-manager-bin`, then push it to the AUR.
 - [ ] **Manager features by hand** (HUB1 to HUB4): on Windows go back a tool version, remove an installed engine, archive and duplicate a project, change its engine, export it for Windows. On Linux the real downloads of the Android SDK and the JDK (tried only against a made-up server) with an `AndroidExport` after them, and the compiler install that asks for the password in a window of the desktop.
 - [ ] **Try a preview before it becomes everyone's** (HUB1): with [Get preview versions] on, between the 1st and the 15th. A serious fault holds the release back.
-- [ ] **1.0** (`docs/ROADMAP.md` "Versions"): the promotional materials, and the yes for the official release.
 - [ ] **First-run check on a clean Windows PC and a clean Linux PC**: build from source, new project, run, export. Includes a run of the Manager with a real engine package on a clean Linux machine and the clean machine's libraries.
 - [ ] **D1 on a real PC without Visual Studio, and on a network share** (designer independence); the engine and editor binaries are still copied by hand until R2.
 
