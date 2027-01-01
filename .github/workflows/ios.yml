@@ -8,6 +8,16 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          clang -fobjc-arc -framework Foundation -framework Metal .github/tmp/probe.m -o host && ./host
+          xcrun --sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -fobjc-arc -framework Foundation -framework Metal .github/tmp/probe.m -o sim
+          id=$(xcrun simctl list devices available | grep "iPhone 17 (" | head -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot $id; xcrun simctl bootstatus $id > /dev/null; xcrun simctl spawn $id "$PWD/sim"; echo "exit $?"
   simulator:
     strategy:
       fail-fast: false
