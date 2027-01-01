@@ -1124,6 +1124,7 @@ if __name__ == "__main__":
     make_water_sheet()
     make_lava_crust()
     make_rig(OUT_DIR, lunge=False)
+    make_rig(os.path.join(ROOT, "templates", "rules", "assets", "models"), lunge=False)  # the players of the template Rules in Luau
     make_rig(os.path.join(ROOT, "samples", "coop", "assets", "models"), lunge=True)
     make_rig(os.path.join(ROOT, "samples", "coop", "assets", "models"), lunge=False, hero=True)
     make_intro_cutscene()

@@ -1,2 +1,4 @@
 # MealKit tuning (ViewTuning). Edit it in the editor's [Tuning] panel.
 @format tuning 1
+character.model models/characters/rig_figure.glb
+character.playerColor true
