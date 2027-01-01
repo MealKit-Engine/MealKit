@@ -253,10 +253,15 @@ else()
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
     # Link-time optimization: MSVC, and clang where lld links (Linux, and the Windows build cross-compiled on Linux). The clang-cl
     # build on Windows is for determinism comparison and stays without it; macOS, Android and web aren't set up.
-    # MEALKIT_LTO=0 in the environment (when the build tree is made): off for a faster link. Pull request CI does it, main and Export don't
+    # MSVC compiles the whole program again in every link, so there only Export has it (tools/build.ps1): a Release build took 16 minutes
+    # with it and 6 without on GitHub's Windows machines. MEALKIT_LTO=1 or 0 in the environment (when the build tree is made) decides instead:
+    # CI on main tests the optimized kind that ships
     set(mealkit_lto_default ON)
-    if("$ENV{MEALKIT_LTO}" STREQUAL "0")
+    if(MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
         set(mealkit_lto_default OFF)
+    endif()
+    if("$ENV{MEALKIT_LTO}" MATCHES "^[01]$")
+        set(mealkit_lto_default $ENV{MEALKIT_LTO})
     endif()
     option(MEALKIT_LTO "Link-time optimization of Release builds" ${mealkit_lto_default})
     if(NOT MEALKIT_LTO)
@@ -1441,4 +1446,15 @@ function(mealkit_add_game name)
         add_custom_target(game_export)
     endif()
     add_dependencies(game_export ${name}_export)
+    # What the Release build makes before an export (tools/build.ps1): the program that cooks, and the tools a cross-compiled export runs
+    add_custom_target(${name}_cook DEPENDS ${name})
+    foreach(tool mealkit_layoutcheck mealkit_simcheck mealkit_stringcheck mealkit_soundnames)
+        if(TARGET ${tool})
+            add_dependencies(${name}_cook ${tool})
+        endif()
+    endforeach()
+    if(NOT TARGET game_cook)
+        add_custom_target(game_cook)
+    endif()
+    add_dependencies(game_cook ${name}_cook)
 endfunction()
