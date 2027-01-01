@@ -123,6 +123,7 @@ set(MEALKIT_CORE_SOURCES
     core/core/include/mealkit/core/Zip.h
     core/core/src/mealkit/core/Zip.cpp
     core/core/include/mealkit/core/Profile.h
+    core/core/src/mealkit/core/Profile.cpp
     core/core/include/mealkit/core/Memory.h
     core/core/src/mealkit/core/Memory.cpp
     core/core/include/mealkit/core/Services.h

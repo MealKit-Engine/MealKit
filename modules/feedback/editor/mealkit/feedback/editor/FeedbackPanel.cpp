@@ -1,4 +1,4 @@
-// Vendored copy of module-feedback v0.9.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-feedback v0.9.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/feedback/editor/FeedbackPanel.h"
 
 #include "mealkit/editor/FieldEditor.h"
@@ -165,6 +165,7 @@ bool FeedbackPanel::drawEmitter(mkfx::Emitter& emitter) {
         }
         case mkfx::Kind::Text:
         case mkfx::Kind::Bursts:
+        case mkfx::Kind::Colliders:
         case mkfx::Kind::Curve:
         case mkfx::Kind::Gradient: {
             char text[512];

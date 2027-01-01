@@ -347,6 +347,7 @@ Field value at full strength = 최대 세기의 필드 값
 Position from event field (empty is everywhere) = 위치를 읽을 이벤트 필드 (비우면 위치 없음)
 Sound event = 소리 이벤트
 Sound parameter set to the strength field = 세기 필드 값을 넣을 소리 파라미터
+Global sound parameter set to the strength field: moves buses, snapshots, music = 세기 필드 값을 넣을 전역 소리 파라미터: 버스, 스냅샷, 음악이 움직여요
 Camera shake at full strength (m) = 최대 세기의 화면 흔들림 (m)
 Shake time (s) = 흔들림 시간 (초)
 Root joint name (hip, shoulder) = 루트 관절 이름 (엉덩이, 어깨)
@@ -1766,3 +1767,13 @@ Left shoulder button is held (0 or 1) = 왼쪽 숄더 버튼 누르고 있음 (0
 Right shoulder button is held (0 or 1) = 오른쪽 숄더 버튼 누르고 있음 (0 또는 1)
 Left trigger is held (0 or 1) = 왼쪽 트리거 누르고 있음 (0 또는 1)
 Right trigger is held (0 or 1) = 오른쪽 트리거 누르고 있음 (0 또는 1)
+
+# Effect fields: colliders, a sprite's height, mesh orientation (mkfx 0.19)
+Colliders = 충돌체
+Planes, spheres and boxes in the way, from the effect's place: particles bounce off them, or are gone where they touch one = 길을 막는 평면, 구, 상자예요. 위치는 이펙트 자리 기준이에요. 파티클이 튕겨 나가거나, 닿으면 사라져요
+Model angle = 모델 각도
+Degrees the model is turned by about X, then Y, then Z = 모델을 X, Y, Z 순서로 돌리는 각도(도)예요
+Height = 높이
+A sprite's height: its size (the width) times this. 1: as high as wide = 스프라이트의 높이: 크기(너비)에 이 값을 곱해요. 1이면 너비와 같아요
+Orientation = 방향
+Tumbling: each turns about an axis of its own. Fixed: as the angle below says. Along its way: the model's up points where it moves = 구르기: 저마다의 축으로 돌아요. 고정: 아래 각도 그대로예요. 가는 쪽: 모델의 위쪽이 움직이는 방향을 향해요
