@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.28.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.29.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Animation.h"
@@ -7,6 +7,7 @@
 #include "mealkit/asset/Deform.h"
 #include "mealkit/asset/MeshData.h"
 #include "mealkit/asset/ModelGpu.h"
+#include "mealkit/asset/Vrm.h"
 
 #include <string>
 #include <string_view>
@@ -54,6 +55,7 @@ struct CookedModel {
     std::vector<ClothPart> cloth;
     u32 movedVertices = 0; // Model::movedVertices
     std::vector<CookedPiece> pieces;
+    VrmData vrm;
 };
 
 std::string writeCookedModel(const CookedModel& model);

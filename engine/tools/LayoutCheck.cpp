@@ -40,7 +40,7 @@ struct Kind {
 const std::vector<Kind> kKinds = {
     {"scenes", {".scene"}},
     {"prefabs", {".prefab"}},
-    {"models", {".glb", ".gltf", ".bin"}},
+    {"models", {".glb", ".gltf", ".vrm", ".bin"}},
     {"materials", {".material"}}, // material instances (asset/MaterialInstance.h): a glTF material with factors of its own
     {"textures", {".png", ".jpg", ".jpeg", ".hdr", ".dds", ".ktx2"}},
     {"sounds", {".wav", ".ogg"}},

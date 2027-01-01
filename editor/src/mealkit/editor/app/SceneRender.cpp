@@ -189,7 +189,7 @@ void Editor::renderLookdev(render::Renderer& renderer, f64 dt) {
     // Follows the model picked in [Assets] (picking another kind of file keeps the previous model)
     const size_t extDot = m_assetSelected.find_last_of('.'); // a file without an extension (or a folder) has none
     const std::string ext = extDot != std::string::npos ? m_assetSelected.substr(extDot) : std::string();
-    if (ext == ".glb" || ext == ".gltf") m_lookdev->setModel(m_assetSelected);
+    if (ext == ".glb" || ext == ".gltf" || ext == ".vrm") m_lookdev->setModel(m_assetSelected);
     m_lookdev->render(renderer, *m_models, static_cast<render::LightingModel>(m_project.settings.lightingModel), dt);
 }
 

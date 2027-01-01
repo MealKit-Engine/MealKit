@@ -8,7 +8,7 @@
 int main(int argc, char** argv) {
     if (argc != 2 || std::string(argv[1]) == "--help") {
         std::printf("usage: mealkit_modcook <mod folder>\n"
-                    "  writes <file>.mkmodel / .mkcam for each .glb/.gltf and <file>.mkenv for each .hdr under <mod folder>/assets,\n"
+                    "  writes <file>.mkmodel / .mkcam for each .glb/.gltf/.vrm and <file>.mkenv for each .hdr under <mod folder>/assets,\n"
                     "  skipping files that are up to date. Then: <game> --make-mod <mod folder>\n");
         return argc == 2 ? 0 : 1;
     }
