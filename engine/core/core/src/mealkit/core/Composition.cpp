@@ -1,5 +1,6 @@
 #include "mealkit/core/Composition.h"
 
+#include "mealkit/core/Profile.h"
 #include "mealkit/core/TextFormat.h"
 #include "mealkit/platform/Paths.h"
 
@@ -721,6 +722,7 @@ void Runner::step(ComponentStore& store, u32 tick) {
     std::erase_if(t_trace, [&](const FlowTrace& line) { return line.tick >= tick; });
     for (const size_t i : m_order) {
         if (i == kFlowStep) {
+            MEALKIT_ZONE("flow rows");
             runFlow(store, tick);
             continue;
         }
@@ -744,6 +746,7 @@ void Runner::stepColumn(ComponentStore& store, size_t column, u32 tick) {
     ComponentStore::Column& c = store.m_columns[column];
     feed(store, column);
     if (!c.info->step) return;
+    MEALKIT_ZONE_NAMED(c.info->name); // each of the game's registered systems by its own name
     Context context = this->context(column, tick);
     c.info->step(context, c.items.data(), c.live.data(), c.capacity());
     collect(store, column);
