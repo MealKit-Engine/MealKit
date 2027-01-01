@@ -37,6 +37,8 @@ Since 2026-12-31 changes are only compiled on Linux while features are written, 
 - [ ] `build.bat`, `build.bat Editor`, then `tools\check.ps1` in full (DX12 and Vulkan pictures, multiplayer, exports), and every tool's `ctest`.
 - [ ] MkRender's pictures on the real card on DX12 and Vulkan against the approved ones, and `--benchmark` times on it.
 - [ ] **Speed on the real card** (changelog "Faster frames, start and input"): `sandbox`, `coop` and `racing` with `--benchmark` on DX12 and Vulkan, before (engine 0.9.95) and after: average, 1% worst, `gpu`, `cpu`, `shadow`. Update "Performance targets" in `docs/ROADMAP.md` and `engine/tests/perf/baseline.txt`. Time the first and second start (`load`) on DX12: pipelines are built on several cores now.
+  - DX12 part done on 2027-01-01, integrated graphics only (Core Ultra 5 125U, Intel(R) Graphics, 1280×720, vsync off): `docs/changelog/2027-01-01-small-shader-variants.md`. Left: Vulkan, and any stronger card.
+- **Lines below that need a person**, not only the PC: moving pictures (shimmering shadow edges, exposure, ghosts), sound (MkAudio's effects, the game with sound), feel (input delay, camera, gamepad and rumble), clicking through the tools' windows, and a match between two PCs. Claude can do the builds, `check.ps1`, still pictures, speed and exports.
 - [ ] The builds the cloud can't make: the `MEALKIT_SANITIZE` build with MSVC, MkUI with `MKUI_HARFBUZZ` under MSVC.
 
 **Merged on 2026-12-31, never run on Windows or a real graphics card**
