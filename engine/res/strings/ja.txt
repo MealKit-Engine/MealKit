@@ -146,6 +146,7 @@ Follow damping (s, 0: immediately) = 追従の減衰(秒、0: 即時)
 Wall margin of the spring arm (m) = スプリングアームの壁マージン (m)
 Arm length under which a wall lifts the camera (m, 0: never) = 壁がカメラを持ち上げ始めるアームの長さ（m、0：無効）
 Lift of a camera pressed all the way in (m) = いっぱいまで押されたカメラが上がる高さ（m）
+Downward look of a camera pressed all the way in (degrees) = いっぱいまで押されたカメラが見下ろす角度（度）
 Blend time when this camera takes over (s) = このカメラに切り替わるブレンド時間(秒)
 Blend easing = ブレンドのイージング
 Rail path (a path object, or object names in order, Rail body) = レールパス(パスオブジェクト、または順に並べたオブジェクト名、Railボディ)

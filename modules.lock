@@ -2,7 +2,7 @@
 # module <name> <repo url> <tag> <commit> <path in the repo>
 @format module-lock 1
 module asset https://github.com/MealKit-Engine/module-asset v0.36.0 c5b7728cd288dee2baddf28c4fb43967742b3bb2 .
-module camera https://github.com/MealKit-Engine/module-camera v0.1.8 e87d9123987c129f585dfb290d67e87b9872388b .
+module camera https://github.com/MealKit-Engine/module-camera v0.1.8 7f786ec062c34277e060410fe061a18bde3d2608 .
 module data https://github.com/MealKit-Engine/module-data v0.1.26 2f4457c8ab0fd79e571e3dc51a67f28705e70c94 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.9.1 fdd0977e9da2600a73e355116ddea055c3ba25f2 .
@@ -18,7 +18,7 @@ module physics https://github.com/MealKit-Engine/module-physics v0.6.2 16f3413be
 module render https://github.com/MealKit-Engine/module-render v0.29.0 58c9d7af66a30c7a7e174e5ffc62395a9684fb60 .
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.2 bb891474769bc9ef91222e159291cb6a0741c89b .
 module rules https://github.com/MealKit-Engine/module-script v0.1.3 6070fc366cb1dc784210b1755ab6bc936d0032fc backends/rules
-module scene https://github.com/MealKit-Engine/module-scene v0.12.2 c601a6abdc9813ee023f625814832a0151b8a7ed .
+module scene https://github.com/MealKit-Engine/module-scene v0.12.2 a472878f5c380aef607df0960a38d2205987e837 .
 module script https://github.com/MealKit-Engine/module-script v0.1.3 6070fc366cb1dc784210b1755ab6bc936d0032fc .
 module session https://github.com/MealKit-Engine/module-session v0.1.12 f11fd743769884ebd89e72be6ba089c0b7d66baf .
 module settings https://github.com/MealKit-Engine/module-settings v0.3.1 020235b25c342b547ce68a3a9febb3fb8e8a05f5 .

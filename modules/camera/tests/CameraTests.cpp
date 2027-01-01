@@ -127,7 +127,8 @@ TEST_CASE(camera, brain_wall_behind) {
     follow.pitch = 15.0f;
     follow.distance = 5.0f;
     follow.closeDistance = 1.2f;
-    follow.closeRise = 0.8f;
+    follow.closeRise = 1.1f;
+    follow.closePitch = 45.0f;
     brain.setFallback(follow);
     camera::BrainInput in;
     in.dt = 0.1f;
@@ -141,11 +142,12 @@ TEST_CASE(camera, brain_wall_behind) {
     };
     brain.update(in);
     const Vec3 eye = brain.pose().position;
-    const f32 arm = 0.4f - follow.collisionRadius, lift = 0.8f * (1.0f - arm / 1.2f);
+    const f32 arm = 0.4f - follow.collisionRadius, pressed = 1.0f - arm / 1.2f, lift = 1.1f * pressed;
     const f32 up = std::sin(15.0f * 3.14159265f / 180.0f);
     TEST_CHECK(std::fabs(eye.y - (focus.y + arm * up + lift)) < 1e-3f);
     TEST_CHECK(eye.y - focus.y > 0.5f); // over the head of a 1.8 m character (0.1 m above the follow point)
-    TEST_CHECK(std::fabs(brain.pose().forward().y + up) < 1e-3f); // still looking the way the arm points
+    // Tipped down toward the head, from 15 degrees part of the way to 45
+    TEST_CHECK(std::fabs(brain.pose().forward().y + std::sin((15.0f + 30.0f * pressed) * 3.14159265f / 180.0f)) < 1e-3f);
     // A ceiling 0.5 m above the eye holds the lift at that height less the margin
     in.ray = [](Vec3 from, Vec3 to, f32& fraction) {
         const Vec3 d = to - from;
@@ -157,7 +159,7 @@ TEST_CASE(camera, brain_wall_behind) {
     // No wall: the arm as before
     in.ray = nullptr;
     brain.update(in);
-    TEST_CHECK(std::fabs(length(brain.pose().position - focus) - 5.0f) < 1e-3f);
+    TEST_CHECK(std::fabs(length(brain.pose().position - focus) - 5.0f) < 1e-3f && std::fabs(brain.pose().forward().y + up) < 1e-3f);
     // closeDistance 0 switches the lift off
     follow.closeDistance = 0.0f;
     brain.setFallback(follow);

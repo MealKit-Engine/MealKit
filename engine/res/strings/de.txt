@@ -146,6 +146,7 @@ Follow damping (s, 0: immediately) = Folgedämpfung (s, 0: sofort)
 Wall margin of the spring arm (m) = Wandabstand des Federarms (m)
 Arm length under which a wall lifts the camera (m, 0: never) = Armlänge, unter der eine Wand die Kamera anhebt (m, 0: nie)
 Lift of a camera pressed all the way in (m) = Anhebung einer ganz hineingedrückten Kamera (m)
+Downward look of a camera pressed all the way in (degrees) = Blick nach unten einer ganz hineingedrückten Kamera (Grad)
 Blend time when this camera takes over (s) = Überblendzeit bei Übernahme (s)
 Blend easing = Überblendkurve
 Rail path (a path object, or object names in order, Rail body) = Schienenpfad (Pfadobjekt oder Objektnamen der Reihe nach, Rail-Körper)

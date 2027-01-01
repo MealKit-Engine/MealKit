@@ -32,10 +32,13 @@ render::FrameParams framed(const asset::Model& model, const PortraitOptions& o) 
     const f32 tanHalf = std::tan(kFovY * 0.5f);
     f32 half = 0.5f * (top - bottom);
     // The whole model also has to fit sideways; a bust or half may cut off outstretched arms
-    if (o.framing == "full") half = std::max(half, 0.55f * std::sqrt(size.x * size.x + size.z * size.z) / aspect);
+    // A character stands at its origin: an arm or a weapon on one side mustn't push the face out of the middle
+    const f32 x = model.skinned() && lo.x < 0.0f && hi.x > 0.0f ? 0.0f : (lo.x + hi.x) * 0.5f;
+    const f32 reach = std::max(hi.x - x, x - lo.x);
+    if (o.framing == "full") half = std::max(half, 0.55f * std::sqrt(4.0f * reach * reach + size.z * size.z) / aspect);
     half = std::max(half, 0.01f);
     const f32 distance = half / tanHalf + 0.5f * size.z;
-    const Vec3 center{(lo.x + hi.x) * 0.5f, 0.5f * (top + bottom), (lo.z + hi.z) * 0.5f};
+    const Vec3 center{x, 0.5f * (top + bottom), (lo.z + hi.z) * 0.5f};
     const f32 yaw = o.yaw * kPi / 180.0f;
     const Vec3 eye = center + Vec3{std::sin(yaw), 0.0f, std::cos(yaw)} * distance; // characters face +z
     render::FrameParams frame;
