@@ -70,6 +70,8 @@ A model's collision shape is part of the content hash, so a pack with a `.mkmode
 
 A mod's character can use the clips of the game's animation files even when its skeleton has other names and proportions: name the file on an `animations` line in `<model>.import`, and the clips are fitted when the game loads the model (after a cook too). If a bone is not recognized, pick it in MkRender under **Animation > Bones** or write `bone <human bone> <joint>` in the same file, before cooking.
 
+Effects and weapon trails need no code either: `effect` and `trail` lines in `<model>.import` put them at the model's attach points and switch them by the events of the `.anim` file, if the game draws its characters with their animation (most easily edited in MkRender under **Animation > Effects and trails**). Write them before cooking: they are part of the `.mkmodel`. The effect itself is an `assets/effects/<name>.fx` of the game or of the mod.
+
 ## 3. Install it
 
 MkManager does it for you: in the project's menu choose [Mods...], then [Install Mod...] and pick the `.pak` (the `.pak.info` beside it comes along); the same dialog switches a mod off, deletes it, shows what each mod `needs` (with a warning when a needed mod is off or too old), and [Prepare Models...] runs `mealkit_modcook` of the project's engine build on a mod folder.

@@ -63,6 +63,8 @@ std::string relativeTo(const std::string& root, const std::string& path) {
     return relative;
 }
 
+u32 Editor::pictureIndex(const std::string& image) const { return m_sprites ? m_sprites->get(image).index : ~0u; }
+
 void Editor::setFeedback(feedback::Player* player) {
     m_feedback = player;
     if (player) player->setDecalTextures([this](const std::string& image) { return m_sprites->get(image).index; }); // pictures of particles too
