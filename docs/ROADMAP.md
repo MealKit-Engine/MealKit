@@ -49,7 +49,7 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta on 0.x unt
 
 **1.0 is the official release.** It waits until the engine and its tools are comparable to a commercial engine, everything is in place and all promotional materials are ready, and it needs the user's own yes. No date is set.
 
-**Release rhythm** (dates in Korea time): a preview on the 1st of each month; on the 15th that preview becomes everyone's release and a new preview goes out. The user approved these in advance as long as the Linux, Windows and Mac tests are green; any other release needs their yes. How to run one: MealKit-Releases `README.md`.
+**Release rhythm** (dates in Korea time): a preview on the 1st of each month; on the 15th that preview becomes everyone's release and a new preview goes out. Releases before 1.0 may also go out between these dates (the user, 2027-01-01): an extra one is a preview, and everyone's release stays on the 15th, which takes the newest preview. So no extra preview after the 8th unless it fixes a serious fault. Every release needs green Linux, Windows and Mac tests; 1.0 needs the user's own yes. How to run one: MealKit-Releases `README.md`.
 
 - **PATCH** (0.9.9 → 0.9.10): fixes, additions, and anything that only adds keys or object kinds to existing formats.
 - **MINOR** (0.9 → 0.10): a breaking change to a contract in `docs/CONTRACTS.md` (the listed public headers, `GameInstance` `kApiVersion`, file formats), or a finished stage 5 platform. Also bumps `ENGINE_VERSION` in MealKit-Docs.
