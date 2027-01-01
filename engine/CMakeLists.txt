@@ -294,6 +294,8 @@ set(MEALKIT_FRONT_SOURCES
     ../modules/game/include/mealkit/game/Frontend.h
     ../modules/game/include/mealkit/game/PhotoMode.h
     ../modules/game/src/mealkit/game/Frontend.cpp
+    ../modules/game/include/mealkit/game/TouchControls.h
+    ../modules/game/src/mealkit/game/TouchControls.cpp
     ../modules/game/src/mealkit/game/PhotoMode.cpp
     ../modules/game/include/mealkit/game/Views.h
     ../modules/game/src/mealkit/game/Views.cpp

@@ -29,6 +29,7 @@ using ios::EventKind;
 struct IosState {
     std::vector<Event> later; // releases kept for the next frame
     f32 lastX = 0.0f, lastY = 0.0f;
+    u32 frames = 0; // pumpMessages calls, until the loading screen is gone
     bool dialogOpen = false, wasActive = false; // the text dialog is up / the game wanted text last frame
     std::string shownText;                      // the field's text the dialog was opened with
 };
@@ -64,6 +65,7 @@ bool Window::pumpMessages() {
     m_input.beginFrame();
     IosState* state = static_cast<IosState*>(m_platform);
     if (!state) return !m_quit;
+    if (state->frames < 3 && ++state->frames == 3) ios::hideLoading(); // two frames are drawn by now
     ios::Shared& s = ios::shared();
     std::vector<Event> events = std::move(state->later);
     state->later.clear();
