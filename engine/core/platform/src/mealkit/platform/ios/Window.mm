@@ -128,13 +128,17 @@ bool Window::pumpMessages() {
     // A button, finger or key released in the same frame it went down (a quick tap) is released next frame, so pressed checks see it
     bool buttonNow[3] = {}, keyNow[256] = {};
     std::vector<u32> fingersNow;
-    // One that comes down in the frame another was lifted is another touch: it and what follows wait for the next frame, which sees the release
+    // Some events wait for the next frame, with all that follow. A finger that comes down in the frame another was lifted is another touch, so the
+    // release is seen first. And one that moves in the frame it came down is seen where it landed first: that decides what it is on
     bool buttonUp[3] = {};
     std::vector<u32> fingersUp;
     for (size_t i = 0; i < events.size(); ++i) {
         const Event& e = events[i];
         const bool finger = e.kind == EventKind::Finger, button = e.kind == EventKind::Button;
-        if (e.down && ((button && buttonUp[e.value]) || (finger && std::find(fingersUp.begin(), fingersUp.end(), e.value) != fingersUp.end()))) {
+        const auto in = [&](const std::vector<u32>& ids) { return std::find(ids.begin(), ids.end(), e.value) != ids.end(); };
+        const bool again = e.down && ((button && buttonUp[e.value]) || (finger && in(fingersUp)));
+        const bool moves = (e.kind == EventKind::Move && buttonNow[static_cast<u32>(MouseButton::Left)]) || (finger && e.down && in(fingersNow));
+        if (again || moves) {
             state->later.insert(state->later.end(), events.begin() + static_cast<std::ptrdiff_t>(i), events.end());
             break;
         }
