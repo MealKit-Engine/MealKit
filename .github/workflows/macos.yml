@@ -1,13 +1,11 @@
-# macOS, apart from ci.yml: GitHub is often out of Macs, and a pull request doesn't wait for one. Merge when CI passes; a failure here is
+# macOS, apart from ci.yml: GitHub is often out of Macs, so this runs on main only (a pull request: start it by hand on its branch). A failure is
 # fixed right after. A release needs the newest run on main to be green (MealKit-Releases checks it). macos-retry.yml starts again what got no Mac.
 name: macOS
 
 on:
   push:
-    branches: [main] # a pull request's commits run once, through pull_request
+    branches: [main]
     paths-ignore: ["**.md", "docs/**"] # the same list in ci.yml and macos.yml
-  pull_request:
-    paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
 concurrency: # a newer commit stops the run of the one before
@@ -19,32 +17,7 @@ permissions:
   actions: read # the state of ci.yml's run
 
 jobs:
-  linux:
-    # A commit that fails on Linux doesn't ask for a Mac, which GitHub has too few of
-    name: Wait for Headless linux-x64-clang
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    outputs:
-      run: ${{ steps.wait.outputs.run }}
-    steps:
-      - id: wait
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          JOB: Headless linux-x64-clang
-        run: |
-          while true; do
-            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=1" --jq '.workflow_runs[0].id // empty' || true)
-            if [ -n "$run" ]; then
-              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.name == env.JOB) | .conclusion // empty' || true)
-              if [ "$result" = success ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; exit 0; fi
-              if [ -n "$result" ]; then echo "::error::$JOB: $result, so no Mac was used. Fix it, or start this run's failed jobs again after it passes"; exit 1; fi
-            fi
-            sleep 15
-          done
-
   headless:
-    needs: linux
     name: Headless macos-arm64-clang
     runs-on: macos-15
     env: # ccache on macOS (cmake/MealKit.cmake uses it when it is installed)
@@ -86,7 +59,6 @@ jobs:
           if-no-files-found: ignore
 
   frontend:
-    needs: linux
     # Cocoa window + Vulkan on MoltenVK (MEALKIT_MACOS_FRONTEND through tools/build.ps1). The LunarG Vulkan SDK brings the loader,
     # MoltenVK and the DXC the shaders need (Microsoft ships no macOS DXC). The game is started once for a screenshot of the menu.
     name: macOS front end (Cocoa + MoltenVK)
@@ -185,19 +157,36 @@ jobs:
 
   compare:
     name: Compare hashes with Linux
-    needs: [linux, headless, frontend]
+    needs: [headless, frontend]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: ci-results
           pattern: macos-*
+      - name: Find ci.yml's Linux result for this commit # usually there long before the Macs are done; no job waits for it from the start
+        id: linux
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          JOB: Headless linux-x64-clang
+        run: |
+          while true; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=1" --jq '.workflow_runs[0].id // empty' || true)
+            if [ -n "$run" ]; then
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" --jq '.jobs[] | select(.name == env.JOB) | .conclusion // empty' || true)
+              if [ "$result" = success ]; then echo "run=$run" >> "$GITHUB_OUTPUT"; exit 0; fi
+              if [ -n "$result" ]; then echo "::error::$JOB: $result, so there is nothing to compare with. Fix it, or start this run's failed jobs again after it passes"; exit 1; fi
+            fi
+            sleep 30
+          done
       - uses: actions/download-artifact@v8 # ci.yml compares this build with the Windows ones
         with:
           name: linux-x64-clang
           path: ci-results/linux-x64-clang
-          run-id: ${{ needs.linux.outputs.run }}
+          run-id: ${{ steps.linux.outputs.run }}
           github-token: ${{ github.token }}
       - name: detmath-bits and replay tick hashes
         shell: pwsh

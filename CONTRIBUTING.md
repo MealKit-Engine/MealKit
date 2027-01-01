@@ -67,8 +67,8 @@ On Windows, run the checks that match what you changed:
 - Run `check.ps1` on its own (not while building or editing) and with the editor closed; logs are in `build\check\`.
 - If you change simulation results on purpose, re-record `samples/*/replays/*.rec` with `tools\record_replay.ps1`, update scenarios with `<sample>_headless --test <file> --update-expected`, commit them in the sample repo, tag it, and `tools\sample.ps1 bump <name>` in the engine, in the same change.
 - Multiplayer: `tools\mp_test.ps1 -Clients 3 -Ticks 900` (`-Headless`, distant peers `-Lag 120 -Jitter 30 -Loss 3`).
-- CI (`.github/workflows/ci.yml`) builds Windows MSVC/Editor/clang-cl, the Presets, the Windows export, Linux headless and the Linux X11 + Vulkan front end, and compares per-tick hashes across them. Changes to `*.md` and `docs/` alone build nothing.
-- macOS runs apart (`macos.yml`), after Linux passes. Merge when CI passes; don't wait for a Mac. A macOS failure on main is fixed next, and a release needs its newest run on main to be green.
+- CI (`.github/workflows/ci.yml`): a pull request builds Windows MSVC and Editor, Linux headless and the Linux X11 + Vulkan front end, and compares per-tick hashes across them; its run stops when it is merged. main adds clang-cl, the Presets and the exports (on another branch: start it by hand). Changes to `*.md` and `docs/` alone build nothing.
+- macOS (`macos.yml`) runs on main only. A macOS failure on main is fixed next, and a release needs its newest run on main to be green.
 - When a CI job fails for a reason outside the change (no machine, a download), start only the failed jobs again. When it fails for a real reason, fix it and run `prepush.ps1` before the next push.
 
 ## A change across several repositories

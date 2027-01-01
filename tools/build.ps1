@@ -26,7 +26,8 @@
 #                  cmake/IosApp.cmake). tools/ios_simulator.ps1 builds, installs and starts it in one go
 #     IosExport  Mac with Xcode: the game for iPhone and iPad, export/ios/<name>.app; a device takes it once it is signed (cmake/IosApp.cmake)
 # Environment: MEALKIT_MKRENDER_DIR / MEALKIT_MKAUDIO_DIR build against a local MkRender / MkAudio checkout instead of third_party
-#              MEALKIT_LTO=0  no link-time optimization in Release (a much faster MSVC link; exports keep it; set it before the build tree is made)
+#              MEALKIT_LTO=1 or 0  link-time optimization in Release on or off (default: off with MSVC, whose links it makes minutes longer; exports always
+#              have it; set it before the build tree is made)
 #              MEALKIT_PREBUILT=0  compile an installed engine from source instead of using its built libraries (slower to build, optimized across the engine and the game)
 #              MEALKIT_SCCACHE=1  Windows: compile through sccache when it is installed (set it before the build tree is made)
 #     profile:<name>  the configuration (and for an export the output folder) written in <project>/profiles/<name>.profile (docs/DECISIONS.md 2026-11-23 "Build profiles")
@@ -323,12 +324,12 @@ if ($isEditor -and $installedEngine -and $Config -ne "Editor") { Fail "An instal
 if ($isEditor -and $projectDir -ne $engineDir -and -not $installedEngine) {
     Invoke-Self $engineDir $Config "Engine editor build failed. If MkEditor is running and the engine changed, close it and build again."
 }
-# Export cooks the assets with the development Release exe (game/Cook.h), so bring that up to date first
-if ($Config -in @("IosSimulator", "IosExport") -and $Target -notcontains "game_export") {
-    # One game (<name>_export): only its Release program and the tools the export runs. In this process: -File takes no list of targets
-    & $PSCommandPath -Project $projectDir -Config Release -Target (@($Target | ForEach-Object { $_ -replace '_export$', '' }) + "mealkit_layoutcheck")
+# Export cooks the assets with the development Release exe (game/Cook.h), so bring that up to date first. Only what the export runs
+# (game_cook, or <name>_cook for -Target <name>_export), not the headless programs and tests. In this process: -File takes no list of targets
+if ($Config -in $exportConfigs) {
+    & $PSCommandPath -Project $projectDir -Config Release -Target @($Target | ForEach-Object { $_ -replace '_export$', '_cook' })
     if ($LASTEXITCODE -ne 0) { Fail "The Release build used for cooking failed." }
-} elseif ($Config -in $exportConfigs) { Invoke-Self $projectDir "Release" "The Release build used for cooking failed." }
+}
 # The Android headless build runs the Linux build tools (MEALKIT_HOST_TOOLS above)
 if ($Config -eq "AndroidHeadless") { Invoke-Self $projectDir "Headless" "The Linux Headless build (its build tools) failed." }
 
@@ -371,7 +372,7 @@ try {
     }
     $buildArgs = @("--build", $buildDir)
     if ($Target.Count) { $buildArgs += @("--target") + $Target }
-    if ($Target -contains "game_export") { Invoke-ExportBuild $buildArgs } else { Invoke-Native "cmake" $buildArgs }
+    if ($Target -match "_export$") { Invoke-ExportBuild $buildArgs } else { Invoke-Native "cmake" $buildArgs }
     # Objects that lost their header dependencies (stale after a header or class layout change) are deleted and rebuilt once
     $zeroDeps = @(Get-ZeroDepObjects $buildDir)
     if ($zeroDeps.Count) {

@@ -5,7 +5,10 @@
 #   presets           the engine without some modules
 #   headless, linux-frontend   Linux x64 Clang headless; the X11 + Vulkan front end with the shipping export (no GPU: build and tests only)
 #   compare           tools/ci_compare.ps1: detmath-bits and per-tick hashes match across all builds. Any difference fails
-# macOS is in macos.yml, so a pull request doesn't wait for a Mac. Each build runs tools/ci_test.ps1 (unit tests, fixed input recording replay,
+# A pull request gets the smaller set: checks, MSVC Release and Editor, headless, and the Linux front end without its export. The rest runs on main and
+# when started by hand. A pull request's run stops when it is merged or closed: main's run tests the same code, and the runners are shared.
+# The compiler caches (sccache on Windows, ccache on Linux) are one GitHub cache per job, saved by main only: pull requests read them.
+# macOS is in macos.yml, on main only. Each build runs tools/ci_test.ps1 (unit tests, fixed input recording replay,
 # headless mp_test). Link-time optimization is off in pull requests (MEALKIT_LTO=0: linking took 6 of the 15 minutes), on main and in exports it is on.
 # The runners have no GPU, so screen capture and shadow/rewind checks stay in local tools/check.ps1. No Steam/EOS SDK, so the "none" backend is built.
 # Before pushing: tools/prepush.ps1 (Linux) runs the checks, the headless build and its tests in a few minutes.
@@ -16,11 +19,12 @@ on:
     branches: [main] # a pull request's commits run once, through pull_request
     paths-ignore: ["**.md", "docs/**"] # the same list in macos.yml
   pull_request:
+    types: [opened, synchronize, reopened, closed] # closed: takes the place of the run that is still going, and every job is skipped
     paths-ignore: ["**.md", "docs/**"]
   workflow_dispatch:
 
-concurrency:
-  group: ci-${{ github.ref }}
+concurrency: # the pull request's number, not github.ref: once merged that is refs/heads/main, and main's run would be cancelled
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -29,6 +33,7 @@ permissions:
 jobs:
   checks:
     name: Checks
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -53,40 +58,50 @@ jobs:
 
   windows:
     name: Windows ${{ matrix.name }}
+    if: github.event.action != 'closed'
     runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: windows-msvc
-            config: Release
-            checks: true
-          - name: windows-clang-cl
-            config: ClangCL
-          - name: windows-msvc-editor
-            config: Editor
-            no_headless: true
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"windows-msvc","config":"Release"},{"name":"windows-msvc-editor","config":"Editor"}]' || '[{"name":"windows-msvc","config":"Release"},{"name":"windows-msvc-editor","config":"Editor"},{"name":"windows-clang-cl","config":"ClangCL"}]') }}
     env: # sccache: cmake/MealKit.cmake turns off what MSVC can't cache (PDB debug info, precompiled headers)
-      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_DIR: D:\sccache
+      SCCACHE_CACHE_SIZE: 700M
+      SCCACHE_IDLE_TIMEOUT: "0"
       CMAKE_C_COMPILER_LAUNCHER: sccache
       CMAKE_CXX_COMPILER_LAUNCHER: sccache
       MEALKIT_LTO: ${{ github.event_name == 'pull_request' && '0' || '1' }}
     steps:
       - uses: actions/checkout@v7
       - uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Compiler cache (sccache)
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\sccache
+          key: sccache-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          # A pull request's MSVC Release has no link-time optimization: the export job's objects fit it, main's of this job don't
+          restore-keys: sccache-${{ github.event_name == 'pull_request' && matrix.config == 'Release' && 'windows-export' || matrix.name }}-
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
       - name: Build (${{ matrix.config }})
         shell: cmd
         run: call build.bat ${{ matrix.config }}
+      - name: Compiler cache statistics
+        run: sccache --show-stats
+      - name: Save the compiler cache
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: D:\sccache
+          key: sccache-${{ matrix.name }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Test
         shell: powershell
         run: >
           tools\ci_test.ps1 -Config ${{ matrix.config }} -Name ${{ matrix.name }} -Out ci-out/${{ matrix.name }}
-          ${{ matrix.no_headless && '-NoHeadless' || '' }}
+          ${{ matrix.config == 'Editor' && '-NoHeadless' || '' }}
       - name: Project layout (check_layout)
-        if: matrix.checks
+        if: matrix.config == 'Release'
         shell: powershell
         run: tools\check_layout.ps1
       - uses: actions/upload-artifact@v7
@@ -98,21 +113,38 @@ jobs:
 
   windows-export:
     name: Windows export
+    if: github.event_name != 'pull_request'
     runs-on: windows-2022
     env:
-      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_DIR: D:\sccache
+      SCCACHE_CACHE_SIZE: 1200M # Release and Export
+      SCCACHE_IDLE_TIMEOUT: "0"
       CMAKE_C_COMPILER_LAUNCHER: sccache
       CMAKE_CXX_COMPILER_LAUNCHER: sccache
       MEALKIT_LTO: "0" # the Release exe that cooks the assets; the export itself is always optimized (tools/build.ps1)
     steps:
       - uses: actions/checkout@v7
       - uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Compiler cache (sccache)
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\sccache
+          key: sccache-windows-export-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: sccache-windows-export-
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
       - name: Shipping export of both samples
-        shell: cmd
-        run: call build.bat Export
+        shell: powershell
+        run: tools\build.ps1 -Project . -Config Export -Target sandbox_export,coop_export # not racing: one more link of six minutes
+      - name: Compiler cache statistics
+        run: sccache --show-stats
+      - name: Save the compiler cache
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: D:\sccache
+          key: sccache-windows-export-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Executable size per library and module
         if: ${{ !cancelled() }}
         shell: powershell
@@ -127,35 +159,70 @@ jobs:
   presets:
     # The engine builds without some modules (sandbox_solo, sandbox_noaudio; docs/ENGINE_MODULES.md "Presets"). Module repos don't repeat it.
     name: Presets (Windows)
+    if: github.event_name != 'pull_request'
     runs-on: windows-2022
     env: # sccache: cmake/MealKit.cmake turns off what MSVC can't cache (PDB debug info, precompiled headers)
-      SCCACHE_GHA_ENABLED: "true"
+      SCCACHE_DIR: D:\sccache
+      SCCACHE_CACHE_SIZE: 700M
+      SCCACHE_IDLE_TIMEOUT: "0"
       CMAKE_C_COMPILER_LAUNCHER: sccache
       CMAKE_CXX_COMPILER_LAUNCHER: sccache
       MEALKIT_LTO: "0"
     steps:
       - uses: actions/checkout@v7
       - uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Compiler cache (sccache)
+        uses: actions/cache/restore@v4
+        with:
+          path: D:\sccache
+          key: sccache-presets-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: sccache-presets-
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
       - name: Build (the preset executables only; the other jobs build the rest)
         shell: powershell
         run: tools\build.ps1 -Project . -Config Presets -Target sandbox_solo,sandbox_noaudio
+      - name: Compiler cache statistics
+        run: sccache --show-stats
+      - name: Save the compiler cache
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: D:\sccache
+          key: sccache-presets-${{ github.run_id }}-${{ github.run_attempt }}
 
   headless:
-    name: Headless linux-x64-clang # macos.yml waits for this job by its name and compares with its results
+    name: Headless linux-x64-clang # macos.yml finds this job by its name and compares with its results
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
+    env: # ccache (cmake/MealKit.cmake uses it when it is installed)
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_MAXSIZE: 300M
     steps:
       - uses: actions/checkout@v7
       - name: Fetch the locked samples (samples.lock)
         shell: pwsh
         run: tools/sample.ps1 sync
       - name: Install tools
-        run: sudo apt-get update && sudo apt-get install -y ninja-build clang
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang ccache
+      - name: Compiler cache (ccache)
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-headless-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-headless-
       - name: Build (sample headless exes, mealkit_tests)
         shell: pwsh
         run: ./build.ps1 Headless -Target sandbox_headless, coop_headless, racing_headless, mealkit_tests, mealkit_navbake, mealkit_fuzz # the same build script as Windows (tools/build.ps1, clang)
+      - name: Compiler cache statistics
+        run: ccache -s
+      - name: Save the compiler cache
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-headless-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Fuzz the engine's file readers (engine/tests/FuzzTests.cpp)
         run: mkdir -p "$RUNNER_TEMP/fuzz" && cd "$RUNNER_TEMP/fuzz" && "$GITHUB_WORKSPACE/build/linux/Headless/bin/mealkit_fuzz"
       - name: Test
@@ -170,12 +237,13 @@ jobs:
 
   linux-frontend:
     name: Linux front end (X11 + Vulkan)
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
-    env: # ccache (it handles clang's precompiled headers with these settings); each run saves a new cache and restores the newest one
+    env: # ccache (it handles clang's precompiled headers with these settings); main saves a new cache each run
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       CCACHE_DIR: /home/runner/.ccache
-      CCACHE_MAXSIZE: 500M
+      CCACHE_MAXSIZE: 1500M # three configurations
       CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
     steps:
       - uses: actions/checkout@v7
@@ -184,7 +252,8 @@ jobs:
         run: tools/sample.ps1 sync
       - name: Install tools
         run: sudo apt-get update && sudo apt-get install -y ninja-build clang ccache libx11-dev libxext-dev libxi-dev libxrandr-dev
-      - uses: actions/cache@v4
+      - name: Compiler cache (ccache)
+        uses: actions/cache/restore@v4
         with:
           path: /home/runner/.ccache
           key: ccache-frontend-${{ github.run_id }}-${{ github.run_attempt }}
@@ -205,10 +274,20 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           tools/mp_test.ps1 -Headless -Clients 1 -LocalPlayers 2 -LateJoin # two players on each peer (split screen), and peers that join a running match
       - name: Shipping export of both samples
+        if: github.event_name != 'pull_request'
         shell: pwsh
-        run: ./build.ps1 Export
-      - name: Executable size per library and module
+        run: tools/build.ps1 -Project . -Config Export -Target sandbox_export, coop_export
+      - name: Compiler cache statistics
         if: ${{ !cancelled() }}
+        run: ccache -s
+      - name: Save the compiler cache
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-frontend-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Executable size per library and module
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         shell: pwsh
         run: tools/size_report.ps1 -Name sandbox,coop -Out ci-out/linux-x64-frontend/size-report.txt
       - uses: actions/upload-artifact@v7
@@ -221,7 +300,7 @@ jobs:
   compare:
     name: Compare hashes across builds
     needs: [windows, headless, linux-frontend]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -233,4 +312,4 @@ jobs:
         shell: pwsh
         run: >
           tools/ci_compare.ps1 -Dir ci-results -Reference windows-msvc
-          -Expect windows-msvc,windows-clang-cl,windows-msvc-editor,linux-x64-clang,linux-x64-frontend
+          -Expect windows-msvc,windows-msvc-editor,linux-x64-clang,linux-x64-frontend${{ github.event_name != 'pull_request' && ',windows-clang-cl' || '' }}
