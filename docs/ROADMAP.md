@@ -179,7 +179,7 @@ The user set the main audience: multiplayer games with a niche ("subculture") fo
 4. VRM import: humanoid bone map, expression presets, eye look-at, toon values; keep unlit materials, second UVs and texture transforms.
 5. Toon look per material: shade color, ramp, shadow threshold, receiving shadows.
 6. Outlines: screen-constant width, width mask, smoothed normals.
-7. Spring bones for hair, tails and skirts, with bone colliders.
+7. Done: spring bones for hair, tails and skirts, with sphere and capsule colliders, from VRM or the `.import` file.
 8. Animation layers: upper-body mask and additive.
 9. Retargeting between different skeletons.
 10. Editing toon materials in the scene editor.
