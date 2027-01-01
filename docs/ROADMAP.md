@@ -180,7 +180,7 @@ The user set the main audience: multiplayer games with a niche ("subculture") fo
 5. Toon look per material: shade color, ramp, shadow threshold, receiving shadows.
 6. Outlines: screen-constant width, width mask, smoothed normals.
 7. Spring bones for hair, tails and skirts, with bone colliders.
-8. Animation layers: upper-body mask and additive.
+8. Done: animation layers (upper-body mask and additive).
 9. Retargeting between different skeletons.
 10. Editing toon materials in the scene editor.
 11. Face shadow map, matcap and hair highlight.
