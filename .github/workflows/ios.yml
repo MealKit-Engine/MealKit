@@ -98,7 +98,7 @@ jobs:
           find samples/sandbox/export/ios-simulator -maxdepth 3 | head -40
           set +e
           date; pwsh tools/ios_simulator.ps1 -NoBuild -Game sandbox > run.txt 2>&1 &
-          for i in $(seq 1 150); do sleep 5; grep -qE "iOS window|did not|FATAL|ERROR|no iOS" run.txt && break; pgrep -f ios_simulator.ps1 > /dev/null || break; done
+          for i in $(seq 1 150); do sleep 5; grep -qE "iOS window|did not|FATAL|ERROR|MealKit\] no " run.txt && break; pgrep -f ios_simulator.ps1 > /dev/null || break; done
           sleep 30
           cat run.txt; date; xcrun simctl list devices | grep -i boot
           xcrun simctl io booted screenshot shot.png; sips -s format jpeg -s formatOptions 60 -Z 1000 shot.png --out shot.jpg > /dev/null

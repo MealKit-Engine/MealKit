@@ -31,7 +31,7 @@ if (-not $NoBuild) {
 }
 $home1 = if ($Project -eq $engine -and $Game) { Join-Path (Join-Path $engine "samples") $Game } else { $Project }
 $apps = @(Get-ChildItem (Join-Path $home1 "export/ios-simulator") -Directory -Filter "*.app" -ErrorAction SilentlyContinue |
-    Where-Object { -not $Game -or $_.BaseName -eq $Game } | Sort-Object LastWriteTime)
+    Where-Object { -not $Game -or $_.Name -eq "$Game.app" } | Sort-Object LastWriteTime)
 if (-not $apps.Count) { Fail "no .app in $home1/export/ios-simulator" }
 $app = $apps[-1].FullName
 
