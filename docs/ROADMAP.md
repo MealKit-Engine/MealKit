@@ -62,7 +62,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 
 **Multiplayer**
 - [x] M1. Three players run both samples with the same per-tick hashes; in the sandbox a late join and a leaving host keep the match going, and a forced desync is caught (`tools/check.ps1`, full round on 0.9.96).
-- [ ] M2. Four players play for 3 hours: no desync, no crash, and no process uses over 10% more memory at the end than after the first 10 minutes. Now: the longest automated match is 3,000 ticks (100 s).
+- [x] M2. Four players play for 3 hours: no desync, no crash, and no process uses over 10% more memory at the end than after the first 10 minutes (`tools/soak_test.ps1 -Minutes 180 -Players 4`, coop, 324,000 ticks with bots and without windows, Linux, 2027-01-01: the same final hash, under 1% more memory). Not covered: graphics memory and sound of a three hour match in a window.
 - [ ] M3. A check plays both samples with three players at 150 ms round trip, 30 ms jitter and 2% loss, and passes. Now: `mp_test.ps1` can simulate this, `check.ps1` does not.
 - [ ] M4. Two players in different homes join with a room code or an invite and change no router setting, in a released build of a new project. Now: the user has played a match with a friend over the internet (how the two connected is not recorded); direct UDP needs port forwarding; the WebSocket relay (`tools/relay.py`) has to be hosted by someone; the Steam and EOS paths have never run with real accounts. **Needs from the user first**: an account or a host (their line U3).
 
