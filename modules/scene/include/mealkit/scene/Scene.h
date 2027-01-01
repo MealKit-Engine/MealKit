@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.12.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.12.2; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -274,6 +274,9 @@ MEALKIT_STRUCT(VirtualCameraFields) {
     MEALKIT_FIELD(CameraEase, ease, CameraEase::EaseInOut, "Blend easing");
     MEALKIT_FIELD(std::string, rail, {}, "Rail path (a path object, or object names in order, Rail body)|group=Rail and free");
     MEALKIT_FIELD(f32, moveSpeed, 10.0f, "Move speed (m/s, Free body)");
+    // Added after the fields above: a spring arm that a wall has shortened to less than closeDistance rises, so it looks over the target, not from inside it
+    MEALKIT_FIELD(f32, closeDistance, 1.2f, "Arm length under which a wall lifts the camera (m, 0: never)");
+    MEALKIT_FIELD(f32, closeRise, 0.8f, "Lift of a camera pressed all the way in (m)");
 };
 
 // Descriptions of engine built-in kinds (no fields, only labels and flags)

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.115; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.116; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Frontend.h"
 
 #if MEALKIT_HAS_AUDIO
@@ -221,7 +221,7 @@ void Frontend::update(f64 now, f64 dt, const Input& input, bool padAllowed, Game
         input::Actions& a = m_guests[p - 1];
         a.setLookSettings(c.mouseSensitivity, c.padSensitivity, c.invertY, c.padInvertY);
         a.setToggleHolds(c.toggleHolds);
-        a.update(input, photo || !padAllowed ? none : padOf(p), false, false, dt);
+        a.update(input, photo || !padAllowed ? none : padOf(p), false, false, dt, false, m_ui.takesConfirm(p));
     }
     if (m_photo.enabled()) {
         const settings::ControlSettings& c = m_settings.values().controls;

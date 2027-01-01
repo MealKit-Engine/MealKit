@@ -2,12 +2,12 @@
 # module <name> <repo url> <tag> <commit> <path in the repo>
 @format module-lock 1
 module asset https://github.com/MealKit-Engine/module-asset v0.36.0 c5b7728cd288dee2baddf28c4fb43967742b3bb2 .
-module camera https://github.com/MealKit-Engine/module-camera v0.1.7 99d0656f21417dfb71bf2bae5af87cdb0b334297 .
+module camera https://github.com/MealKit-Engine/module-camera v0.1.8 e87d9123987c129f585dfb290d67e87b9872388b .
 module data https://github.com/MealKit-Engine/module-data v0.1.26 2f4457c8ab0fd79e571e3dc51a67f28705e70c94 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
 module feedback https://github.com/MealKit-Engine/module-feedback v0.9.1 fdd0977e9da2600a73e355116ddea055c3ba25f2 .
-module game https://github.com/MealKit-Engine/module-game v0.2.115 dd1ce32cbb9765b169eb2297c74be52db554d0a9 .
-module input https://github.com/MealKit-Engine/module-input v0.3.3 17bd2177b0e5198fa2cb7c62486cdf6d9d902617 .
+module game https://github.com/MealKit-Engine/module-game v0.2.116 05650d0076a6da437359ce631efb9b2e81d0d972 .
+module input https://github.com/MealKit-Engine/module-input v0.3.4 bb71749f3ac436c45e91d375d0c79980af8170f4 .
 module live https://github.com/MealKit-Engine/module-live v0.2.0 20655bacf5dd4f2c1919a288f0fdf6d91d82cb89 .
 module loc https://github.com/MealKit-Engine/module-loc v0.2.5 7ae4127d976dc373fa24a2ac21106b20b241088b .
 module net https://github.com/MealKit-Engine/module-net v0.1.20 b7eaf5dbfb5bf0fdea8ae1d9f3136eca9db09640 .
@@ -18,7 +18,7 @@ module physics https://github.com/MealKit-Engine/module-physics v0.6.2 16f3413be
 module render https://github.com/MealKit-Engine/module-render v0.29.0 58c9d7af66a30c7a7e174e5ffc62395a9684fb60 .
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.2 bb891474769bc9ef91222e159291cb6a0741c89b .
 module rules https://github.com/MealKit-Engine/module-script v0.1.3 6070fc366cb1dc784210b1755ab6bc936d0032fc backends/rules
-module scene https://github.com/MealKit-Engine/module-scene v0.12.1 233fceb09961d1f4fb594bcf2564f9bc987d72b0 .
+module scene https://github.com/MealKit-Engine/module-scene v0.12.2 c601a6abdc9813ee023f625814832a0151b8a7ed .
 module script https://github.com/MealKit-Engine/module-script v0.1.3 6070fc366cb1dc784210b1755ab6bc936d0032fc .
 module session https://github.com/MealKit-Engine/module-session v0.1.12 f11fd743769884ebd89e72be6ba089c0b7d66baf .
 module settings https://github.com/MealKit-Engine/module-settings v0.3.1 020235b25c342b547ce68a3a9febb3fb8e8a05f5 .

@@ -1,0 +1,6 @@
+## Camera against a wall, portraits and gamepad A in a dialogue (2027-01-01; found making a small anime co-op game; not released)
+
+- **A camera backed against a wall** no longer ends up inside the player's own character: as the wall shortens the spring arm below 1.2 m, the camera rises over the character, up to 0.8 m, looking the same way. A ceiling stops it. Two new virtual camera fields, `closeDistance` (0: as before) and `closeRise`; they apply to every third-person camera (module scene 0.12.2, module camera 0.1.8).
+- **Dialogue portraits** no longer cover the player list or the buttons in the top corners: their space starts 140 units down and 340 in from the left (module dialogue 0.7.4; a project takes it with `tools/module.ps1 update`).
+- **Transparent portraits**: `MkEditor --project <folder> --portrait <model> <png>` draws a model from the front on a transparent background (`--portrait-size`, `--portrait-frame bust|half|full`, `--portrait-yaw`, `--portrait-clip`). What a model holds at an attach point and its effects are not in the picture.
+- **Gamepad A in a dialogue** no longer also makes the character jump: a gamepad button bound to `ui.confirm` is kept from the game's actions while a screen uses it, and until it is let go, as keys already were (module input 0.3.4, module game 0.2.116).
