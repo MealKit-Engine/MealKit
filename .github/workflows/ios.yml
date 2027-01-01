@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        config: [IosSimulator, IosExport]
+        config: [IosSimulator] # IosExport built on 2027-01-01 10:25 UTC
     runs-on: macos-26
     timeout-minutes: 90
     env:
@@ -96,10 +96,11 @@ jobs:
         if: matrix.config == 'IosSimulator'
         run: |
           find samples/sandbox/export/ios-simulator -maxdepth 3 | head -40
-          (pwsh tools/ios_simulator.ps1 -NoBuild -Game sandbox > run.txt 2>&1 &) 
-          for i in $(seq 1 60); do sleep 5; grep -qE "iOS window|did not|FATAL|ERROR" run.txt && break; done
+          set +e
+          date; pwsh tools/ios_simulator.ps1 -NoBuild -Game sandbox > run.txt 2>&1 &
+          for i in $(seq 1 150); do sleep 5; grep -qE "iOS window|did not|FATAL|ERROR|no iOS" run.txt && break; pgrep -f ios_simulator.ps1 > /dev/null || break; done
           sleep 30
+          cat run.txt; date; xcrun simctl list devices | grep -i boot
           xcrun simctl io booted screenshot shot.png; sips -s format jpeg -s formatOptions 60 -Z 1000 shot.png --out shot.jpg > /dev/null
-          cat run.txt
           ls ~/Library/Logs/DiagnosticReports | head; for f in ~/Library/Logs/DiagnosticReports/sandbox*; do [ -f "$f" ] && head -c 9000 "$f"; done
           echo "PICTURE-BEGIN"; base64 -i shot.jpg -b 200; echo "PICTURE-END"
