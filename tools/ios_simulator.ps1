@@ -21,7 +21,11 @@ if (-not $IsMacOS) { Fail "the iOS Simulator runs only on a Mac" }
 if (-not $Project) { $Project = $engine }
 $Project = (Resolve-Path $Project).Path.TrimEnd("/")
 & xcrun --sdk iphonesimulator --show-sdk-path *> $null
-if ($LASTEXITCODE -ne 0) { Fail "no iOS SDK: install Xcode from the App Store, start it once, then run: sudo xcode-select -s /Applications/Xcode.app" }
+if ($LASTEXITCODE -ne 0 -and (Test-Path "/Applications/Xcode.app")) {
+    $env:DEVELOPER_DIR = "/Applications/Xcode.app/Contents/Developer" # the Command Line Tools are the Mac's default: Xcode for this run only
+    & xcrun --sdk iphonesimulator --show-sdk-path *> $null
+}
+if ($LASTEXITCODE -ne 0) { Fail "no iOS SDK: install Xcode from the App Store and start it once" }
 
 if (-not $Game -and $Project -eq $engine) { $Game = "sandbox" }
 if (-not $NoBuild) {

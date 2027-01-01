@@ -50,16 +50,16 @@ Older Windows and graphics card checks are in the sections below. A release wait
 
 ## iOS on the user's Mac mini (2027-01-01)
 
-The Simulator needs no iPhone and no Apple account. It shows whether a game starts, draws, lays out its screens and takes touches. It can't show speed, heat, memory limits or how touch feels, because it runs on the Mac's own processor and graphics.
+The Simulator needs no iPhone and no Apple account. It shows whether a game starts, draws, lays out its screens and takes touches. It can't show speed, heat, memory limits or how touch feels, because it runs on the Mac's own processor and graphics, and it draws with the browser's graphics (WebGPU), not with the Vulkan of a real device.
 
 **What you set up, once**
 
-- [ ] **Xcode** from the App Store, started once, with its iOS Simulator (Xcode > Settings > Components).
-- [ ] The **Vulkan SDK** for macOS (vulkan.lunarg.com), and with Homebrew: `brew install cmake ninja powershell`.
+- [x] **Xcode** from the App Store, started once, with its iOS Simulator (Xcode > Settings > Components).
+- [x] The **Vulkan SDK** for macOS (vulkan.lunarg.com), and with Homebrew: `brew install cmake ninja powershell`.
 
 **What you do, or Claude over Remote Control**
 
-- [ ] `pwsh tools/ios_simulator.ps1` in the engine's folder, and with `-Device iPad`. Play the sandbox for some minutes: does a tap hit the button under it, do two fingers work, does the notch cover anything, does the game go on after the home gesture and back, does the keyboard type Korean into a text field?
+- [ ] `pwsh tools/ios_simulator.ps1` in the engine's folder, and with `-Device iPad`. The sandbox starts, draws and takes taps on a simulated iPhone 17 (2027-01-01). Still to see: do two fingers work, does the notch cover anything, does the game go on after the home gesture and back, does the keyboard type Korean into a text field?
 - [ ] `pwsh tools/ios_simulator.ps1 -Game coop`, and join a match that runs on the Mac.
 
 **What needs an iPhone or iPad** (probably an iPhone 11 or newer, for the GPU features the engine uses; nobody has checked the lower limit)
