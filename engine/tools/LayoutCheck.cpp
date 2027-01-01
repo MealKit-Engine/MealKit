@@ -373,6 +373,12 @@ void Check::assets(const fs::path& dir) {
             start = slash + 1;
         }
         if (parts.size() < depth + 2) continue; // files directly under assets were checked above
+        if (ext == ".import") { // import settings beside a model or a picture (asset/CollisionImport.h)
+            fs::path of = file;
+            of.replace_extension();
+            if (!pathExists(of)) warn(file, "import settings of a file that isn't there");
+            continue;
+        }
         const std::string kindName = lower(parts[depth]);
         const Kind* k = kind(kindName);
         if (k && !contains(k->exts, ext))
