@@ -1,7 +1,7 @@
 # MealKit contracts
 
 What a game made with MealKit can rely on when it updates the engine. Scope decided in `docs/DECISIONS.md` 2026-11-03 ("Contract freeze scope"); the review is in `docs/CHANGELOG.md` "v0.9.0" and "Contract freeze review item 1"~"4".
-MealKit stays a 0.x beta with no planned 1.0 (`docs/DECISIONS.md` 2026-11-23). These contracts hold across PATCH versions (0.9.x → 0.9.y). Breaking any of them needs a `docs/DECISIONS.md` row, a migration in `tools\upgrade_project.ps1` and a MINOR bump (0.9 → 0.10), per `docs/ROADMAP.md` "Versions".
+MealKit is a 0.x beta until 1.0, the official release (`docs/DECISIONS.md` 2027-01-01). These contracts hold across PATCH versions (0.9.x → 0.9.y). Breaking any of them needs a `docs/DECISIONS.md` row, a migration in `tools\upgrade_project.ps1` and a MINOR bump (0.9 → 0.10), per `docs/ROADMAP.md` "Versions".
 
 ## Game API: public headers, source compatible
 
