@@ -4,7 +4,7 @@
 
 ## Where it stands (v0.9.54, 2026-12-17)
 
-Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (v0.9.0, `docs/CONTRACTS.md`), the engine is a kernel plus 22 engine module repos (`docs/ENGINE_MODULES.md`), the game UI runtime and its Designer live in MkUI, the repos are public, and the editor builds and runs on Linux with Vulkan. 2D on the 3D engine (sprites, flipbooks, tilemaps, lit sprites, parallax) voice chat (V1~V5 in code), mods (DLC and mod packs, `--make-mod`, `needs`, model mods, sandboxed view-side WebAssembly scripts), async model streaming, Forward+ (clustered point lights, Auto by default) and D3D12MA are done (`docs/CHANGELOG.md`). **The engine stays a 0.x beta with no planned 1.0** (`docs/DECISIONS.md` 2026-11-23 "MealKit stays 0.x beta"): work is not held back for a release, and contracts change only through the rules in "Versions".
+Stages 0~4 are done (v0.4~v0.8), the contract review and the cookbook are done (v0.9.0, `docs/CONTRACTS.md`), the engine is a kernel plus 22 engine module repos (`docs/ENGINE_MODULES.md`), the game UI runtime and its Designer live in MkUI, the repos are public, and the editor builds and runs on Linux with Vulkan. 2D on the 3D engine (sprites, flipbooks, tilemaps, lit sprites, parallax) voice chat (V1~V5 in code), mods (DLC and mod packs, `--make-mod`, `needs`, model mods, sandboxed view-side WebAssembly scripts), async model streaming, Forward+ (clustered point lights, Auto by default) and D3D12MA are done (`docs/CHANGELOG.md`). **The engine is a 0.x beta until 1.0, the official release** ("Versions"): work is not held back for it, and contracts change only through the rules there.
 
 **Next, in order**:
 1. **Deferred features, now planned** (2026-12-02): the rest of the tiers below in their order (#1 packet encryption, #2 Opus and #3 voice chat are done in code; voice chat's device checks are in `docs/ROADMAP_HUMAN.md`).
@@ -45,7 +45,11 @@ This table is for Windows. Targets for other platforms are set in a table of the
 
 ## Versions
 
-The engine version is `VERSION` at the repo root. **MealKit is a beta and stays on 0.x; no 1.0 is planned** (`docs/DECISIONS.md` 2026-11-23). Version numbers mark progress and promise nothing beyond the rules below.
+The engine version is `VERSION` at the repo root. **MealKit is a beta on 0.x until 1.0** (`docs/DECISIONS.md` 2027-01-01). Version numbers mark progress and promise nothing beyond the rules below.
+
+**1.0 is the official release.** It waits until the engine and its tools are comparable to a commercial engine, everything is in place and all promotional materials are ready, and it needs the user's own yes. No date is set.
+
+**Release rhythm** (dates in Korea time): a preview on the 1st of each month; on the 15th that preview becomes everyone's release and a new preview goes out. The user approved these in advance as long as the Linux, Windows and Mac tests are green; any other release needs their yes. How to run one: MealKit-Releases `README.md`.
 
 - **PATCH** (0.9.9 → 0.9.10): fixes, additions, and anything that only adds keys or object kinds to existing formats.
 - **MINOR** (0.9 → 0.10): a breaking change to a contract in `docs/CONTRACTS.md` (the listed public headers, `GameInstance` `kApiVersion`, file formats), or a finished stage 5 platform. Also bumps `ENGINE_VERSION` in MealKit-Docs.
