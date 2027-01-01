@@ -165,6 +165,7 @@ public:
     void setAudio(audio::Engine* audio) { m_audio = audio; }
     void openSounds() { openDataPage(DataPage::Sounds, 0); } // for automated tests
     // Feedback ([Feedback] panel preview). nullptr = none
+    u32 pictureIndex(const std::string& image) const; // relative to assets, as the renderer's texture index (pictures with premultiplied alpha)
     void setFeedback(feedback::Player* player);
     void setEventType(const reflect::TypeInfo* type) {
         if (m_feedbackPanel) m_feedbackPanel->setEventType(type);
