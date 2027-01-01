@@ -1704,3 +1704,13 @@ Record for rewind = Für Rückspulen aufzeichnen
 Record for rewind (from this tick on) = Für Rückspulen aufzeichnen (ab diesem Tick)
 Solo play keeps its last minutes in memory, so that you can pause and go back to an earlier tick.\nPausing and stepping work without it. It can also be turned on during play. = Das Solospiel behält die letzten Minuten im Speicher, damit du pausieren und zu einem früheren Tick zurückgehen kannst.\nPause und Einzelschritt gehen auch ohne. Lässt sich auch während des Spiels einschalten.
 Stop recording for rewind = Aufzeichnung für Rückspulen beenden
+
+# Effect fields: colliders, a sprite's height, mesh orientation (mkfx 0.19)
+Colliders = Kollisionskörper
+Planes, spheres and boxes in the way, from the effect's place: particles bounce off them, or are gone where they touch one = Ebenen, Kugeln und Boxen im Weg, vom Ort des Effekts aus: Partikel prallen ab oder verschwinden, wo sie einen berühren
+Model angle = Modellwinkel
+Degrees the model is turned by about X, then Y, then Z = Grad, um die das Modell um X, dann Y, dann Z gedreht wird
+Height = Höhe
+A sprite's height: its size (the width) times this. 1: as high as wide = Höhe eines Sprites: seine Größe (die Breite) mal diesen Wert. 1: so hoch wie breit
+Orientation = Ausrichtung
+Tumbling: each turns about an axis of its own. Fixed: as the angle below says. Along its way: the model's up points where it moves = Taumeln: Jedes dreht sich um eine eigene Achse. Fest: wie der Winkel unten angibt. In Flugrichtung: Die Oberseite des Modells zeigt dorthin, wohin es sich bewegt
