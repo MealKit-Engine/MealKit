@@ -14,7 +14,7 @@ The lines 1.0 waits for that an agent can't finish alone. The others are in `doc
 - [ ] U4. **Outside testers**: at least three people who have never seen MealKit install the published release and follow the tutorial without help; what stopped them is fixed.
 - [ ] U5. **Programmer friends' feedback** on ease of use, reported to Claude.
 - [ ] U6. **Clean machines**: install with the Manager, make, build, play and export a game on a Windows PC and a Linux PC that never had the source.
-- [ ] U7. **Platforms**: say which platforms 1.0 calls finished. Until then: editor and games on Windows and Linux; macOS, browser, Android and iOS are labeled experimental.
+- [x] U7. **Platforms**: Windows and Linux are the finished ones at 1.0; macOS, browser, Android and iOS are labeled experimental (2027-01-01).
 - [ ] U8. **Windows code signing**: get a certificate, or decide to ship with the SmartScreen warning.
 - [ ] U9. **GitHub**: turn on private vulnerability reporting for `MealKit` (off on 2027-01-01; `SECURITY.md`).
 - [ ] U10. **Promotion**: record the video and screenshots on a real graphics card, approve the website and texts.

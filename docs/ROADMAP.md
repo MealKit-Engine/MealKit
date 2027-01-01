@@ -58,7 +58,7 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta on 0.x unt
 
 ### 1.0 checklist
 
-Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity for anime-style multiplayer games of niche size or smaller (the user, 2027-01-01); Unreal's level comes later and does not hold up 1.0. Here are the lines an agent can do and check; the lines that need the user are in `docs/ROADMAP_HUMAN.md` "1.0 checklist". 1.0 needs every line of both. Unlike the rest of this document, a finished line here is ticked (with the version or test that shows it) and stays until 1.0 is out. Tick a line only after running what it says, not because the code is written.
+Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity for anime-style multiplayer games of niche size or smaller (the user, 2027-01-01); Unreal's level comes later and does not hold up 1.0. Here are the lines an agent can do and check; the lines that need the user are in `docs/ROADMAP_HUMAN.md` "1.0 checklist". 1.0 needs every line of both. **Platforms** (chosen by the user, 2027-01-01): 1.0 calls the editor and games on Windows and Linux finished; macOS, browser, Android and iOS ship labeled experimental, and their faults don't hold 1.0 up. Unlike the rest of this document, a finished line here is ticked (with the version or test that shows it) and stays until 1.0 is out. Tick a line only after running what it says, not because the code is written.
 
 **Multiplayer**
 - [x] M1. Three players run both samples with the same per-tick hashes; in the sandbox a late join and a leaving host keep the match going, and a forced desync is caught (`tools/check.ps1`, full round on 0.9.96).
@@ -81,7 +81,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 
 **Quality**
 - [ ] Q1. The commit to be released is green on Linux, Windows and macOS in every repository, and `tools/check.ps1` in full has no failure. Now: engine 0.9.110 is green; MkFx 0.18.0 fails its window picture test `mkfx_window_dark` on macOS.
-- [ ] Q2. No known fault that crashes, loses work, desyncs or stops a new user's first hour. Known now: gamepad A in a dialogue also jumps; the co-op browser build loses its picture in the cloud's Chrome (not tried on a real graphics card); nobody has loaded a character made in VRoid Studio.
+- [ ] Q2. No known fault that crashes, loses work, desyncs or stops a new user's first hour. Known now: gamepad A in a dialogue also jumps; nobody has loaded a character made in VRoid Studio.
 - [ ] Q3. A test takes a project made with the release everyone has (0.9.72) and one made with the newest preview, upgrades each with `upgrade_project.ps1`, builds it and plays its replays. Now: the check upgrades only a project it has just made.
 - [ ] Q4. `docs/CONTRACTS.md` says what 1.x versions keep compatible, and the manual and reference match the released version. Now: the contract is written for 0.9.x.
 - [ ] Q5. Every tool ships the licenses of what it links, generated the way the engine's are ("External library review follow-ups").
@@ -90,7 +90,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - [x] R1. Previews and monthly releases run on a schedule with Linux, Windows and macOS as the gate ("Versions").
 - [x] R2. The release signing key has a backup outside GitHub (the user, 2027-01-01).
 - [x] R3. No software trademark "MealKit" was found (the user's search, 2027-01-01). A common word is harder to register later; this does not block 1.0.
-- [ ] R4. The website shows 1.0: home, learn and download pages in the languages of G6, with pictures taken from 1.0. Now: English and Korean, six pictures from before the anime look.
+- [ ] R4. The website shows 1.0: home, learn and download pages in the languages of G6, with pictures taken from 1.0, and it, the README and the manual label macOS, browser, Android and iOS experimental. Now: English and Korean, six pictures from before the anime look.
 - [ ] R5. The tutorial's game is a download for Windows and Linux that two players can play together.
 - [ ] R6. Drafts for the user to approve: release announcement, release notes, feature list, and the script and shot list of a 60 to 90 second video.
 
