@@ -7,6 +7,8 @@ sky 0.219999999 0.280000001 0.400000006
 groundColor 0.25999999 0.239999995 0.219999999
 fog 0.550000012 0.699999988 0.949999988 0.00300000003
 post toneMapping false
+post neutral true
+post bloomThreshold 1.5
 
 entity
 id 1
