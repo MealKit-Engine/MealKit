@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.27.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.27.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/SceneDraw.h"
 
 #include "mealkit/asset/Animation.h"
@@ -91,7 +91,7 @@ void SceneDraw::draw(asset::ModelCache& models, const FrameParams& frame, f64 se
             for (const InstanceData& instance : g.instances) out.add(box, instance);
         } else if (!model->deforms() && !model->skinned()) {
             for (const InstanceData& instance : g.instances) out.add(models.pickLod(*model, eye, instance.position, instance.scale), instance);
-        } else if (model->deforms()) {
+        } else if (model->movedVertices || (options.deforms && model->deforms())) {
             static const std::string none;
             for (size_t i = 0; i < g.instances.size(); ++i) {
                 const InstanceData& instance = g.instances[i];
