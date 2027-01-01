@@ -63,6 +63,8 @@ foreach ($entry in (Get-RenderedTemplate $Name).GetEnumerator()) {
             if ($sampleProject["packInclude"]) { $text = $text -replace '(\r?\n)created ', "`$1packInclude $($sampleProject["packInclude"])`$1created " }
         }
         if ($Template -eq "empty2d") { $text = $text -replace '(\r?\n)created ', "`$1view2d true`$1lightingModel Unlit`$1created " }
+        # Their scene has no tone mapping (colors as painted, for anime-style models), and FXAA is part of tone mapping
+        if (@("empty", "rules") -contains $Template) { $text = $text -replace '(\r?\n)created ', "`$1taa true`$1created " }
         $text = $text -replace '(\r?\n)created ', "`$1templateName $Template`$1created "
     }
     Write-TextFile (Join-Rel $dest $entry.Key) $text
