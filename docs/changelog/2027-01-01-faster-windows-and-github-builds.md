@@ -11,6 +11,9 @@
 - **GitHub, macOS**: on main only, and no machine waits any more for the Linux result before a Mac starts. The comparison with Linux looks for it at the end.
 - **GitHub, compiler caches**: each Windows job keeps its compiled files in one cache (before, every file was an entry of its own, up to 155 of 1,600 couldn't be written, and pull requests pushed main's entries out). The Linux headless job has a cache, and the one of the Linux front end holds all three of its configurations. The suite repositories' Windows and Linux jobs had none and got one.
 - **GitHub, export job**: two samples instead of three.
+- **Optimized MSVC links run two at a time** (`cmake/MealKit.cmake`): with filled caches all links of main's MSVC Release job started together and ran out of memory (25 minutes of building). That job also builds only what its tests run now: 10 minutes.
+
+GitHub's jobs for MealKit with filled caches, before (medians) and after: Windows export 15 and 6 to 7 minutes, MSVC Editor 7.4 and 3, clang-cl 7.1 and 5, Linux front end 14.5 and 8 to 9, Linux headless 4.3 and 2 to 2.5, presets 4.7 and 2.
 
 Where the time went (945 runs from 2026-12-31 19:00 to 2027-01-01 17:00 UTC): all 20 machines of the plan were busy at the worst times; a job waited up to 72 minutes for one. Pull requests, which are merged without waiting, took half of the machine time.
 
