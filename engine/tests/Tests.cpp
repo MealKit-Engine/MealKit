@@ -1551,3 +1551,21 @@ int main(int argc, char** argv) {
     if (argc > 2 && std::string(argv[1]) == "--only") only = argv[2];
     return test::runAll(only);
 }
+
+#if MEALKIT_ASSET_IMPORT
+// The starter clips a new 3D project gets (tools/make_sample_models.py): a humanoid, so they fit another one, here the sample figure
+TEST_CASE(platform, starter_clips) {
+    asset::CookedModel starter, figure;
+    std::string error;
+    const std::string engine = MEALKIT_ENGINE_DIR;
+    TEST_CHECK(asset::importModel(engine + "/templates/shared/assets/models/animations/starter_clips.glb", starter, nullptr, error));
+    TEST_CHECK(!starter.skeleton.human.empty());
+    for (const char* name : {"idle", "walk", "run", "sit", "clap", "nod", "cheer"})
+        TEST_CHECK(std::any_of(starter.clips.begin(), starter.clips.end(), [name](const asset::AnimationClip& c) { return c.name == name && c.duration > 0.0f; }));
+    TEST_CHECK(asset::importModel(engine + "/engine/tests/data/assets/models/characters/rig_figure.glb", figure, nullptr, error));
+    // The figure keeps its own idle and run; the other five are added to it
+    const auto file = std::make_shared<const asset::AnimationFile>(asset::AnimationFile{starter.skeleton, starter.clips, starter.scale, false});
+    std::vector<std::string> problems;
+    TEST_CHECK(asset::shareClips(file, figure.skeleton, figure.scale, figure.clips, problems) == 5);
+}
+#endif
