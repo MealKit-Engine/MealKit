@@ -9,6 +9,8 @@
 #if defined(__APPLE__) && TARGET_OS_IPHONE
 #include <dlfcn.h>
 #if TARGET_OS_SIMULATOR
+#include "../Log.h"
+
 #include <objc/message.h>
 #include <objc/runtime.h>
 extern "C" id MTLCreateSystemDefaultDevice(void);
