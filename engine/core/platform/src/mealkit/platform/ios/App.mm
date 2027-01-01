@@ -114,6 +114,7 @@ u8 vkFromHid(long code) {
 }
 
 UIViewController* g_controller = nil;
+UIView* g_loading = nil; // over the game until it draws
 
 } // namespace
 } // namespace mealkit::ios
@@ -285,6 +286,10 @@ using namespace mealkit;
 
 // ---------------------------------------------------------------- Scene and app
 
+namespace mealkit::ios {
+static void showLoading(UIView* over);
+}
+
 @interface MealKitSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property(nonatomic, strong) UIWindow* window;
 @end
@@ -293,7 +298,10 @@ using namespace mealkit;
 
 - (void)scene:(UIScene*)scene willConnectToSession:(UISceneSession*)session options:(UISceneConnectionOptions*)options {
     if (![scene isKindOfClass:[UIWindowScene class]]) return;
-    if (!ios::g_controller) ios::g_controller = [MealKitViewController new]; // kept when the system drops the scene: the game draws to its layer
+    if (!ios::g_controller) { // kept when the system drops the scene: the game draws to its layer
+        ios::g_controller = [MealKitViewController new];
+        ios::showLoading(ios::g_controller.view);
+    }
     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene*)scene];
     self.window.rootViewController = ios::g_controller;
     [self.window makeKeyAndVisible];
@@ -348,9 +356,47 @@ using namespace mealkit;
 
 @end
 
-// ---------------------------------------------------------------- Text dialog
+// ---------------------------------------------------------------- Loading screen and text dialog
 
 namespace mealkit::ios {
+
+// The icon, the name and something that moves: at the first start the system compiles every shader before the game can draw, for many seconds
+static void showLoading(UIView* over) {
+    UIView* view = [[UIView alloc] initWithFrame:over.bounds];
+    view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    view.backgroundColor = UIColor.blackColor;
+    view.userInteractionEnabled = NO;
+    UIImageView* icon = [[UIImageView alloc] initWithImage:[UIImage imageNamed:@"Icon60"]];
+    icon.layer.cornerRadius = 18;
+    icon.clipsToBounds = YES;
+    UILabel* name = [UILabel new];
+    name.text = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"];
+    name.textColor = UIColor.whiteColor;
+    name.font = [UIFont systemFontOfSize:20 weight:UIFontWeightMedium];
+    UIActivityIndicatorView* wheel = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    wheel.color = UIColor.whiteColor;
+    [wheel startAnimating];
+    UIStackView* column = [[UIStackView alloc] initWithArrangedSubviews:@[icon, name, wheel]];
+    column.axis = UILayoutConstraintAxisVertical;
+    column.alignment = UIStackViewAlignmentCenter;
+    column.spacing = 18;
+    column.translatesAutoresizingMaskIntoConstraints = NO;
+    [view addSubview:column];
+    [over addSubview:view];
+    [NSLayoutConstraint activateConstraints:@[
+        [icon.widthAnchor constraintEqualToConstant:84], [icon.heightAnchor constraintEqualToConstant:84],
+        [column.centerXAnchor constraintEqualToAnchor:view.centerXAnchor], [column.centerYAnchor constraintEqualToAnchor:view.centerYAnchor]
+    ]];
+    g_loading = view;
+}
+
+void hideLoading() {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIView* view = g_loading;
+        g_loading = nil;
+        [UIView animateWithDuration:0.25 animations:^{ view.alpha = 0; } completion:^(BOOL) { [view removeFromSuperview]; }];
+    });
+}
 
 void showTextDialog(const std::string& current, u32 maxChars) {
     NSString* text = [NSString stringWithUTF8String:current.c_str()] ?: @"";

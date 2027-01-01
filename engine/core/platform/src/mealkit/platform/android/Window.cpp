@@ -341,7 +341,22 @@ bool Window::pumpMessages() {
     bool buttonNow[3] = {}, keyNow[256] = {};
     std::vector<Event> later;
     std::vector<u32> fingersNow;
-    for (const Event& e : events) {
+    // Some events wait for the next frame, with all that follow. A finger that comes down in the frame another was lifted is another touch, so the
+    // release is seen first. And one that moves in the frame it came down is seen where it landed first: that decides what it is on
+    bool buttonUp[3] = {};
+    std::vector<u32> fingersUp;
+    for (size_t i = 0; i < events.size(); ++i) {
+        const Event& e = events[i];
+        const bool finger = e.kind == EventKind::Finger, button = e.kind == EventKind::Button;
+        const auto in = [&](const std::vector<u32>& ids) { return std::find(ids.begin(), ids.end(), e.value) != ids.end(); };
+        const bool again = e.down && ((button && buttonUp[e.value]) || (finger && in(fingersUp)));
+        const bool moves = (e.kind == EventKind::Move && buttonNow[static_cast<u32>(MouseButton::Left)]) || (finger && e.down && in(fingersNow));
+        if (again || moves) {
+            later.insert(later.end(), events.begin() + static_cast<std::ptrdiff_t>(i), events.end());
+            break;
+        }
+        if (button && !e.down) buttonUp[e.value] = true;
+        if (finger && !e.down) fingersUp.push_back(e.value);
         if (e.kind == EventKind::Finger) {
             const bool now = std::find(fingersNow.begin(), fingersNow.end(), e.value) != fingersNow.end();
             if (!e.down && now) {
@@ -398,7 +413,7 @@ std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, 
     AndroidState* s = static_cast<AndroidState*>(m_platform);
     switch (e.kind) {
     case EventKind::Button:
-        m_input.setMousePosition(e.x, e.y);
+        if (e.value == static_cast<u32>(MouseButton::Left)) m_input.setMousePosition(e.x, e.y); // the second finger leaves the first one where it is
         m_input.setMouse(static_cast<MouseButton>(e.value), e.down);
         if (s && e.value == static_cast<u32>(MouseButton::Left)) {
             s->lastX = e.x;
