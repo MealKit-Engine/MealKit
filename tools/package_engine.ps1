@@ -1,7 +1,7 @@
 # Packs this engine as one zip that MkManager installs without building (ROADMAP R2, docs/DECISIONS.md 2026-11-12):
 #   tools\package_engine.ps1 [-Out <folder>] [-Config Editor]      (Windows PowerShell 5.1 or PowerShell 7 on Windows and Linux)
 # Contents: every tracked file except docs/ and .github/ (sources stay: a game whose engine modules or compiler differ compiles the engine),
-# plus the ready Editor build: build\<os>\Editor\bin (MkEditor.exe, mealkit.dll), engine\mealkit.lib, tools\*.exe and
+# plus the ready Editor build: build\<os>\Editor\bin (MkEditor.exe, mealkit.dll, mealkit_navbake.exe), engine\mealkit.lib, tools\*.exe and
 # (Linux: bin\MkEditor, bin\libmealkit.so [moved from engine\ so the editor's $ORIGIN runpath finds it], tools\mealkit_simcheck, ...) and
 # MealKitTargets.cmake with its absolute paths turned relative, so the extracted folder works wherever it lands.
 # Also the engine's built libraries for a game's Release, Export and Headless builds (build\<os>\Libs<Config>, made by build.ps1 with those
@@ -57,12 +57,14 @@ $binOut = Join-Path $stage "$sdkRel/bin"
 New-Item -ItemType Directory -Force $binOut, (Join-Path $stage "$sdkRel/engine"), (Join-Path $stage "$sdkRel/tools") | Out-Null
 if ($onLinux) {
     Copy-Item (Join-Path $sdk "bin/MkEditor") $binOut
+    Copy-Item (Join-Path $sdk "bin/mealkit_navbake") $binOut # MkRender bakes navigation meshes with it
     Copy-Item (Join-Path $sdk "engine/libmealkit.so") $binOut # beside the editor: its runpath is $ORIGIN (the build tree's engine/ folder isn't shipped)
     Get-ChildItem (Join-Path $sdk "bin") -Filter *.so* -File | Where-Object { $_.Name -notlike "libmealkit.so*" -and $_.Name -notlike "*_game.so" } |
         ForEach-Object { Copy-Item $_.FullName $binOut } # runtime libraries beside the editor, if any
     Get-ChildItem (Join-Path $sdk "tools") -File | Where-Object { $_.Extension -eq "" } | ForEach-Object { Copy-Item $_.FullName (Join-Path $stage "$sdkRel/tools") }
 } else {
-    foreach ($name in @("MkEditor.exe", "mealkit.dll")) { Copy-Item (Join-Path $sdk "bin\$name") $binOut }
+    # mealkit_navbake: MkRender bakes navigation meshes with it
+    foreach ($name in @("MkEditor.exe", "mealkit.dll", "mealkit_navbake.exe")) { Copy-Item (Join-Path $sdk "bin\$name") $binOut }
     Get-ChildItem (Join-Path $sdk "bin") -Filter *.dll | Where-Object { $_.Name -ne "mealkit.dll" -and $_.Name -notlike "*_game.dll" } |
         ForEach-Object { Copy-Item $_.FullName $binOut } # runtime DLLs beside the editor (SDL, dxcompiler, ...), if any
     Copy-Item (Join-Path $sdk "engine\mealkit.lib") (Join-Path $stage "$sdkRel/engine")
