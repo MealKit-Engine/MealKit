@@ -76,6 +76,7 @@ struct Options {
     bool exportGame = false; // [Shipping Build] right at start
     bool buildGame = false;  // [Game Code Build] right at start
     u32 players = 0;         // 0 = editor setting, 2~4 = multiplayer play (automated tests)
+    f32 netLagMs = -1.0f, netJitterMs = -1.0f, netLossPercent = -1.0f; // --net-lag/--net-jitter/--net-loss: simulated network of play in this run, instead of the saved setting
     bool upgrade = false;    // project upgrade right at start
     bool projectSettings = false; // start with the [Project Settings] window open
     bool tables = false;          // start with the [Tables] window open
@@ -139,6 +140,9 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else if (a == "--export") o.exportGame = true;
         else if (a == "--build-game") o.buildGame = true;
         else if (a == "--players" && next(v)) o.players = static_cast<u32>(std::atoi(v));
+        else if (a == "--net-lag" && next(v)) o.netLagMs = static_cast<f32>(std::atof(v));
+        else if (a == "--net-jitter" && next(v)) o.netJitterMs = static_cast<f32>(std::atof(v));
+        else if (a == "--net-loss" && next(v)) o.netLossPercent = static_cast<f32>(std::atof(v));
         else if (a == "--upgrade") o.upgrade = true;
         else if (a == "--project-settings") o.projectSettings = true;
         else if (a == "--coedit-host" && next(v)) o.coeditHost = std::atoi(v);
@@ -482,6 +486,9 @@ int main(int argc, char** argv) {
             editor::PlayConfig config;
             config.players = editor.playPlayers();
             config.clientBots = editor.playClientBots();
+            config.netLagMs = opt.netLagMs >= 0.0f ? opt.netLagMs : editor.playLagMs();
+            config.netJitterMs = opt.netJitterMs >= 0.0f ? opt.netJitterMs : editor.playJitterMs();
+            config.netLossPercent = opt.netLossPercent >= 0.0f ? opt.netLossPercent : editor.playLossPercent();
             config.bot = opt.bot;
             config.shadow = editor.shadowCheck();
             config.menus = (editor.playMenus() || opt.playMenus) && !opt.bot;

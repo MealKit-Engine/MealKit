@@ -245,6 +245,13 @@ public:
     u32 playPlayers() const { return m_playPlayers; }
     void setPlayPlayers(u32 players) { m_playPlayers = players < 1 ? 1 : players > 4 ? 4 : players; }
     bool playClientBots() const { return m_playClientBots; }
+    // Simulated network of multiplayer play (Preferences playLagMs...)
+    f32 playLagMs() const { return m_prefs.playLagMs; }
+    f32 playJitterMs() const { return m_prefs.playJitterMs; }
+    f32 playLossPercent() const { return m_prefs.playLossPercent; }
+    void setPlayNetwork(f32 lagMs, f32 jitterMs, f32 lossPercent) {
+        m_prefs.playLagMs = lagMs, m_prefs.playJitterMs = jitterMs, m_prefs.playLossPercent = lossPercent;
+    }
     bool shadowCheck() const { return m_shadowCheck; }
     bool playMenus() const { return m_prefs.playMenus; } // solo: start at the game's first screen (games with menus; saved)
     // Debug controls for the running simulation (pause/rewind/shadow simulation). nullptr when play ends
@@ -527,6 +534,7 @@ private:
     const char* m_focusPanel = nullptr; // panel to bring to front (when the mode changes)
     int m_focusFrames = 0;
     u32 m_playPlayers = 1;
+    void drawPlayNetworkOptions(); // part of the play options drop-down (MenuBar.cpp)
     bool m_shadowCheck = true;
     game::SimDebug* m_simDebug = nullptr;
     bool m_canPause = false;
