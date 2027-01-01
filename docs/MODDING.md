@@ -65,6 +65,7 @@ mealkit_modcook my-mod
 
 `mealkit_modcook` writes `tree.glb.mkmodel` (and `.mkcam` for camera clips, `.mkenv` for an HDR image) next to each source and skips ones that are
 up to date. `--make-mod` then packs those files and leaves the sources out; it refuses a model without them, or with older ones, and says to run the tool.
+An engine update can change the format (0.28.0 of module asset did: version 9). The game then refuses older files; run the new engine's `mealkit_modcook`, which makes them again, and pack the mod again.
 A model's collision shape is part of the content hash, so a pack with a `.mkmodel` is one that **everyone in a match needs** (`--make-mod` lists it).
 
 ## 3. Install it

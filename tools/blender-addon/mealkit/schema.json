@@ -10,7 +10,7 @@
     "material": {"baseColorFactor": true, "vertexColor": true, "textures": true,
                  "textureInputs": ["Base Color", "Normal", "Metallic", "Roughness", "Emission Color"], "alphaClip": true},
     "skinning": true,
-    "maxJoints": 64,
+    "maxJoints": 256,
     "animation": true,
     "morphTargets": true,
     "maxMorphTargets": 256,

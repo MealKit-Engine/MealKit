@@ -171,11 +171,11 @@ Items, in suggested order:
 
 ## Anime-style multiplayer games (ordered 2027-01-01)
 
-The user set the main audience: multiplayer games with a niche ("subculture") following or smaller, read as anime-style games. Build in this order. From a reading of the code; confirm items 1 and 2 with a real VRoid-type character.
+The user set the main audience: multiplayer games with a niche ("subculture") following or smaller, read as anime-style games. Build in this order; done items are in `docs/CHANGELOG.md` and keep their numbers here. From a reading of the code; confirm items 1 and 2 with a real VRoid-type character.
 
-1. Characters load whole: more than 64 joints, and meshes on more than one skin.
+1. Done: characters load whole (up to 256 joints, every skin).
 2. See-through materials on characters and lit transparency (eyelashes, brows, blush, veils).
-3. Animation files shared between characters with the same skeleton.
+3. Done: animation files shared between characters with the same skeleton.
 4. VRM import: humanoid bone map, expression presets, eye look-at, toon values; keep unlit materials, second UVs and texture transforms.
 5. Toon look per material: shade color, ramp, shadow threshold, receiving shadows.
 6. Outlines: screen-constant width, width mask, smoothed normals.
