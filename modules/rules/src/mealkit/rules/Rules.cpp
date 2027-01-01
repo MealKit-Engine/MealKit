@@ -1,3 +1,4 @@
+// Vendored copy of module-rules v0.1.2; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/rules/Rules.h"
 
 #include "Luau/Ast.h"
