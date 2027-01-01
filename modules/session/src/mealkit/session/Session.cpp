@@ -6,6 +6,10 @@
 #include <algorithm>
 #include <cmath>
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+
 namespace mealkit::session {
 
 const char* inputKindName(InputKind kind) {
@@ -35,6 +39,8 @@ const char* platformName() {
     return "android";
 #elif defined(__EMSCRIPTEN__)
     return "web";
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+    return "ios";
 #elif defined(__APPLE__)
     return "macos";
 #elif defined(__linux__)

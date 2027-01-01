@@ -22,6 +22,9 @@
 #                  push them with adb and run them on a device (determinism comparison between Android and desktop builds)
 #     AndroidExport  Linux: the game for Android arm64 (Vulkan) as an APK, export/android/<name>.apk (same NDK; plus the SDK's
 #                  build-tools and platform beside the NDK and a JDK, cmake/AndroidApk.cmake); install it with adb install -r
+#     IosSimulator  Mac with Xcode: the game for Xcode's iOS Simulator, export/ios-simulator/<name>.app (cmake/toolchains/ios.cmake,
+#                  cmake/IosApp.cmake). tools/ios_simulator.ps1 builds, installs and starts it in one go
+#     IosExport  Mac with Xcode: the game for iPhone and iPad, export/ios/<name>.app; a device takes it once it is signed (cmake/IosApp.cmake)
 # Environment: MEALKIT_MKRENDER_DIR / MEALKIT_MKAUDIO_DIR build against a local MkRender / MkAudio checkout instead of third_party
 #              MEALKIT_LTO=0  no link-time optimization in Release (a much faster MSVC link; exports keep it; set it before the build tree is made)
 #              MEALKIT_PREBUILT=0  compile an installed engine from source instead of using its built libraries (slower to build, optimized across the engine and the game)
@@ -113,6 +116,7 @@ if ($Config -like "profile:*") {
     }
 }
 
+$exportConfigs = @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport", "IosSimulator", "IosExport")
 $buildType = $Config
 $buildName = $Config
 $extra = @()
@@ -163,6 +167,11 @@ switch ($Config) {
         $extra = @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") # the toolchain file below makes it the Android build
         if ($Target.Count -eq 0) { $Target = @("game_export") }
     }
+    { $_ -in @("IosSimulator", "IosExport") } {
+        $buildType = "Release"
+        $extra = @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") # the toolchain file below makes it the iOS build
+        if ($Target.Count -eq 0) { $Target = @("game_export") }
+    }
     # The engine's libraries as an installed engine ships them (cmake/MealKitLibs.cmake): the engine side of a game's Release,
     # Export and (Linux) Headless builds
     { $_ -in @("LibsRelease", "LibsExport", "LibsHeadless") } {
@@ -195,7 +204,7 @@ switch ($Config) {
     "WebGPU" { $buildType = "Release"; $extra = @("-DMEALKIT_RHI=WebGPU") } # Linux: Dawn (MkRender's WebGPU backend)
     "WebGPUEditor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor", "-DMEALKIT_RHI=WebGPU"); $isEditor = $true }
     "Editor" { $buildType = "RelWithDebInfo"; $extra = @("-DMEALKIT_BUILD_KIND=Editor"); $isEditor = $true }
-    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, Sanitize, Coverage, HeadlessOnly, WebHeadless, AndroidHeadless, AndroidExport, LibsRelease, LibsExport, LibsHeadless)" }
+    default { Fail "unknown configuration '$Config' (Release, Debug, Profile, Export, VulkanExport, WebGPUExport, WindowsExport, WebExport, profile:<name>, Editor, ClangCL, Vulkan, VulkanEditor, WebGPU, WebGPUEditor, EOS, Presets, Headless, Sanitize, Coverage, HeadlessOnly, WebHeadless, AndroidHeadless, AndroidExport, IosSimulator, IosExport, LibsRelease, LibsExport, LibsHeadless)" }
 }
 
 if ($onWindows) {
@@ -258,6 +267,14 @@ if ($onWindows) {
         $extra += @("-DCMAKE_TOOLCHAIN_FILE=$engineDir/cmake/toolchains/android-ndk.cmake", "-DMEALKIT_ANDROID_NDK=$ndk")
         # SimCheck and the other build tools: the Linux ones of the Headless build (AndroidExport: the Release build that cooks) made below
         $env:MEALKIT_HOST_TOOLS = Join-Path (Get-NewBuildDir $projectDir $(if ($Config -eq "AndroidExport") { "Release" } else { "Headless" })) "tools"
+    } elseif ($Config -in @("IosSimulator", "IosExport")) {
+        if (-not $IsMacOS) { Fail "$Config needs a Mac with Xcode" }
+        $sdk = if ($Config -eq "IosSimulator") { "iphonesimulator" } else { "iphoneos" }
+        & xcrun --sdk $sdk --show-sdk-path *> $null
+        if ($LASTEXITCODE -ne 0) { Fail "no iOS SDK: install Xcode from the App Store, start it once, then run: sudo xcode-select -s /Applications/Xcode.app" }
+        $extra += @("-DCMAKE_TOOLCHAIN_FILE=$engineDir/cmake/toolchains/ios.cmake", "-DMEALKIT_IOS_SIMULATOR=$(if ($Config -eq 'IosSimulator') { 'ON' } else { 'OFF' })")
+        # SimCheck and the other build tools: the Mac ones of the Release build made below for cooking
+        $env:MEALKIT_HOST_TOOLS = Join-Path (Get-NewBuildDir $projectDir "Release") "tools"
     } elseif ($Config -notin @("Headless", "HeadlessOnly", "Sanitize", "Coverage", "LibsHeadless")) { # every other configuration is a front end build here (Release, Export ... = the Linux game exe)
         if ($IsMacOS) {
             if ($Config -match "Editor") { Fail "${Config}: the macOS front end is the game only for now (no editor)" }
@@ -266,7 +283,7 @@ if ($onWindows) {
             $extra += "-DMEALKIT_LINUX_FRONTEND=ON"
         }
     }
-    $cross = $emscripten -or $Config -in @("WindowsExport", "AndroidHeadless", "AndroidExport") # the compilers come from the toolchain file
+    $cross = $emscripten -or $Config -in @("WindowsExport", "AndroidHeadless", "AndroidExport", "IosSimulator", "IosExport") # the compilers come from the toolchain file
     if (-not $cross -and -not $env:CC) { $extra += "-DCMAKE_C_COMPILER=clang" }
     if (-not $cross -and -not $env:CXX) { $extra += "-DCMAKE_CXX_COMPILER=clang++" }
 }
@@ -307,7 +324,11 @@ if ($isEditor -and $projectDir -ne $engineDir -and -not $installedEngine) {
     Invoke-Self $engineDir $Config "Engine editor build failed. If MkEditor is running and the engine changed, close it and build again."
 }
 # Export cooks the assets with the development Release exe (game/Cook.h), so bring that up to date first
-if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) { Invoke-Self $projectDir "Release" "The Release build used for cooking failed." }
+if ($Config -in @("IosSimulator", "IosExport") -and $Target -notcontains "game_export") {
+    # One game (<name>_export): only its Release program and the tools the export runs. In this process: -File takes no list of targets
+    & $PSCommandPath -Project $projectDir -Config Release -Target (@($Target | ForEach-Object { $_ -replace '_export$', '' }) + "mealkit_layoutcheck")
+    if ($LASTEXITCODE -ne 0) { Fail "The Release build used for cooking failed." }
+} elseif ($Config -in $exportConfigs) { Invoke-Self $projectDir "Release" "The Release build used for cooking failed." }
 # The Android headless build runs the Linux build tools (MEALKIT_HOST_TOOLS above)
 if ($Config -eq "AndroidHeadless") { Invoke-Self $projectDir "Headless" "The Linux Headless build (its build tools) failed." }
 
@@ -341,7 +362,7 @@ try {
     $configured = (Test-Path (Join-Path $buildDir "build.ninja")) -and (Test-Path (Join-Path $buildDir "CMakeCache.txt"))
     if (-not ($isEditor -and $configured)) {
         # Always set for an export (empty clears the value a previous profile left in the CMake cache)
-        if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) { $extra += @("-DMEALKIT_EXPORT_DIR=$exportOut", "-DMEALKIT_LTO=ON") } # what ships is always optimized, whatever MEALKIT_LTO says
+        if ($Config -in $exportConfigs) { $extra += @("-DMEALKIT_EXPORT_DIR=$exportOut", "-DMEALKIT_LTO=ON") } # what ships is always optimized, whatever MEALKIT_LTO says
         Invoke-Native "cmake" (@("-S", $projectDir, "-B", $buildDir, "-G", "Ninja", "--no-warn-unused-cli", "-DCMAKE_BUILD_TYPE=$buildType",
                 "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", "-DMEALKIT_ROOT=$engineDir") + $extra)
     }
@@ -373,8 +394,8 @@ try {
     foreach ($lock in $locks) { $lock.Dispose() }
 }
 if ($IsLinux) { & bash (Join-Path $PSScriptRoot "build_cache.sh") auto }
-if ($Config -in @("Export", "VulkanExport", "WebGPUExport", "WindowsExport", "WebExport", "AndroidExport")) {
-    $exportOs = switch ($Config) { "WebExport" { "web" } "WindowsExport" { "windows" } "AndroidExport" { "android" } default { $MealKitBuildOs } }
+if ($Config -in $exportConfigs) {
+    $exportOs = switch ($Config) { "WebExport" { "web" } "WindowsExport" { "windows" } "AndroidExport" { "android" } "IosSimulator" { "ios-simulator" } "IosExport" { "ios" } default { $MealKitBuildOs } }
     Write-Host "[MealKit] Export OK: $(if ($exportOut) { $exportOut } else { Join-Path (Join-Path $projectDir 'export') $exportOs })"
     Show-LeftOut
 } else {

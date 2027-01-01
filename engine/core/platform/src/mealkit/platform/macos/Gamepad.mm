@@ -1,4 +1,4 @@
-// macOS gamepads: the GameController framework (GCController, extended gamepad profile: Xbox, PlayStation, Switch Pro and MFi pads).
+// macOS and iOS gamepads: the GameController framework (GCController, extended gamepad profile: Xbox, PlayStation, Switch Pro and MFi pads).
 // Polled each frame like the other platforms; the framework tracks connections, so no per-slot check interval is needed.
 // Pads send input only while the app is in front (the framework's default). Built with ARC (-fobjc-arc, engine/CMakeLists.txt).
 #include "mealkit/platform/Gamepad.h"
@@ -25,7 +25,7 @@ void read(GCExtendedGamepad* g, PadState& p) {
     setButton(p, pad::DPadDown, g.dpad.down.isPressed);
     setButton(p, pad::DPadLeft, g.dpad.left.isPressed);
     setButton(p, pad::DPadRight, g.dpad.right.isPressed);
-    if (@available(macOS 10.14.1, *)) { // optional buttons (nil on pads without them)
+    if (@available(macOS 10.14.1, iOS 13.0, *)) { // optional buttons (nil on pads without them)
         if (g.buttonOptions) setButton(p, pad::Back, g.buttonOptions.isPressed);
         if (g.leftThumbstickButton) setButton(p, pad::LeftThumb, g.leftThumbstickButton.isPressed);
         if (g.rightThumbstickButton) setButton(p, pad::RightThumb, g.rightThumbstickButton.isPressed);

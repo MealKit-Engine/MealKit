@@ -9,6 +9,8 @@
 #include <unistd.h>
 #if defined(__linux__)
 #include <sys/prctl.h>
+#elif defined(__APPLE__)
+#include <TargetConditionals.h>
 #endif
 
 #include <cerrno>
@@ -188,6 +190,9 @@ bool launchDetached(const std::string& exe, const std::string& arguments, const 
 }
 
 bool hasCppCompiler() {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+    return false; // no child processes there (std::system doesn't exist)
+#else
     if (const char* off = std::getenv("MEALKIT_NO_COMPILER"); off && off[0] == '1') return false;
     // tools/build.ps1 uses clang/clang++ (or $CXX), CMake and Ninja
     const char* cxx = std::getenv("CXX");
@@ -195,6 +200,7 @@ bool hasCppCompiler() {
     const std::string probe = "command -v \"" + compiler + "\" >/dev/null 2>&1 && command -v cmake >/dev/null 2>&1 && "
                               "command -v ninja >/dev/null 2>&1";
     return std::system(probe.c_str()) == 0;
+#endif
 }
 
 } // namespace mealkit

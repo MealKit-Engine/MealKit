@@ -144,6 +144,10 @@ else()
         target_link_libraries(mkaudio PRIVATE m)
     else()
         target_link_libraries(mkaudio PRIVATE "-framework CoreFoundation" "-framework CoreAudio" "-framework AudioToolbox")
+        if(CMAKE_SYSTEM_NAME STREQUAL "iOS") # miniaudio talks to AVAudioSession there, which is Objective-C
+            target_link_libraries(mkaudio PRIVATE "-framework AVFoundation" "-framework Foundation")
+            set_source_files_properties(src/MiniaudioImpl.cpp PROPERTIES COMPILE_OPTIONS "-w;-xobjective-c++")
+        endif()
     endif()
 endif()
 

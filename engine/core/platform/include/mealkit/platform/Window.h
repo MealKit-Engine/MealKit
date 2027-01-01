@@ -67,7 +67,7 @@ public:
     // Processes messages and updates input state. false when the window is closed.
     bool pumpMessages();
 
-    void* nativeHandle() const { return m_hwnd; } // Windows: HWND, Linux: XlibWindowHandle*, macOS: CAMetalLayer*, Android: ANativeWindow*, browser: WebCanvasHandle*
+    void* nativeHandle() const { return m_hwnd; } // Windows: HWND, Linux: XlibWindowHandle*, macOS, iOS: CAMetalLayer*, Android: ANativeWindow*, browser: WebCanvasHandle*
     u32 width() const { return m_width; }
     u32 height() const { return m_height; }
     bool minimized() const { return m_minimized; }
@@ -100,7 +100,7 @@ public:
 
     Input& input() { return m_input; }
     // A text input widget is being typed in (the game sets this from its UI every frame). `current` is the field's text and
-    // maxChars its character limit, read once when active turns on. Where the person has no keyboard (Android) the window asks
+    // maxChars its character limit, read once when active turns on. Where the person has no keyboard (Android, iOS) the window asks
     // for the text in a system dialog and answers through input(): backspaces for `current`, the new text, then Enter (OK) or
     // Esc (cancel), as if it was typed. Other platforms type on the keyboard and ignore this
     void setTextInput(bool active, const std::string& current, u32 maxChars) {
@@ -139,7 +139,7 @@ private:
 };
 
 // The clipboard's text (UTF-8), through the window made last. false when there is none. A browser gives what was pasted into the page last;
-// Android keeps the text inside the game
+// Android and iOS keep the text inside the game (iOS also gives what the game copies to other apps)
 bool clipboardText(std::string& out);
 void setClipboardText(const std::string& text);
 

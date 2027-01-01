@@ -1,6 +1,6 @@
 # Build the shipping folder (run by the game_export target via cmake -P).
 # Input: WEB_WORKLET (browser build with the AudioWorklet: more scripts and a _headers file), WEB (browser: GAME_EXE is <name>.html with .js and .wasm beside it), ANDROID (GAME_EXE is lib<name>.so; the folder is then
-# packed into export/android/<name>.apk by AndroidApk.cmake with GAME_NAME, ANDROID_SDK, ANDROID_JDK, ANDROID_MIN_SDK, ENGINE_DIR), GAME_EXE, PACK (cooked by <game>.exe --cook, game/Cook.h), PROJECT_FILE, ENGINE_VERSION, OUT_DIR, SYMBOLS_DIR (empty: keep no symbols), STEAM_DLL/EOS_DLL (empty if absent), STEAM_APP_ID, NOTICES (merged notices)
+# packed into export/android/<name>.apk by AndroidApk.cmake with GAME_NAME, ANDROID_SDK, ANDROID_JDK, ANDROID_MIN_SDK, ENGINE_DIR), IOS (made into export/ios/<name>.app by IosApp.cmake with GAME_NAME, ENGINE_DIR, IOS_SIMULATOR, MIN_IOS, MOLTENVK_FRAMEWORK, ICON), GAME_EXE, PACK (cooked by <game>.exe --cook, game/Cook.h), PROJECT_FILE, ENGINE_VERSION, OUT_DIR, SYMBOLS_DIR (empty: keep no symbols), STEAM_DLL/EOS_DLL (empty if absent), STEAM_APP_ID, NOTICES (merged notices)
 foreach(var GAME_EXE PACK PROJECT_FILE OUT_DIR NOTICES)
     if(NOT ${var})
         message(FATAL_ERROR "MealKitExport: ${var} is not set")
@@ -147,4 +147,7 @@ get_filename_component(exe_name "${GAME_EXE}" NAME)
 message(STATUS "Exported ${exe_name} to ${OUT_DIR}")
 if(ANDROID)
     include("${CMAKE_CURRENT_LIST_DIR}/AndroidApk.cmake")
+endif()
+if(IOS)
+    include("${CMAKE_CURRENT_LIST_DIR}/IosApp.cmake")
 endif()
