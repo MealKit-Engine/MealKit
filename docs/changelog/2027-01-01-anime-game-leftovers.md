@@ -1,0 +1,7 @@
+## Leftovers from a small anime co-op game (2027-01-01; ROADMAP "1.0 checklist" G5)
+
+- **Tools menu**: the editor shows it also when no tool is installed and MkManager has listed none, with **Get Tools with MkManager...** (without MkManager it opens the download page). Before, the whole menu was missing.
+- **VRM credits**: an exported game's `THIRD_PARTY_NOTICES.txt` names the author, version, copyright and license links that each packed VRM avatar (0.x or 1.0) says of itself. Contact addresses are left out. `tools/gen_notices.ps1 -Pack` takes the cook's list, so avatars that are not in the game are not listed; `tools/check_avatar_notices.ps1` checks it.
+- **Starter clips**: every new 3D project has `models/animations/starter_clips.glb` with `idle`, `walk`, `run`, `sit`, `clap`, `nod` and `cheer`, on a plain humanoid with elbows and knees, made by `tools/make_sample_models.py`. Name it in a character's animation files. `upgrade_project.ps1` adds it to older projects. 2D projects don't get it.
+- **Manual (G5)**: MkManager, MkAudio and MkUI have pages of their own (`manual/manager.md`, `mkaudio.md`, `mkui.md` in MealKit-Docs), which their Help opens (MkManager 0.18.3, MkAudio 0.31.1, MkUI 0.45.4). MkAudio's Help had opened the part "Events inside events" because its label stood there.
+- **Unchecked**: Windows and macOS; Windows PowerShell 5.1 reading an avatar's notices; the Tools menu entry clicked with MkManager installed.
