@@ -173,6 +173,21 @@ foreach ($module in $info.modules) {
     if ($LASTEXITCODE -ne 0) { throw "could not add the module $module" }
 }
 Copy-Assets $info
+# Conversations and quests are only seen where the game code draws them: the templates arena, coop and racing do, a game of your own may not
+function Test-GameDraws([string]$pattern) {
+    foreach ($dir in "source", "app", "view") {
+        $from = Join-Path $Project $dir
+        if (-not (Test-Path $from)) { continue }
+        if (Get-ChildItem $from -Recurse -File | Where-Object { $_.Extension -in ".h", ".cpp" } | Select-String -Pattern $pattern -List | Select-Object -First 1) { return $true }
+    }
+    return $false
+}
+if ($info.modules -contains "dialogue" -and -not (Test-GameDraws 'dialogue/view/Dialogue(Box|View)\.h')) {
+    Write-Warning "this game's code draws no conversations, so nobody will see them: add dialogue::Box to GameSession (modules/dialogue/docs/index.md `"Designer surface`")"
+}
+if ($info.modules -contains "quest" -and -not (Test-GameDraws 'quest/view/QuestView\.h')) {
+    Write-Warning "this game's code draws no quest tracker: fill quest::QuestVm in GameSession (modules/quest/docs/index.md)"
+}
 Merge-Composition $info
 Merge-Rows $info
 Write-Host "Added the kit '$($info.name)' to $Kind. The game code has to run the composition for this kind (docs/MODULES.md `"Composition`"), then be built again."

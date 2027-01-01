@@ -1,0 +1,24 @@
+# How a character moves, for the players and every thing without animation states of its own (MkRender, Animation window; asset/AnimStates.h in the engine).
+# The clips are the model's: give another model animation files in MkRender (Inspector, Animation files). The first state is the one it begins in.
+# A condition asks for speed (m/s), grounded, or a field the rules declare for the player or thing: "-> down if down".
+# "on Name" waits for emit("Name", p) in assets/rules/main.luau, or for Jump and Spawn.
+@format anim 1
+
+state idle
+  clip idle
+  -> wave on Deliver
+  -> move if speed > 0.6
+
+state move
+  blend speed
+    idle 0
+    run 5
+  blendIn 0.2
+  -> idle if speed < 0.4
+
+state wave
+  clip wave
+  loop false
+  blendIn 0.1
+  -> move if speed > 0.6
+  -> idle if end

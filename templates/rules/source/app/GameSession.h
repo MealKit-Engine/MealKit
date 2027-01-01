@@ -4,6 +4,7 @@
 #include "app/SaveData.h"
 #include "sim/World.h"
 #include "view/Camera.h"
+#include "view/Characters.h"
 #include "view/Draw.h"
 #include "view/Hud.h"
 #include "view/LocalInput.h"
@@ -52,6 +53,7 @@ private:
     mealkit::game::PlayOptions m_options;
     GameCamera m_camera;     // the match: virtual cameras of the scene, or following my character
     GameCamera m_menuCamera; // behind the menu/lobby
+    Characters m_characters; // models, animation states and weapons of players and things
     LocalInput m_input;
     std::vector<mealkit::render::ReflectionProbe> m_probes; // filled every frame
     std::vector<mealkit::render::PointLight> m_lights;      // filled every frame

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sim/World.h"
+#include "view/Characters.h"
 #include "view/ViewTuning.h"
 
 #include "mealkit/render/ModelDraw.h" // asset::ModelCache + its drawing
@@ -21,8 +22,8 @@ void applyLights(const mealkit::scene::Scene& scene, std::vector<mealkit::render
                  mealkit::render::FrameParams& frame); // pictures: cookies of spot lights
 void applyProbes(const mealkit::scene::Scene& scene, mealkit::asset::ModelCache& models,
                  std::vector<mealkit::render::ReflectionProbe>& probes, mealkit::render::FrameParams& frame);
-// Characters and the things of the rules, interpolated by alpha between the previous and current tick
+// Characters and the things of the rules, interpolated by alpha between the previous and current tick. characters: after its begin() for this frame
 void drawWorld(const World& world, const WorldState& previous, const WorldState& current, f32 alpha, const ViewTuning& look,
-               mealkit::asset::ModelCache& models, mealkit::render::DrawList& out);
+               mealkit::asset::ModelCache& models, Characters& characters, mealkit::render::DrawList& out);
 
 } // namespace sandbox

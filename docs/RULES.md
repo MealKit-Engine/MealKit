@@ -81,7 +81,7 @@ Names can be added, removed and changed while playing. What is still there keeps
 | `speed` | **Can be set**: 1 is normal, 0 stands still, 2 is twice as fast |
 | your own | From `rules.player` |
 
-`pressed(p, "action")` is true only in the tick the button went down. `move(p, x, y, z)` puts a player somewhere, `push(p, x, y, z)` adds to their speed (m/s). In the template a player with a field `down = true` is drawn lying on the ground.
+`pressed(p, "action")` is true only in the tick the button went down. `move(p, x, y, z)` puts a player somewhere, `push(p, x, y, z)` adds to their speed (m/s). In the template a player with a field `down = true` is drawn lying on the ground (see "Characters").
 
 ### Things
 
@@ -97,6 +97,7 @@ rules.things = {
 | `max` | The most there can be at once (needed) |
 | `size` | In meters, one number or `{x, y, z}` |
 | `color`, `model` | `"#RRGGBB"`; `"models/crate.glb"` draws that instead of a box |
+| `animation` | `"slime"`: a model with a skeleton moves by `assets/animation/slime.anim` instead of the players' file |
 | `fields` | Your own values, like `rules.player` |
 | `body` | `"box"`, `"ball"` or `"capsule"`: the physics moves it, it falls, rolls and pushes |
 | `fixed`, `upright` | With a body: stays where it is put; never falls over |
@@ -120,6 +121,40 @@ rules.things = {
 ### Sound and effects
 
 `emit("Hurt", p)` tells every screen that it happened, at the place of the player or thing. What it looks and sounds like is in `assets/game.feedback` (editor, [Feedback]): a reaction with the name `Hurt`, with a sound, particles, light, camera shake and so on. `Hurt.local` with `players local` is for the hurt player only. A third value is the strength: `emit("Bang", crate, hit.speed)` with `strengthFrom strength` in the reaction.
+
+### Characters
+
+The template draws the players with a character model, and a thing whose `model` has a skeleton the same way: it stands, runs and turns to where it goes, its hair and clothes swing, and the trails, effects and held models of its `.import` file show. None of it needs code, and none of it changes the game: it is only drawn.
+
+Choose the looks in the editor's [Tuning] window (`assets/view.tuning`):
+
+```
+character.model models/characters/hero.vrm
+character.animation character
+character.weapon models/weapons/sword.glb
+character.weaponPoint grip
+```
+
+- **`character.model`**: a `.vrm`, `.glb` or `.gltf` with a skeleton. Empty draws boxes. A VRM avatar has no animations of its own: give it files that have some in MkRender (Inspector, **Animation files**). The template's `models/characters/rig_figure.glb` has `idle`, `run` and `wave`, and they are fitted to another skeleton.
+- **`character.animation`**: the states in `assets/animation/<name>.anim`, which name the model's clips.
+- **`character.weapon`**: held by every player at the attach point `character.weaponPoint`, or in the right hand when the model has no point of that name. To hold something only part of the time, or to give a thing a weapon, use a `hold` line in the model's `.import` file instead (MkRender, [View] > Animation, **Hold a model at a joint**).
+- `playerColor`, `scale`, `footOffset` and the others are explained in the window.
+
+The rules play animations through that file:
+
+```
+state idle
+  clip idle
+  # emit("Deliver", p) in the rules
+  -> wave on Deliver
+  -> move if speed > 0.6
+  # a field: rules.player = { down = false }
+  -> down if down
+```
+
+- **`on <name>`** waits for `emit("<name>", p)`, for the player or thing it was given. `Jump` and `Spawn` come by themselves.
+- **`if`** can ask for `speed` (m/s), `grounded` and every field the rules declare for the player or thing: numbers, `true`/`false`, and names from a list as their place in it, from 0.
+- A player with `down = true` lies on the ground, unless the file has a state `down`.
 
 ### The rest
 
@@ -150,7 +185,7 @@ The engine module `rules` runs the file inside the simulation. A project that ha
 1. `MEALKIT_ARRAY(u64, 4096, cells, "Everything the rules keep")` in `WorldState`, a `mealkit::rules::Rules` in `World`.
 2. At match start, after the scene's bodies: `rules::readSources` (outside `sim/`), then `rules.load(sources, setup)` and `rules.start(cells, seed, players, count)`.
 3. Every tick after `physics.step`: fill a `PlayerView` per player, `rules.tick(...)`, then apply `changes()` and use `playerSpeed()` when moving.
-4. View side: `things()` for drawing, `hud()` for the text, `ctx.feedback.trigger(rules.view(event), localPlayer)` for each of `events()`.
+4. View side: `things()` for drawing, `playerValues()` and `thingValues()` for the animation (`source/view/Characters.cpp`), `hud()` for the text, `ctx.feedback.trigger(rules.view(event), localPlayer)` for each of `events()`.
 
 Why it stays in sync: the script's own memory holds nothing between ticks, which is checked when loading; the values are in the hashed state; and Luau is patched where results or orders differed between systems (`third_party/luau/patches/determinism.patch`). `mealkit_tests --only rules` compares the numbers on Windows, macOS, Linux and in WebAssembly.
 

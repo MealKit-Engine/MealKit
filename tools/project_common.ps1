@@ -264,6 +264,24 @@ function Get-SampleAssets([string]$template = "arena") {
     return $files
 }
 
+# Languages a new project of this template has texts in (assets/strings/<language>.txt; folder templates get en and ko, Get-TemplateStrings)
+function Get-TemplateLanguages([string]$template) {
+    if (Test-FolderTemplate $template) { return @("en", "ko") }
+    $strings = Join-Path (Get-TemplateSampleDir $template) "assets/strings"
+    return @(Get-ChildItem $strings -Filter *.txt -ErrorAction SilentlyContinue | Where-Object { $_.Name -notlike "editor.*" } | ForEach-Object { $_.BaseName })
+}
+
+# The default language of a new project: the one asked for, else this PC's (ko-KR: ko) when there are texts in it, else English
+function Get-ProjectLanguage([string]$wanted, [string[]]$available) {
+    if ($wanted) { return $wanted }
+    $culture = [Globalization.CultureInfo]::CurrentUICulture
+    while ($culture.Name) {
+        foreach ($l in $available) { if ($l -ieq $culture.Name) { return $l } }
+        $culture = $culture.Parent
+    }
+    return "en"
+}
+
 # The empty template's strings/<lang>.txt: the engine's lines whose keys the project uses (its .ui files, string literals in its code,
 # its input actions) or the engine itself reads (settings., language., title., sub., game.), with game.title set to the project name
 function Get-TemplateStrings([string]$name, [Collections.IDictionary]$source, [Collections.IDictionary]$assets) {

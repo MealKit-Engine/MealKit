@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.35.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.36.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/ModelCache.h"
 
 #include "mealkit/asset/Cooked.h"
@@ -881,6 +881,7 @@ bool ModelCache::finish(const std::string& path, Prepared& in, Model& out) {
     {
         std::vector<std::string> problems;
         model.effects = linkEffects(cooked.effects, model.attachPoints, model.skeleton, problems);
+        for (AttachedEffect& e : model.effects) e.models = this;
         for (const std::string& p : problems) MEALKIT_WARN("Model %s, effects: %s", path.c_str(), p.c_str());
     }
 
