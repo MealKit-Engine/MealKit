@@ -1,0 +1,32 @@
+# Français: translated by Claude, not yet checked by a native speaker. Format: see ko.txt beside it.
+
+Default UDP port (--host, --join) = Port UDP par défaut (--host, --join)
+Most players in a new room (up to 8) = Joueurs max. dans un nouveau salon (jusqu'à 8)
+Matches started = Parties commencées
+Gravity (m/s²) = Gravité (m/s²)
+Character half height (m) = Demi-hauteur du personnage (m)
+Character radius (m) = Rayon du personnage (m)
+Character mass (kg) = Masse du personnage (kg)
+Step aside this far when there are more players than spawn points (m) = Se décaler d'autant quand les joueurs dépassent les points d'apparition (m)
+Falling below this height respawns (m) = Tomber sous cette hauteur fait réapparaître (m)
+Respawn delay (s) = Délai de réapparition (s)
+Friction of the scene's solids = Friction des solides de la scène
+Player slot = Emplacement de joueur
+Velocity = Vitesse
+Movement (mode, physics body, on the ground) = Mouvement (mode, corps physique, au sol)
+Connected = Connecté
+Score = Score
+Character (none: waiting to respawn) = Personnage (aucun : attend de réapparaître)
+Respawn = Réapparition
+Value (what it means depends on the kind) = Valeur (son sens dépend du type)
+Player count = Nombre de joueurs
+Characters = Personnages
+Match time played (s) = Temps de partie joué (s)
+Half the height of the view (m, orthographic) = Demi-hauteur de la vue (m, orthographique)
+Pixels of your pixel art per meter (0: no pixel snapping). With snapping the zoom is a whole number and the camera moves on the screen's pixels = Pixels de votre pixel art par mètre (0 : sans aimantation). Avec, le zoom est entier et la caméra suit les pixels de l'écran
+Middle of the view (m, on the plane) = Centre de la vue (m, sur le plan)
+Near plane (m, may be negative as the view is orthographic) = Plan proche (m, peut être négatif en vue orthographique)
+Far plane (m) = Plan lointain (m)
+Camera before the match starts = Caméra avant le début de la partie
+Camera = Caméra
+Player color = Couleur du joueur

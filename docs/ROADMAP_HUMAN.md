@@ -120,6 +120,9 @@ The Simulator needs no iPhone and no Apple account. It shows whether a game star
 
 ## A person looking at or clicking something
 
+- [ ] **Native speakers read the translations** (2027-01-01): Japanese, Simplified Chinese, Traditional Chinese, Spanish, French, German and Brazilian Portuguese are machine translated. One person per language goes through the editor, one Mk tool, a sample game's menus and "Getting started" in the manual, and notes what reads wrong.
+- [ ] **Manual sites in the new languages**: the pages build, but each language is published only after it has its own Read the Docs translation project (ja, zh_CN, zh_TW, es, fr, de, pt_BR). Then the language menu in `MealKit-Docs/conf.py` gets its links.
+
 - [ ] **Windows: the first hour with an installed engine** (changelog "The first hour with an installed engine"; done on Linux with software rendering only): install with the Manager, make a game from Arena, build, play, export and run it from another folder. On Windows in English the game starts in English, in Korean in Korean; the water in `scenes/water.scene` shows after the first build without a restart.
 - [ ] **Windows: Stop and the time limit in MkQA, and starting MealKit-MCP** (CHANGELOG "Four suite tool fixes"): [Stop] during mp_test ends every game window (`taskkill /T`), and the MCP server answers from a folder with a space in its path. The code was only compiled or read on Linux.
 - [ ] **Windows: MealKit-MCP from the Manager, and a co-edit session on two PCs** (CHANGELOG "Co-edit without lost work, MealKit-MCP in the Manager"; the first after the next tool release): install it on the [Tools] page, [Copy Command], paste it in a terminal and ask Claude Code for the project. Host in MkRender on the LAN, paint, join late from the other PC and see the same ground; five wrong tokens shut that PC out for a minute.

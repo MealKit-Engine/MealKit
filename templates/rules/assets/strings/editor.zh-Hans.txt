@@ -1,0 +1,32 @@
+# 简体中文: translated by Claude, not yet checked by a native speaker. Format: see ko.txt beside it.
+
+Default UDP port (--host, --join) = 默认 UDP 端口（--host、--join）
+Most players in a new room (up to 8) = 新房间最多玩家数（上限 8）
+Matches started = 已开始对局数
+Gravity (m/s²) = 重力（m/s²）
+Character half height (m) = 角色半高（米）
+Character radius (m) = 角色半径（米）
+Character mass (kg) = 角色质量（kg）
+Step aside this far when there are more players than spawn points (m) = 玩家多于出生点时向旁偏移这么远（米）
+Falling below this height respawns (m) = 低于此高度重生（米）
+Respawn delay (s) = 重生延迟（秒）
+Friction of the scene's solids = 场景实体的摩擦力
+Player slot = 玩家槽位
+Velocity = 速度
+Movement (mode, physics body, on the ground) = 移动（模式、物理刚体、在地面）
+Connected = 已连接
+Score = 得分
+Character (none: waiting to respawn) = 角色（无：等待重生）
+Respawn = 重生
+Value (what it means depends on the kind) = 值（含义取决于类型）
+Player count = 玩家数
+Characters = 角色
+Everything the rules keep = 规则保存的全部内容
+What rules.hud(p) returns, or the mistake in the rules = rules.hud(p) 的返回值，或规则中的错误
+Near plane (m) = 近裁剪面（米）
+Far plane (m) = 远裁剪面（米）
+Default camera (scenes without a virtual camera) = 默认摄像机（无虚拟摄像机的场景）
+Camera before the match starts = 对局开始前的摄像机
+Camera = 摄像机
+Character size (m, drawn as a box) = 角色尺寸（米，以盒体绘制）
+Player color = 玩家颜色

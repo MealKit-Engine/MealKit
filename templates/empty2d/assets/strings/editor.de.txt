@@ -1,0 +1,32 @@
+# Deutsch: translated by Claude, not yet checked by a native speaker. Format: see ko.txt beside it.
+
+Default UDP port (--host, --join) = Standard-UDP-Port (--host, --join)
+Most players in a new room (up to 8) = Max. Spieler in neuem Raum (bis 8)
+Matches started = Gestartete Matches
+Gravity (m/s²) = Schwerkraft (m/s²)
+Character half height (m) = Halbe Figurenhöhe (m)
+Character radius (m) = Figurenradius (m)
+Character mass (kg) = Figurenmasse (kg)
+Step aside this far when there are more players than spawn points (m) = So weit ausweichen bei mehr Spielern als Spawnpunkten (m)
+Falling below this height respawns (m) = Fall unter diese Höhe: Respawn (m)
+Respawn delay (s) = Respawn-Verzögerung (s)
+Friction of the scene's solids = Reibung fester Szenenkörper
+Player slot = Spielerslot
+Velocity = Geschwindigkeit
+Movement (mode, physics body, on the ground) = Bewegung (Modus, Physikkörper, am Boden)
+Connected = Verbunden
+Score = Punkte
+Character (none: waiting to respawn) = Figur (keine: wartet auf Respawn)
+Respawn = Respawn
+Value (what it means depends on the kind) = Wert (Bedeutung je nach Typ)
+Player count = Spieleranzahl
+Characters = Figuren
+Match time played (s) = Gespielte Matchzeit (s)
+Half the height of the view (m, orthographic) = Halbe Höhe der Ansicht (m, orthografisch)
+Pixels of your pixel art per meter (0: no pixel snapping). With snapping the zoom is a whole number and the camera moves on the screen's pixels = Pixel der Pixel-Art pro Meter (0: kein Pixelraster). Mit Raster ist der Zoom ganzzahlig, die Kamera bewegt sich in Bildschirmpixeln
+Middle of the view (m, on the plane) = Mitte der Ansicht (m, auf der Ebene)
+Near plane (m, may be negative as the view is orthographic) = Nahebene (m, darf negativ sein, da orthografisch)
+Far plane (m) = Fernebene (m)
+Camera before the match starts = Kamera vor Matchbeginn
+Camera = Kamera
+Player color = Spielerfarbe

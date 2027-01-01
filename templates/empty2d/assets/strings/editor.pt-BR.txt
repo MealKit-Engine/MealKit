@@ -1,0 +1,32 @@
+# Português (Brasil): translated by Claude, not yet checked by a native speaker. Format: see ko.txt beside it.
+
+Default UDP port (--host, --join) = Porta UDP padrão (--host, --join)
+Most players in a new room (up to 8) = Máx. de jogadores em uma sala nova (até 8)
+Matches started = Partidas iniciadas
+Gravity (m/s²) = Gravidade (m/s²)
+Character half height (m) = Meia altura do personagem (m)
+Character radius (m) = Raio do personagem (m)
+Character mass (kg) = Massa do personagem (kg)
+Step aside this far when there are more players than spawn points (m) = Afastar-se isto quando há mais jogadores que pontos de surgimento (m)
+Falling below this height respawns (m) = Cair abaixo desta altura faz renascer (m)
+Respawn delay (s) = Atraso para renascer (s)
+Friction of the scene's solids = Atrito dos sólidos da cena
+Player slot = Slot do jogador
+Velocity = Velocidade
+Movement (mode, physics body, on the ground) = Movimento (modo, corpo físico, no chão)
+Connected = Conectado
+Score = Pontuação
+Character (none: waiting to respawn) = Personagem (nenhum: aguardando renascer)
+Respawn = Renascer
+Value (what it means depends on the kind) = Valor (o significado depende do tipo)
+Player count = Número de jogadores
+Characters = Personagens
+Match time played (s) = Tempo de partida jogado (s)
+Half the height of the view (m, orthographic) = Metade da altura da vista (m, ortográfica)
+Pixels of your pixel art per meter (0: no pixel snapping). With snapping the zoom is a whole number and the camera moves on the screen's pixels = Pixels da sua pixel art por metro (0: sem encaixe de pixel). Com encaixe, o zoom é um número inteiro e a câmera se move nos pixels da tela
+Middle of the view (m, on the plane) = Meio da vista (m, no plano)
+Near plane (m, may be negative as the view is orthographic) = Plano próximo (m, pode ser negativo pois a vista é ortográfica)
+Far plane (m) = Plano distante (m)
+Camera before the match starts = Câmera antes de a partida começar
+Camera = Câmera
+Player color = Cor do jogador
