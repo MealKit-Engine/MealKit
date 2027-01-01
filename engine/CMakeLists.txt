@@ -439,9 +439,9 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor")
     add_library(mealkit SHARED ${MEALKIT_CORE_SOURCES} ${MEALKIT_FRONT_SOURCES})
     set(mealkit_core_target mealkit)
     # Precompiled standard headers (cmake/MealKitEnginePch.h) for the editor's engine library, which is what gets rebuilt most.
-    # clang/GCC only: on Windows the export .def is made from the objects, and the PCH object would add to it. Game builds stay plain.
-    option(MEALKIT_ENGINE_PCH "Precompiled standard headers for the engine library in Editor builds (clang/GCC)" ON)
-    if(MEALKIT_ENGINE_PCH AND NOT MSVC)
+    # Game builds stay plain. On Windows the export .def is made from the objects: the precompiled header's own is left out of it below.
+    option(MEALKIT_ENGINE_PCH "Precompiled standard headers for the engine library in Editor builds" ON)
+    if(MEALKIT_ENGINE_PCH)
         target_precompile_headers(mealkit PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${MEALKIT_ENGINE_DIR}/cmake/MealKitEnginePch.h>")
     endif()
 else()
@@ -466,7 +466,7 @@ if(MEALKIT_BUILD_KIND STREQUAL "Editor" AND NOT WIN32)
 elseif(MEALKIT_BUILD_KIND STREQUAL "Editor")
     set(mealkit_def ${CMAKE_CURRENT_BINARY_DIR}/mealkit_exports.def)
     set(mealkit_objs ${CMAKE_CURRENT_BINARY_DIR}/mealkit_exports.objs)
-    file(GENERATE OUTPUT ${mealkit_objs} CONTENT "$<JOIN:$<TARGET_OBJECTS:mealkit>;$<TARGET_OBJECTS:mealkit_imgui>;$<TARGET_OBJECTS:mkkit_strings>;$<TARGET_OBJECTS:mkkit_core>;$<TARGET_OBJECTS:mkrhi>;$<TARGET_OBJECTS:mkrender>;$<TARGET_OBJECTS:mkbake>,\n>\n")
+    file(GENERATE OUTPUT ${mealkit_objs} CONTENT "$<JOIN:$<FILTER:$<TARGET_OBJECTS:mealkit>,EXCLUDE,cmake_pch>;$<TARGET_OBJECTS:mealkit_imgui>;$<TARGET_OBJECTS:mkkit_strings>;$<TARGET_OBJECTS:mkkit_core>;$<TARGET_OBJECTS:mkrhi>;$<TARGET_OBJECTS:mkrender>;$<TARGET_OBJECTS:mkbake>,\n>\n")
     add_custom_command(TARGET mealkit PRE_LINK
         COMMAND ${CMAKE_COMMAND} -E __create_def ${mealkit_def} ${mealkit_objs}
         COMMAND ${CMAKE_COMMAND} -DDEF_FILE=${mealkit_def} -P ${MEALKIT_ENGINE_DIR}/cmake/FixExportsDef.cmake

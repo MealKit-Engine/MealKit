@@ -102,6 +102,9 @@ PanelList createModulePanels() {
 target_sources(mealkit_editor PRIVATE ${mealkit_panel_sources} ${mealkit_panels_cpp})
 target_link_libraries(mealkit_editor PUBLIC mealkit PRIVATE mkcontract mkcontract_client mkui mkaudio mkfx mealkit_rules) # mealkit.dll exports only its own objects, not mkcontract's, mkui's (UI editing: mkui/Source.h), mkaudio's (SoundPanel) or mkfx's (FeedbackPanel)
 target_compile_definitions(mealkit_editor PUBLIC MEALKIT_EDITOR=1)
+if(MEALKIT_ENGINE_PCH)
+    target_precompile_headers(mealkit_editor PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${MEALKIT_ENGINE_DIR}/cmake/MealKitEnginePch.h>")
+endif()
 target_include_directories(mealkit_editor PRIVATE ${MEALKIT_MODULE_SOURCES_DIRS} ${MEALKIT_MODULE_EDITOR_DIRS})
 
 add_executable(MkEditor src/mealkit/editor/app/EditorMain.cpp)
