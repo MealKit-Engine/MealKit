@@ -22,7 +22,7 @@ void ProjectSettingsPanel::setGameType(const reflect::TypeInfo* type) {
     }
 }
 
-void ProjectSettingsPanel::revert(const ProjectInfo& project) {
+void ProjectSettingsPanel::revert(const game::ProjectFile& project) {
     m_edit = project.settings;
     m_gameText = project.gameFields;
     if (m_game.type()) {
@@ -46,8 +46,7 @@ bool ProjectSettingsPanel::setStartScene(ProjectInfo& project, const std::string
     return true;
 }
 
-bool ProjectSettingsPanel::save(ProjectInfo& project) {
-    if (project.directory.empty()) return false;
+ProjectInfo ProjectSettingsPanel::edited(const ProjectInfo& project) const {
     ProjectInfo next = project;
     next.settings = m_edit;
     if (m_game.type()) {
@@ -56,6 +55,12 @@ bool ProjectSettingsPanel::save(ProjectInfo& project) {
     } else {
         next.gameFields = m_gameText;
     }
+    return next;
+}
+
+bool ProjectSettingsPanel::save(ProjectInfo& project) {
+    if (project.directory.empty()) return false;
+    const ProjectInfo next = edited(project);
     if (!game::saveProjectFile(next.filePath(), next)) {
         m_status = trf("Could not save project settings: %s", next.filePath().c_str());
         return false;

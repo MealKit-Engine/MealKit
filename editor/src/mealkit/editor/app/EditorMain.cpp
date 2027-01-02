@@ -527,7 +527,8 @@ int main(int argc, char** argv) {
             config.replayTick = editor.replayTick();
             config.replayPath = editor.takeReplayPath();
             if (!config.replayPath.empty()) config.players = 1;
-            std::string playError = editor.compositionRefusal(); // fixed on the [Data] Composition page ([Problems] lists all)
+            std::string playError = editor.missingSceneRefusal();
+            if (playError.empty()) playError = editor.compositionRefusal(); // fixed on the [Data] Composition page ([Problems] lists all)
             if (playError.empty() && play.start(config, editor, host, models, audio, feedback, now, playError)) {
                 if (config.players > 1 && renderer.vsync()) {
                     renderer.setVsync(false);

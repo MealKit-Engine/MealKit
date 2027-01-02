@@ -168,7 +168,6 @@ Move speed (m/s, Free body) = 이동 속도 (m/s, Free)
 Reflection probe = 반사 프로브
 
 # ---- 씬 파일
-Created a default scene: %s = 기본 씬을 만들었습니다: %s
 Could not open: %s = 열기 실패: %s
 Reloaded model: %s = 모델 다시 읽음: %s
 Reloaded scene: %s = 씬 다시 읽음: %s
@@ -778,7 +777,6 @@ Text size = 글자 크기
 Save the window layout per project = 창 배치를 프로젝트마다 저장
 Takes effect the next time a project opens = 다음에 프로젝트를 열 때 적용됩니다
 Files = 파일
-Autosave every (seconds, 0: off) = 자동 저장 간격 (초, 0: 끄기)
 Code editor = 코드 편집기
 The program that opens code files at a line: code, devenv (Visual Studio), rider, clion, zed, subl, kate or notepad++, by name or full path. Set the same one for build errors and the log = 코드 파일을 해당 줄에서 여는 프로그램: code, devenv(Visual Studio), rider, clion, zed, subl, kate, notepad++ 중 하나(이름 또는 전체 경로). 빌드 오류와 로그에서도 같은 프로그램으로 엽니다
 Fly the camera = 카메라 비행
@@ -1322,6 +1320,10 @@ Read only: the file is over 1 MB = 읽기 전용: 파일이 1MB보다 커요
 The file changed on disk. = 디스크에서 파일이 바뀌었어요.
 Reload = 다시 읽기
 Keep mine = 내 것 유지
+%s changed on disk and has unsaved edits: see [Tuning] = 디스크에서 %s 파일이 바뀌었는데 저장 안 한 수정이 있어요. [튜닝]을 확인하세요
+Reloaded %s = %s 다시 읽음
+The scene file is missing:\n%s\n\nThe viewport shows a placeholder until the file is back. Choose another start scene in Project Settings, or restore it. = 씬 파일이 없어요:\n%s\n\n파일이 돌아올 때까지 뷰포트에는 임시 씬이 보여요. 프로젝트 설정에서 다른 시작 씬을 고르거나 파일을 되돌려 주세요.
+The scene file is missing: %s = 씬 파일이 없어요: %s
 Outside sRGB: shown with less chroma = sRGB 범위 밖: 채도를 낮춰 표시해요
 Find a field = 필드 찾기
 Unpin the preview = 미리보기 고정 해제

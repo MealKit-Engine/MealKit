@@ -14,7 +14,13 @@ public:
     // Project settings type added by the game (nullptr before unloading the DLL). Values are kept as text.
     void setGameType(const reflect::TypeInfo* type);
     // Reverts edited values to the disk values (also when a project opens)
-    void revert(const ProjectInfo& project);
+    void revert(const game::ProjectFile& project);
+    // The project file as Save would write it now (crash recovery), and a recovered one as unsaved edits
+    ProjectInfo edited(const ProjectInfo& project) const;
+    void recover(const game::ProjectFile& file) {
+        revert(file);
+        m_dirty = true;
+    }
     bool save(ProjectInfo& project); // false on failure (status text via takeStatus)
     // Changes only the start scene and saves immediately (a scene's right-click menu in [Assets]). Other values being edited in the window aren't saved
     bool setStartScene(ProjectInfo& project, const std::string& scene);
