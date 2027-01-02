@@ -38,6 +38,7 @@ public:
 
     // Play changes stay (docs/DECISIONS.md 2026-11-25): beginPlay() remembers the values play starts with, the fields that differ from them are
     // marked while the doc is open, and when play stops the editor asks about them. Nothing reverts by itself.
+    // An edit made in the file on disk during play is not one of them: read again, it is also what those fields started with.
     void beginPlay();
     int playChangeCount() const;  // fields of both docs that differ from the values at play start
     void revertPlayChanges();     // puts the play-start values back (undoable)

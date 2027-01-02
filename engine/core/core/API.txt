@@ -93,9 +93,11 @@
 +core/Log.h:13 void setSink(Sink sink)
 +core/Log.h:16 inline constexpr unsigned kRecentLines  // Recent log lines (up to kRecentLines, each "[seconds][level] text"): put into bug repor...
 +core/Log.h:17 std::string recentLines()
-+core/Log.h:20 [[noreturn]] void fatal(const char* fmt, ...)  // Logs and terminates the process.
-+core/Log.h:21 void setDialogs(bool enabled)
-+core/Log.h:23 void assertFailed(const char* condition, const char* file, int line)  // MEALKIT_ASSERT failure: logs, and breaks right there if a debugger is attached.
++core/Log.h:21 struct Quiet  // While one lives, this thread's info and warning lines are not written (errors still are...
++core/Log.h:22 Quiet::Quiet()
++core/Log.h:29 [[noreturn]] void fatal(const char* fmt, ...)  // Logs and terminates the process.
++core/Log.h:30 void setDialogs(bool enabled)
++core/Log.h:32 void assertFailed(const char* condition, const char* file, int line)  // MEALKIT_ASSERT failure: logs, and breaks right there if a debugger is attached.
 +core/Math.h:12 struct Vec3
 +core/Math.h:16 constexpr Vec3::Vec3(f32 x_, f32 y_, f32 z_)
 +core/Math.h:44 constexpr f32 dot(Vec3 a, Vec3 b)
