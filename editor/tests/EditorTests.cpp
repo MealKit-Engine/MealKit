@@ -207,6 +207,13 @@ TEST_CASE(editor, event_graph) {
     TEST_CHECK(graph.followUps.size() == 4);
     TEST_CHECK(leads(0, 1) && leads(1, 2) && leads(2, 3) && leads(3, 1)); // the last one: lanterns.1 is about lanterns
 
+    // The same system alone is no reason for a line: scoring doesn't deal the teams again
+    std::vector<systems::FlowRow> teams(3);
+    teams[0].when = "matchflow.roundStart", teams[0].run = "teams.deal";
+    teams[1].when = "teams.dealt", teams[1].run = "teams.score";
+    teams[2].when = "teams.dealt", teams[2].run = "teams.score", teams[2].with = "red";
+    TEST_CHECK(editor::buildEventGraph({&teams[0], &teams[1], &teams[2]}, {}, {}).followUps.empty());
+
     TEST_CHECK(editor::systemOf("objects.trigger.enter") == "objects.trigger" && editor::lastPart("objects.trigger.enter") == "enter");
     TEST_CHECK(editor::hasWord("<<event accept>>", "accept") && !editor::hasWord("accepted accept_1", "accept") && !editor::hasWord("x", ""));
 
