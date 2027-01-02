@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.124; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.125; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Views.h"
 
 #include "mealkit/game/Frontend.h"

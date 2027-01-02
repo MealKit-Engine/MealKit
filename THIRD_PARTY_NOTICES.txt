@@ -552,7 +552,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkfx (MkFx effect library) v0.20.1 (bedf9ba)
+mkfx (MkFx effect library) v0.20.2 (4644596)
 ==============================================================================
 MIT License
 
@@ -602,7 +602,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.75.1 (eb59f77)
+mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.75.2 (724f61c)
 ==============================================================================
 MIT License
 
@@ -627,7 +627,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkui (MkUI runtime) v0.45.7 (bb262aa)
+mkui (MkUI runtime) v0.45.8 (591057c)
 ==============================================================================
 MIT License
 

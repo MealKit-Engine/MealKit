@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.27; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.28; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/data/SnapshotUndo.h"
