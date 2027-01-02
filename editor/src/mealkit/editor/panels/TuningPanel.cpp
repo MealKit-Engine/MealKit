@@ -70,6 +70,16 @@ void TuningPanel::setDocType(Doc& doc, const reflect::TypeInfo* type) {
 
 bool TuningPanel::load(Doc& doc) {
     if (!doc.value.type()) return false;
+    reflect::TextFields oldFile; // during play: what the file had, to tell its edits from play changes
+    if (doc.playTracked && doc.saved.type()) reflect::toText(*doc.saved.type(), doc.saved.data(), oldFile);
+    const auto follow = [&doc, &oldFile] {
+        if (!doc.playTracked) return;
+        reflect::TextFields newFile;
+        reflect::toText(*doc.saved.type(), doc.saved.data(), newFile);
+        doc.playText = playStartAfterReload(doc.playText, oldFile, newFile);
+        doc.playBase = reflect::Instance(*doc.value.type());
+        reflect::fromText(*doc.value.type(), doc.playBase.data(), doc.playText);
+    };
     doc.value = reflect::Instance(*doc.value.type()); // starting from defaults
     const std::string path = docPath(doc);
     doc.dirty = false;
@@ -78,12 +88,14 @@ bool TuningPanel::load(Doc& doc) {
     doc.disk.synced(path.empty() ? 0 : fileWriteTime(path));
     if (path.empty() || !fileExists(path)) {
         copyValues(doc.value, doc.saved);
+        follow();
         return false;
     }
     std::string error;
     const bool ok = reflect::loadTextFile(*doc.value.type(), doc.value.data(), path, text::kTuning, &error);
     if (!ok) m_status = trf("Could not read the tuning file: %s", error.c_str());
     copyValues(doc.value, doc.saved);
+    follow();
     return ok;
 }
 
