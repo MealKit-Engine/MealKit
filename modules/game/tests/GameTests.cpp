@@ -1,4 +1,5 @@
 // Vendored copy of module-game v0.2.123; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.108; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -336,7 +337,7 @@ TEST_CASE(game, touch_controls) {
     const std::string dir = executableDirectory() + "/test_touch_controls";
     createDirectories(dir + "/assets/ui");
     TEST_CHECK(writeTextFile(dir + "/assets/input.bindings", "@format bindings 1\naction move Axis2\n  pad LeftStick\naction jump\n  pad A\n"
-                                                             "action turn Delta2\n  pad RightStick\n  rate 500\n"));
+                                                             "action turn Delta2\n  pad RightStick\n  rate 500\naction menu\n  keys F10\n"));
     TEST_CHECK(writeTextFile(dir + "/assets/ui/touch.ui", "board touch 1000 500\n"
                                                           "  frame LeftStick\n    pos 0 300\n    size 200 200\n    fill #FFFFFF80\n    frame knob\n      size 20 20\n      offsetField leftX leftY\n    end\n  end\n"
                                                           "  frame A\n    pos 800 400\n    size 100 100\n    fill #FFFFFF80\n  end\nend\n"));
@@ -355,6 +356,7 @@ TEST_CASE(game, touch_controls) {
         const auto frame = [&] {
             ui::FrameInput f;
             f.input = &in;
+            f.actions = &actions;
             sys.update(f, {0, 0, 1000, 500}, 0.016);
             touch.update(sys, in, real, true);
             sys.layout({0, 0, 1000, 500});
@@ -384,6 +386,15 @@ TEST_CASE(game, touch_controls) {
         in.setMouse(MouseButton::Left, false);
         frame();
         TEST_CHECK(length(actions.axis2("move")) == 0.0f);
+
+        // A text names the on-screen button, and drops the brackets around an action that has none
+        TEST_CHECK(writeTextFile(dir + "/assets/ui/hint.ui", "board hint 1000 500\n  text jump\n    content Jump (<action:jump>)\n  end\n  text other\n    content Turn (<action:menu>)\n  end\nend\n"));
+        const ui::ScreenId hint = sys.open("ui/hint.ui", 0);
+        ScenarioState hintVm;
+        sys.bind(hint, hintVm);
+        frame(), frame();
+        TEST_CHECK(sys.runtime().textOf(hint, "jump") == "Jump (<cap:A>)" && sys.runtime().textOf(hint, "other") == "Turn");
+        sys.close(hint);
 
         const ui::ScreenId menu = sys.open("ui/menu.ui", 0); // same layer, drawn later
         ScenarioState vm; // a screen shows once it has a view model

@@ -1,4 +1,5 @@
 // Vendored copy of module-game v0.2.123; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.108; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -109,7 +110,8 @@ struct WindowOptions {
     bool listModdable = false; // --list-moddable: the game's files a mod can replace, then exit
     std::string cookPath; // --cook: write the shipping pack and exit (game/Cook.h)
     bool cookWeb = false; // --cook-web: cook for the browser (smaller audio and textures, game/Cook.h)
-    bool cookAndroid = false; // --cook-android: the project's sound codec for phones (soundCodecAndroid)
+    bool cookAndroid = false; // --cook-android: ASTC textures, the project's sound codec for phones (soundCodecAndroid)
+    bool cookIos = false; // --cook-ios: ASTC textures
     std::string packPath; // --pack: mount this pack instead of the *.pak next to the exe (play the cooked game in a dev build)
 };
 

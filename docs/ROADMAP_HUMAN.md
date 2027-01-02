@@ -201,7 +201,7 @@ What the planned items need from a person. The code side stays in `ROADMAP.md`.
 
 - [ ] **Voice chat (#3)**: the Steam and EOS voice paths (written, never run), a two-PC call with real microphones (echo, push-to-talk, latency by ear), the Android `RECORD_AUDIO` permission prompt on the phone (first start asks, allow turns the microphone on within a second, refuse stays listen-only; the APK build has never run with the new Java methods), a Steam and an EOS call between two accounts, and the browser microphone prompt. Agents check the codec, the jitter buffer and the hashes with the loopback test.
 - [ ] **D3D12MA (#6), Forward+ (#9: `mkrender_compute` and `mkrender_golden` pass on DX12 and Vulkan, Windows, 2026-12-20; left: `sandbox --benchmark 10` with `forwardPlus On` (or the default `Auto`) in `mealkit.project` on a scene with 100+ lights, off against on, and read the `lightcull` row), GPU-driven rendering (#10), mesh shaders (#12), ray tracing (#13)**: the DX12 side is written on Linux, so each needs a Windows build and run; ray tracing and mesh shaders also need a GPU that supports them (DXR, mesh shader tier).
-- [ ] **Basis / KTX2 or ASTC (#7)**: the Galaxy M44 for the measurement that picks the format.
+- [ ] **ASTC on a phone**: an Android export on the Galaxy M44. The textures look as on the PC, and the log has no line about textures being decoded.
 - [ ] **Account servers (#26)**: a machine to host Nakama (or a PlayFab account), and the decision which one comes first.
 - [ ] **Module market (#27)**: GitHub OAuth app and Pages/Releases settings under the user's account.
 - [ ] **Figma plugin (#29)**: a Figma account to test and publish the plugin.

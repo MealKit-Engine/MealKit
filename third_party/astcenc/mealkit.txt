@@ -1,0 +1,11 @@
+# MealKit third-party metadata ("key value" lines). tools\gen_notices.ps1 builds third_party/VERSIONS.txt and
+# THIRD_PARTY_NOTICES.txt from these files; tools\check_layout.ps1 checks them.
+name astc-encoder (astcenc)
+version 5.7.1 (0affb51)
+license Apache-2.0
+licenseFile LICENSE
+source https://github.com/ARM-software/astc-encoder
+usedIn engine (ASTC textures for phones: made by development builds, unpacked by Android and iOS builds), compiled by MkRender's mkrhi (MKRHI_ASTCENC_DIR)
+inGame yes
+kept the codec: Source/astcenc.h, astcenc_*.cpp and .h (the command line tool, its image loaders, the tests, the SVE and RISC-V parts and the Python tools are left out)
+why the reference ASTC encoder and decoder; phones read ASTC and not BC7, and ASTC keeps textures a quarter of the size in memory.
