@@ -120,7 +120,6 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 ### [ ] First hour leftovers (found 2026-12-29 by using the 0.9.74 preview as a new user; the fixes are in the changelog "The first hour with an installed engine")
 
 - **Built libraries, what is left** (they ship since the changelog entry "Built engine libraries in the package"): Windows is untried (the release workflow makes them there, MSVC); a project without some engine module, or with Steam or EOS, still compiles the engine; Debug, Profile, browser and Android builds do too.
-- The line "Saved tables/..." pushes the table down when it appears; the status corner says the same.
 
 ### [ ] External library review follow-ups (reviewed 2026-10-29)
 - **SDL source in the tool repos**: the full SDL3 source (33 MB) lives in each: see whether only what the build needs can be kept.

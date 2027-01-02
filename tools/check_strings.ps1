@@ -100,7 +100,10 @@ foreach ($file in Get-ChildItem $engineDirs -File -Include *.cpp, *.h -Recurse) 
     foreach ($m in [regex]::Matches($text, '(?m)^\s*MEALKIT_(?:VIEW_)?FIELD(?:_FLAGS)?\((?:' + $literal + '|[^;"])*\);')) {
         $strings = [regex]::Matches($m.Value, $literal)
         if ($strings.Count -gt 0) {
-            foreach ($part in (Unescape-C $strings[$strings.Count - 1].Groups[1].Value) -split '\|') { if ($part.Contains(";")) { $withSemicolon[$part] = $true } }
+            # A text written as several literals in a row is one text
+            $last = [regex]::Match($m.Value, '(?:' + $literal + '\s*)+\)\s*;$')
+            $whole = if ($last.Success) { ([regex]::Matches($last.Value, $literal) | ForEach-Object { $_.Groups[1].Value }) -join "" } else { $strings[$strings.Count - 1].Groups[1].Value }
+            foreach ($part in (Unescape-C $whole) -split '\|') { if ($part.Contains(";")) { $withSemicolon[$part] = $true } }
         }
     }
     foreach ($m in [regex]::Matches($text, 'makeBuiltin\(\w+,\s*' + $literal)) { Add-Key (Unescape-C $m.Groups[1].Value) $file.Name }

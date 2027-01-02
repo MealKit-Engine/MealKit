@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.127; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.128; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -43,6 +43,7 @@ MEALKIT_STRUCT(SubtitleLineVm) {
 };
 MEALKIT_VIEWMODEL(SubtitlesVm) {
     MEALKIT_LIST(SubtitleLineVm, lines, 4, "Subtitle lines");
+    MEALKIT_FIELD(bool, raised, false, "A dialogue box is open at the bottom of the screen: the lines stand above it");
 };
 inline constexpr const char* kSubtitleScreen = "ui/subtitles.ui"; // relative to assets
 inline constexpr i32 kSubtitleLayer = 5;                         // above HUD, below menus
