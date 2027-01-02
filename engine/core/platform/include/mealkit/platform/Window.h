@@ -24,6 +24,14 @@ struct WindowDesc {
     // Title bar color (0xRRGGBB). If set, turns on the dark title bar (white text/buttons), and on Windows 11 paints it in this color
     u32 captionColor = kDefaultCaptionColor;
     WindowShow show = WindowShow::Normal;
+    bool acceptFiles = false; // files dragged from the file manager may be let go on the window (takeFileDrop). Windows and Linux only
+};
+
+// Files let go on the window: full paths (UTF-8) and where in the client area
+struct FileDrop {
+    std::vector<std::string> files;
+    u32 unreadable = 0; // offered things that aren't files of this computer (a web address), or a list that couldn't be read
+    i32 x = 0, y = 0;
 };
 
 // Window mode (settings screen). Fullscreen is a borderless window the size of the monitor (flip model swap chains have the same latency without exclusive fullscreen)
@@ -107,6 +115,13 @@ public:
     void setPlacement(const WindowPlacement& placement);
 
     Input& input() { return m_input; }
+    // The oldest drop not taken yet (WindowDesc::acceptFiles). false when there is none
+    bool takeFileDrop(FileDrop& out) {
+        if (m_drops.empty()) return false;
+        out = std::move(m_drops.front());
+        m_drops.erase(m_drops.begin());
+        return true;
+    }
     // A text input widget is being typed in (the game sets this from its UI every frame). `current` is the field's text and
     // maxChars its character limit, read once when active turns on. Where the person has no keyboard (Android, iOS) the window asks
     // for the text in a system dialog and answers through input(): backspaces for `current`, the new text, then Enter (OK) or
@@ -142,6 +157,7 @@ private:
     std::string m_textCurrent;
     u32 m_textMax = 0;
     Input m_input;
+    std::vector<FileDrop> m_drops;
     std::function<void(bool)> m_suspend;
     MessageHook m_hook = nullptr;
     void* m_hookUser = nullptr;

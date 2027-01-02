@@ -295,7 +295,7 @@ int main(int argc, char** argv) {
 
     editor::startLook(opt.frames > 0, opt.theme);
     Window window;
-    if (!window.create({"MkEditor", opt.windowWidth, opt.windowHeight, editor::kEditorCaptionColor})) return 1;
+    if (!window.create({"MkEditor", opt.windowWidth, opt.windowHeight, editor::kEditorCaptionColor, WindowShow::Normal, true})) return 1;
     if (!opt.frames) window.setPlacement(editor::loadPreferences().window); // automated runs keep a fixed size
     render::Renderer renderer;
     bool restoreVsync = false; // multi-player play turns vsync off for its length

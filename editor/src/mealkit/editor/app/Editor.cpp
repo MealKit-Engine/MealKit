@@ -4,6 +4,7 @@
 #include "mealkit/editor/RecoveryWork.h"
 #include "mealkit/editor/StartScene.h"
 #include "mealkit/editor/app/Editor.h"
+#include "../assets/FileImport.h"
 #include "mealkit/editor/app/Look.h"
 #include "mealkit/editor/builds/SharedBuild.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -79,6 +80,7 @@ bool Editor::init(Window& window, render::Renderer& renderer, const std::string&
     m_cameraSpeed = m_prefs.cameraSpeed;
     colorPickerSize() = m_prefs.colorPickerSize;
     m_window = &window;
+    m_fileImport = std::make_shared<FileImport>();
     m_renderer = &renderer;
     m_sprites = std::make_unique<render::SpriteTextures>(renderer);
     m_models = &models;
@@ -246,6 +248,7 @@ void Editor::update(f64 dt) {
     m_imgui.newFrame([this] { runTestInput(); });
     mkkit::updateAssetDrag();
     takeToolDrop();
+    takeFileDrops();
     ImGuizmo::BeginFrame();
 
     if (m_prefs.compact != m_compactApplied) { // spacing from the normal style, so turning it off restores it exactly
@@ -586,6 +589,7 @@ void Editor::drawCoeditJoin() {
 
 void Editor::drawPopups() {
     drawCoeditJoin();
+    drawFileImport();
     if (!m_message.empty() && !ImGui::IsPopupOpen(trl("Notice###Message"))) ImGui::OpenPopup(trl("Notice###Message"));
     if (ImGui::BeginPopupModal(trl("Notice###Message"), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
         selectableText("##text", m_message, ImGui::GetFontSize() * 36.0f);
