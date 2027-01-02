@@ -274,7 +274,11 @@ GraphView::Result GraphView::draw(const char* id, const std::vector<GraphBox>& b
     ImGui::PushID(id);
     ImGui::InvisibleButton("##canvas", size, ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
     ImGui::SetItemKeyOwner(ImGuiKey_MouseWheelY);
-    const bool hovered = ImGui::IsItemHovered(), active = ImGui::IsItemActive(), focused = ImGui::IsItemFocused() || ImGui::IsWindowFocused();
+    const bool hovered = ImGui::IsItemHovered(), active = ImGui::IsItemActive(), window = ImGui::IsWindowFocused();
+    // Keys are the graph's after a click in it, until something else of the window is used: Delete right after a search must not delete boxes
+    if (active) m_keys = true;
+    else if (window && ImGui::IsAnyItemActive()) m_keys = false;
+    const bool focused = m_keys && (window || ImGui::IsItemFocused());
     const ImGuiIO& io = ImGui::GetIO();
     const ImVec2 mouse = io.MousePos;
     const float font = ImGui::GetFontSize();

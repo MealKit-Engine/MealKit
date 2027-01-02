@@ -154,6 +154,7 @@ private:
     bool m_dragged = false;
     GraphEnd m_from;
     bool m_fromOut = true;
+    bool m_keys = false; // the last thing used in the window was the graph
     ImVec2 m_start{};
     std::set<std::string> m_before; // the selection when a frame was begun
     Where m_menu;
