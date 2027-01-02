@@ -2,7 +2,8 @@
 
 #include "mealkit/core/Types.h"
 
-// Window/input glue for the debug UI (Dear ImGui). Only in MEALKIT_DEBUG_UI builds (Windows: imgui_impl_win32).
+// Window/input glue for the debug UI (Dear ImGui). Only in MEALKIT_DEBUG_UI builds (Windows: imgui_impl_win32, Linux: X11,
+// elsewhere platform/ImGuiPlatform.cpp from the window's Input).
 // The drawing side is handled by the RHI (imgui* in mealkit/rhi/Rhi.h).
 namespace mealkit {
 

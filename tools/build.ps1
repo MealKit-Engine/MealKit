@@ -166,11 +166,13 @@ switch ($Config) {
     "AndroidExport" {
         $buildType = "Release"
         $extra = @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") # the toolchain file below makes it the Android build
+        $extra += "-DMEALKIT_PHONE_DEBUG_UI=$(if ($env:MEALKIT_PHONE_DEBUG_UI -eq '1') { 'ON' } else { 'OFF' })"
         if ($Target.Count -eq 0) { $Target = @("game_export") }
     }
     { $_ -in @("IosSimulator", "IosExport") } {
         $buildType = "Release"
         $extra = @("-DMEALKIT_DEBUG_UI=OFF", "-DMEALKIT_LIVE=OFF") # the toolchain file below makes it the iOS build
+        $extra += "-DMEALKIT_PHONE_DEBUG_UI=$(if ($env:MEALKIT_PHONE_DEBUG_UI -eq '1') { 'ON' } else { 'OFF' })"
         if ($Target.Count -eq 0) { $Target = @("game_export") }
     }
     # The engine's libraries as an installed engine ships them (cmake/MealKitLibs.cmake): the engine side of a game's Release,
