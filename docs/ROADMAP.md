@@ -274,6 +274,7 @@ Stand-ins that were written down only in code comments. None blocks the current 
 - [ ] **iOS, what is left after the first version** (`docs/changelog/2027-01-01-ios.md`; the user asked for iOS on 2027-01-01, the Simulator first; it doesn't hold up 1.0). In this order:
   1. No online backend, like Android.
   2. An upload to the store: the export makes the `.ipa`, but nobody has signed one yet (`docs/ROADMAP_HUMAN.md`).
+- [ ] **Android's whole screen**: in landscape a black bar stays beside the camera hole (`windowLayoutInDisplayCutoutMode`; the HUD then needs the safe area, as on iOS) and the system's navigation line stays over the picture (immersive mode). Both would be calls in `cmake/android/MealKitActivity.java`. Seen in the emulator 2027-01-02.
 - [ ] **Android store release** (`cmake/AndroidApk.cmake`): the APK is signed with a debug-style key; a store release needs an app bundle (AAB) and its own signing key.
 - [ ] **Android gamepad limits** (`platform/android/Gamepad.cpp`): one pad; no connect or disconnect (the NDK has no event for it, `InputManager.InputDeviceListener` through JNI would give one); buttons held at a focus loss stay down.
 
@@ -342,7 +343,7 @@ Re-reviewed 2026-12-07 for features common in Unity and Unreal that appear nowhe
 
 Re-reviewed 2026-12-07 for needs that appear nowhere in these documents (a keyword search of ROADMAP, ROADMAP_HUMAN, DECISIONS, CHANGELOG and CODING_MODEL, not a code audit: check the code before starting). Each needs a DECISIONS row decided with the user before code starts.
 
-- [ ] G18. **Mobile suspend and resume in a match, what is left** (S). Built: `docs/changelog/2027-01-02-leaving-the-app.md`. Left: Android on a device (the code was never compiled), and a word on screen for who left the app and how long the match still waits (the HUD names them, as for any player it waits for).
+- [ ] G18. **Mobile suspend and resume in a match, what is left** (S). Built: `docs/changelog/2027-01-02-leaving-the-app.md`. Works in the Android emulator too. Left: a word on screen for who left the app and how long the match still waits (the HUD names them, as for any player it waits for).
 - [ ] G19. **Mobile frame cap, heat and battery** (S–M). A project setting and player setting for 30/60 fps on phones, a lower cap on low battery or when the device reports thermal throttling (Android thermal API), shown in the benchmark. Ties into the Android budget table (`docs/ROADMAP_HUMAN.md` "Android on a device"). View side only.
 - [ ] G20. **Morph targets, what is left** (S). Shape keys are built (CHANGELOG "Faces, cloth and photo mode", `docs/DECISIONS.md` 2026-12-29). Mouth shapes from a voice line, talking faces in dialogue and weights in Look Dev too (CHANGELOG "Things that break, mouths that follow the voice, diving"). Left: trying the lips with recorded voices in a game (no sample has any), blending on the GPU when a game has more moving vertices than the budget.
 - [ ] G21. **HDR display output, what is left** (S). Built for DirectX 12 and Vulkan (changelog "Spoken menus, a safer chat, HDR screens"). Left: a look on a real HDR screen (`docs/ROADMAP_HUMAN.md`), then a calibration picture in the settings when the numbers alone are not enough; macOS (EDR) and browsers.
