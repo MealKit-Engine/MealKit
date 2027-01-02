@@ -445,7 +445,7 @@ if (-not $Quick) {
     Invoke-Check game "Performance baseline" {
         param($log)
         $report = Join-Path $out "benchmark.txt"
-        $benchArgs = "--benchmark 10 --mute --no-focus --benchmark-out `"$report`""
+        $benchArgs = "--benchmark 10 --mute --hidden --benchmark-out `"$report`""
         $benchLine = 'BENCHMARK frames=\d+ avg=([\d.]+)ms p99=([\d.]+)ms worst=[\d.]+ms sim=([\d.]+)ms gpu=([\d.]+)ms mem=(\d+)MB gpumem=(\d+)MB(?: allocs=([\d.]+)/(\d+))?'
         $code = Run $log $game $benchArgs
         $m = [regex]::Match((Get-Content $log -Raw), $benchLine)

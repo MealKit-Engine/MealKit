@@ -17,10 +17,10 @@ Engine 0.9.125 on Windows 11 with integrated graphics (Core Ultra 5 125U, Intel(
   - **MkEditor `--play --frames n`** counts frames only once the match runs. A fast PC was done with 300 frames before two players had connected.
   - `gen_api_index.py --check` no longer calls a file with Windows line endings out of date.
   - The Vulkan editor checks are skipped in an installed engine, which can't build that editor.
-- **First start with MkRender 0.76.0** (large shaders are built in the background), nothing in the driver's cache, same PC with other programs running: sandbox 8.5 to 2.8 s on DirectX 12 and 42 to 8.9 s on Vulkan, coop 13.3 to 2.7 s and 43.5 to 10 s. On Vulkan one frame of 83 to 143 ms follows in the first 15 s. Later starts take 0.6 to 1.6 s with and without it.
+- **First start with MkRender 0.76.0** (large shaders are built in the background), nothing in the driver's cache, same PC with other programs running: sandbox 8.5 to 2.8 s on DirectX 12 and 42 to 8.9 s on Vulkan, coop 13.3 to 2.7 s and 43.5 to 10 s. On Vulkan one frame of 83 to 143 ms follows in the first 15 s. Later starts take 0.6 to 1.6 s with and without it. Quitting 3 s into the first start ends cleanly, and the normal frame time is unchanged.
 
 ## Tests stay off the screen (2027-01-02)
 
 - **MkEditor `--hidden`**: no window on the screen and no sound, also for the player windows of `--play --players n`. It still draws, so `--capture` works. `--mute` is the sound alone. `--portrait` never shows its window.
 - **MkRender `--hidden`** (MkRender 0.77.1, MkKit 0.23.3; other tools get it with their next copy of the kit). `--render-golden` never shows its window.
-- `tools/check.ps1` and `tools/mp_test.ps1` use them. Only the performance baseline shows a window, behind the others and without taking focus.
+- `tools/check.ps1` and `tools/mp_test.ps1` use them, the performance baseline too: on that PC a hidden window gives the same frame time as a shown one (3.31 ms).
