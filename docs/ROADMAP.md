@@ -38,7 +38,7 @@ This table is for Windows. Targets for other platforms are set in a table of the
 
 | Item | Default target (reference value, not a limit) | Current |
 |---|---|---|
-| Whole frame (GPU) | 8 ms or less (half left as headroom at 60 fps) | about 2.2 ms (arena, shadows/post on: opaque 1.33, shadow 0.39, post 0.45, 2026-10-27 `--benchmark 20`). 2027-01-01, same chip, bigger sandbox, average of two runs: 3.3 ms (opaque 2.14) with MkRender 0.70.1, 7.5 ms (opaque 6.37) in engine 0.9.113 |
+| Whole frame (GPU) | 8 ms or less (half left as headroom at 60 fps) | about 2.2 ms (arena, shadows/post on: opaque 1.33, shadow 0.39, post 0.45, 2026-10-27 `--benchmark 20`). 2027-01-01, same chip, bigger sandbox, average of two runs: 3.3 ms (opaque 2.14) with MkRender 0.70.1, 7.5 ms (opaque 6.37) in engine 0.9.113. 2027-01-02, engine 0.9.125, whole frame: sandbox 3.35 ms on DX12, 4.82 ms on Vulkan; `dynamicGi` on with MkRender 0.76.0 adds 4.1 ms on DX12 and 8.2 ms on Vulkan |
 | Simulation tick (30 Hz) | 4 ms or less per tick | 0.9~2.5 ms (2,000 bodies) |
 | Draw calls | 200 or fewer | 26 (816 instances, arena) |
 | Network (4 players, host send) | 10 KB/s or less | about 8 to 10 KB/s (sandbox, 2,000 bodies, Linux, 2026-12-25) |

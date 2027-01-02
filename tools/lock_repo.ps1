@@ -64,6 +64,25 @@ function Get-LockedFiles($e, $dir, [scriptblock]$skip) {
     return $files
 }
 
+# Is the file what this blob holds, line endings aside? Computed here: a git process per file took a minute for the samples on Windows
+function Test-GitBlob([string]$file, [string]$blob) {
+    $bytes = [IO.File]::ReadAllBytes($file)
+    if ((Get-BlobId $bytes) -eq $blob) { return $true }
+    $latin1 = [Text.Encoding]::GetEncoding(28591) # one character per byte
+    $text = $latin1.GetString($bytes)
+    if (-not $text.Contains("`r`n") -or $text.Contains("`0")) { return $false } # git leaves binary files alone
+    return (Get-BlobId $latin1.GetBytes($text.Replace("`r`n", "`n"))) -eq $blob
+}
+function Get-BlobId([byte[]]$bytes) {
+    $head = [Text.Encoding]::ASCII.GetBytes("blob $($bytes.Length)`0")
+    $sha = [Security.Cryptography.SHA1]::Create()
+    try {
+        [void]$sha.TransformBlock($head, 0, $head.Length, $null, 0)
+        [void]$sha.TransformFinalBlock($bytes, 0, $bytes.Length)
+        return [BitConverter]::ToString($sha.Hash).Replace("-", "").ToLowerInvariant()
+    } finally { $sha.Dispose() }
+}
+
 # Writes blobs' bytes to files: $files is full path -> blob id. One git process for all of them (one per file took a minute for a sample)
 function Copy-GitBlobs($dir, [hashtable]$files) {
     if (-not $files.Count) { return }

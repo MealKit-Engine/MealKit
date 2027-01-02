@@ -1,3 +1,4 @@
+#include "mealkit/game/EffectWorld.h"
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/app/Look.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -85,6 +86,11 @@ void Editor::fillEnvironment(render::FrameParams& frame) const {
     render::addSceneLights(m_scene, m_lightList, m_sprites.get());
     frame.lights = m_lightList.data();
     frame.lightCount = static_cast<u32>(m_lightList.size());
+}
+
+void Editor::holdPlacedEffects(game::AttachedEffects& effects) const {
+    const bool editing = m_mode == Mode::Edit;
+    game::holdSceneEffects(effects, m_scene, [&](const Entity& e) { return editing && isHidden(e); });
 }
 
 void Editor::addDecals(feedback::Player& feedback, Vec3 eye, render::DrawList& out) const {

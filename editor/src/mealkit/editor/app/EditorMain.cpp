@@ -355,6 +355,7 @@ int main(int argc, char** argv) {
     editor.setFeedback(&feedback);
     game::AttachedEffects attachedEffects(feedback, [&editor](const std::string& image) { return editor.pictureIndex(image); }); // at models' attach points
     const ServiceScope<asset::EffectSink> attachedEffectsScope{attachedEffects};
+    bool wasPlaying = false;
     // engine tables shown in the [Tables] panel: IK chains (bindings, animation, cutscenes are text files). A 2D project has no skeletons to put them on
     if (!project.settings.view2d) editor.setEngineTables(asset::engineTables());
     editor.setToolPaths(opt.toolPaths);
@@ -459,6 +460,7 @@ int main(int argc, char** argv) {
     f64 reloadTimer = 0.0;
     f64 fetchTimer = 0.0;
     u32 frame = 0;
+    f64 playWaitEnd = 0.0; // --frames waits for the match of --play until then
 
     // The window is up but the first update blocks for seconds (surface shaders, models): say so instead of showing black
     if (window.pumpMessages()) {
@@ -561,6 +563,9 @@ int main(int argc, char** argv) {
         }
 
         audio.update(dt);
+        // Play starting or stopping clears the feedback player, which ends every effect: what is held starts anew
+        if (playing != wasPlaying) attachedEffects.reset(), wasPlaying = playing;
+        editor.holdPlacedEffects(attachedEffects);
         attachedEffects.update();
         feedback.update(playing && play.active() ? play.viewDt(dt) : dt);
 
@@ -585,8 +590,11 @@ int main(int argc, char** argv) {
             finish(views.frame(), views.list());
         }
 
-        // Automated tests: --frames doesn't count while waiting for a build (so the build result can be checked on screen)
-        const bool last = opt.frames && frame + 1 >= opt.frames;
+        // Automated tests: --frames doesn't count while waiting for a build (so the build result can be checked on screen), nor while --play's match is
+        // starting: several players connect in real time, and a fast PC was done with its frames before that. At most 30 s, for a match that never starts
+        if (!playing || playWaitEnd == 0.0) playWaitEnd = now + 30.0;
+        const bool starting = opt.play && !opt.playMenus && playing && play.active() && !play.game()->started() && now < playWaitEnd;
+        const bool last = opt.frames && !starting && frame + 1 >= opt.frames;
         if (last && !opt.capturePath.empty()) renderer.requestCapture(opt.capturePath.c_str());
 
         const bool active = !window.minimized() && views.draw(renderer);
@@ -595,7 +603,7 @@ int main(int argc, char** argv) {
         editor.renderUi(active);
         if (active) renderer.endFrame();
 
-        if (!editor.building()) ++frame;
+        if (!editor.building() && !starting) ++frame;
         if (!opt.frames) {
             const f64 fps = !window.minimized() && window.focused() ? 0.0 : playing ? 60.0 : 15.0; // a match in the background keeps up with its ticks
             if (fps != restFps) rest.setTargetFps(restFps = fps);

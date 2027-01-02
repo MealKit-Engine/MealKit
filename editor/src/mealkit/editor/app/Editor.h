@@ -69,6 +69,10 @@ class Window;
 // Scene editing screen of the general-purpose editor (MkEditor).
 // Handles scene editing (scene tree, inspector, gizmo, undo, save), switching to play mode, and project builds (game code, shipping).
 // Contains no game logic: pressing play makes the app run scene() with the game DLL's GameInstance.
+namespace mealkit::game {
+class AttachedEffects;
+}
+
 namespace mealkit::editor {
 
 struct FileImport; // assets/FileImport.h
@@ -286,6 +290,8 @@ public:
     // The open project's per frame settings (procedural sky, automatic exposure), for frames the editor did not fill itself (play)
     // Decal objects of the scene and decals of feedback rows, while editing and playing (outside a frame)
     void addDecals(feedback::Player& feedback, Vec3 eye, render::DrawList& out) const;
+    // The particle effects placed in the scene (kind `effect`): held while editing and playing, before attachedEffects.update()
+    void holdPlacedEffects(game::AttachedEffects& effects) const;
     void addWater(u32 view, render::FrameParams& frame, render::DrawList& out) const; // surfaces of water objects
     void applyViewStyle(render::FrameParams& frame) const { game::applyViewStyle(m_project.settings, frame); }
 

@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.13.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.14.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/scene/Scene.h"
 
 #include "mealkit/core/Hash.h"
@@ -187,6 +187,14 @@ const std::vector<const reflect::TypeInfo*>& builtinTypes() {
         t.flags = b.flags;
         return t;
     }();
+    static const reflect::TypeInfo effect = [] {
+        reflect::TypeInfo t = reflect::typeOf<EffectFields>();
+        const reflect::TypeInfo b = makeBuiltin(kTypeEffect, "Particle effect", reflect::kObjectMarker | reflect::kObjectCosmetic);
+        t.name = b.name;
+        t.label = b.label;
+        t.flags = b.flags;
+        return t;
+    }();
     static const reflect::TypeInfo decal = [] {
         reflect::TypeInfo t = reflect::typeOf<DecalFields>();
         const reflect::TypeInfo b = makeBuiltin(kTypeDecal, "Decal", reflect::kObjectArea | reflect::kObjectCosmetic); // size = box
@@ -196,7 +204,7 @@ const std::vector<const reflect::TypeInfo*>& builtinTypes() {
         return t;
     }();
     static const std::vector<const reflect::TypeInfo*> list{&solid,      &decoration,    &spawn,   &probe,   &pointLight, &water,
-                                                            &reverbZone, &soundPortal, &virtualCamera, &terrain, &scatter, &sprite, &tilemap, &path, &joint, &postArea, &occluder, &decal, &giVolume, &group};
+                                                            &reverbZone, &soundPortal, &virtualCamera, &terrain, &scatter, &sprite, &tilemap, &path, &joint, &postArea, &occluder, &decal, &giVolume, &effect, &group};
     return list;
 }
 

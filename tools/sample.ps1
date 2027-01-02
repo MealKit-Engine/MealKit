@@ -40,11 +40,7 @@ function Sample-Differences($e, $dir) {
     foreach ($rel in $locked.Keys) {
         $full = Join-Path $target $rel
         if (-not (Test-Path $full)) { $diff += "missing $rel"; continue }
-        $blob = (& git hash-object --no-filters $full).Trim()
-        if ($blob -ne $locked[$rel]) {
-            $normalized = (& git -C $dir hash-object --path $rel $full).Trim() # line ending conversion
-            if ($normalized -ne $locked[$rel]) { $diff += "changed $rel" }
-        }
+        if (-not (Test-GitBlob $full $locked[$rel])) { $diff += "changed $rel" }
     }
     foreach ($f in Get-ChildItem -Path $target -Recurse -File -Force) {
         $rel = $f.FullName.Substring($target.Length + 1).Replace("\", "/")
