@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.120; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.121; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/RenderStyle.h"
 
 #include "mealkit/core/Log.h"
@@ -17,6 +17,7 @@ bool applyRenderStyle(const ProjectSettings& settings, render::Renderer& rendere
     renderer.setTaa(settings.taa, settings.taaFeedback);
     renderer.setProbeGi(settings.probeGi, {settings.probeGiCenterX, settings.probeGiCenterY, settings.probeGiCenterZ}, {settings.probeGiHalfX, settings.probeGiHalfY, settings.probeGiHalfZ},
                         settings.probeGiPerFrame, settings.probeGiIntensity);
+    renderer.setDynamicGi(settings.dynamicGi, settings.dynamicGiDistance, settings.dynamicGiIntensity);
     renderer.setVolumetricFog(settings.volumetricFog, settings.volumetricFogDensity, 0.5f, settings.volumetricFogDistance, settings.volumetricFogHeightFalloff);
     renderer.setShadowCache(settings.shadowCache);
     renderer.setScreenSpaceReflections(settings.screenSpaceReflections, settings.screenSpaceReflectionsIntensity, settings.screenSpaceReflectionsDistance);
