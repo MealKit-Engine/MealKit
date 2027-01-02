@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.14.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.15.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -239,7 +239,7 @@ MEALKIT_STRUCT(JointFields) {
     MEALKIT_FIELD(f32, breakForce, 0.0f, "Break force (N, 0: unbreakable)");
 };
 
-// Fields of scatter layers: one model painted many times. Instances are in file (written by the editor), not in the scene
+// Fields of scatter layers: one model, or a mix, painted many times. Instances are in file (written by the editor), not in the scene
 MEALKIT_STRUCT(ScatterFields) {
     MEALKIT_FIELD(std::string, model, {}, "Model (glTF relative to assets, empty: small box)");
     MEALKIT_FIELD(std::string, file, {}, "Instance file (.scatter relative to assets)");
@@ -251,6 +251,10 @@ MEALKIT_STRUCT(ScatterFields) {
     // Written and read by MkRender only (its tool/PlaceRules.h): the game draws what is in `file`
     MEALKIT_FIELD(std::string, rules, {}, "Placement rules (set in MkRender)");
     MEALKIT_FIELD(std::string, placed, {}, "What the rules placed (.scatter relative to assets, written by MkRender)");
+    // Several models in the layer, and instances leaning on the ground: both follow from where an instance stands (asset/Scatter.h)
+    MEALKIT_FIELD(std::string, models, {}, "More models mixed in (set in MkRender)");
+    MEALKIT_FIELD(f32, modelWeight, 1.0f, "Share of the model in the mix");
+    MEALKIT_FIELD(f32, align, 0.0f, "Lean with the terrain (0 upright to 1)");
 };
 
 // Virtual camera body kinds (camera/Brain.h): how the camera position is decided from the follow target

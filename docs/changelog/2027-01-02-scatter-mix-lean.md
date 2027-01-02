@@ -1,0 +1,6 @@
+## Scatter layers mix several models and lean with the terrain (2027-01-02, RD5; not released)
+
+- **Several models in one layer**: `models` ("weight path|weight path") and `modelWeight` of `scene::ScatterFields` (module scene 0.15.0). Which model an instance is follows from its x and z, so `.scatter` files and co-edit ops don't change. Set in MkRender 0.78.0 (Inspector > Models).
+- **Lean with the terrain**: `align` (0 upright, 1 along the slope) tips the instances standing on a terrain. Instances on floors and other objects stay upright.
+- **Drawing**: `render::SceneDraw` does both by itself (module render 0.32.0, asset 0.39.0: `asset::scatterModels`, `scatterPick`, `scatterUp`). A game that calls `render::addScatter` itself passes the scene's terrains as its new last argument, or the layer is drawn upright. Scatter layers are view only as before: nothing collides with them. Objects placed by rules are ordinary objects, each with its model and rotation in the scene.
+- **Older versions**: scenes without the fields read and draw as before. An older engine or MkRender reads a scene with them and draws every instance of a layer upright with its first model; placed objects look the same.

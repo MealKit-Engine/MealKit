@@ -1,6 +1,7 @@
-// Vendored copy of module-render v0.31.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.32.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
+#include "mealkit/asset/Scatter.h"
 #include "mealkit/asset/Deform.h"
 #include "mealkit/asset/ModelCache.h"
 #include "mealkit/render/DrawList.h"
@@ -8,6 +9,7 @@
 #include "mealkit/scene/Scene.h"
 
 #include <functional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -68,14 +70,18 @@ private:
         scene::Entity entity;
         scene::ScatterFields fields;
         std::string material;
-        const asset::Scatter* from = nullptr; // what instances were made of
+        std::vector<asset::ScatterModel> mix;   // the model and those mixed in
+        const asset::Scatter* from = nullptr;   // what instances were made of
         size_t fromCount = 0;
-        bool boxes = false;
+        u64 grounds = 0;                        // the terrains they lean on, as they were
+        std::vector<u8> boxes;                  // per model of the mix: a box stands in for it
+        std::vector<u8> which;                  // per instance: its model
         std::vector<InstanceData> instances;
         f32 biggest = 0.0f; // largest scale
     };
     void drawSkinned(Group& group, const asset::ModelCache& models, const asset::Model& model, const FrameParams& frame, f64 seconds, DrawList& out);
-    static void drawScatter(ScatterLayer& layer, asset::ModelCache& models, Vec3 eye, DrawList& out);
+    static void drawScatter(ScatterLayer& layer, asset::ModelCache& models, std::span<const asset::ScatterGround> grounds, u64 groundKey, Vec3 eye,
+                            DrawList& out);
 
     std::vector<Group> m_groups;
     std::vector<scene::Entity> m_terrains;

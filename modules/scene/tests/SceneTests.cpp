@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.14.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.15.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the scene module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only scene
 #include <limits>
@@ -194,6 +194,20 @@ TEST_CASE(scene, scene_scatter_rules) {
     s.add(scene::kTypeScatter, "trees").fields = {{"rules", "as looks; terrain; slope 0 30; last looks 1.5 models/big tree.glb"}, {"placed", "terrain/a_2_placed.scatter"}};
     const scene::ScatterFields f = scene::readObject<scene::ScatterFields>(s.entities[1]);
     TEST_CHECK(f.rules == "as looks; terrain; slope 0 30; last looks 1.5 models/big tree.glb" && f.placed == "terrain/a_2_placed.scatter" && f.file.empty());
+    TEST_CHECK(s.contentHash() == before);
+}
+
+// A layer's mix and lean are view only; a scene without them reads as ever
+TEST_CASE(scene, scene_scatter_mix) {
+    scene::Scene s;
+    s.add(scene::kTypeSolid, "floor");
+    const u64 before = s.contentHash();
+    s.add(scene::kTypeScatter, "grass").fields = {{"model", "models/a.glb"}};
+    const scene::ScatterFields old = scene::readObject<scene::ScatterFields>(s.entities[1]);
+    TEST_CHECK(old.models.empty() && old.modelWeight == 1.0f && old.align == 0.0f);
+    s.entities[1].fields = {{"model", "models/a.glb"}, {"modelWeight", "3"}, {"models", "1 models/big rock.glb|2 models/c.glb"}, {"align", "0.5"}};
+    const scene::ScatterFields f = scene::readObject<scene::ScatterFields>(s.entities[1]);
+    TEST_CHECK(f.modelWeight == 3.0f && f.models == "1 models/big rock.glb|2 models/c.glb" && f.align == 0.5f);
     TEST_CHECK(s.contentHash() == before);
 }
 
