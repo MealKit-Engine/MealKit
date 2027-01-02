@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.121; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.122; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/Views.h"
 
 #include "mealkit/game/Frontend.h"
@@ -78,6 +78,7 @@ void FrameViews::build(GameInstance& game, GameContext& ctx, Frontend& front, f6
             keep(v.ripples, v.frame.ripples, v.frame.rippleCount);
             keep(v.waterAreas, v.frame.waterAreas, v.frame.waterAreaCount);
         }
+        if (i == 0) front.playStage(v.frame, ctx.scene); // every view plays the same cutscene
         front.photo().apply(v.frame);
         if (finish) finish(v.frame, v.list);
         front.afterBuildFrame(v.frame, i, m_count);
