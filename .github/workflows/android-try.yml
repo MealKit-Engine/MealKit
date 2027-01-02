@@ -1,0 +1,51 @@
+# Temporary (removed before the pull request): builds the co-op sample for Android on GitHub's machine, which has the SDK and NDK
+name: Android try
+on:
+  push:
+    branches: [claude/project-thread-ft9sm7]
+permissions:
+  contents: read
+concurrency:
+  group: android-try
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: /home/runner/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+      MEALKIT_LTO: "0"
+      MEALKIT_PHONE_DEBUG_UI: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - run: tools/sample.ps1 sync
+        shell: pwsh
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ninja-build clang ccache libx11-dev libxext-dev libxi-dev libxrandr-dev > /dev/null; echo "$ANDROID_NDK_HOME $JAVA_HOME"; ls $ANDROID_HOME/ndk $ANDROID_HOME/platforms $ANDROID_HOME/build-tools
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/.ccache
+          key: ccache-android-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ccache-android-
+            ccache-frontend-
+      - name: Build
+        shell: pwsh
+        run: |
+          tools/build.ps1 -Project . -Config AndroidExport -Target coop_export *> build.log
+          $code = $LASTEXITCODE
+          Select-String -Path build.log -Pattern "error|undefined|FAILED|warning:" | Select-Object -First 150 | ForEach-Object { $_.Line }
+          Get-Content build.log -Tail 40
+          if ($code) { exit $code }
+      - uses: actions/cache/save@v4
+        if: ${{ !cancelled() }}
+        with:
+          path: /home/runner/.ccache
+          key: ccache-android-${{ github.run_id }}-${{ github.run_attempt }}
+      - run: find . -name "*.apk" -exec ls -la {} \;
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coop-apk
+          path: "**/export/android/*.apk"
