@@ -2,6 +2,7 @@
 //   mealkit_tests --only editor
 #include <limits>
 #include <atomic>
+#include <filesystem>
 
 #include "mealkit/core/SystemRegistry.h"
 #include "mealkit/core/Composition.h"
@@ -24,6 +25,8 @@
 #include "mealkit/platform/Input.h"
 #include "mealkit/platform/Pack.h"
 #include "mealkit/platform/Paths.h"
+#include "mealkit/editor/AssetImport.h"
+#include "mealkit/platform/UriList.h"
 #include "mealkit/editor/BalanceRounds.h"
 #include "mealkit/editor/CodeEditorCommand.h"
 #include "mealkit/editor/DiskState.h"
@@ -358,4 +361,155 @@ TEST_CASE(editor, event_graph) {
     TEST_CHECK(editor::setCell(table, "lanterns_start", "also", "a.b") && table.rows[0].size() == 5);
     TEST_CHECK(editor::setCell(table, "lanterns_start", "also", "") && table.rows[0].size() == 4 && !editor::setCell(table, "none", "also", "x"));
     TEST_CHECK(editor::removeRow(table, "lanterns_start") && !editor::removeRow(table, "lanterns_start") && table.rows.size() == 2);
+}
+
+namespace {
+
+// A folder of its own under the system's temporary folder, with non-ASCII names, removed afterwards
+struct DropSandbox {
+    std::filesystem::path root, outside, assets;
+    DropSandbox() {
+        root = std::filesystem::temp_directory_path() / mkcontract::pathOf("mealkit_drop_한글_" + std::to_string(nowSeconds()));
+        outside = root / "outside";
+        assets = root / mkcontract::pathOf("project 프로젝트") / "assets";
+        std::filesystem::create_directories(outside);
+        std::filesystem::create_directories(assets);
+    }
+    ~DropSandbox() {
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
+    }
+    std::string write(const std::string& name, const std::string& text) const {
+        const std::string path = mkcontract::utf8Of(outside / mkcontract::pathOf(name));
+        mkcontract::writeFile(path, text);
+        return path;
+    }
+    std::string assetsDir() const { return mkcontract::utf8Of(assets); }
+    std::string read(const std::string& asset) const {
+        std::string text;
+        mkcontract::readFile(mkcontract::utf8Of(assets / mkcontract::pathOf(asset)), text);
+        return text;
+    }
+};
+
+std::string glbOf(std::string json) {
+    while (json.size() % 4) json += ' ';
+    std::string glb = "glTF";
+    const auto word = [&](size_t v) {
+        for (int i = 0; i < 4; ++i) glb += static_cast<char>((v >> (8 * i)) & 0xFF);
+    };
+    word(2), word(20 + json.size() + 12), word(json.size()), word(0x4E4F534A);
+    glb += json;
+    word(4), word(0x004E4942);
+    glb += "BINS";
+    return glb;
+}
+
+} // namespace
+
+TEST_CASE(editor, drop_target_folders) {
+    namespace in = editor::assetimport;
+    TEST_CHECK(in::homeFolder("a/Tree.GLB") == "models" && in::homeFolder("x.vrm") == "models" && in::homeFolder("x.JPG") == "textures");
+    TEST_CHECK(in::homeFolder("sky.hdr") == "textures" && in::homeFolder("a.ogg") == "sounds" && in::homeFolder("a.ttf") == "fonts");
+    TEST_CHECK(in::homeFolder("a.cube") == "lut" && in::homeFolder("a.prefab") == "prefabs");
+    for (const char* no : {"a.fbx", "a.mp3", "a.txt", "a.bin", "noextension", "a.scene"}) TEST_CHECK(in::homeFolder(no).empty());
+    TEST_CHECK(in::targetFolder("a.png", "ui/icons") == "ui/icons" && in::targetFolder("a.png", "sounds") == "textures");
+    TEST_CHECK(in::targetFolder("a.jpg", "ui") == "textures" && in::targetFolder("a.wav", "voices/ko") == "voices/ko");
+    TEST_CHECK(in::targetFolder("a.glb", "models/characters") == "models/characters" && in::targetFolder("a.glb", "") == "models");
+}
+
+TEST_CASE(editor, drop_uri_list) {
+    unsigned other = 0;
+    const std::vector<std::string> files = filesFromUriList("# comment\r\nfile:///tmp/a%20b/%ED%95%9C.png\r\nfile://localhost/x\r\nfile://here/y\r\nfile:/z\r\n"
+                                                            "file://elsewhere/w\r\nhttps://example.com/a.png\r\n", "here", other);
+    TEST_CHECK((files == std::vector<std::string>{"/tmp/a b/한.png", "/x", "/y", "/z"}) && other == 2);
+}
+
+TEST_CASE(editor, drop_copies_and_never_overwrites) {
+    namespace in = editor::assetimport;
+    const DropSandbox box;
+    const std::string source = box.write("나무 그림.png", "first");
+    box.write("나무 그림.png.import", "texturesize 512\n");
+    in::Plan p = in::plan(source, box.assetsDir(), "");
+    TEST_CHECK(p.asset == "textures/나무 그림.png" && p.taken.empty() && p.copies.size() == 2);
+    TEST_CHECK(in::apply(p, box.assetsDir(), false).empty() && box.read("textures/나무 그림.png") == "first" && box.read("textures/나무 그림.png.import") == "texturesize 512\n");
+    TEST_CHECK(std::filesystem::exists(mkcontract::pathOf(source))); // never moved
+    TEST_CHECK(in::plan(source, box.assetsDir(), "").taken.empty()); // the same content: nothing to ask
+
+    box.write("나무 그림.png", "second");
+    p = in::plan(source, box.assetsDir(), "");
+    TEST_CHECK(p.taken == std::vector<std::string>{"textures/나무 그림.png"});
+    TEST_CHECK(!in::apply(p, box.assetsDir(), false).empty() && box.read("textures/나무 그림.png") == "first");
+    const in::Plan both = in::plan(source, box.assetsDir(), "", {}, true);
+    TEST_CHECK(both.asset == "textures/나무 그림_2.png" && both.taken.empty() && in::apply(both, box.assetsDir(), false).empty());
+    TEST_CHECK(box.read("textures/나무 그림.png") == "first" && box.read("textures/나무 그림_2.png") == "second");
+    TEST_CHECK(in::apply(p, box.assetsDir(), true).empty() && box.read("textures/나무 그림.png") == "second");
+}
+
+TEST_CASE(editor, drop_model_brings_its_files) {
+    namespace in = editor::assetimport;
+    const DropSandbox box;
+    box.write("tree.bin", "buffer");
+    box.write("textures/껍질 1.png", "bark");
+    box.write("secret.key", "secret");
+    const std::string source = box.write("tree.gltf", R"({"buffers":[{"uri":"tree.bin"},{"uri":"gone.bin"}],
+        "images":[{"uri":"textures/%EA%BB%8D%EC%A7%88%201.png"},{"uri":"../secret.key"}], "asset":{"version":"2.0"}})");
+    const in::Plan p = in::plan(source, box.assetsDir(), "");
+    TEST_CHECK(p.asset == "models/tree.gltf" && !p.character && !p.badModel);
+    TEST_CHECK(p.missing == std::vector<std::string>{"gone.bin"} && p.refused == std::vector<std::string>{"../secret.key"});
+    TEST_CHECK(in::apply(p, box.assetsDir(), false).empty());
+    TEST_CHECK(box.read("models/tree.bin") == "buffer" && box.read("textures/tree/껍질 1.png") == "bark");
+    TEST_CHECK(box.read("models/tree.gltf").find("\"../textures/tree/껍질 1.png\"") != std::string::npos);
+    TEST_CHECK(box.read("models/tree.gltf").find("\"tree.bin\"") != std::string::npos);
+
+    // Another tree with the same file names: every taken name is asked about, and "keep both" changes the names inside the model too
+    box.write("tree.bin", "other buffer");
+    box.write("textures/껍질 1.png", "other bark");
+    TEST_CHECK(in::plan(source, box.assetsDir(), "").taken.size() >= 2);
+    const in::Plan both = in::plan(source, box.assetsDir(), "", {}, true);
+    TEST_CHECK(both.asset == "models/tree_2.gltf" && both.taken.empty() && in::apply(both, box.assetsDir(), false).empty());
+    TEST_CHECK(box.read("models/tree.bin") == "buffer" && box.read("models/tree_2.bin") == "other buffer" && box.read("textures/tree_2/껍질 1.png") == "other bark");
+    TEST_CHECK(box.read("models/tree_2.gltf").find("\"tree_2.bin\"") != std::string::npos);
+    TEST_CHECK(box.read("models/tree_2.gltf").find("\"../textures/tree_2/껍질 1.png\"") != std::string::npos);
+
+    // A .glb that names a file, with a skeleton: the chunk lengths follow the new name
+    box.write("skin.png", "skin");
+    const std::string hero = box.write("hero.glb", glbOf(R"({"skins":[{"joints":[0]}],"images":[{"uri":"skin.png"}]})"));
+    const in::Plan h = in::plan(hero, box.assetsDir(), "models/characters");
+    TEST_CHECK(h.asset == "models/characters/hero.glb" && h.character && in::apply(h, box.assetsDir(), false).empty());
+    const std::string glb = box.read(h.asset);
+    std::vector<in::Named> named;
+    bool skinned = false;
+    TEST_CHECK(in::namedFiles(glb, named, skinned) && skinned && named.size() == 1 && named[0].uri == "../../textures/characters/hero/skin.png");
+    size_t total = 0;
+    for (int i = 0; i < 4; ++i) total |= static_cast<size_t>(static_cast<unsigned char>(glb[8 + static_cast<size_t>(i)])) << (8 * i);
+    TEST_CHECK(total == glb.size() && glb.size() % 4 == 0 && glb.ends_with("BINS"));
+}
+
+TEST_CASE(editor, drop_folders_and_unsupported) {
+    namespace in = editor::assetimport;
+    const DropSandbox box;
+    box.write("pack/trees/oak.gltf", R"({"buffers":[{"uri":"oak.bin"}],"images":[{"uri":"oak.png"}]})");
+    box.write("pack/trees/oak.bin", "b");
+    box.write("pack/trees/oak.png", "p");
+    box.write("pack/readme.md", "r");
+    box.write("pack/.hidden.png", "h");
+    const std::string fbx = box.write("old.fbx", "f");
+    const in::Batch b = in::gather({mkcontract::utf8Of(box.outside / "pack"), fbx, fbx + ".none"}, box.assetsDir());
+    TEST_CHECK(b.items.size() == 1 && b.items[0].sub == "pack/trees" && !b.tooMany);
+    TEST_CHECK((b.unsupported == std::vector<std::string>{"old.fbx", "readme.md"} || b.unsupported == std::vector<std::string>{"readme.md", "old.fbx"}));
+    TEST_CHECK(b.unreadable.size() == 1 && b.inProject.empty());
+    const in::Plan p = in::plan(b.items[0].source, box.assetsDir(), "", b.items[0].sub);
+    TEST_CHECK(p.asset == "models/pack/trees/oak.gltf" && in::apply(p, box.assetsDir(), false).empty() && box.read("textures/pack/trees/oak/oak.png") == "p");
+    const in::Batch again = in::gather({mkcontract::utf8Of(box.assets / "models")}, box.assetsDir());
+    TEST_CHECK(again.items.empty() && again.inProject == std::vector<std::string>{"models"});
+    for (size_t i = 0; i <= in::kMaxFiles; ++i) box.write("many/" + std::to_string(i) + ".png", "x");
+    TEST_CHECK(in::gather({mkcontract::utf8Of(box.outside / "many")}, box.assetsDir()).tooMany);
+}
+
+TEST_CASE(editor, drop_command_quoting) {
+    std::string out;
+    TEST_CHECK(editor::assetimport::quoteArgument("a b$(x)'y", false, out) && out == "'a b$(x)'\\''y'");
+    TEST_CHECK(editor::assetimport::quoteArgument("C:\\a b\\", true, out) && out == "\"C:\\a b\\\\\"");
+    TEST_CHECK(!editor::assetimport::quoteArgument("%PATH%.glb", true, out));
 }
