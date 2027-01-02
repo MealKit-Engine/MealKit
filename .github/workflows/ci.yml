@@ -115,6 +115,16 @@ jobs:
         if: matrix.config == 'Release'
         shell: powershell
         run: tools\check_layout.ps1
+      - name: New projects with Windows PowerShell 5.1 (the samples fetched one by one, as in a fresh install)
+        if: matrix.config == 'Editor'
+        shell: powershell
+        run: |
+          foreach ($template in "coop", "racing") {
+              Remove-Item "samples\$template" -Recurse -Force
+              powershell -NoProfile -ExecutionPolicy Bypass -File tools\new_project.ps1 -Name "New_$template" -Path "$env:RUNNER_TEMP\projects" -Template $template
+              if ($LASTEXITCODE -ne 0) { throw "new_project.ps1 -Template $template failed" }
+              if (-not (Test-Path "$env:RUNNER_TEMP\projects\New_$template\mealkit.project")) { throw "no project from $template" }
+          }
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:

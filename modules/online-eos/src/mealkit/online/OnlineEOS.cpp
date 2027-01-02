@@ -1,4 +1,4 @@
-// Vendored copy of module-online-eos v0.6.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online-eos v0.6.1; change it in that repo (tools\module.ps1 update), not here.
 // EOS backend (game builds with the EOS SDK and credentials.txt in third_party/eos of the project or the engine, MEALKIT_EOS=1).
 // Login is EOS Connect (no Epic account). Builds that also have the Steam SDK (MEALKIT_EOS_STEAM=1) log in with a Steam web API ticket and
 // friend invites carry the lobby code through the Steam overlay (+connect_lobby <code>). Without Steam or without a Steam ID provider in the portal, device ID.
@@ -444,7 +444,8 @@ struct Service::Impl {
         EOS_LobbySearch_GetSearchResultCountOptions countOptions = {};
         countOptions.ApiVersion = EOS_LOBBYSEARCH_GETSEARCHRESULTCOUNT_API_LATEST;
         if (result != EOS_EResult::EOS_Success || EOS_LobbySearch_GetSearchResultCount(search, &countOptions) == 0) {
-            MEALKIT_ERROR("EOS: no lobby with code %llu (%s)", static_cast<unsigned long long>(code), EOS_EResult_ToString(result));
+            if (result == EOS_EResult::EOS_Success || result == EOS_EResult::EOS_NotFound) MEALKIT_ERROR("EOS: no lobby with code %llu", static_cast<unsigned long long>(code));
+            else MEALKIT_ERROR("EOS: could not search for lobby %llu (%s)", static_cast<unsigned long long>(code), EOS_EResult_ToString(result));
             state = LobbyState::Failed;
             return;
         }
