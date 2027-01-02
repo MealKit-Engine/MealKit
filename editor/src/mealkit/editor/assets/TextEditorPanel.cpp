@@ -81,6 +81,13 @@ bool TextEditorPanel::dirty() const {
     return false;
 }
 
+std::vector<std::string> TextEditorPanel::dirtyLabels() const {
+    std::vector<std::string> out;
+    for (const Doc& d : m_docs)
+        if (d.text != d.saved) out.push_back(d.label);
+    return out;
+}
+
 void TextEditorPanel::saveAll() {
     for (Doc& d : m_docs)
         if (d.text != d.saved && !d.readOnly) save(d);
