@@ -25,6 +25,7 @@ $pathRules = @(
     @('^samples/[^/]+/(view|app|modules)/', 'static game editor'), @('^samples/', 'game editor'),
     @('^samples\.lock$', 'det! static game tools render editor project folder:audio folder:ui folder:loc'), # a new sample version: what a change under samples/ runs together
     @('^templates/', 'static project'),
+    @('^tools/(upgrade_project|upgrade_test|convert_formats)\.ps1$', 'project upgrade'),
     @('^(VERSION$|tools/(new|upgrade|rename)_project|tools/project_common|tools/module\.ps1$)', 'project'),
     @('^tools/blender-addon/', 'tools'),
     @('^tools/(mp_test|record_replay|ci_|desync_diff)', 'det!'), @('^tools/(live_probe|compare_images)', 'game render tools'),

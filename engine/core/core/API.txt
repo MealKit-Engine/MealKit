@@ -267,18 +267,18 @@
 +core/Reflect.h:514 template <class T> bool registerObjectType()
 +core/Reflect.h:521 inline MEALKIT_MODULE_LOCAL std::vector<const TypeInfo*>& moduleViewModels()  // MEALKIT_VIEWMODEL list declared in this module (game screen UI bindings, editor [UI] pr...
 +core/Reflect.h:526 template <class T> bool registerViewModel()
- core/Services.h:21 template <class T> constexpr std::string_view typeName()
- core/Services.h:37 void provide(std::string_view key, void* object)
- core/Services.h:38 void withdraw(std::string_view key, void* object)
- core/Services.h:39 void* find(std::string_view key)
- core/Services.h:42 template <class T> T* find()
- core/Services.h:48 template <class T> T& get()  // The service must be there: its module is in the build and its owner provides it before...
- core/Services.h:55 template <class T> void provide(T& object)
- core/Services.h:59 template <class T> void withdraw(T& object)
- core/Services.h:65 u32 count()  // Names and objects currently provided, in provide order (for --modules and the editor)
- core/Services.h:66 std::string_view nameAt(u32 i)
- core/Services.h:73 template <class T>class ServiceScope  // Provides a service for one scope.
- core/Services.h:76 explicit ServiceScope::ServiceScope(T& object)
++core/Services.h:21 template <class T> constexpr std::string_view typeName()
++core/Services.h:37 void provide(std::string_view key, void* object)
++core/Services.h:38 void withdraw(std::string_view key, void* object)
++core/Services.h:39 void* find(std::string_view key)
++core/Services.h:42 template <class T> T* find()
++core/Services.h:48 template <class T> T& get()  // The service must be there: its module is in the build and its owner provides it before...
++core/Services.h:55 template <class T> void provide(T& object)
++core/Services.h:59 template <class T> void withdraw(T& object)
++core/Services.h:65 u32 count()  // Names and objects currently provided, in provide order (for --modules and the editor)
++core/Services.h:66 std::string_view nameAt(u32 i)
++core/Services.h:73 template <class T>class ServiceScope  // Provides a service for one scope.
++core/Services.h:76 explicit ServiceScope::ServiceScope(T& object)
 +core/SystemRegistry.h:40 inline constexpr u32 kNoObject
 +core/SystemRegistry.h:42 struct Event
 +core/SystemRegistry.h:51 struct SourceFile  // One file of a system that reads its own (Info::files), in listAssetFiles order: the sam...

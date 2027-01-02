@@ -1,5 +1,5 @@
 ﻿# Upgrades a game project to the current engine's templates.
-#   powershell -ExecutionPolicy Bypass -File tools\upgrade_project.ps1 -Project <project folder> [-DryRun] [-Force] [-Source]
+#   powershell -ExecutionPolicy Bypass -File tools\upgrade_project.ps1 -Project <project folder> [-DryRun] [-Force] [-Source] [-KeepModules]
 #
 # - Handles only files managed by the template (build.bat, editor.bat, CMakeLists.txt, CLAUDE.md, README.md, .clang-format, etc.; .vscode and .clangd are written by ide.ps1, not the template).
 #   source/ and assets/ aren't touched (except with -Source).
@@ -14,12 +14,16 @@
 #   empty = templates/empty). Files you edited or added stay, like the template files above (<file>.new next to an edited one); template files that left the
 #   sample are deleted (backed up). A project from before 0.9.89 has no record of its game code, so every file that differs counts as edited.
 #   -Force takes the sample's code everywhere and deletes your own source/sim, view and app files too (backed up). Only missing files are added to assets/ (no overwriting).
-# - Engine modules in modules/ aren't updated here; the last lines say when they are older than this engine's (tools\module.ps1 update -All).
+# - Engine modules in modules/ older than this engine's are updated to its copies (tools\module.ps1 update): an older copy doesn't build against the
+#   newer kernel and libraries. Files you edited in them are kept (<file>.new beside them) and the folder is backed up first. Not updated: a module added
+#   from a folder or git address of your own, one an engine 0.9.1 line pins to a version, and all of them with -KeepModules.
+#   Source modules (gameplay code) aren't updated here (tools\module.ps1 update -All).
 param(
     [Parameter(Mandatory = $true)][string]$Project,
     [switch]$DryRun,
     [switch]$Force,
-    [switch]$Source
+    [switch]$Source,
+    [switch]$KeepModules
 )
 $ErrorActionPreference = "Stop"
 . "$PSScriptRoot\project_common.ps1"
@@ -42,6 +46,7 @@ $backup = Join-Path $Project (".upgrade_backup/" + (Get-Date -Format "yyyyMMdd-H
 $changed = 0
 $kept = 0
 $merge = 0 # game code to merge by hand
+$pinned = @() # engine modules a 0.9.1 line holds at a version
 
 function Backup([string]$rel) {
     $src = Join-Rel $Project $rel
@@ -53,6 +58,15 @@ function Backup([string]$rel) {
 
 function Report([string]$status, [string]$rel, [ConsoleColor]$color = "Gray") {
     Write-Host ("  {0,-9} {1}" -f $status, $rel) -ForegroundColor $color
+}
+
+# "<name> <project's version> -> <engine's>" when the project's copy of an engine module is older than this engine's, else ""
+function Get-OlderEngineModule([string]$module) {
+    $versions = @(foreach ($file in (Join-Path $Project "modules/$module/module.txt"), (Join-Path $MealKitEngine "modules/$module/module.txt")) {
+            if ((Test-Path $file) -and ([IO.File]::ReadAllText($file, $MealKitUtf8) -match '(?m)^\s*version\s+(\d+(?:\.\d+)+)')) { [version]$Matches[1] }
+        })
+    if ($versions.Count -eq 2 -and $versions[0] -lt $versions[1]) { return "$module $($versions[0]) -> $($versions[1])" }
+    return ""
 }
 
 # ---------------------------------------------------------------- Template files
@@ -113,6 +127,7 @@ foreach ($entry in (Get-RenderedTemplate $name).GetEnumerator()) {
                 }
             }
             foreach ($pin in $oldPins) {
+                $pinned += $pin[0]
                 & $MealKitPs -NoProfile -ExecutionPolicy Bypass -File $tool update $pin[0] -To $pin[1] -Project $Project -Force | Out-Null
             }
             Report "added" "modules (engine modules$(if ($oldOther) { ', from the old enginePreset/engineWithout/engineModuleVersion lines' }))" Green
@@ -274,16 +289,48 @@ if ($Source) {
     }
 }
 
+# ---------------------------------------------------------------- Engine modules
+# An engine module copy belongs to the engine it came from: render 0.20.0 of engine 0.9.72 does not compile against the MkRender of 0.9.117
+$moduleEdits = 0 # module files kept because you edited them
+$updatedModules = @() # in a dry run: the ones it would update
+if (-not $KeepModules) {
+    foreach ($d in @(Get-ChildItem (Join-Path $Project "modules") -Directory -ErrorAction SilentlyContinue | Sort-Object Name)) {
+        $record = Join-Path $d.FullName "module.files"
+        if (-not (Test-Path $record) -or -not (Select-String -LiteralPath $record -Pattern '^source engine ' -Quiet)) { continue }
+        $older = Get-OlderEngineModule $d.Name
+        if (-not $older -or $pinned -contains $d.Name) { continue }
+        if (-not $DryRun) {
+            $copy = Join-Rel $backup "modules\$($d.Name)"
+            New-Item -ItemType Directory -Force (Split-Path -Parent $copy) | Out-Null
+            Copy-Item -LiteralPath $d.FullName $copy -Recurse -Force
+        }
+        $moduleArgs = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "module.ps1"), "update", $d.Name, "-Project", $Project)
+        if ($DryRun) { $moduleArgs += "-DryRun" }
+        if ($Force) { $moduleArgs += "-Force" }
+        $output = & $MealKitPs @moduleArgs
+        if ($LASTEXITCODE -ne 0) {
+            $output | ForEach-Object { Write-Host $_ }
+            Write-Error "could not update the engine module $($d.Name) (the files from before are in $backup)"
+            exit 1
+        }
+        $edited = @($output | Where-Object { "$_" -match '^\s*modified\s' })
+        $moduleEdits += $edited.Count
+        Report "updated" "modules\$older (engine module)" Green
+        $updatedModules += $d.Name
+        $edited | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
+        $changed++
+    }
+}
+
 if (-not $DryRun) { Write-TemplateManifest $Project $newManifest $(if ($Source -and $sampleInfo) { $sampleInfo } else { Read-TemplateSample $Project }) }
 Write-Host "Done: $changed change(s), $kept locally modified file(s) kept$(if ((-not $DryRun) -and $changed -gt 0) { ". Backup: $backup" })"
+if ($moduleEdits -gt 0) { Write-Host "$moduleEdits engine module file(s) you edited also changed in the engine: merge the .new files by hand, the code may not build until then" -ForegroundColor Yellow }
 if ($merge -gt 0) { Write-Host "$merge game code file(s) you edited also changed in the sample: merge the .new files by hand, the code may not build until then" -ForegroundColor Yellow }
-# Engine modules are copies in the project, so a fix in one arrives only with its own update
+# What is still older: pinned, from your own folder or git address, or -KeepModules
 $older = @(foreach ($d in @(Get-ChildItem (Join-Path $Project "modules") -Directory -ErrorAction SilentlyContinue)) {
-        $versions = @(foreach ($file in (Join-Path $d.FullName "module.txt"), (Join-Path $MealKitEngine "modules/$($d.Name)/module.txt")) {
-                if ((Test-Path $file) -and ([IO.File]::ReadAllText($file, $MealKitUtf8) -match '(?m)^\s*version\s+(\d+(?:\.\d+)+)')) { [version]$Matches[1] }
-            })
-        if ($versions.Count -eq 2 -and $versions[0] -lt $versions[1]) { "$($d.Name) $($versions[0]) -> $($versions[1])" }
-    })
+        if ($updatedModules -notcontains $d.Name) { Get-OlderEngineModule $d.Name }
+    }) | Where-Object { $_ }
+$older = @($older)
 if ($older.Count -gt 0) {
     Write-Host "$($older.Count) engine module(s) in modules/ are older than this engine's: $($older -join ', ')" -ForegroundColor Yellow
     Write-Host "Update them too: tools$($MealKitSep)module.ps1 update -Project `"$Project`" -All"

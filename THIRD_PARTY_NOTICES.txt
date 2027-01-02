@@ -323,7 +323,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkaudio (MkAudio runtime) v0.31.1 (71041b1)
+mkaudio (MkAudio runtime) v0.31.2 (d69b186)
 ==============================================================================
 MIT License
 
@@ -373,7 +373,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkfx (MkFx effect library) v0.19.0 (068c82b)
+mkfx (MkFx effect library) v0.19.1 (4c72347)
 ==============================================================================
 MIT License
 
@@ -423,7 +423,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.70.2 (685de12)
+mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.70.3 (423fbab)
 ==============================================================================
 MIT License
 
@@ -448,7 +448,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkui (MkUI runtime) v0.45.4 (f3501bc)
+mkui (MkUI runtime) v0.45.5 (3d65241)
 ==============================================================================
 MIT License
 

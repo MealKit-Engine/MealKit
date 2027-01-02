@@ -76,15 +76,15 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - [x] G7. MkFx: width and height of a sprite apart and a mesh particle's orientation; sphere, box and plane colliders that can kill a particle; editing several emitters at once. (MkFx 0.19.0, MkRender 0.70.2, module feedback 0.9.1: `mkfx_tests` `heights`, `meshTurns`, `colliders`; several emitters tried by hand in the window on Linux with a software graphics driver; not yet in a release, and no reference sample uses them.)
 - [x] G8. MkAudio: a game value moves a bus (volume, effect, send) or a snapshot's intensity without C++ (MkAudio 0.31.0 `testValueMix` and the engine test `feedback/global_param` read the mixed level, Linux; no sample uses it yet).
 - [x] G9. MkQA: a frame hitch of a performance run shows which system took the time (MkQA 0.19.0, module game 0.2.115; checked on Linux with a software graphics driver: a registered system made slow in the coop sample was named by `--run-tests`, the window and the HTML report).
-- [ ] G10. Gamepad rumble is built (checking it with a pad is U2). Now: built (changelog "Gamepad rumble") and checked on Linux with a fake device; the Windows code has not been compiled by MSVC. Tick when CI's Windows jobs are green with it.
+- [x] G10. Gamepad rumble is built (checking it with a pad is U2). Checked on Linux with a fake device; the Windows jobs of CI build it since engine 0.9.117 (2027-01-02).
 - [ ] G11. Every point of the feedback from the user's programmer friends (U5) is fixed, planned after 1.0 or answered.
 
 **Quality**
 - [ ] Q1. The commit to be released is green on Linux, Windows and macOS in every repository, and `tools/check.ps1` in full has no failure. Now: engine 0.9.110 is green; MkFx 0.18.0 fails its window picture test `mkfx_window_dark` on macOS.
 - [ ] Q2. No known fault that crashes, loses work, desyncs or stops a new user's first hour. Known now: nobody has loaded a character made in VRoid Studio.
-- [ ] Q3. A test takes a project made with the release everyone has (0.9.72) and one made with the newest preview, upgrades each with `upgrade_project.ps1`, builds it and plays its replays. Now: the check upgrades only a project it has just made.
+- [x] Q3. A test takes a project made with the release everyone has (0.9.72) and one made with the newest preview, upgrades each with `upgrade_project.ps1`, builds it and plays its replays (`tools/upgrade_test.ps1`, `check.ps1 -Only upgrade`; 0.9.72 and 0.9.115 to engine 0.9.117, `arena` and `empty` templates, Linux, 2027-01-02: the recordings from before the upgrade replayed with the same hashes. Not run on Windows, and the projects had no code of their own).
 - [ ] Q4. `docs/CONTRACTS.md` says what 1.x versions keep compatible, and the manual and reference match the released version. Now: the contract is written for 0.9.x.
-- [ ] Q5. Every tool ships the licenses of what it links, generated the way the engine's are ("External library review follow-ups").
+- [x] Q5. Every tool ships the licenses of what it links, generated the way the engine's are (MkRender 0.70.3, MkUI 0.45.5, MkFx 0.19.1, MkAudio 0.31.2, MkManager 0.18.4, MkQA 0.19.2: the `<tool>_notices` tests pass and each Linux package holds `THIRD_PARTY_NOTICES.txt`, 2027-01-02; Windows packages not built, no release has these versions yet).
 
 **Release and promotion**
 - [x] R1. Previews and monthly releases run on a schedule with Linux, Windows and macOS as the gate ("Versions").
@@ -122,7 +122,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - The line "Saved tables/..." pushes the table down when it appears; the status corner says the same.
 
 ### [ ] External library review follow-ups (reviewed 2026-10-29)
-- **Tool repo library rules**: MkAudio, MkUI and Manager have only a README table. Align them with the engine's `mealkit.txt` + generated notices. The full SDL3 source (33 MB) lives in two repos: see whether only what the build needs can be kept.
+- **SDL source in the tool repos**: the full SDL3 source (33 MB) lives in each: see whether only what the build needs can be kept.
 - **Line endings**: pin `third_party/` with `.gitattributes` in the tool repos so diffs are clean when bumping versions (the ImGui backends differ only in LF/CRLF).
 - **New version/CVE check tool**: a script (`tools\check_third_party.ps1`, run by hand since it needs the network) that queries upstream tags and OSV vulnerabilities from each `mealkit.txt` `source`/`version`.
 - **Standing rule**: stb_image stays on `STBI_ONLY_PNG/JPEG/HDR` (`modules/ui/src/mealkit/ui/StbImpl.cpp`); when adding a format, check that format's CVEs first.

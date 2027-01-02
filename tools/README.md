@@ -24,6 +24,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 |---|---|
 | `check.ps1` | All checks by group (`-Changed`, `-Only <groups>`, `-DryRun`); run only when the user asks |
 | `prepush.ps1`, `prepush_setup.sh`, `windows-wine.sh` | Linux: what to run before every push, in the engine and with `-Repo` in a suite repository (`-Windows`: also clang-cl and Wine); installs what that needs; runs a Windows test program. Runs the tests of what changed (`-All`: every test) |
+| `upgrade_test.ps1` | Projects made with the published releases (everyone's and the newest preview) are upgraded, built and replayed (`check.ps1 -Only upgrade`, and before a release) |
 | `changed_areas.ps1`, `affected_tests.py` | Which checks and unit test areas a changed engine file needs (`check.ps1 -Changed`, `prepush.ps1`); which tests of a suite repository a changed file can affect |
 | `build_cache.sh` | Shares compiled objects between machines through packed ccache files in a shared folder (`restore`, `save`, `status`) |
 | `check_context_access.ps1`, `check_layout.ps1`, `check_libs.ps1`, `check_modules.ps1`, `check_platform.ps1`, `check_public_headers.ps1`, `check_strings.ps1` | Static checks `check.ps1` calls (GameContext access, folder layout, tool runtime boundary, engine modules, platform layer, public headers, UI strings) |
