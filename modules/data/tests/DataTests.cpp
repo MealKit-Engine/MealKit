@@ -168,6 +168,29 @@ TEST_CASE(data, text_table) {
     TEST_CHECK(merged.size() == 2 && !merged[0].hand && merged[0].index == 0 && merged[1].hand && merged[1].index == 1);
 }
 
+// What the editor's crash recovery keeps of a text table (the changing file's path and text), put back after a restart
+TEST_CASE(data, text_table_recovery) {
+    using namespace mealkit::data;
+    const std::string folder = nativePath(executableDirectory() + "/text_table_recovery");
+    removeFile(folder + "/hand/made.txt");
+    createDirectories(folder);
+    const std::string made = "card/a\tcost\t3\ncard/b\tcost\t5\n";
+    TEST_CHECK(writeTextFile(folder + "/made.txt", made));
+    const TextTableInfo info = readTextTableInfos("@format text-tables 1\ntable\tmade.txt\ttools/make.py\tCosts\nrows\t*\t2\n")[0];
+    TextTable before;
+    TEST_CHECK(before.open(folder, info) && before.set(1, 2, "9") && before.dirty());
+    const std::string file = before.path(), kept = before.text();
+    TEST_CHECK(file == nativePath(folder + "/hand/made.txt") && !fileExists(file)); // nothing is written to keep it
+
+    TextTable after; // the next start
+    TEST_CHECK(after.open(folder, info) && !after.dirty() && after.path() == file && after.rows()[1].cells[2] == "5");
+    after.setText(kept);
+    TEST_CHECK(after.dirty() && after.rows().size() == 2 && after.rows()[1].hand && after.rows()[1].cells[2] == "9");
+    std::string now;
+    TEST_CHECK(after.save() && readTextFile(file, now) && now == kept);
+    TEST_CHECK(readTextFile(folder + "/made.txt", now) && now == made);
+}
+
 TEST_CASE(data, table_coedit) {
     // Ops from the difference of two tables, applied to the first one, give the second (rows in the same order, cells the same)
     Pcg32 rng(7);

@@ -166,6 +166,26 @@ void TextTables::revert(int which) {
     doc.undo.mark();
 }
 
+bool TextTables::unsavedText(int which, std::string& path, std::string& text) const {
+    const Doc& doc = at(which);
+    if (!doc.table.dirty()) return false;
+    path = doc.table.path();
+    text = doc.table.text();
+    return true;
+}
+
+bool TextTables::recoverText(const std::string& path, const std::string& text) {
+    for (Doc& doc : m_docs) {
+        if (doc.table.path() != path) continue;
+        doc.undo.settle(false, [&] { return doc.table.text(); }); // an edit that is still open is a step of its own
+        doc.table.setText(text);
+        changed(doc);
+        doc.undo.settle(false, [&] { return doc.table.text(); });
+        return true;
+    }
+    return false;
+}
+
 void TextTables::collectProblems(int firstIndex, std::vector<std::pair<int, std::string>>& out) const {
     for (const std::string& p : m_problems) out.emplace_back(firstIndex, p);
     for (int i = 0; i < count(); ++i)

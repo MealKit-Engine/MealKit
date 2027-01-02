@@ -6,7 +6,6 @@ add_library(mealkit_editor STATIC
     src/mealkit/editor/app/Editor.h
     src/mealkit/editor/app/Editor.cpp
     src/mealkit/editor/app/Recovery.cpp
-    src/mealkit/editor/app/SavedText.h
     src/mealkit/editor/app/StartScreen.h
     src/mealkit/editor/app/Look.cpp
     src/mealkit/editor/app/Portrait.h

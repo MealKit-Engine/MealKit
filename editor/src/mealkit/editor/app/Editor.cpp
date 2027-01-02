@@ -1,6 +1,8 @@
 #include <mkkit/AssetDrag.h>
 #include <mkkit/Dialogs.h>
 #include <mkkit/Style.h>
+#include "mealkit/editor/RecoveryWork.h"
+#include "mealkit/editor/StartScene.h"
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/app/Look.h"
 #include "mealkit/editor/builds/SharedBuild.h"
@@ -85,12 +87,11 @@ bool Editor::init(Window& window, render::Renderer& renderer, const std::string&
         MEALKIT_ERROR("Editor UI initialization failed");
         return false;
     }
-    if (fileExists(scenePath)) {
-        if (!loadScene(scenePath)) {
-            m_scene = scene::makeDefault();
-            m_scenePath.clear(); // don't overwrite a broken file
-        }
-    } else {
+    const StartScene start = openStartScene(scenePath, [&](const std::string& path) { return loadScene(path); });
+    if (start == StartScene::Broken) {
+        m_scene = scene::makeDefault();
+        m_scenePath.clear(); // don't overwrite a broken file
+    } else if (start == StartScene::Missing) {
         // Said, not replaced: nothing is written, and the file is read as soon as it is back (hot reload)
         m_scene = scene::makeDefault();
         m_scenePath = scenePath;
@@ -103,12 +104,12 @@ bool Editor::init(Window& window, render::Renderer& renderer, const std::string&
 }
 
 std::string Editor::missingSceneRefusal() const {
-    return !m_scenePath.empty() && !fileExists(m_scenePath) ? trf("The scene file is missing: %s", m_scenePath.c_str()) : std::string();
+    return missingScene(m_scenePath) ? trf("The scene file is missing: %s", m_scenePath.c_str()) : std::string();
 }
 
 void Editor::shutdown() {
     // Only a clean end with the user's word on every change removes what was kept (a recovery not applied yet stays too)
-    if (m_recovered.empty() && (m_discarded || !anyUnsaved())) m_recovery.close();
+    if (mayRemoveRecovery(!m_recovered.empty(), m_discarded, anyUnsaved())) m_recovery.close();
     if (!m_automated) {
         if (m_window) {
             m_prefs.window = m_window->placement();
