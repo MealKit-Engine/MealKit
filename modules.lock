@@ -1,7 +1,7 @@
 # Engine modules vendored into modules/<name> (tools\module.ps1 engine). One engine version = VERSION + this file.
 # module <name> <repo url> <tag> <commit> <path in the repo>
 @format module-lock 1
-module asset https://github.com/MealKit-Engine/module-asset v0.37.0 ce5ad3b076ae1599ceb32cec4f616c56db90d626 .
+module asset https://github.com/MealKit-Engine/module-asset v0.37.1 d744bd51acce798f6d70c4d427ed88ef9aecd439 .
 module camera https://github.com/MealKit-Engine/module-camera v0.2.0 9fb9cf1b59f9d407757f3a3ba09afb3c39e0b10f .
 module data https://github.com/MealKit-Engine/module-data v0.1.27 b827e1737a2524eddd84453d10f4642d8a81f335 .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
