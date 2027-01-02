@@ -48,11 +48,7 @@ function Vendored-Differences($e, $dir) {
         $stripped = New-VendorStrippedCopy $full # compare without the vendored-copy header line
         $hashFile = if ($stripped) { $stripped } else { $full }
         try {
-        $blob = (& git hash-object --no-filters $hashFile).Trim()
-        if ($blob -ne $locked[$rel]) {
-            $normalized = (& git -C $engine hash-object --path ("modules/$($e.Name)/" + $rel) $hashFile).Trim() # line ending conversion
-            if ($normalized -ne $locked[$rel]) { $diff += "changed $rel" }
-        }
+            if (-not (Test-GitBlob $hashFile $locked[$rel])) { $diff += "changed $rel" }
         } finally { if ($hashFile -ne $full) { Remove-Item -LiteralPath $hashFile -Force -ErrorAction SilentlyContinue } }
     }
     if (Test-Path $target) {

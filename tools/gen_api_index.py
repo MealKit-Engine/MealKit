@@ -422,7 +422,7 @@ def main():
             print(f"skip {m}: no include/mealkit/")
             continue
         out = os.path.join(m, OUT_NAME)
-        old = open(out, encoding="utf-8", newline="").read() if os.path.exists(out) else None
+        old = open(out, encoding="utf-8").read() if os.path.exists(out) else None
         if args.check:
             if old != text:
                 print(f"STALE {os.path.relpath(out, ENGINE)}")
