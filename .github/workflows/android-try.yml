@@ -5,11 +5,13 @@ on:
     branches: [claude/project-thread-ft9sm7]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: android-try
   cancel-in-progress: true
 jobs:
   build:
+    if: false # BUILD
     runs-on: ubuntu-24.04
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
@@ -52,7 +54,22 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: coop-apk
-          path: "**/export/android/*.apk"
-      - name: Emulator
-        timeout-minutes: 35
-        run: bash .github/android_try.sh
+          path: |
+            **/export/android/*.apk
+            build/linux/Release/bin/coop_headless
+  emulator:
+    needs: build
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: tools/sample.ps1 sync
+        shell: pwsh
+      - uses: actions/download-artifact@v6
+        with:
+          name: coop-apk
+          path: got
+          github-token: ${{ github.token }}
+          run-id: 53296446649 # RUN
+      - run: bash .github/android_try.sh
