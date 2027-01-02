@@ -1,6 +1,7 @@
 // [Assets] window: assets/ folder tree and files, drag models into the scene view, rename/move (references fixed too), broken reference list.
 // Assets are referenced by paths relative to assets ("models/tree.glb") (docs/CODING_MODEL.md "Asset references and loading").
 #include "../play/CodeLink.h"
+#include "FileImport.h"
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/FieldEditor.h"
 #include "mealkit/editor/app/EditorColors.h"
@@ -341,6 +342,8 @@ void Editor::drawAssetFileRow(const std::string& root, const std::string& relati
             openAsset(relative, full);
         }
     }
+    const size_t folderEnd = relative.rfind('/');
+    addDropSpot(folderEnd == std::string::npos ? std::string() : relative.substr(0, folderEnd)); // on a file: its folder
     if (ImGui::BeginDragDropSource()) {
         ImGui::SetDragDropPayload(kAssetPayload, relative.c_str(), relative.size() + 1);
         mkkit::offerAssets(m_project.directory, {relative}); // let go over another tool
@@ -391,6 +394,7 @@ void Editor::drawAssetTree(const std::string& root, const std::string& relative)
         if (m_assetOpenTo.rfind(child + "/", 0) == 0) ImGui::SetNextItemOpen(true); // revealAsset: open the folders down to the file
         const bool open = ImGui::TreeNodeEx(child.c_str(), flags, "%s  %s", icon::kFolder, d.c_str());
         if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) m_assetFolder = child;
+        addDropSpot(child);
         if (ImGui::BeginPopupContextItem("##folderMenu")) {
             if (ImGui::MenuItem(tr("Show in Explorer"))) openInExplorer(root + MEALKIT_SEP + toNative(child));
             ImGui::EndPopup();
@@ -414,7 +418,14 @@ void Editor::drawAssetTree(const std::string& root, const std::string& relative)
     }
 }
 
+void Editor::addDropSpot(const std::string& folder) {
+    if (!ImGui::IsItemVisible()) return;
+    const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax(), clipA = ImGui::GetWindowDrawList()->GetClipRectMin(), clipB = ImGui::GetWindowDrawList()->GetClipRectMax();
+    m_fileImport->spots.push_back({std::max(a.x, clipA.x), std::max(a.y, clipA.y), std::min(b.x, clipB.x), std::min(b.y, clipB.y), folder});
+}
+
 void Editor::drawAssetBrowser() {
+    m_fileImport->spots.clear();
     if (!m_assetsOpen) return;
     if (m_assetsFront > 0) {
         --m_assetsFront;

@@ -71,6 +71,8 @@ class Window;
 // Contains no game logic: pressing play makes the app run scene() with the game DLL's GameInstance.
 namespace mealkit::editor {
 
+struct FileImport; // assets/FileImport.h
+
 enum class Mode { Edit, Play };
 
 // Path relative to root ('/' separated) if the file is inside the root folder, empty string if outside
@@ -861,6 +863,13 @@ private:
     bool m_mouseInside = false;
     void followLook();   // before each ImGui frame
     void takeToolDrop(); // after it began
+    // Files dropped from the file manager (assets/FileImport.cpp)
+    void takeFileDrops();
+    void stepFileImport();
+    void finishFileImport();
+    void drawFileImport();
+    void addDropSpot(const std::string& folder); // the item just drawn in the Assets window
+    std::shared_ptr<FileImport> m_fileImport;
     void openWebPage(const std::string& url);
     std::string m_helpTitle;
     std::string m_helpPanel; // the panel with the focus, before a menu took it (Help menu)
