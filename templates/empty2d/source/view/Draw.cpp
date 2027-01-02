@@ -41,7 +41,11 @@ void drawScene(const scene::Scene& scene, asset::ModelCache& models, render::Spr
     for (const scene::Entity& e : scene.entities) {
         if (!scene::visibleInGame(e, &reflect::moduleObjectTypes())) continue; // spawn points/areas are invisible in the game
         if (e.is(scene::kTypeScatter)) { // view-only instances painted in the editor
-            render::addScatter(out, models, e, eye);
+            std::vector<asset::ScatterGround> grounds; // for a layer whose instances lean with the terrain
+            for (const scene::Entity& t : scene.entities)
+                if (t.is(scene::kTypeTerrain))
+                    if (asset::Terrain* terrain = models.terrain(scene::terrainFile(t))) grounds.push_back({&terrain->map, t.position, t.scale});
+            render::addScatter(out, models, e, eye, 0, grounds);
             continue;
         }
         if (e.is(scene::kTypeSprite)) { // images (2D art); e is already in world coordinates (flattened scene)

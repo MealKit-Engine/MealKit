@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.38.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.39.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the asset module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only asset
 #include <set>
@@ -2318,6 +2318,29 @@ TEST_CASE(asset, scatter_layer) {
     removeFile(file);
 }
 #endif
+
+// A mix of models and the lean on a slope: the numbers MkRender's PlaceRulesTest expects (testMix), so editor and game agree
+TEST_CASE(asset, scatter_mix) {
+    const std::vector<asset::ScatterModel> m = asset::scatterModels("a.glb", 2.0f, "1 models/big rock.glb| 0 c.glb |d.glb|");
+    TEST_CHECK(m.size() == 4 && m[0].weight == 2.0f && m[1].model == "models/big rock.glb" && m[2].weight == 0.0f && m[3].model == "d.glb" && m[3].weight == 1.0f);
+    std::string picks;
+    for (int i = 0; i < 12; ++i) picks += static_cast<char>('0' + asset::scatterPick(m, {static_cast<f32>(i) * 1.7f, 0, -3.25f}));
+    TEST_CHECK(picks == "030300003003");
+    TEST_CHECK(asset::scatterModels("a.glb", 1.0f, "").size() == 1);
+
+    asset::Heightmap ramp; // rising along +x by one meter a meter
+    ramp.size = 33;
+    for (u32 z = 0; z < 33; ++z)
+        for (u32 x = 0; x < 33; ++x) ramp.samples.push_back(static_cast<u16>(x * 65535 / 32));
+    const asset::ScatterGround ground{&ramp, {0, 8, 0}, {16, 16, 16}};
+    const asset::ScatterInstance on{{0, 8, 0}, 1.0f, 1.0f};
+    const Vec3 up = asset::scatterUp(&ground, 1, on, 1.0f);
+    TEST_CHECK(std::fabs(up.x + 0.7071f) < 0.01f && std::fabs(up.y - 0.7071f) < 0.01f && std::fabs(up.z) < 0.001f);
+    TEST_CHECK(asset::scatterUp(&ground, 1, on, 0.0f).y == 1.0f && asset::scatterUp(&ground, 1, {{0, 9, 0}, 0, 1}, 1.0f).y == 1.0f);
+    const Quat q = asset::scatterRotation(up, on.yaw);
+    const Vec3 top = rotate(q, {0, 1, 0});
+    TEST_CHECK(std::fabs(top.x - up.x) < 1e-4f && std::fabs(top.y - up.y) < 1e-4f && std::fabs(2.0f * std::atan2(q.y, q.w) - 1.0f) < 1e-4f);
+}
 
 #if MEALKIT_TEST_UI
 

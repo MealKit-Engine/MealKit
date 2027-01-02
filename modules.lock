@@ -1,7 +1,7 @@
 # Engine modules vendored into modules/<name> (tools\module.ps1 engine). One engine version = VERSION + this file.
 # module <name> <repo url> <tag> <commit> <path in the repo>
 @format module-lock 1
-module asset https://github.com/MealKit-Engine/module-asset v0.38.1 7587a48fd53672ea8efe3a72faa92386ac31e4e8 .
+module asset https://github.com/MealKit-Engine/module-asset v0.39.0 ea60d0adb5ea1ae098ce115882520040846b5b70 .
 module camera https://github.com/MealKit-Engine/module-camera v0.2.0 9fb9cf1b59f9d407757f3a3ba09afb3c39e0b10f .
 module data https://github.com/MealKit-Engine/module-data v0.1.29 d3fb46e1fc896098f32f0fcaee07cb2e2b36e36b .
 module debug https://github.com/MealKit-Engine/module-debug v0.1.7 11d780557525a0f70396502151c11e98d09ac612 .
@@ -15,10 +15,10 @@ module online https://github.com/MealKit-Engine/module-online v0.6.1 4e75f5579b8
 module online-eos https://github.com/MealKit-Engine/module-online v0.6.1 4e75f5579b89f8f7b9944981a3111749d43050ae backends/online-eos
 module online-steam https://github.com/MealKit-Engine/module-online v0.6.1 4e75f5579b89f8f7b9944981a3111749d43050ae backends/online-steam
 module physics https://github.com/MealKit-Engine/module-physics v0.6.2 16f3413be76c562e2505c57cf6f011aa9531e9d1 .
-module render https://github.com/MealKit-Engine/module-render v0.31.1 f4b23a0163d5eb8cb670cabef9cb18e7ec527bf4 .
+module render https://github.com/MealKit-Engine/module-render v0.32.0 d4d1cd8c2eed4886d2ba5c97db91d3c1f53f9c63 .
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.2 bb891474769bc9ef91222e159291cb6a0741c89b .
 module rules https://github.com/MealKit-Engine/module-script v0.1.3 6070fc366cb1dc784210b1755ab6bc936d0032fc backends/rules
-module scene https://github.com/MealKit-Engine/module-scene v0.14.0 55734c9b9a627ab224e520735b7ca57b2ade44d3 .
+module scene https://github.com/MealKit-Engine/module-scene v0.15.0 f7f939d8d0825453b5aa1a35adcef610d4adb5c5 .
 module script https://github.com/MealKit-Engine/module-script v0.1.3 6070fc366cb1dc784210b1755ab6bc936d0032fc .
 module session https://github.com/MealKit-Engine/module-session v0.1.12 f11fd743769884ebd89e72be6ba089c0b7d66baf .
 module settings https://github.com/MealKit-Engine/module-settings v0.3.2 38154793caf0ceb7ac84667df80df05a3e93b213 .
