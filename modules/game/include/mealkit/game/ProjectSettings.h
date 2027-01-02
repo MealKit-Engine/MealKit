@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.125; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.126; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/asset/Budget.h"
@@ -115,6 +115,8 @@ MEALKIT_STRUCT(ProjectSettings) {
     MEALKIT_VIEW_FIELD(bool, mixInputKinds, true, "Players with different input devices can play together");
     // Direct UDP packets are encrypted and authenticated (net/Secure.h); outside the hash. Peers must agree: off on one side stops them from connecting
     MEALKIT_VIEW_FIELD(bool, netEncrypt, true, "Encrypt direct network connections (Steam and EOS relays already are)");
+    // A phone player's app goes to the background in a match (net/Lockstep.h "Away"). The host decides, outside the hash
+    MEALKIT_VIEW_FIELD(f32, awayPauseSeconds, 5.0f, "When a phone player leaves the app, the match waits this long for them (s, 0: it goes on at once, at most 60)");
     MEALKIT_VIEW_FIELD(bool, inputDelayAuto, true, "Choose the input delay from the players' ping");
     MEALKIT_VIEW_FIELD(u32, inputDelayMinMs, 60, "Shortest input delay (ms)");
     MEALKIT_VIEW_FIELD(u32, inputDelayMaxMs, 270, "Longest input delay (ms, slower players are warned in the lobby)");

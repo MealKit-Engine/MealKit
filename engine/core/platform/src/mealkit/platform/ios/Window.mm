@@ -74,10 +74,16 @@ bool Window::pumpMessages() {
     {
         std::unique_lock<std::mutex> lock(s.mutex);
         if (s.background) {
+            lock.unlock();
+            if (m_suspend) m_suspend(true);
+            lock.lock();
             s.parked = true;
             s.changed.notify_all();
             s.changed.wait(lock, [&] { return !s.background; });
             s.parked = false;
+            lock.unlock();
+            if (m_suspend) m_suspend(false);
+            lock.lock();
         }
         if (s.width != m_width || s.height != m_height) { // turned, or an iPad window of another size
             m_width = s.width;

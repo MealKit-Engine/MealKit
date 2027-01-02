@@ -618,6 +618,7 @@ Browser build: multiplayer relay server (wss://host:port) = Compilación web: se
 Desktop builds: the same relay server without TLS (ws://host:port) = Compilaciones de escritorio: el mismo relé sin TLS (ws://host:port)
 Players with different input devices can play together = Jugadores con distintos dispositivos de entrada pueden jugar juntos
 Choose the input delay from the players' ping = Elegir el retardo de entrada según el ping de los jugadores
+When a phone player leaves the app, the match waits this long for them (s, 0: it goes on at once, at most 60) = Si un jugador de móvil sale de la app, la partida lo espera este tiempo (s, 0: sigue al instante, 60 como máximo)
 Shortest input delay (ms) = Retardo de entrada mínimo (ms)
 Longest input delay (ms, slower players are warned in the lobby) = Retardo de entrada máximo (ms, se avisa en la sala a los más lentos)
 GPU budget: opaque objects (ms) = Presupuesto GPU: objetos opacos (ms)
