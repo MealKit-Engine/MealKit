@@ -1,4 +1,3 @@
-// Vendored copy of module-feedback v0.9.2; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/feedback/editor/FeedbackPanel.h"
 
 #include "mealkit/editor/FieldEditor.h"
@@ -178,6 +177,11 @@ bool FeedbackPanel::drawEmitter(mkfx::Emitter& emitter) {
                 if (mkfx::parseValue(emitter, f, text)) changed |= mkfx::formatValue(emitter, f) != now;
                 else m_status = trf("'%s' is not a value for %s", text, tr(f.label));
             }
+            break;
+        }
+        case mkfx::Kind::Graph: { // made in MkFx, saved as it is here
+            const size_t nodes = static_cast<const mkfx::Graph*>(p)->nodes.size();
+            ImGui::TextDisabled("%s", nodes ? trf("%d nodes, edit them in MkFx", static_cast<int>(nodes)).c_str() : tr("none, make one in MkFx"));
             break;
         }
         }

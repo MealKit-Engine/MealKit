@@ -200,6 +200,7 @@ Items, in suggested order:
   - [x] **MUI8. Text shaping** (= #18): Indic and Thai scripts through HarfBuzz, opt-in (`MKUI_HARFBUZZ`). Thai wraps between clusters; wrapping between words needs a dictionary.
 - [ ] **MkFx features** (the Niagara / Unity Particle System / PopcornFX list; templates, built-in pictures, resize/retime, baking and the emitter's offset, arc, shell, speed over life, orbit and radial speed are built, `docs/CHANGELOG.md` and `docs/changelog/`).
   - [x] **Flat particles**: lying on the ground or across a direction (shockwave rings, decal-like marks), engine 0.9.81.
+  - [x] **Node graphs**: an emitter's own particle behavior without C++, live in the preview and the game (MkFx 0.20.0, MkRender 0.71.0, module feedback; `docs/changelog/2027-01-02-particle-node-graphs.md`). Left: reading pictures, the camera or other particles; a graph shared by several effects; a try on a real graphics card and DirectX 12.
   - [ ] **The new motion on the graphics card** (today such an emitter is moved by the processor).
   - [ ] Width and height of a sprite apart, more collision shapes. (Size and color by speed, the start angle and the particle count graph: MkFx 0.16.0, engine 0.9.81.)
 - [ ] **MkKit features** (shared by every tool; taking MkAudio's own version of a part into the kit waits until its current work is done).
