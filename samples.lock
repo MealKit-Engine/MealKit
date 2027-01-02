@@ -2,5 +2,5 @@
 # sample <name> <repo url> <tag> <commit>
 @format sample-lock 1
 sample sandbox https://github.com/MealKit-Engine/sample-sandbox v0.3.45 80f8a225bc4a4edbf69a2f57dd9530a43d1ef869
-sample coop https://github.com/MealKit-Engine/sample-coop v0.1.36 7b4d2f8f47bd794741d8a1738171524175d0a7af
-sample racing https://github.com/MealKit-Engine/sample-racing v0.1.11 8786002367a548d07f73ac39297b8bc3b23ebdcf
+sample coop https://github.com/MealKit-Engine/sample-coop v0.1.37 c6838cfd52b3d06a3f27f16f1d492bec45765a00
+sample racing https://github.com/MealKit-Engine/sample-racing v0.1.12 2b28acf92dc3803a76d747ad58480589caf1c90a
