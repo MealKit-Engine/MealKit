@@ -17,7 +17,16 @@ Ready-made builds for **Windows x64 and Linux x64** (Ubuntu 24.04 or newer): get
 - **Mods**: DLC and mod packs a player installs, with sandboxed view-side WebAssembly scripts that can't change the simulation.
 - **Godot-style editor**: one general-purpose editor opens many game project folders. Game code is C++ and hot-reloads into the editor as a DLL, and one-click export makes a release folder.
 
-Windows (DirectX 12 or Vulkan), Linux (Vulkan or WebGPU), Android (Vulkan) and the browser (WebGPU; multiplayer through a relay server, `tools/relay.py`, also with Linux builds); macOS builds and runs the samples through MoltenVK in CI (the macOS editor and Metal are planned); iOS runs in the iOS Simulator (`tools/ios_simulator.ps1`, WebGPU) and has not been tried on a real device (Vulkan through MoltenVK); consoles are planned. GPU: Shader Model 6.6 bindless (DirectX 12) or Vulkan 1.1 with descriptor indexing; no other minimum spec.
+| Platform | Support |
+|---|---|
+| Windows x64 | DirectX 12 or Vulkan: editor, tools and games |
+| Linux x64 | Vulkan or WebGPU: editor, tools and games |
+| macOS | **Experimental.** CI builds and runs the samples through MoltenVK; the macOS editor and Metal are planned |
+| Browser | **Experimental.** Games only, WebGPU; multiplayer through a relay server (`tools/relay.py`), also with Linux builds |
+| Android | **Experimental.** Games only, Vulkan |
+| iOS | **Experimental.** Games only; runs in the iOS Simulator (`tools/ios_simulator.ps1`, WebGPU) and has not been tried on a real device |
+
+An experimental platform may have faults that Windows and Linux do not. Consoles are planned. GPU: Shader Model 6.6 bindless (DirectX 12) or Vulkan 1.1 with descriptor indexing; no other minimum spec.
 
 Documentation: the separate `MealKit-Docs` repository (English and Korean, published together with this repository) · [Roadmap](docs/ROADMAP.md) · [Decisions](docs/DECISIONS.md) · [Changelog](docs/CHANGELOG.md)
 

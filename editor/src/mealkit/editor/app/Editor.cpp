@@ -1,4 +1,5 @@
 #include <mkkit/AssetDrag.h>
+#include <mkkit/Dialogs.h>
 #include <mkkit/Style.h>
 #include "mealkit/editor/app/Editor.h"
 #include "mealkit/editor/app/Look.h"
@@ -348,6 +349,7 @@ void Editor::update(f64 dt) {
     drawNotices();
     drawAssetBrowser();
     drawAssetRename();
+    drawQuitQuestion();
     drawPlayFrame();
     drawEmptyViewport();
     if (ImGui::IsKeyPressed(ImGuiKey_F11, false) && rhi::gpuCaptureTool()) captureGpuFrame(); // both edit and play
@@ -898,6 +900,34 @@ void Editor::saveAll() {
     if (m_projectPanel.dirty()) m_projectPanel.save(m_project);
     std::string status;
     if (m_tables && m_tables->dirty()) m_tables->saveAll(&status);
+}
+
+void Editor::requestQuit() {
+    // Automated runs have nobody to answer
+    if (anyUnsaved() && !m_automated) m_quitAsked = true;
+    else m_quit = true;
+}
+
+void Editor::drawQuitQuestion() {
+    if (!m_quitAsked) return;
+    std::vector<std::string> files;
+    for (int i = 0; i < 2; ++i)
+        if (m_tuningPanel.docDirty(i)) files.push_back(i == 0 ? "game.tuning" : "view.tuning");
+    for (int i = 0; m_tables && i < m_tables->docCount(); ++i)
+        if (m_tables->docDirty(i)) files.push_back(m_tables->docName(i));
+    if (m_projectPanel.dirty()) files.push_back(tr("Project Settings"));
+    for (std::string& label : m_textEditor.dirtyLabels()) files.push_back(std::move(label));
+    switch (mkkit::unsavedDialog(files, true)) {
+    case mkkit::UnsavedAnswer::Save:
+        saveAll();
+        m_textEditor.saveAll();
+        m_quitAsked = false;
+        m_quit = !anyUnsaved(); // one that couldn't be written: the editor stays and its notice says why
+        break;
+    case mkkit::UnsavedAnswer::Discard: m_quit = true; break;
+    case mkkit::UnsavedAnswer::Cancel: m_quitAsked = false; break;
+    case mkkit::UnsavedAnswer::None: break;
+    }
 }
 
 void Editor::takePanelStatus() {

@@ -150,7 +150,7 @@ $script:registry = $null
 function Get-Registry {
     if ($script:registry) { return $script:registry }
     $spec = if ($Index) { $Index } elseif ($env:MEALKIT_MODULE_INDEX) { $env:MEALKIT_MODULE_INDEX } else { $defaultIndex }
-    $cache = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "MealKit\module-index.json"
+    $cache = Join-Path ((Get-MealKitLocalData)) "MealKit\module-index.json"
     if (Test-Path -LiteralPath $spec) {
         $text = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $spec).Path, $MealKitUtf8)
     } else {
@@ -224,7 +224,7 @@ function Get-EngineModuleSource([string]$name, [string]$version) {
     $repoName = ($lock.url.TrimEnd("/") -split "/")[-1]
     $sibling = Get-WorkspaceRepo (Split-Path -Parent $engineRoot) $repoName
     $from = if (Test-Path (Join-Path $sibling ".git")) { $sibling } else { $lock.url }
-    $cacheRoot = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "MealKit\module-cache"
+    $cacheRoot = Join-Path ((Get-MealKitLocalData)) "MealKit\module-cache"
     $root = Join-Path $cacheRoot ([Guid]::NewGuid().ToString("N").Substring(0, 12))
     New-Item -ItemType Directory -Force $cacheRoot | Out-Null
     $ErrorActionPreference = "Continue"
@@ -266,7 +266,7 @@ function Get-ModuleSource([string]$spec, [string]$want) {
         $source = "folder $root"
     } elseif ($spec -match '^(https?://|git@|ssh://|file://)' -or $spec -match '\.git(#.*)?$') {
         $url, $ref = $spec.Split("#", 2)
-        $cacheRoot = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "MealKit\module-cache"
+        $cacheRoot = Join-Path ((Get-MealKitLocalData)) "MealKit\module-cache"
         $root = Join-Path $cacheRoot ([Guid]::NewGuid().ToString("N").Substring(0, 12))
         New-Item -ItemType Directory -Force $cacheRoot | Out-Null
         $gitArgs = @("-c", "advice.detachedHead=false", "clone", "--quiet", "--depth", "1")
@@ -295,7 +295,7 @@ function Get-ModuleSource([string]$spec, [string]$want) {
 }
 
 function Remove-Cache([hashtable]$src) {
-    $cacheRoot = Join-Path ([Environment]::GetFolderPath("LocalApplicationData")) "MealKit\module-cache"
+    $cacheRoot = Join-Path ((Get-MealKitLocalData)) "MealKit\module-cache"
     if ($src.dir.StartsWith($cacheRoot, [StringComparison]::OrdinalIgnoreCase)) {
         $top = $src.dir.Substring($cacheRoot.Length + 1).Split("\")[0]
         Remove-Item -Recurse -Force (Join-Path $cacheRoot $top) -ErrorAction SilentlyContinue
