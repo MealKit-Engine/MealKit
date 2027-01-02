@@ -45,6 +45,7 @@ void GameSession::start(game::GameContext& ctx, const scene::Scene& scene, const
         Headless::startWorld(world, match, tuning, m_scene, ctx.models, physicsThreads); // same match start as headless
     });
     m_camera.load(m_scene, ctx.viewTuning<ViewTuning>().camera);
+    m_characters.start();
     m_input.clearLatches();
     m_hudVm = {};
     loadSave(ctx.userFolder);
@@ -75,6 +76,7 @@ void GameSession::update(game::GameContext& ctx, f64 dt) {
     m_input.poll(ctx.actions);
     if (ctx.actions.pressed("menu.settings")) ctx.settings.open(); // standard settings screen
     m_viewTime += dt;
+    m_characters.update(dt);
 
     // Every confirmed tick: build and send local input, and pass tick events to the feedback table (sound, shake, flash)
     auto sample = [&](u32 tick) {
@@ -86,7 +88,10 @@ void GameSession::update(game::GameContext& ctx, f64 dt) {
         return pi;
     };
     auto onTick = [&](const World& world) {
-        for (const GameEvent& e : world.events) ctx.feedback.trigger(e, session.localPlayer());
+        for (const GameEvent& e : world.events) {
+            ctx.feedback.trigger(e, session.localPlayer());
+            m_characters.hear(e);
+        }
     };
     sim().update(session, dt, sample, onTick);
     fillHud(sim().world().state, m_hudVm);
@@ -123,8 +128,11 @@ void GameSession::buildFrame(game::GameContext& ctx, f64 now, render::FrameParam
     applyProbes(m_sceneDraw.undrawn(), ctx.models, m_probes, frame);
     if (!m_sprites) m_sprites = std::make_unique<render::SpriteTextures>(ctx.renderer);
     applyLights(m_sceneDraw.undrawn(), m_lights, *m_sprites, frame);
-    m_sceneDraw.draw(ctx.models, frame, m_viewTime, out); // solids, decorations, terrain, scatter (spawn points and areas aren't drawn)
-    if (sim().started()) drawWorld(sim().previous(), sim().world().state, sim().alpha(), look, ctx.models, out);
+    m_characters.begin(m_viewTime, asset::windVelocity(frame.windDirection, frame.windStrength));
+    m_sceneDraw.draw(ctx.models, frame, m_viewTime, out, {.deforms = &m_characters.deforms()}); // solids, decorations, terrain, scatter (spawn points and areas aren't drawn)
+    if (!sim().started()) return;
+    drawWorld(sim().previous(), sim().world().state, sim().alpha(), look, ctx.models, m_characters, out);
+    for (const auto& [reaction, position] : m_characters.events()) ctx.feedback.play(reaction, position); // "event 0.25 Footstep" in an .anim file
 }
 
 } // namespace sandbox

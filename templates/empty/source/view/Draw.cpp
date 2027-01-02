@@ -35,12 +35,17 @@ void applyProbes(const scene::Scene& scene, asset::ModelCache& models, std::vect
 }
 
 void drawWorld(const WorldState& previous, const WorldState& current, f32 alpha, const ViewTuning& look, asset::ModelCache& models,
-               render::DrawList& out) {
+               Characters& characters, render::DrawList& out) {
     const render::MeshId box = models.boxMesh();
+    const CharacterLook& character = look.character;
+    const asset::Model* model = character.model.empty() ? nullptr : models.view(character.model);
+    if (model && !model->skinned()) model = nullptr;
     for (auto [id, pawn] : current.pawns) {
         const Pawn* before = previous.pawns.get(id); // nullptr when it appeared this tick
         const Vec3 at = lerp(before ? before->position : pawn.position, pawn.position, alpha);
-        out.add(box, {at, look.playerColors[pawn.player % look.playerColors.size()].value, Quat{}, look.pawnSize, 0});
+        const u32 color = look.playerColors[pawn.player % look.playerColors.size()].value;
+        if (model) characters.draw(*model, character, id, pawn, at, character.playerColor && !model->vrm.valid() ? color : 0xFFFFFFFFu, out);
+        else out.add(box, {at, color, Quat{}, look.pawnSize, 0});
     }
 }
 

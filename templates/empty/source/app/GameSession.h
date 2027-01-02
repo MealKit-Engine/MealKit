@@ -4,6 +4,7 @@
 #include "app/SaveData.h"
 #include "sim/World.h"
 #include "view/Camera.h"
+#include "view/Characters.h"
 #include "view/Draw.h"
 #include "view/Hud.h"
 #include "view/LocalInput.h"
@@ -53,6 +54,7 @@ private:
     GameCamera m_camera;     // the match: virtual cameras of the scene, or following my character
     GameCamera m_menuCamera; // behind the menu/lobby
     LocalInput m_input;
+    Characters m_characters; // the players' model and animation states
     std::vector<mealkit::render::ReflectionProbe> m_probes; // filled every frame
     std::vector<mealkit::render::PointLight> m_lights;      // filled every frame
     std::unique_ptr<mealkit::render::SpriteTextures> m_sprites; // cookies of spot lights (render/Sprites.h), made on the first draw
