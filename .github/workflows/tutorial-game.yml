@@ -1,0 +1,55 @@
+# The game of the manual's tutorial (Star Shrine, tools/tutorial_game.ps1) for Windows and Linux, started by hand
+# (Actions > Tutorial game > Run workflow). It builds and plays it with two peers. It releases nothing; the built folders are
+# kept as run artifacts only when "keep" is ticked (anyone signed in to GitHub can download an artifact of a public repository).
+name: Tutorial game
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: Keep the built game as a run artifact
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  game:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-2022
+          - name: linux
+            os: ubuntu-24.04
+    env:
+      MEALKIT_LTO: "0" # the export itself is always optimized (tools/build.ps1)
+    steps:
+      - uses: actions/checkout@v7
+      - name: Fetch the locked samples (samples.lock)
+        shell: pwsh
+        run: tools/sample.ps1 sync
+      - name: Install tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang ccache libx11-dev libxext-dev libxi-dev libxrandr-dev
+      - name: Build Star Shrine
+        shell: pwsh
+        run: tools/tutorial_game.ps1 -Path "$env:RUNNER_TEMP/games"
+      - name: Two players, same result
+        shell: pwsh
+        run: |
+          $os = if ($IsWindows) { "windows" } else { "linux" }
+          $exe = if ($IsWindows) { ".exe" } else { "" }
+          tools/mp_test.ps1 -Headless -Clients 1 -Ticks 1800 -Exe "$env:RUNNER_TEMP/games/StarShrine/export/$os/StarShrine/StarShrine$exe"
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: inputs.keep
+        with:
+          name: StarShrine-${{ matrix.name }}
+          path: ${{ runner.temp }}/games/StarShrine/export
+          if-no-files-found: error

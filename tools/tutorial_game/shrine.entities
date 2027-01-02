@@ -1,0 +1,199 @@
+entity
+id 101
+name Lantern 1
+kind Zone
+position -18 -0.5 -18
+rotation 0 0 0 1
+scale 4 3 4
+color FFC8C8C8
+flags 0
+field tag lantern_1
+end
+
+entity
+id 102
+name Lantern 1 post
+kind solid
+position -18 -1.10 -18
+rotation 0 0 0 1
+scale 0.3 1.8 0.3
+color FF30308A
+flags 0
+end
+
+entity
+id 103
+name Lantern 1 lamp
+kind decoration
+position -18 0.05 -18
+rotation 0 0 0 1
+scale 0.6 0.5 0.6
+color FF66D8FF
+flags 0
+end
+
+entity
+id 104
+name Lantern 1 light
+kind point_light
+position -18 0.60 -18
+rotation 0 0 0 1
+scale 1 1 1
+color FFFFFFFF
+flags 0
+field color #FFB050
+field intensity 6
+field range 12
+end
+
+entity
+id 105
+name Lantern 2
+kind Zone
+position -30 -1.41 6
+rotation 0 0 0 1
+scale 4 3 4
+color FFC8C8C8
+flags 0
+field tag lantern_2
+end
+
+entity
+id 106
+name Lantern 2 post
+kind solid
+position -30 -2.01 6
+rotation 0 0 0 1
+scale 0.3 1.8 0.3
+color FF30308A
+flags 0
+end
+
+entity
+id 107
+name Lantern 2 lamp
+kind decoration
+position -30 -0.86 6
+rotation 0 0 0 1
+scale 0.6 0.5 0.6
+color FF66D8FF
+flags 0
+end
+
+entity
+id 108
+name Lantern 2 light
+kind point_light
+position -30 -0.31 6
+rotation 0 0 0 1
+scale 1 1 1
+color FFFFFFFF
+flags 0
+field color #FFB050
+field intensity 6
+field range 12
+end
+
+entity
+id 109
+name Lantern 3
+kind Zone
+position 4 2.79 -26
+rotation 0 0 0 1
+scale 4 3 4
+color FFC8C8C8
+flags 0
+field tag lantern_3
+end
+
+entity
+id 110
+name Lantern 3 post
+kind solid
+position 4 2.19 -26
+rotation 0 0 0 1
+scale 0.3 1.8 0.3
+color FF30308A
+flags 0
+end
+
+entity
+id 111
+name Lantern 3 lamp
+kind decoration
+position 4 3.34 -26
+rotation 0 0 0 1
+scale 0.6 0.5 0.6
+color FF66D8FF
+flags 0
+end
+
+entity
+id 112
+name Lantern 3 light
+kind point_light
+position 4 3.89 -26
+rotation 0 0 0 1
+scale 1 1 1
+color FFFFFFFF
+flags 0
+field color #FFB050
+field intensity 6
+field range 12
+end
+
+entity
+id 113
+name Shrine
+kind Zone
+position -8 1.27 -4
+rotation 0 0 0 1
+scale 5 3 5
+color FFC8C8C8
+flags 0
+field tag shrine
+end
+
+entity
+id 114
+name Torii left
+kind solid
+position -10 1.77 -4
+rotation 0 0 0 1
+scale 0.4 4.4 0.4
+color FF2040C8
+flags 0
+end
+
+entity
+id 115
+name Torii right
+kind solid
+position -6 1.77 -4
+rotation 0 0 0 1
+scale 0.4 4.4 0.4
+color FF2040C8
+flags 0
+end
+
+entity
+id 116
+name Torii beam
+kind decoration
+position -8 4.17 -4
+rotation 0 0 0 1
+scale 6 0.4 0.6
+color FF2040C8
+flags 0
+end
+
+entity
+id 117
+name Torii crossbar
+kind decoration
+position -8 3.17 -4
+rotation 0 0 0 1
+scale 4.4 0.25 0.3
+color FF2040C8
+flags 0
+end

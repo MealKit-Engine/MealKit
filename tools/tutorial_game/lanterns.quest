@@ -1,0 +1,16 @@
+@format quest 1
+quest lanterns
+  title The three lanterns
+  about Light the lanterns on the hill, then come back to the gate.
+  objective[0].text Lantern by the start
+  objective[0].count 1
+  objective[1].text Lantern on the west slope
+  objective[1].count 1
+  objective[2].text Lantern to the south
+  objective[2].count 1
+
+quest return_home
+  title Back to the gate
+  about All three lanterns are burning.
+  objective[0].text Stand under the red gate
+  objective[0].count 1

@@ -1,0 +1,65 @@
+@format table 1
+
+row intro
+when matchflow.roundStart
+run dialogue.start
+with shrine.intro
+
+row quest_begin
+when matchflow.roundStart
+run quest.start
+with lanterns
+
+row lantern_1
+when objects.trigger.enter
+from lantern_1
+run quest.count
+with lanterns.1
+
+row lantern_2
+when objects.trigger.enter
+from lantern_2
+run quest.count
+with lanterns.2
+
+row lantern_3
+when objects.trigger.enter
+from lantern_3
+run quest.count
+with lanterns.3
+
+row lit
+when quest.objectiveDone
+from lanterns
+run dialogue.start
+with shrine.one
+
+row all_lit
+when quest.completed
+from lanterns
+run quest.start
+with return_home
+
+row all_lit_talk
+when quest.completed
+from lanterns
+run dialogue.start
+with shrine.home
+
+row at_gate
+when objects.trigger.enter
+from shrine
+run quest.count
+with return_home
+
+row home
+when quest.completed
+from return_home
+run matchflow.finishRound
+amount 0
+
+row thanks
+when quest.completed
+from return_home
+run dialogue.start
+with shrine.done
