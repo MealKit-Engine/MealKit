@@ -577,7 +577,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkkit (MealKit suite UI kit) v0.23.2 (3d7da27)
+mkkit (MealKit suite UI kit) v0.23.3 (d6b99b5)
 ==============================================================================
 MIT License
 
@@ -602,7 +602,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.76.0 (a779294)
+mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.77.1 (bdac927)
 ==============================================================================
 MIT License
 
