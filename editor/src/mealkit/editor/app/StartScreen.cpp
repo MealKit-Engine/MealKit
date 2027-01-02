@@ -36,6 +36,7 @@ public:
         for (u32 frame = 0; !m_done && m_window.pumpMessages(); ++frame) {
             if (m_window.consumeResize()) m_renderer.resize(m_window.width(), m_window.height());
             followLanguage();
+            for (FileDrop drop; m_window.takeFileDrop(drop);) m_message = tr("Open or create a project first, then drop the files on the editor.");
             const bool last = m_options.frames && frame + 1 >= m_options.frames;
             updateLook(m_window);
             m_imgui.newFrame();

@@ -60,6 +60,9 @@ add_library(mealkit_editor STATIC
     src/mealkit/editor/panels/LogPanel.cpp
     src/mealkit/editor/app/EditorCommands.cpp
     src/mealkit/editor/assets/AssetBrowser.cpp
+    src/mealkit/editor/assets/FileImport.h
+    src/mealkit/editor/assets/FileImport.cpp
+    include/mealkit/editor/AssetImport.h
     src/mealkit/editor/assets/TextEditorPanel.cpp
     src/mealkit/editor/play/EditorLink.cpp
     src/mealkit/editor/play/AgentLink.cpp
