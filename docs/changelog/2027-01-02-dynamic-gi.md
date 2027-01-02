@@ -1,4 +1,4 @@
-## Dynamic global illumination around the camera (2027-01-02; ROADMAP Tier 3 item 11; MkRender 0.72.0, module game 0.2.119)
+## Dynamic global illumination around the camera (2027-01-02; ROADMAP Tier 3 item 11; MkRender 0.73.0, module game 0.2.121)
 
 Off by default, no cost when off, quality High only, not in browsers.
 
