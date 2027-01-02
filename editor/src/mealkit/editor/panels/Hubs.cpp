@@ -85,6 +85,7 @@ std::string Editor::dataDocTitle(DataPage page, int index) const {
     case DataPage::Effects: return tr("Effects");
     case DataPage::Sounds: return tr("Sounds");
     case DataPage::Composition: return tr("Composition");
+    case DataPage::EventGraph: return tr("Event Graph");
     }
     return {};
 }
@@ -92,6 +93,7 @@ std::string Editor::dataDocTitle(DataPage page, int index) const {
 bool Editor::dataDocDirty(DataPage page, int index) const {
     if (page == DataPage::Tuning) return m_tuningPanel.docDirty(index);
     if (page == DataPage::Table) return m_tables && index < m_tables->docCount() && m_tables->docDirty(index);
+    if (page == DataPage::EventGraph) return flowTableDoc() >= 0 && m_tables->docDirty(flowTableDoc());
     return false;
 }
 
@@ -120,7 +122,10 @@ void Editor::drawDataDocList() {
         entry(tr("Effects"), DataPage::Effects, 0);
     }
     if (m_audio && projectHas("audio")) entry(tr("Sounds"), DataPage::Sounds, 0);
-    if (m_composition.present) entry(tr("Composition"), DataPage::Composition, 0);
+    if (m_composition.present) {
+        entry(tr("Composition"), DataPage::Composition, 0);
+        entry(tr("Event Graph"), DataPage::EventGraph, 0);
+    }
 }
 
 bool Editor::dataCanStep(bool back) const {
@@ -129,7 +134,9 @@ bool Editor::dataCanStep(bool back) const {
     case DataPage::Table: return m_tables && m_tables->canStep(m_dataIndex, back);
     case DataPage::Feedback: return m_feedbackPanel && m_feedbackPanel->canStep(back);
     case DataPage::Effects: return m_feedbackPanel && m_feedbackPanel->canStepEffect(back);
-    case DataPage::Sounds: return false;
+    case DataPage::EventGraph: return m_tables && m_tables->canStep(flowTableDoc(), back);
+    case DataPage::Sounds:
+    case DataPage::Composition: return false;
     }
     return false;
 }
@@ -146,6 +153,9 @@ void Editor::dataStep(bool back) {
     case DataPage::Effects:
         if (m_feedbackPanel) m_feedbackPanel->stepEffect(back);
         break;
+    case DataPage::EventGraph:
+        if (m_tables) m_tables->step(flowTableDoc(), back);
+        break;
     case DataPage::Sounds:
     case DataPage::Composition: break; // the order is written at once; the arrows put it back
     }
@@ -154,6 +164,7 @@ void Editor::dataStep(bool back) {
 void Editor::drawDataHub(f64 dt, bool editing) {
     if (m_feedbackPanel) m_feedbackPanel->update(dt); // autosave continues after the window closes
     m_dataFocused = false;
+    updateEventGlow(); // also while its page is behind another tab: what ran then doesn't light up later
     drawDataDocs(editing);
     drawInspector(editing);
 }
@@ -197,7 +208,7 @@ void Editor::drawDataDocs(bool editing) {
                     m_inspectTable = index;
                 }
             }
-            const bool filterable = page != DataPage::Sounds && page != DataPage::Tuning && page != DataPage::Composition;
+            const bool filterable = page != DataPage::Sounds && page != DataPage::Tuning && page != DataPage::Composition && page != DataPage::EventGraph;
             if (filterable) { // find (Tuning has its own search) a field by name: the rows that don't match are hidden
                 ImGui::SetNextItemWidth(-FLT_MIN);
                 ImGui::InputTextWithHint("##dataFilter", tr("Find a field"), m_dataFilter, sizeof(m_dataFilter));
@@ -219,6 +230,7 @@ void Editor::drawDataDocs(bool editing) {
                     if (m_audio && m_soundPanel) m_soundPanel->drawPreview(*m_audio);
                     break;
                 case DataPage::Composition: drawCompositionPage(editing || playingSolo()); break;
+                case DataPage::EventGraph: drawEventGraphPage(editing || playingSolo()); break;
                 }
             }
             ImGui::EndChild();

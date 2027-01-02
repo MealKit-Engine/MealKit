@@ -10,6 +10,21 @@
  editor/BalanceRounds.h:28 bool BalanceRounds::add(std::string_view line)  // Adds the round if the line is one
  editor/CodeEditorCommand.h:17 struct CodeEditorCommand  // The command line that opens file at line in a code editor, by the program's name (path...
  editor/CodeEditorCommand.h:21 inline CodeEditorCommand codeEditorCommand(const std::string& editor, const std::string& file, int line)
+ editor/EventGraph.h:18 struct EventGraph
+ editor/EventGraph.h:19 EventGraph::struct Event
+ editor/EventGraph.h:23 EventGraph::struct FollowUp
+ editor/EventGraph.h:30 inline std::string eventKey(const std::string& when, const std::string& from)
+ editor/EventGraph.h:31 inline std::string actionKey(const std::string& row)
+ editor/EventGraph.h:32 inline std::string conditionKey(const std::string& row)
+ editor/EventGraph.h:35 inline std::string systemOf(const std::string& name)  // "quest.completed" -> "quest", "objects.trigger.enter" -> "objects.trigger"
+ editor/EventGraph.h:39 inline std::string lastPart(const std::string& name)
+ editor/EventGraph.h:42 inline bool hasWord(std::string_view text, std::string_view word)  // Whether `word` stands in text with nothing of a name around it
+ editor/EventGraph.h:51 inline EventGraph buildEventGraph(const std::vector<const systems::FlowRow*>& rows, const std::vector<std::pair<std::string, std::string>...  // added: events without an action yet.
+ editor/EventGraph.h:79 inline int rowIndexOf(const data::TableText& table, const std::string& id)
+ editor/EventGraph.h:85 inline bool setCell(data::TableText& table, const std::string& id, const std::string& field, const std::string& value)  // An empty value takes the cell out (the field's default)
+ editor/EventGraph.h:96 inline bool removeRow(data::TableText& table, const std::string& id)
+ editor/EventGraph.h:106 inline std::string newRowId(const data::TableText& table, const std::string& when, const std::string& from, const std::string& run)  // The id of a new row from what it says: "first_quest_start" for quest.start after an eve...
+ editor/EventGraph.h:116 inline std::string addRow(data::TableText& table, const std::string& when, const std::string& from, const std::string& run, const std::st...  // Adds a row behind the last one of the same event, so what belongs together stays togeth...
  editor/FieldEditor.h:17 struct FieldContext  // Editor data the widgets refer to: table list for picking row references (RowRef) (if ab...
  editor/FieldEditor.h:38 struct FieldLabel  // MEALKIT_FIELD display name: "name|description|group=Pushing|range=0..20|step=0.1|unit=m...
  editor/FieldEditor.h:49 FieldLabel splitFieldLabel(const char* label)
@@ -179,55 +194,57 @@
  editor/Panel.h:81 virtual void TablesApi::step(int which, bool back)
  editor/Panel.h:82 virtual void TablesApi::saveDoc(int which)
  editor/Panel.h:83 virtual void TablesApi::revertDoc(int which)
- editor/Panel.h:85 virtual bool TablesApi::saveAll(std::string* status)  // undoable Saves all edited tables (before play starts: the game reads the files).
- editor/Panel.h:86 virtual bool TablesApi::dirty() const
- editor/Panel.h:88 virtual bool TablesApi::takeViewTableChanged()  // true once if any view-only table (kTableView) was edited (saved so it's reread immediat...
- editor/Panel.h:91 virtual const data::TableIndexList& TablesApi::index() const  // For row reference dropdowns and checks: row ids of the currently open tables
- editor/Panel.h:93 virtual void TablesApi::collectProblems(std::vector<std::pair<int, std::string>>& out)  // Missing row references inside the tables: document index and "<table> <row>: <path> ->...
- editor/Panel.h:96 virtual void TablesApi::setCoedit(data::TableCoeditPort* port)  // Co-edit session: the port tables go through, nullptr = none (the data::TableCoeditSink...
- editor/Panel.h:100 class FeedbackApi : Panel  // [Feedback] and [Effects] pages of the [Data] window (module feedback)
- editor/Panel.h:102 static constexpr const char* FeedbackApi::kId
- editor/Panel.h:103 const char* FeedbackApi::id() const override
- editor/Panel.h:105 virtual void FeedbackApi::setProjectDirectory(const std::string& directory)
- editor/Panel.h:106 virtual void FeedbackApi::setEventType(const reflect::TypeInfo* type)
- editor/Panel.h:107 virtual void FeedbackApi::update(f64 dt)
- editor/Panel.h:108 virtual void FeedbackApi::drawContent(feedback::Player* player, Vec3 previewAt)  // autosave, every frame
- editor/Panel.h:109 virtual bool FeedbackApi::canStep(bool back) const
- editor/Panel.h:110 virtual void FeedbackApi::step(bool back)  // reactions; effect files autosave without undo
- editor/Panel.h:111 virtual void FeedbackApi::drawEffects(feedback::Player* player, Vec3 previewAt)
- editor/Panel.h:112 virtual bool FeedbackApi::canStepEffect(bool back) const
- editor/Panel.h:113 virtual void FeedbackApi::stepEffect(bool back)
- editor/Panel.h:114 virtual void FeedbackApi::selectEffect(const std::string& name)
- editor/Panel.h:115 virtual void FeedbackApi::reload()  // asset browser double-click on effects/<name>.fx
- editor/Panel.h:119 class SoundApi : Panel  // Sound preview page of the [Data] window and the [Sound Monitor] window (module audio)
- editor/Panel.h:121 static constexpr const char* SoundApi::kId
- editor/Panel.h:122 const char* SoundApi::id() const override
- editor/Panel.h:124 virtual void SoundApi::drawPreview(audio::Engine& audio)
- editor/Panel.h:125 virtual void SoundApi::drawMonitor(audio::Engine& audio)  // [Data] page: try sound events
- editor/Panel.h:129 class LookdevApi : Panel  // [Look Dev] page of the [Previews] window and the pixel inspector it shares with the sce...
- editor/Panel.h:131 static constexpr const char* LookdevApi::kId
- editor/Panel.h:132 const char* LookdevApi::id() const override
- editor/Panel.h:135 virtual void LookdevApi::setModel(const std::string& path)  // Model to show (model of the object selected in the scene; only a hint if empty)
- editor/Panel.h:137 virtual void LookdevApi::render(render::Renderer& renderer, asset::ModelCache& models, render::LightingModel projectLighting, f64 dt)  // After drawing 3D, before UI (only when the window is open).
- editor/Panel.h:139 virtual void LookdevApi::drawContent(render::Renderer& renderer)  // ImGui window (inside Editor::renderUi)
- editor/Panel.h:141 virtual void LookdevApi::selectMaterial(i32 index)  // --lookdev-material <n>: open the [Materials] page with the n-th material of the model s...
- editor/Panel.h:145 virtual bool LookdevApi::pixelInspect() const  // Pixel inspector (docs/ROADMAP.md technical artist T2): while on, the left button over t...
- editor/Panel.h:146 virtual void LookdevApi::setPixelInspect(bool on)
- editor/Panel.h:147 virtual bool LookdevApi::pixelAsked() const
- editor/Panel.h:148 virtual void LookdevApi::forgetPixel()
- editor/Panel.h:149 virtual void LookdevApi::setPixelAuto(i32 x, i32 y)
- editor/Panel.h:151 virtual void LookdevApi::drawReadout(const render::PixelInspect& px)  // --lookdev-pixel x,y: reads that image pixel every frame What Renderer::pixelInspect() h...
- editor/Panel.h:155 class UiApi : Panel  // [UI] workspace and the screen layout checks (module ui)
- editor/Panel.h:157 static constexpr const char* UiApi::kId
- editor/Panel.h:158 const char* UiApi::id() const override
- editor/Panel.h:161 using OpenFn = std::function<UiApi::bool(const std::string& uiFile)>  // Opens a screen file in the MkUI Designer; false if it isn't installed
- editor/Panel.h:162 virtual void UiApi::setOpen(OpenFn open)
- editor/Panel.h:163 virtual void UiApi::refresh()
- editor/Panel.h:164 virtual void UiApi::draw(ui::System* gameUi)  // reread the assets/ui file list (when a project opens, on asset changes)
- editor/Panel.h:166 virtual void UiApi::addLiveService(live::Server& server, std::function<ui::System*()> gameUi)  // MkUI Designer live service: the play session's screens and view-model values
- editor/Panel.h:167 virtual void UiApi::collectBindingProblems(ui::System* gameUi, std::vector<std::string>& out)
- editor/Panel.h:169 virtual int UiApi::runCheck(const std::string& projectDir, const std::string& language)  // --ui-check and --ui-render (no editor window; UiCheck.h): the process exit code
- editor/Panel.h:170 virtual int UiApi::runRender(const std::string& projectDir, const std::string& language, const std::string& uiFile, const std::string& pn...
+ editor/Panel.h:86 virtual const data::TableData* TablesApi::tableData(int which) const  // undoable The rows as they are now, unsaved edits included, for editors that show a tabl...
+ editor/Panel.h:88 virtual bool TablesApi::changeTable(int which, const std::function<bool(data::TableText&)>& change)  // One undoable edit of the whole table as text, passed on to a co-edit session.
+ editor/Panel.h:90 virtual bool TablesApi::saveAll(std::string* status)  // Saves all edited tables (before play starts: the game reads the files).
+ editor/Panel.h:91 virtual bool TablesApi::dirty() const
+ editor/Panel.h:93 virtual bool TablesApi::takeViewTableChanged()  // true once if any view-only table (kTableView) was edited (saved so it's reread immediat...
+ editor/Panel.h:96 virtual const data::TableIndexList& TablesApi::index() const  // For row reference dropdowns and checks: row ids of the currently open tables
+ editor/Panel.h:98 virtual void TablesApi::collectProblems(std::vector<std::pair<int, std::string>>& out)  // Missing row references inside the tables: document index and "<table> <row>: <path> ->...
+ editor/Panel.h:101 virtual void TablesApi::setCoedit(data::TableCoeditPort* port)  // Co-edit session: the port tables go through, nullptr = none (the data::TableCoeditSink...
+ editor/Panel.h:105 class FeedbackApi : Panel  // [Feedback] and [Effects] pages of the [Data] window (module feedback)
+ editor/Panel.h:107 static constexpr const char* FeedbackApi::kId
+ editor/Panel.h:108 const char* FeedbackApi::id() const override
+ editor/Panel.h:110 virtual void FeedbackApi::setProjectDirectory(const std::string& directory)
+ editor/Panel.h:111 virtual void FeedbackApi::setEventType(const reflect::TypeInfo* type)
+ editor/Panel.h:112 virtual void FeedbackApi::update(f64 dt)
+ editor/Panel.h:113 virtual void FeedbackApi::drawContent(feedback::Player* player, Vec3 previewAt)  // autosave, every frame
+ editor/Panel.h:114 virtual bool FeedbackApi::canStep(bool back) const
+ editor/Panel.h:115 virtual void FeedbackApi::step(bool back)  // reactions; effect files autosave without undo
+ editor/Panel.h:116 virtual void FeedbackApi::drawEffects(feedback::Player* player, Vec3 previewAt)
+ editor/Panel.h:117 virtual bool FeedbackApi::canStepEffect(bool back) const
+ editor/Panel.h:118 virtual void FeedbackApi::stepEffect(bool back)
+ editor/Panel.h:119 virtual void FeedbackApi::selectEffect(const std::string& name)
+ editor/Panel.h:120 virtual void FeedbackApi::reload()  // asset browser double-click on effects/<name>.fx
+ editor/Panel.h:124 class SoundApi : Panel  // Sound preview page of the [Data] window and the [Sound Monitor] window (module audio)
+ editor/Panel.h:126 static constexpr const char* SoundApi::kId
+ editor/Panel.h:127 const char* SoundApi::id() const override
+ editor/Panel.h:129 virtual void SoundApi::drawPreview(audio::Engine& audio)
+ editor/Panel.h:130 virtual void SoundApi::drawMonitor(audio::Engine& audio)  // [Data] page: try sound events
+ editor/Panel.h:134 class LookdevApi : Panel  // [Look Dev] page of the [Previews] window and the pixel inspector it shares with the sce...
+ editor/Panel.h:136 static constexpr const char* LookdevApi::kId
+ editor/Panel.h:137 const char* LookdevApi::id() const override
+ editor/Panel.h:140 virtual void LookdevApi::setModel(const std::string& path)  // Model to show (model of the object selected in the scene; only a hint if empty)
+ editor/Panel.h:142 virtual void LookdevApi::render(render::Renderer& renderer, asset::ModelCache& models, render::LightingModel projectLighting, f64 dt)  // After drawing 3D, before UI (only when the window is open).
+ editor/Panel.h:144 virtual void LookdevApi::drawContent(render::Renderer& renderer)  // ImGui window (inside Editor::renderUi)
+ editor/Panel.h:146 virtual void LookdevApi::selectMaterial(i32 index)  // --lookdev-material <n>: open the [Materials] page with the n-th material of the model s...
+ editor/Panel.h:150 virtual bool LookdevApi::pixelInspect() const  // Pixel inspector (docs/ROADMAP.md technical artist T2): while on, the left button over t...
+ editor/Panel.h:151 virtual void LookdevApi::setPixelInspect(bool on)
+ editor/Panel.h:152 virtual bool LookdevApi::pixelAsked() const
+ editor/Panel.h:153 virtual void LookdevApi::forgetPixel()
+ editor/Panel.h:154 virtual void LookdevApi::setPixelAuto(i32 x, i32 y)
+ editor/Panel.h:156 virtual void LookdevApi::drawReadout(const render::PixelInspect& px)  // --lookdev-pixel x,y: reads that image pixel every frame What Renderer::pixelInspect() h...
+ editor/Panel.h:160 class UiApi : Panel  // [UI] workspace and the screen layout checks (module ui)
+ editor/Panel.h:162 static constexpr const char* UiApi::kId
+ editor/Panel.h:163 const char* UiApi::id() const override
+ editor/Panel.h:166 using OpenFn = std::function<UiApi::bool(const std::string& uiFile)>  // Opens a screen file in the MkUI Designer; false if it isn't installed
+ editor/Panel.h:167 virtual void UiApi::setOpen(OpenFn open)
+ editor/Panel.h:168 virtual void UiApi::refresh()
+ editor/Panel.h:169 virtual void UiApi::draw(ui::System* gameUi)  // reread the assets/ui file list (when a project opens, on asset changes)
+ editor/Panel.h:171 virtual void UiApi::addLiveService(live::Server& server, std::function<ui::System*()> gameUi)  // MkUI Designer live service: the play session's screens and view-model values
+ editor/Panel.h:172 virtual void UiApi::collectBindingProblems(ui::System* gameUi, std::vector<std::string>& out)
+ editor/Panel.h:174 virtual int UiApi::runCheck(const std::string& projectDir, const std::string& language)  // --ui-check and --ui-render (no editor window; UiCheck.h): the process exit code
+ editor/Panel.h:175 virtual int UiApi::runRender(const std::string& projectDir, const std::string& language, const std::string& uiFile, const std::string& pn...
  editor/RulesWatch.h:16 class RulesWatch
  editor/RulesWatch.h:19 void RulesWatch::start(const reflect::TableList* tables, const std::vector<systems::Info>* list)  // Takes the files as they are now (play starts: the match reads them itself)
  editor/RulesWatch.h:25 std::vector<std::string> RulesWatch::changed()  // Asset paths of the files saved, added or deleted since the last call or start

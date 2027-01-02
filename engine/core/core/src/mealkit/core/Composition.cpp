@@ -11,6 +11,14 @@ namespace mealkit::systems {
 
 namespace {
 thread_local std::vector<FlowTrace> t_trace;
+thread_local std::vector<FlowActivity> t_activity;
+
+FlowActivity& activityOf(const std::string& row) {
+    for (FlowActivity& a : t_activity)
+        if (a.row == row) return a;
+    t_activity.push_back({row, {}, kNoObject, false});
+    return t_activity.back();
+}
 
 void texts(const std::vector<Mistake>& mistakes, std::vector<std::string>& errors) {
     for (const Mistake& m : mistakes) errors.push_back(m.text);
@@ -28,6 +36,7 @@ std::vector<SourceFile> readSources(const Info& info) {
 } // namespace
 
 const std::vector<FlowTrace>& flowTrace() { return t_trace; }
+const std::vector<FlowActivity>& flowActivity() { return t_activity; }
 
 FileNames fileNames(const Info& system) {
     FileNames names;
@@ -269,6 +278,7 @@ const reflect::ContainerOps& ComponentStore::reflectOps() {
 
 bool Runner::setupWith(const std::vector<Info>& systems, const Composition& composition, const std::vector<const char*>& kinds,
                        ComponentStore& store, std::vector<std::string>& errors) {
+    t_activity.clear();
     t_trace.clear(); // not in build: the editor checks the composition while a match runs
     std::vector<Mistake> mistakes;
     const bool ok = build(systems, composition, kinds, store, mistakes);
@@ -594,6 +604,7 @@ void Runner::runFlow(ComponentStore& store, u32 tick) {
                         return t.slot == fired.event.slot && t.name == link.from && t.kind == fired.kind;
                     }))
                     continue;
+                activityOf(link.row).heard = tick;
                 if (link.also &&
                     std::none_of(m_events.begin(), m_events.begin() + static_cast<std::ptrdiff_t>(end), [&](const Fired& other) {
                         return other.system == link.also && other.event.event == link.alsoEvent && other.event.slot == fired.event.slot &&
@@ -611,6 +622,10 @@ void Runner::runFlow(ComponentStore& store, u32 tick) {
                         ComponentStore::Column& c = store.m_columns[i];
                         if (c.info != link.run || c.kind != kind) continue;
                         const auto trace = [&](const char* note) {
+                            FlowActivity& activity = activityOf(link.row);
+                            if (activity.runs.size() == kFlowRunsKept) activity.runs.erase(activity.runs.begin());
+                            activity.runs.push_back(tick);
+                            activity.nothing = note[0] != 0;
                             if (t_trace.size() == kFlowTraceLines) t_trace.erase(t_trace.begin());
                             t_trace.push_back({tick, link.row + ": " + link.when->name + "." + link.when->events[link.event] + " " +
                                                          fired.kind + " #" + std::to_string(fired.event.slot) + " -> " + link.run->name +
@@ -720,6 +735,10 @@ bool Runner::actOn(ComponentStore& store, const char* kind, u32 slot, u32 genera
 
 void Runner::step(ComponentStore& store, u32 tick) {
     std::erase_if(t_trace, [&](const FlowTrace& line) { return line.tick >= tick; });
+    for (FlowActivity& a : t_activity) {
+        while (!a.runs.empty() && a.runs.back() >= tick) a.runs.pop_back();
+        if (a.heard != kNoObject && a.heard >= tick) a.heard = a.runs.empty() ? kNoObject : a.runs.back();
+    }
     for (const size_t i : m_order) {
         if (i == kFlowStep) {
             MEALKIT_ZONE("flow rows");

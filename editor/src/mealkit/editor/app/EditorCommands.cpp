@@ -138,6 +138,7 @@ void Editor::buildCommands() {
         {"Sounds", 0, 0, [this] { return m_audio != nullptr; }, [this] { toggleDataPage(DataPage::Sounds, 0); }},
         {"Feedback", 0, 0, always, [this] { toggleDataPage(DataPage::Feedback, 0); }},
         {"Effects", 0, 0, always, [this] { toggleDataPage(DataPage::Effects, 0); }},
+        {"Event Graph", 0, 0, [this] { return flowTableDoc() >= 0; }, [this] { toggleDataPage(DataPage::EventGraph, 0); }},
         {"Maximize Panel", mkkit::keys::kMaximize, 0, always, [this] { m_dock.toggle(); }},
         {"Reset Layout", 0, 0, always, [this] { m_layoutReset = true; }},
         {"Open MkUI", 0, 0, [this] { return !m_project.directory.empty(); }, [this] {

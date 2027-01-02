@@ -3,6 +3,7 @@
 #include <mkkit/AssetRename.h>
 #include <mkkit/Commands.h>
 #include <mkkit/Dock.h>
+#include <mkkit/GraphView.h>
 #include <mkkit/Palette.h>
 #include <mkkit/Projects.h>
 #include <mkkit/Status.h>
@@ -132,11 +133,13 @@ public:
         m_modulesPanel.setWindows(list);
     }
     // "hfsm/Graph", "hfsm/Demo"; opened as soon as the game code that has it is loaded (--module-window, and what was open last time)
-    void openModuleWindow(const std::string& key, int frontFrames = 3);
+    void openModuleWindow(const std::string& key, int frontFrames = 3, const std::string& focus = {}); // focus: ModuleWindowContext::focus
     void setRunningGame(game::GameInstance* game) { m_runningGame = game; } // what module windows can look into; nullptr before it's destroyed
     // Names for pick=list:<name> fields: "flow.when", "flow.run" (of the systems game.compose uses), "flow.from"
     std::vector<std::string> pickList(const std::string& name) const;
     void openComposition() { openDataPage(DataPage::Composition, 0); m_dataFrontFrames = 30; } // --composition (automated capture)
+    void openEventGraph(const std::string& row = {}); // the flow rows as a graph, at one of them
+    void openEventGraphForCapture() { openEventGraph(); m_dataFrontFrames = 30; } // --event-graph
     // Definition data tables registered by the game ([Tables] panel, nullptr before unloading the DLL. Values are kept as text)
     void setTables(const reflect::TableList* tables) {
         m_tableList = tables;
@@ -626,7 +629,7 @@ private:
     void setupTextEditor();
     void openAsset(const std::string& relative, const std::string& fullPath); // asset browser double-click
     // [Data] window (panels/Hubs.cpp)
-    enum class DataPage { Tuning, Table, Feedback, Effects, Sounds, Composition };
+    enum class DataPage { Tuning, Table, Feedback, Effects, Sounds, Composition, EventGraph };
     void openDataPage(DataPage page, int index);
     void toggleDataPage(DataPage page, int index);
     void drawDataHub(f64 dt, bool editing); // document tabs + the inspector
@@ -673,6 +676,38 @@ private:
     void drawKits(bool editing);
     void applyFix(const systems::Fix& fix);
     void drawCompositionPage(bool editing);
+    // [Data] Event Graph (panels/EventGraphPage.cpp): the flow rows as connected boxes
+    struct EventGraphState {
+        mkkit::GraphView view;
+        std::string placesOf;                                        // the file its places were read from
+        std::vector<std::pair<std::string, std::string>> added;      // events (when, from) without an action yet: not in the table
+        bool followUps = true;                                       // dashed lines from actions to events
+        bool stale = true;                                           // read the systems' files again
+        std::string checked;                                         // the rows the problems are about
+        std::string problem;                                         // of no row
+        std::map<std::string, std::string> problems;                 // by row id
+        std::map<std::string, std::string> files;                    // "dialogue guide" -> the file's text
+        std::map<std::string, std::vector<std::string>> withs;       // system -> what its files define
+        struct Lit {
+            u32 heardTick = systems::kNoObject, ranTick = systems::kNoObject;
+            f64 heardAt = -1000.0, ranAt = -1000.0;
+            size_t runs = 0;
+            bool nothing = false;
+        };
+        std::map<std::string, Lit> lit;  // by row id, during play
+        std::string show, open;          // rows to go to, to open in their module's window
+        std::vector<std::string> remove; // keys of boxes and lines, by the menu
+        char typed[64] = {};
+    };
+    EventGraphState m_eventGraph;
+    void drawEventGraphPage(bool editing);
+    void checkEventGraph(const data::TableData& table, const std::vector<const systems::FlowRow*>& rows);
+    void updateEventGlow();
+    std::string eventGraphPlacesPath() const;
+    void saveEventGraphPlaces();
+    bool changeFlow(const std::function<bool(data::TableText&)>& change);
+    void giveFlowRows(game::ModuleWindowContext& window);
+    const game::ModuleWindow* windowShowing(const std::string& system) const;
     const std::vector<systems::Info>* m_systems = nullptr;
     // Rule files edited during solo play go into the running match (play/PlaySession.cpp asks with takeRulesChanged)
     bool playingSolo() const { return m_mode == Mode::Play && m_playPlayers <= 1; }
@@ -686,6 +721,7 @@ private:
     struct OpenModuleWindow {
         std::string key;
         int front = 0; // frames left to bring it forward
+        std::string focus; // given to the window the next time it draws
     };
     const std::vector<game::ModuleWindow>* m_moduleWindows = nullptr;
     std::vector<OpenModuleWindow> m_openModuleWindows;

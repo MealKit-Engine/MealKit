@@ -99,6 +99,7 @@ struct Options {
     i32 lookdevPixel[2] = {-1, -1}; // --lookdev-pixel x,y: the same on the [Lookdev] image, in image pixels
     bool lookdev = false;         // --lookdev: start with the [Lookdev] window open (the model picked in [Assets], or --lookdev-model)
     bool composition = false;
+    bool eventGraph = false; // --event-graph: [Data] > Event Graph
     std::vector<std::string> moduleWindows; // --module-window <module>/<title>: open that window of a source module (captures, tests)
     bool feedback = false;        // start with the [Feedback] window open
     std::string palette;          // --palette <text>: start with the command palette open with this text
@@ -171,6 +172,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else if (a == "--command" && next(v)) o.commands.push_back(v);
         else if (a == "--feedback") o.feedback = true;
         else if (a == "--composition") o.composition = true;
+        else if (a == "--event-graph") o.eventGraph = true;
         else if (a == "--module-window" && next(v)) o.moduleWindows.push_back(v);
         else if (a == "--ui") o.uiTab = true;
         else if (a == "--scene" && next(v)) o.scenePath = v;
@@ -197,7 +199,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
             std::printf(
                 "Usage: MkEditor [--project <folder>] [scene file] [--bodies n] [--debug]\n"
                 "  automation: --frames n --capture png --play [--players n] --replay rec [--replay-tick n] --bot --export --build-game --upgrade\n"
-                "              --project-settings --asset-select <path> --open-asset <path> --tables --sounds --lookdev [--lookdev-model <model>] [--lookdev-material <n>] [--lookdev-pixel x,y] [--pixel x,y] --look-through <id> --cutscene <name> --palette <text> --command <name> --feedback --composition --module-window <module>/<title> --ui --ui-check --ui-render <ui/x.ui> <png>\n"
+                "              --project-settings --asset-select <path> --open-asset <path> --tables --sounds --lookdev [--lookdev-model <model>] [--lookdev-material <n>] [--lookdev-pixel x,y] [--pixel x,y] --look-through <id> --cutscene <name> --palette <text> --command <name> --feedback --composition --event-graph --module-window <module>/<title> --ui --ui-check --ui-render <ui/x.ui> <png>\n"
                 "  portrait: --portrait <model> <png> [--portrait-size WxH] [--portrait-frame bust|half|full] [--portrait-yaw degrees] [--portrait-clip \"clip seconds\"]\n"
                 "  tables: --write <tables/x.table> --from <text file> [--base <text file>] [--dry-run], --undo-write <tables/x.table> [--dry-run],\n"
                 "          --check-files or --check-file <tables/x.table>: what is wrong with those that are there\n"
@@ -384,6 +386,7 @@ int main(int argc, char** argv) {
     if (!opt.cutscene.empty()) editor.previewCutscene(opt.cutscene);
     if (opt.feedback) editor.openFeedback();
     if (opt.composition) editor.openComposition();
+    if (opt.eventGraph) editor.openEventGraphForCapture();
     for (const std::string& key : opt.moduleWindows) editor.openModuleWindow(key, 30);
     if (opt.uiTab) editor.openUiPanel();
     if (opt.play) editor.requestPlay();

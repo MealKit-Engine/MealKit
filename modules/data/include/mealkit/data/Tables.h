@@ -1,4 +1,3 @@
-// Vendored copy of module-data v0.1.26; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Hash.h"
@@ -29,6 +28,7 @@ struct TableText {
 // "crate" or "crate (line 12)": how a warning names a row.
 std::string rowLabel(const std::string& id, const std::vector<int>& lines, size_t index);
 bool readTableText(const std::string& path, TableText& out, std::string* warnings = nullptr);
+// Comments of the file that is there now stay: above the format line, above each row that is still in the table, and at the end
 bool writeTableText(const std::string& path, const TableText& table, const char* rowTypeName);
 bool validRowId(const std::string& id);
 // Path relative to assets → file (findAssetFile, including module asset paths). Empty string if missing.

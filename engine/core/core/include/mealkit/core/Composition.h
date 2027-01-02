@@ -68,6 +68,16 @@ struct FlowTrace {
 inline constexpr size_t kFlowTraceLines = 64;
 const std::vector<FlowTrace>& flowTrace();
 
+// What one flow row did in this match, for the editor's event graph. Not state, kept like FlowTrace.
+struct FlowActivity {
+    std::string row;
+    std::vector<u32> runs;       // ticks it ran in, newest last, one entry per object it was for; the last kFlowRunsKept
+    u32 heard = kNoObject;       // the last tick its event came (with the right `from`), also when `also` was missing. kNoObject: never
+    bool nothing = false;        // the last run's action said that nothing happened
+};
+inline constexpr size_t kFlowRunsKept = 100;
+const std::vector<FlowActivity>& flowActivity(); // rows that were heard at least once, in no order
+
 // The source with its `order` section rewritten to `order`, for editors. Comment lines stay with the name below them;
 // a name that was not there is added, one not in `order` is dropped.
 std::string withOrder(std::string_view source, const std::vector<std::string>& order);
