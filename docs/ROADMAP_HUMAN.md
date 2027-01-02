@@ -10,12 +10,18 @@ The lines 1.0 waits for that an agent can't finish alone. The others are in `doc
 
 - [ ] U1. **Windows PC with a real graphics card**: the list in "Building and testing on the user's Windows PC" passes with the 1.0 candidate, and the default preset's frame time is measured again (last: 2026-10-27).
 - [ ] U2. **By hand and by ear**: the small game or the tutorial's game played to the end with keyboard, mouse and a gamepad, with sound and rumble.
-- [ ] U3. **Internet play over Epic Online Services** (M4; chosen by the user on 2027-01-02): one match between two homes with no router setting changed and no VPN running (the match on 2027-01-01 went through Radmin VPN, so this is still open). Needs engine 0.9.121 or later and a second PC on another internet line (a friend's, or a laptop on a phone's hotspot; two games on one PC are the same Epic user).
-  1. Epic's developer portal (https://dev.epicgames.com/portal): the product of 2026-10-28, or a new one, with a client whose policy type is Peer2Peer. Download the C SDK there.
-  2. In your game project: the contents of the SDK's `SDK` folder in `third_party/eos/sdk`, the five values in `third_party/eos/credentials.txt` (manual, "Epic Online Services"). `third_party/eos/` must be in the project's `.gitignore`.
-  3. `build.bat Export`. The log has to say `online backend EOS`. Send the whole `export/windows/<name>` folder to the other PC.
-  4. Turn Radmin VPN off on both. PC 1: **Play online**, read out the room code. PC 2: join screen, type the code. Play a few minutes, then PC 1 leaves and PC 2 should go on as host.
-  5. Worth a look: does **Play online** appear a second or two after the menu, what ping does the lobby show, and does a match still run after more than an hour (Epic's login is renewed then)? If something fails, the log of both PCs says why.
+- [ ] U3. **Internet play over Epic Online Services: a match with a second Windows PC** (M4; you chose Epic on 2027-01-02 and test this later). On your Windows PC the test game already logs in to Epic and opens a room with a code; nobody has joined from a second PC yet. The match on 2027-01-01 went through Radmin VPN, so it doesn't count here.
+  - **You need**: a second Windows PC on another internet line (a friend's, or a laptop on a phone's hotspot). Two games on one PC don't work, they are the same Epic user. Nothing to do in Epic's portal. About 20 minutes.
+  - **The game**: `D:\02_Work\02_MealKit\pc-test\eos-try\EpicTry-windows.zip` on your PC (engine 0.9.125). Your Epic values are inside the game, so give it only to someone you trust. Keep the folder `eos-try` until the test is done.
+  1. Copy the zip to the second PC. Unpack the same zip on both: both need exactly the same game.
+  2. Turn Radmin VPN off on both PCs.
+  3. Start `EpicTry.exe` on both. On your PC: press a key on the title screen, then **온라인으로 하기** (Play online). It can take a few seconds to appear. If it doesn't, start `EpicTry.exe --steam` from a command prompt, which opens the room directly.
+  4. Read out the six-digit code from the lobby. Second PC: type it in the join screen (or start `EpicTry.exe --steam-join <code>`).
+  5. Note the ping in the lobby, play a few minutes, then leave on your PC: the other player should go on as host.
+  6. If you have time: one session of more than an hour, because Epic's login is renewed after about that long.
+  - **Passes when** the second PC gets in by the code, with no VPN and no router setting, and the match runs without "desync". Write down: did it work, the ping, whether Windows showed a firewall prompt, and any message on the screen. If it fails, tell Claude at which step; the game's log on both PCs helps.
+  - **Afterwards**: Claude can delete `pc-test\eos-try`, which holds a copy of your `credentials.txt`.
+  - To try it in your own game instead: the manual, "Epic Online Services".
 - [ ] U4. **Outside testers**: at least three people who have never seen MealKit install the published release and follow the tutorial without help; what stopped them is fixed.
 - [ ] U5. **Programmer friends' feedback** on ease of use, reported to Claude.
 - [ ] U6. **Clean machines**: install with the Manager, make, build, play and export a game on a Windows PC and a Linux PC that never had the source.

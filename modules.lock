@@ -11,9 +11,9 @@ module input https://github.com/MealKit-Engine/module-input v0.3.4 f76dbe7c88507
 module live https://github.com/MealKit-Engine/module-live v0.2.0 20655bacf5dd4f2c1919a288f0fdf6d91d82cb89 .
 module loc https://github.com/MealKit-Engine/module-loc v0.2.5 7ae4127d976dc373fa24a2ac21106b20b241088b .
 module net https://github.com/MealKit-Engine/module-net v0.1.20 b7eaf5dbfb5bf0fdea8ae1d9f3136eca9db09640 .
-module online https://github.com/MealKit-Engine/module-online v0.6.0 01b962b0179d7e41e2f320cea4b5434d229e7414 .
-module online-eos https://github.com/MealKit-Engine/module-online v0.6.0 01b962b0179d7e41e2f320cea4b5434d229e7414 backends/online-eos
-module online-steam https://github.com/MealKit-Engine/module-online v0.6.0 01b962b0179d7e41e2f320cea4b5434d229e7414 backends/online-steam
+module online https://github.com/MealKit-Engine/module-online v0.6.1 4e75f5579b89f8f7b9944981a3111749d43050ae .
+module online-eos https://github.com/MealKit-Engine/module-online v0.6.1 4e75f5579b89f8f7b9944981a3111749d43050ae backends/online-eos
+module online-steam https://github.com/MealKit-Engine/module-online v0.6.1 4e75f5579b89f8f7b9944981a3111749d43050ae backends/online-steam
 module physics https://github.com/MealKit-Engine/module-physics v0.6.2 16f3413be76c562e2505c57cf6f011aa9531e9d1 .
 module render https://github.com/MealKit-Engine/module-render v0.30.0 cccaa1ca21bad56233d6596edb2fc11382f878a8 .
 module rhi https://github.com/MealKit-Engine/module-rhi v0.2.2 bb891474769bc9ef91222e159291cb6a0741c89b .

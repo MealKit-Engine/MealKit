@@ -89,7 +89,7 @@ function Sync-Entry($e, [string]$into = "") {
 }
 
 $entries = Read-Lock
-$selected = if ($Names.Count -and $Command -ne "bump" -and $Command -ne "local") { $entries | Where-Object { $Names -contains $_.Name } } else { $entries }
+$selected = @(if ($Names.Count -and $Command -ne "bump" -and $Command -ne "local") { $entries | Where-Object { $Names -contains $_.Name } } else { $entries }) # one entry alone has no .Count in Windows PowerShell 5.1
 
 switch ($Command) {
     "status" {

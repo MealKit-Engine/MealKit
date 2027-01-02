@@ -77,7 +77,8 @@ function Sync-Entry($e) {
 }
 
 $entries = Read-Lock
-$selected = if ($Names.Count -and $Command -ne "bump" -and $Command -ne "local") { $entries | Where-Object { $Names -contains $_.Name } } else { $entries }
+# @() around the whole if: one entry alone has no .Count in Windows PowerShell 5.1, and "sync coop" (new_project.ps1 -Template coop) failed
+$selected = @(if ($Names.Count -and $Command -ne "bump" -and $Command -ne "local") { $entries | Where-Object { $Names -contains $_.Name } } else { $entries })
 if ($Names.Count -and $Command -eq "sync" -and $selected.Count -ne $Names.Count) { throw "not in samples.lock: $((@($Names | Where-Object { $entries.Name -notcontains $_ })) -join ', ')" }
 
 switch ($Command) {
