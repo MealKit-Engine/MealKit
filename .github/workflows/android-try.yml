@@ -59,7 +59,7 @@ jobs:
             build/linux/Release/bin/coop_headless
   emulator:
     needs: build
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
