@@ -680,10 +680,13 @@ if (-not $Quick) {
     $vkEditorBin = if ($onWindows) { Join-Path (Get-NewBuildDir $root "VulkanEditor") "bin" } else { $editorBin }
     $vkEditor = Join-Path $vkEditorBin "MkEditor$exeExt"
     $noValidation = if ($onWindows) { "SKIP: Vulkan SDK not installed (validation layer)" } else { "SKIP: Vulkan validation layer not installed (apt install vulkan-validationlayers)" }
-    Invoke-Check render "Vulkan editor build" { param($log) if (-not $onWindows) { return $noDx12 }; Build $log "VulkanEditor" }
+    # A package has the Editor build alone: tools\build.ps1 makes no Vulkan editor there
+    $noVkEditor = if ($onWindows -and (Test-Path (Join-Path $root "INSTALLED"))) { "SKIP: an installed engine has no Vulkan editor (needs the engine repository)" } else { "" }
+    Invoke-Check render "Vulkan editor build" { param($log) if (-not $onWindows) { return $noDx12 }; if ($noVkEditor) { return $noVkEditor }; Build $log "VulkanEditor" }
     Invoke-Check render "Vulkan = DX12 (editor capture)" {
         param($log)
         if (-not $onWindows) { return $noDx12 }
+        if ($noVkEditor) { return $noVkEditor }
         # The window layout must match: uses the DX12 editor's layout file
         $ini = Join-Path $editorBin "mealkit_editor.ini"
         if (Test-Path $ini) { Copy-Item $ini $vkEditorBin -Force }
@@ -705,6 +708,7 @@ if (-not $Quick) {
     }
     Invoke-Check render "Vulkan validation layer (play)" {
         param($log)
+        if ($noVkEditor) { return $noVkEditor }
         $png = Join-Path $out "vulkan-play.png"
         $code = Run $log $vkEditor "--project `"$sandbox`" --frames 180 --play --bot --debug --capture `"$png`""
         if (Has $log "validation layer unavailable") { return $noValidation }
@@ -716,6 +720,7 @@ if (-not $Quick) {
     Invoke-Check render "Vulkan validation layer (look dev)" {
         param($log)
         if (-not $onWindows) { return "SKIP: on Linux this is 'Editor look dev (offscreen, debug layer)'" }
+        if ($noVkEditor) { return $noVkEditor }
         $png = Join-Path $out "vulkan-lookdev.png"
         $code = Run $log $vkEditor "--project `"$sandbox`" `"$sandbox/assets/scenes/styles.scene`" --frames 60 --lookdev --lookdev-model models/props/style_figure.glb --debug --capture `"$png`""
         if (Has $log "validation layer unavailable") { return $noValidation }
