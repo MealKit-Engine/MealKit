@@ -27,7 +27,7 @@ Two kinds of screens:
 
 ## 2. Glyphs
 
-The editor: Fluent UI System Icons (`third_party/fluent-icons`, MIT, 20 px regular faces) on every OS, merged into the UI font (docs/DECISIONS.md 2026-11-22). Glyphs are UTF-8 escapes with the Fluent icon name in a comment, for example `"\xEF\x84\x89" // add` (names from upstream `fonts/FluentSystemIcons-Regular.json`, `ic_fluent_<name>_20_regular`); `editor/include/mealkit/editor/ImGuiLayer.h` `icon::` maps each action below to its Fluent glyph.
+The editor: Fluent UI System Icons (`third_party/fluent-icons`, MIT, 20 px regular faces) on every OS, merged into the UI font (docs/DECISIONS.md 2026-11-22). Glyphs are UTF-8 escapes with the Fluent icon name in a comment, for example `"\xEF\x84\x89" // add` (names from upstream `fonts/FluentSystemIcons-Regular.json`, `ic_fluent_<name>_20_regular`); `editor/include/mealkit/editor/Icons.h` `icon::` maps each action below to its Fluent glyph.
 The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font from their own `third_party/fluent-icons`, copied next to the executable, and Pretendard from `third_party/pretendard` the same way. The code point column below is the old Segoe one, kept as the key of each glyph; each tool's icon constants carry the Fluent code point with the Fluent name in a comment.
 
 | Action | Glyph | Code point |
@@ -113,7 +113,7 @@ The suite tools (Manager, MkAudio, MkUI, MkRender, MkQA, MkFx) use the same font
 | Bug, crash and replay reports | (editor `icon::kDebug`) | U+EBE8 | MkQA |
 | Tests | (editor `icon::kTests`) | U+E9D5 | editor, MkQA |
 
-Kind icons (module keywords, scene object kinds) are listed with their code: `mkcontract::moduleIconKeyword` and the editor's `ImGuiLayer.h` `icon::`.
+Kind icons (module keywords, scene object kinds) are listed with their code: `mkcontract::moduleIconKeyword` and the editor's `Icons.h` `icon::`.
 
 ## 3. Look
 

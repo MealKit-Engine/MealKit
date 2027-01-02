@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.26; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.27; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/data/editor/TablesPanel.h"
 #include "mealkit/data/TableCoedit.h"
 
@@ -276,6 +276,40 @@ void TablesPanel::revertDoc(int which) {
     load(doc);
     doc.undo = std::move(history);
     doc.undo.mark();
+}
+
+const data::TableData* TablesPanel::tableData(int which) const {
+    if (which < 0 || isText(which)) return nullptr;
+    const data::TableData& data = m_docs[static_cast<size_t>(which)].data;
+    return data.rowType ? &data : nullptr;
+}
+
+bool TablesPanel::changeTable(int which, const std::function<bool(data::TableText&)>& change) {
+    if (!tableData(which)) return false;
+    Doc& doc = m_docs[static_cast<size_t>(which)];
+    const auto capture = [&] {
+        data::TableText now;
+        data::tableToText(doc.data, now);
+        return now;
+    };
+    doc.undo.settle(false, capture); // a field edit that is still open is a step of its own
+    data::TableText text = capture();
+    if (!change(text)) return false;
+    const std::string selected = doc.selected >= 0 && doc.selected < static_cast<int>(doc.data.ids.size()) ? doc.data.ids[static_cast<size_t>(doc.selected)] : std::string();
+    const reflect::TypeInfo* rowType = doc.data.rowType;
+    doc.data = {};
+    data::tableFromText(*rowType, text, doc.data);
+    const auto at = std::find(doc.data.ids.begin(), doc.data.ids.end(), selected);
+    doc.selected = selected.empty() || at == doc.data.ids.end() ? -1 : static_cast<int>(at - doc.data.ids.begin());
+    doc.anchorRow = doc.focusRow = -1;
+    doc.dirty = true;
+    if ((doc.info.flags & reflect::kTableView) != 0) doc.viewChanged = true;
+    m_idRow = -1;
+    rebuildIndex();
+    doc.undo.mark();
+    doc.undo.settle(false, capture);
+    coeditFlush(doc);
+    return true;
 }
 
 void TablesPanel::step(int which, bool back) {

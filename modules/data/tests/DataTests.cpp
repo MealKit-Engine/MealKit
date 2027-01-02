@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.26; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.27; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the data module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only data
 #include <limits>
@@ -261,6 +261,20 @@ TEST_CASE(data, tables) {
     TEST_CHECK(data.ids.size() == 2 && data.ids[1] == "heavy" && !warnings.empty());
     TEST_CHECK(static_cast<const TestKind*>(data.rows[1].data())->weight == 4.5f);
     TEST_CHECK(static_cast<const TestKind*>(data.rows[0].data())->title == "Plain, \"basic\"");
+
+    // Comments somebody wrote stay with their rows, and go with a deleted one
+    {
+        const std::string path = dir + "/test_kinds_comments.table";
+        TEST_CHECK(writeTextFile(path, "# Mine\n@format table 1\n\n# one\n# more\nrow first\nweight 1\n# inside\ntitle A\n\n# two\nrow second\nweight 2\n\n# three\nrow third\nweight 3\n# end\n"));
+        data::TableText table;
+        TEST_CHECK(data::readTableText(path, table) && table.ids.size() == 3);
+        table.ids = {"third", "first", "fresh"};
+        table.rows = {{{"weight", "3"}}, {{"weight", "5"}}, {{"weight", "6"}}};
+        TEST_CHECK(data::writeTableText(path, table, "TestKind") && readTextFile(path, body));
+        TEST_CHECK(body == "# Mine\n@format table 1\n\n# three\nrow third\nweight 3\n\n# one\n# more\n# inside\nrow first\nweight 5\n\nrow fresh\nweight 6\n\n# end\n");
+        TEST_CHECK(data::writeTableText(path, table, "TestKind") && readTextFile(path, warnings) && warnings == body);
+        warnings.clear();
+    }
 
     // A warning for a row names the line of its `row` line in the file
     {

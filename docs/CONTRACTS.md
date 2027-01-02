@@ -42,7 +42,7 @@ Every text format starts with `@format <kind> <N>` after its comment header (no 
 | `assets/game.feedback` | `feedback` | 1 (0.9.28; was `assets/feedback.table`) |
 | `assets/animation/*.anim` | `anim` | 1 (0.9.28; was `tables/animation.table`) |
 | `assets/game.compose` (module composition, `docs/MODULES.md` "Composition") | `compose` | 1 (added after the review) |
-| `assets/cutscenes/*.cutscene` | `cutscene` | 1 (0.9.28; was `tables/cutscenes.table`) |
+| `assets/cutscenes/*.cutscene` | `cutscene` | 2 (1: 0.9.28, a camera and events, still read and written as it is; 2: 0.9.122, actors, objects, sounds, voice, effects, subtitles, `length`, `hidePlayers`) |
 | `assets/dialogue/*.dialogue` | `dialogue` | 1 (read by the `dialogue` source module) |
 | `*.scene` | `scene` | 6 (reads 1~5 and old `version N` lines) |
 | `assets/prefabs/*.prefab` | `prefab` | 2 (read by MkRender `tool/Prefab.h`) |

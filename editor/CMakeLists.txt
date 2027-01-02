@@ -1,6 +1,7 @@
 # MkEditor, the general-purpose editor: MkEditor.exe = mealkit.dll (+ Dear ImGui + ImGuizmo). Not in the shipping exe.
 # Added by engine/CMakeLists.txt in Editor builds, which has the module folders (MEALKIT_MODULE_SOURCES_DIRS, MEALKIT_MODULE_EDITOR_DIRS).
 add_library(mealkit_editor STATIC
+    include/mealkit/editor/Icons.h
     include/mealkit/editor/ImGuiLayer.h
     src/mealkit/editor/app/Editor.h
     src/mealkit/editor/app/Editor.cpp
@@ -16,6 +17,8 @@ add_library(mealkit_editor STATIC
     src/mealkit/editor/builds/EditorBuild.cpp
     src/mealkit/editor/panels/Hubs.cpp
     src/mealkit/editor/panels/CompositionPage.cpp
+    include/mealkit/editor/EventGraph.h
+    src/mealkit/editor/panels/EventGraphPage.cpp
     src/mealkit/editor/panels/ModuleWindows.cpp
     include/mealkit/editor/ModuleDemo.h
     src/mealkit/editor/panels/DebugPages.cpp

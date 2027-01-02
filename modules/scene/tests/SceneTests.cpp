@@ -1,4 +1,4 @@
-// Vendored copy of module-scene v0.12.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-scene v0.13.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the scene module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only scene
 #include <limits>
@@ -173,6 +173,17 @@ TEST_CASE(scene, scene_reverb_zone) {
 }
 
 // Rooms of sound: the room name of a zone and the doors between rooms are view only too
+// A scatter layer's placement rules are MkRender's: the game keeps them, draws only `file`, and they never reach the content hash
+TEST_CASE(scene, scene_scatter_rules) {
+    scene::Scene s;
+    s.add(scene::kTypeSolid, "floor");
+    const u64 before = s.contentHash();
+    s.add(scene::kTypeScatter, "trees").fields = {{"rules", "as looks; terrain; slope 0 30; last looks 1.5 models/big tree.glb"}, {"placed", "terrain/a_2_placed.scatter"}};
+    const scene::ScatterFields f = scene::readObject<scene::ScatterFields>(s.entities[1]);
+    TEST_CHECK(f.rules == "as looks; terrain; slope 0 30; last looks 1.5 models/big tree.glb" && f.placed == "terrain/a_2_placed.scatter" && f.file.empty());
+    TEST_CHECK(s.contentHash() == before);
+}
+
 TEST_CASE(scene, scene_sound_rooms) {
     scene::Scene s;
     s.add(scene::kTypeSolid, "floor");

@@ -11,18 +11,20 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 namespace mealkit::editor {
 
 std::string moduleWindowKey(const game::ModuleWindow& window) { return std::string(window.module) + "/" + window.title; }
 
-void Editor::openModuleWindow(const std::string& key, int frontFrames) {
+void Editor::openModuleWindow(const std::string& key, int frontFrames, const std::string& focus) {
     for (OpenModuleWindow& w : m_openModuleWindows)
         if (w.key == key) {
             w.front = frontFrames;
+            w.focus = focus;
             return;
         }
-    m_openModuleWindows.push_back({key, frontFrames});
+    m_openModuleWindows.push_back({key, frontFrames, focus});
 }
 
 void Editor::drawModuleWindows(f64 dt) {
@@ -48,8 +50,11 @@ void Editor::drawModuleWindows(f64 dt) {
             context.game = m_runningGame;
             context.projectFolder = m_project.directory.c_str();
             context.dt = dt;
+            context.focus = std::exchange(state.focus, {});
+            giveFlowRows(context);
             found->draw(context);
             if (!context.status.empty()) setStatus(context.status);
+            if (!context.openFlowRow.empty()) openEventGraph(context.openFlowRow);
         }
         ImGui::End();
         if (!open) m_openModuleWindows.erase(m_openModuleWindows.begin() + static_cast<std::ptrdiff_t>(i--));

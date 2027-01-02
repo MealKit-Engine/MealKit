@@ -81,6 +81,11 @@ public:
     virtual void step(int which, bool back) = 0;
     virtual void saveDoc(int which) = 0;
     virtual void revertDoc(int which) = 0; // undoable
+    // The rows as they are now, unsaved edits included, for editors that show a table another way (the event graph). nullptr: no such
+    // table, a text table, or the game code isn't loaded. Valid until the table changes
+    virtual const data::TableData* tableData(int which) const = 0;
+    // One undoable edit of the whole table as text, passed on to a co-edit session. false: nothing changed (change said so, or no rows)
+    virtual bool changeTable(int which, const std::function<bool(data::TableText&)>& change) = 0;
     // Saves all edited tables (before play starts: the game reads the files). false on failure.
     virtual bool saveAll(std::string* status) = 0;
     virtual bool dirty() const = 0;

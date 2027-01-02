@@ -52,6 +52,7 @@ asset/Fracture.h
 asset/CollisionImport.h
 asset/ModelCollision.h
 asset/Cutscene.h
+asset/Stage.h
 asset/NavMeshSettings.h
 asset/NavMeshBake.h
 asset/SceneNavMesh.h
@@ -77,6 +78,7 @@ game/Save.h
 game/BenchmarkExtras.h
 # Source modules' own editor windows and demos (editor/ folders only)
 editor/ModuleDemo.h
+editor/Icons.h
 
 # View side (view/, app/)
 platform/Window.h

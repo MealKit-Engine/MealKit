@@ -35,7 +35,7 @@ inline constexpr Format kDesync{"desync", 1};     // desync dumps desync_*.txt (
 inline constexpr Format kBindings{"bindings", 1}; // input.bindings and the player's changed bindings (input/Actions.h)
 inline constexpr Format kFeedback{"feedback", 1}; // game.feedback (feedback/Feedback.h)
 inline constexpr Format kAnim{"anim", 1};         // assets/animation/<set>.anim (asset/AnimStates.h)
-inline constexpr Format kCutscene{"cutscene", 1}; // assets/cutscenes/<name>.cutscene (asset/Cutscene.h)
+inline constexpr Format kCutscene{"cutscene", 2}; // assets/cutscenes/<name>.cutscene (asset/Cutscene.h. 2: actors, objects, sounds, voice, effects, subtitles)
 inline constexpr Format kDialogue{"dialogue", 1}; // assets/dialogue/*.dialogue (the dialogue source module reads them)
 inline constexpr Format kCompose{"compose", 1};   // assets/game.compose (core/Composition.h)
 inline constexpr Format kModelImport{"import", 1}; // <model file>.import (asset/CollisionImport.h; written by MkRender)

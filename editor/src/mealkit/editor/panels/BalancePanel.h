@@ -28,6 +28,8 @@ private:
     };
     void startMatch(const ProjectInfo& project);
     void drawRounds(const ProjectInfo& project) const;
+    void drawChoices() const;
+    void drawEvents() const;
     void finishMatch();
 
     ChildProcess m_process;

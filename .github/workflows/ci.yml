@@ -43,6 +43,10 @@ jobs:
       - name: Editor strings (check_strings)
         shell: pwsh
         run: tools/check_strings.ps1
+      - name: Translation drafts (check_translate)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: tools/check_translate.ps1
       - name: Platform layer (check_platform)
         if: ${{ !cancelled() }}
         shell: pwsh

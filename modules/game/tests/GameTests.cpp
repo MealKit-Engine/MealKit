@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.118; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.122; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -29,6 +29,7 @@
 #include "mealkit/game/PhotoMode.h"
 #include "mealkit/game/Views.h"
 #include "mealkit/game/Frontend.h"
+#include "mealkit/game/StageCues.h"
 #include "mealkit/asset/ModelCache.h"
 #include "mealkit/feedback/Feedback.h"
 #if MEALKIT_HAS_AUDIO
@@ -178,6 +179,43 @@ TEST_CASE(game, state_trace_values) {
 
 #if MEALKIT_TEST_FRONT
 // Effects at attach points: started while a drawn model holds them, moved along, stopped when it doesn't any more
+// What a cutscene plays besides pictures: subtitles for their time, effects that end, and nothing twice
+TEST_CASE(game, cutscene_cues) {
+    auto stage = std::make_shared<asset::Stage>();
+    stage->cues = {{asset::StageCue::Kind::Subtitle, 0.0f, 1.0f, "hello", "Mina"}, {asset::StageCue::Kind::Subtitle, 0.5f, 1.0f, "world", ""},
+                   {asset::StageCue::Kind::Effect, 1.0f, 2.0f, "glow", "Lamp"}};
+    const std::string oldRoot = projectRoot(), dir = executableDirectory() + "/test_cutscene_cues";
+    createDirectories(dir + "/assets/effects");
+    setProjectRoot(dir);
+    TEST_CHECK(writeTextFile(dir + "/assets/effects/glow.fx", "@format effect 2\n\nemitter a\n  count 1\n  loop yes\n  lifetime 0.1\n  lifetimeRandom 0\n"));
+    {
+        scene::Scene scene;
+        scene.add(scene::kTypeSolid, "Lamp").position = {4, 0, 0};
+        feedback::Player player;
+        game::StageCues cues;
+        asset::StageFrame now{stage, 0.0f, 1};
+        cues.update(&now, &scene, player, nullptr);
+        TEST_CHECK(cues.subtitles().size() == 1 && cues.subtitles()[0] == (std::pair<std::string, std::string>{"Mina", "hello"}));
+        now.seconds = 0.75f;
+        cues.update(&now, &scene, player, nullptr);
+        TEST_CHECK(cues.subtitles().size() == 2);
+        now.seconds = 1.25f;
+        cues.update(&now, &scene, player, nullptr);
+        player.update(1.0 / 60.0);
+        TEST_CHECK(cues.subtitles().size() == 1 && cues.subtitles()[0].second == "world" && player.particleCount() > 0);
+        now.seconds = 3.5f;
+        cues.update(&now, &scene, player, nullptr);
+        for (int i = 0; i < 30; ++i) player.update(1.0 / 60.0);
+        TEST_CHECK(cues.subtitles().empty() && player.particleCount() == 0);
+        now.seconds = 0.0f, now.serial = 2; // starts again
+        cues.update(&now, &scene, player, nullptr);
+        TEST_CHECK(cues.subtitles().size() == 1);
+        cues.update(nullptr, &scene, player, nullptr); // stopped
+        TEST_CHECK(cues.subtitles().empty());
+    }
+    setProjectRoot(oldRoot);
+}
+
 TEST_CASE(game, attached_effects_held) {
     const std::string oldRoot = projectRoot();
     const std::string dir = executableDirectory() + "/test_attached";
@@ -1044,6 +1082,8 @@ TEST_CASE(game, round_log) {
     TEST_CHECK(tick(50, 2, true, game::kNoWinner).empty());
     TEST_CHECK(tick(70, 3, true, game::kNoWinner) == "ROUND 2 ticks 20 winner -"); // straight into the next round
     TEST_CHECK(tick(75, 3, false, 0) == "ROUND 3 ticks 5 winner 0");
+    TEST_CHECK(tick(80, 4, true, game::kNoWinner).empty());
+    TEST_CHECK(log.afterTick(90, {4, false, 1, 0b0101}) == "ROUND 4 ticks 10 winner 1 slots 5"); // a team: its players
 }
 
 TEST_CASE(game, live_rows) {

@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.36.1; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.37.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/Animation.h"
 
 #include "mealkit/asset/Retarget.h"

@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.26; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.27; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/data/Tables.h"
 
 #include "mealkit/core/TextFormat.h"
@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 namespace mealkit::data {
 namespace {
@@ -282,13 +283,54 @@ bool readTableText(const std::string& path, TableText& out, std::string* warning
     return true;
 }
 
+namespace {
+
+// The comment lines people wrote into a table file: those above the format line, above (or inside) each row, and after the last one
+struct TableComments {
+    std::string head, tail;
+    std::vector<std::pair<std::string, std::string>> rows; // row id, lines
+};
+TableComments readComments(const std::string& path) {
+    TableComments out;
+    std::string source;
+    if (!fileExists(path) || !readTextFile(path, source)) return out;
+    std::string open; // belongs to the row that comes next
+    bool head = true;
+    for (size_t at = 0; at < source.size();) {
+        const size_t end = std::min(source.find('\n', at), source.size());
+        std::string line = source.substr(at, end - at);
+        at = end + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) line.pop_back();
+        if (line.starts_with('#')) {
+            (head ? out.head : open) += line + "\n";
+        } else if (line.starts_with('@')) {
+            head = false;
+        } else if (line.starts_with("row ")) {
+            head = false;
+            const size_t id = line.find_first_not_of(" \t", 4);
+            out.rows.emplace_back(id == std::string::npos ? std::string() : line.substr(id), std::exchange(open, {}));
+        } else if (!line.empty() && !open.empty() && !out.rows.empty()) { // a comment inside a row moves above it
+            out.rows.back().second += std::exchange(open, {});
+        }
+    }
+    out.tail = std::move(open);
+    return out;
+}
+
+} // namespace
+
 bool writeTableText(const std::string& path, const TableText& table, const char* rowTypeName) {
-    std::string text = std::string("# MealKit table (") + rowTypeName +
-                       "). Edit it in the editor's [Tables] panel or import a CSV there.\n" + text::formatLine(text::kTable) + "\n";
+    const TableComments comments = readComments(path);
+    std::string text = (comments.head.empty() ? std::string("# MealKit table (") + rowTypeName + "). Edit it in the editor's [Tables] panel or import a CSV there.\n"
+                                              : comments.head) + text::formatLine(text::kTable) + "\n";
     for (size_t i = 0; i < table.ids.size(); ++i) {
-        text += "\nrow " + table.ids[i] + "\n";
+        text += "\n";
+        for (const auto& [id, lines] : comments.rows)
+            if (id == table.ids[i]) text += lines;
+        text += "row " + table.ids[i] + "\n";
         for (const auto& [key, value] : table.rows[i]) text += key + " " + value + "\n";
     }
+    if (!comments.tail.empty()) text += "\n" + comments.tail;
     if (!writeTextFile(path, text)) {
         MEALKIT_ERROR("Cannot write %s", path.c_str());
         return false;

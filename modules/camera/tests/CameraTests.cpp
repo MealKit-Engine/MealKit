@@ -1,4 +1,4 @@
-// Vendored copy of module-camera v0.1.8; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-camera v0.2.0; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the camera module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only camera
 #include <limits>
@@ -28,6 +28,7 @@
 #include "mealkit/scene/Scene.h"
 #include "mealkit/scene/SceneParts.h"
 #if MEALKIT_TEST_UI
+#include "mealkit/asset/Cutscene.h"
 #include "mealkit/camera/Brain.h"
 #endif
 
@@ -166,6 +167,27 @@ TEST_CASE(camera, brain_wall_behind) {
     in.ray = [](Vec3 from, Vec3 to, f32& fraction) { return fraction = 0.4f / length(to - from), true; };
     brain.update(in);
     TEST_CHECK(std::fabs(length(brain.pose().position - focus) - arm) < 1e-3f);
+}
+
+// A cutscene without a camera of its own: the game's camera goes on, and the frame carries what is on its timeline
+TEST_CASE(camera, cutscene_without_camera) {
+    asset::Cutscenes cutscenes;
+    std::vector<std::string> errs;
+    TEST_CHECK(cutscenes.parse("@format cutscene 2\nhidePlayers true\nobject Gate\n  hide 0\nsubtitle 0 0.5 hi\n", "a.cutscene", "a", errs) && errs.empty());
+    camera::Brain brain;
+    brain.load(scene::Scene{});
+    TEST_CHECK(!brain.stage() && !brain.hidesPlayers());
+    camera::BrainInput in;
+    in.dt = 0.1f;
+    brain.update(in);
+    const Vec3 before = brain.pose().position;
+    TEST_CHECK(brain.playCutscene(cutscenes, "a") && brain.cutscenePlaying() && !brain.cutsceneMovesCamera() && brain.hidesPlayers());
+    brain.update(in);
+    TEST_CHECK(length(brain.pose().position - before) < 1e-4f && brain.stage() && brain.stage()->stage->find("Gate"));
+    const u32 serial = brain.stage() ? brain.stage()->serial : 0;
+    for (int i = 0; i < 6; ++i) brain.update(in);
+    TEST_CHECK(!brain.cutscenePlaying() && !brain.stage() && !brain.hidesPlayers());
+    TEST_CHECK(brain.playCutscene(cutscenes, "a") && brain.stage() && brain.stage()->serial != serial);
 }
 #endif
 

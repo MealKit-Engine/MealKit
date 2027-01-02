@@ -26,6 +26,7 @@
 #include "mealkit/platform/Paths.h"
 #include "mealkit/editor/BalanceRounds.h"
 #include "mealkit/editor/CodeEditorCommand.h"
+#include "mealkit/editor/EventGraph.h"
 #include "mealkit/editor/RulesWatch.h"
 #include "mealkit/editor/FuzzyMatch.h" // standard library only, so these two tests also run in the headless build
 #include "mealkit/editor/TableFindings.h"
@@ -58,6 +59,15 @@ TEST_CASE(editor, balance_rounds) {
     TEST_CHECK(r.add("ROUND 1 ticks 300 winner 0") && r.add("ROUND 2 ticks 100 winner 2\r") && r.add("ROUND 3 ticks 200 winner -") && r.add("ROUND 1 ticks 400 winner 0"));
     TEST_CHECK(r.finished == 4 && r.unwon == 1 && r.won(0) == 2 && r.won(1) == 0 && r.won(2) == 1);
     TEST_CHECK(r.average() == 250.0 && r.shortest == 100 && r.longest == 400 && r.rate(r.won(0)) == 50.0);
+}
+
+TEST_CASE(editor, balance_matches) {
+    editor::BalanceRounds r;
+    r.addMatch({"PICK 0 body 1", "PICK 1 body 2", "ROUND 1 ticks 300 winner 1", "ROUND 2 ticks 300 winner 0 slots 3", "EVENT Jump 4 2,2", "EVENT Break 0 0,0"});
+    r.addMatch({"PICK 0 body 2", "ROUND 1 ticks 300 winner -", "EVENT Jump 0 0", "EVENT Break 0 0"});
+    TEST_CHECK(r.matches == 2 && r.finished == 3 && r.choices["body 1"].picked == 1 && r.choices["body 1"].rounds == 2 && r.choices["body 1"].won == 1);
+    TEST_CHECK(r.choices["body 2"].picked == 2 && r.choices["body 2"].rounds == 3 && r.choices["body 2"].won == 2);
+    TEST_CHECK(r.events["Jump"].times == 4 && r.events["Jump"].matches == 1 && r.events["Break"].times == 0);
 }
 
 // Which saved files a running match has to read again
@@ -173,3 +183,40 @@ TEST_CASE(editor, write_findings) {
 }
 
 } // namespace
+
+// The flow rows as a graph (mealkit/editor/EventGraph.h): one box per event, and edits of the table's text
+TEST_CASE(editor, event_graph) {
+    std::vector<systems::FlowRow> made(4);
+    made[0].when = "matchflow.roundStart", made[0].run = "quest.start", made[0].with = "lanterns";
+    made[1].when = "matchflow.roundStart", made[1].run = "dialogue.start", made[1].with = "guide.offer";
+    made[2].when = "quest.completed", made[2].from = "lanterns", made[2].run = "quest.start", made[2].with = "return_home";
+    made[3].when = "dialogue.event", made[3].from = "accept", made[3].run = "quest.count", made[3].with = "lanterns.1";
+    std::vector<const systems::FlowRow*> rows;
+    for (const systems::FlowRow& row : made) rows.push_back(&row);
+    const editor::EventGraph graph = editor::buildEventGraph(rows, {{"quest.completed", "return_home"}, {"quest.completed", "lanterns"}},
+                                                             [](const std::string& system, const std::string& with, const std::string& from) {
+                                                                 return system == "dialogue" && with == "guide.offer" && from == "accept";
+                                                             });
+    TEST_CHECK(graph.events.size() == 4);
+    TEST_CHECK(graph.events[0].rows == std::vector<size_t>({0, 1}) && graph.events[3].rows.empty());
+    const auto leads = [&](size_t row, size_t event) {
+        for (const editor::EventGraph::FollowUp& f : graph.followUps)
+            if (f.row == row && f.event == event) return true;
+        return false;
+    };
+    TEST_CHECK(graph.followUps.size() == 4);
+    TEST_CHECK(leads(0, 1) && leads(1, 2) && leads(2, 3) && leads(3, 1)); // the last one: lanterns.1 is about lanterns
+
+    TEST_CHECK(editor::systemOf("objects.trigger.enter") == "objects.trigger" && editor::lastPart("objects.trigger.enter") == "enter");
+    TEST_CHECK(editor::hasWord("<<event accept>>", "accept") && !editor::hasWord("accepted accept_1", "accept") && !editor::hasWord("x", ""));
+
+    data::TableText table;
+    TEST_CHECK(editor::addRow(table, "quest.completed", "lanterns", "quest.start", "return_home") == "lanterns_start");
+    TEST_CHECK(editor::addRow(table, "matchflow.roundEnd", "", "matchflow.finishRound", "") == "roundEnd_finishRound");
+    TEST_CHECK(editor::addRow(table, "quest.completed", "lanterns", "quest.start", "other") == "lanterns_start_2");
+    TEST_CHECK(table.ids == std::vector<std::string>({"lanterns_start", "lanterns_start_2", "roundEnd_finishRound"})); // beside the same event's
+    TEST_CHECK(table.rows[2].size() == 2);                                                                             // empty cells stay out
+    TEST_CHECK(editor::setCell(table, "lanterns_start", "also", "a.b") && table.rows[0].size() == 5);
+    TEST_CHECK(editor::setCell(table, "lanterns_start", "also", "") && table.rows[0].size() == 4 && !editor::setCell(table, "none", "also", "x"));
+    TEST_CHECK(editor::removeRow(table, "lanterns_start") && !editor::removeRow(table, "lanterns_start") && table.rows.size() == 2);
+}

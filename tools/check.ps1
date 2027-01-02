@@ -191,6 +191,12 @@ Invoke-Check static "Editor strings (ko.txt)" {
     $output | Out-File -Encoding utf8 $log
     return $LASTEXITCODE -eq 0
 }
+Invoke-Check static "Translation drafts (translate.ps1)" {
+    param($log)
+    $output = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/check_translate.ps1" 2>&1
+    $output | Out-File -Encoding utf8 $log
+    return $LASTEXITCODE -eq 0
+}
 Invoke-Check static "Project layout + notices" {
     param($log)
     $output = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/check_layout.ps1" 2>&1
