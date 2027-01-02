@@ -1,4 +1,4 @@
-## Cutscenes on a timeline (2027-01-02; modules asset 0.37.0, render 0.30.0, camera 0.2.0, game 0.2.119; MkRender 0.73.0, MealKit-Contract 0.22.0; source module `combo` 0.2.0)
+## Cutscenes on a timeline (2027-01-02; modules asset 0.37.0, render 0.30.0, camera 0.2.0, game 0.2.121; MkRender 0.73.0, MealKit-Contract 0.22.0; source module `combo` 0.2.0)
 
 - **A cutscene has more than a camera**: characters with animations and expressions, objects of the scene that move, hide or play an animation, sounds, voice lines, effects and subtitles (`.cutscene` version 2, CONTRACTS). Files of version 1 stay as they are. A cutscene without a camera leaves the game's own one on.
 - **MkRender's Cutscene window** is the timeline for it: drag, stretch, double-click to add, place things in the view, undo, play. "Play in the editor" shows it with sound.
