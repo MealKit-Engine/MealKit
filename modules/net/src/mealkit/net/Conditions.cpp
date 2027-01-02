@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.20; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.21; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/net/Conditions.h"
 
 #include "mealkit/core/Clock.h"
@@ -49,6 +49,8 @@ public:
         m_in.erase(due);
         return static_cast<i32>(size);
     }
+
+    void resumed() override { m_inner->resumed(); }
 
 private:
     bool drop() { return m_c.lossPercent > 0.0f && m_rng.next01() * 100.0f < m_c.lossPercent; }

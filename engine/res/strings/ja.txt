@@ -618,6 +618,7 @@ Browser build: multiplayer relay server (wss://host:port) = ブラウザービ�
 Desktop builds: the same relay server without TLS (ws://host:port) = PCビルド: 同じ中継サーバー、TLSなし(ws://host:port)
 Players with different input devices can play together = 異なる入力機器のプレイヤーが一緒に遊べる
 Choose the input delay from the players' ping = プレイヤーのpingから入力遅延を選ぶ
+When a phone player leaves the app, the match waits this long for them (s, 0: it goes on at once, at most 60) = スマホのプレイヤーがアプリを離れたときに対戦が待つ時間 (秒、0: すぐに続行、最大 60)
 Shortest input delay (ms) = 最短の入力遅延 (ms)
 Longest input delay (ms, slower players are warned in the lobby) = 最長の入力遅延(ms、より遅いプレイヤーはロビーで警告)
 GPU budget: opaque objects (ms) = GPU予算: 不透明オブジェクト (ms)

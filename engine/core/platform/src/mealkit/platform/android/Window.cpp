@@ -75,6 +75,7 @@ struct AndroidState {
     std::vector<Event> events;
     i32 primaryPointer = -1, secondPointer = -1;
     f32 lastX = 0.0f, lastY = 0.0f;
+    bool stopped = false; // between onStop and onStart: out of sight
     bool dialogOpen = false, wasActive = false; // the text dialog is up / the game wanted text last frame
     std::string shownText;                       // the field's text the dialog was opened with
 };
@@ -86,6 +87,8 @@ void onAppCmd(android_app*, int32_t cmd) {
     switch (cmd) {
     case APP_CMD_GAINED_FOCUS: g_state->events.push_back({EventKind::Focus}); break;
     case APP_CMD_LOST_FOCUS: g_state->events.push_back({EventKind::Blur}); break;
+    case APP_CMD_STOP: g_state->stopped = true; break;
+    case APP_CMD_START: g_state->stopped = false; break;
     case APP_CMD_TERM_WINDOW: g_state->events.push_back({EventKind::WindowLost}); break;
     case APP_CMD_INIT_WINDOW: g_state->events.push_back({EventKind::WindowNew}); break;
     default: break;
@@ -292,6 +295,12 @@ bool Window::pumpMessages() {
     if (pollLooper(app, m_minimized ? 16 : 0))
         while (pollLooper(app, 0)) {
         }
+    // Out of sight the program stops, as on iOS: Android may freeze it there at any moment, in the middle of a match too
+    if (s->stopped && !app->destroyRequested) {
+        if (m_suspend) m_suspend(true);
+        while (s->stopped && !app->destroyRequested) pollLooper(app, -1);
+        if (m_suspend) m_suspend(false);
+    }
     if (app->destroyRequested) m_quit = true;
     if (app->window && app->window == m_hwnd) {
         const u32 w = static_cast<u32>(ANativeWindow_getWidth(app->window)), h = static_cast<u32>(ANativeWindow_getHeight(app->window));
