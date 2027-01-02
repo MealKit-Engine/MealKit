@@ -618,6 +618,7 @@ Browser build: multiplayer relay server (wss://host:port) = 浏览器版：多�
 Desktop builds: the same relay server without TLS (ws://host:port) = 桌面版：同一中继服务器的无 TLS 地址（ws://host:port）
 Players with different input devices can play together = 使用不同输入设备的玩家可一起游戏
 Choose the input delay from the players' ping = 按玩家 ping 选择输入延迟
+When a phone player leaves the app, the match waits this long for them (s, 0: it goes on at once, at most 60) = 手机玩家离开应用时，对局等待的时间（秒，0：立即继续，最多 60）
 Shortest input delay (ms) = 最短输入延迟（ms）
 Longest input delay (ms, slower players are warned in the lobby) = 最长输入延迟（ms，更慢的玩家会在大厅收到警告）
 GPU budget: opaque objects (ms) = GPU 预算：不透明物体（ms）

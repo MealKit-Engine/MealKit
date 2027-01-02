@@ -4,7 +4,9 @@
 #include "mealkit/platform/Input.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace mealkit {
@@ -66,6 +68,10 @@ public:
 
     // Processes messages and updates input state. false when the window is closed.
     bool pumpMessages();
+
+    // A phone app in the background is stopped (Android, iOS): pumpMessages calls this with true, waits until the app is in front again, and calls it
+    // with false. Short work only: the system allows a few seconds. Other platforms never call it
+    void setSuspendHandler(std::function<void(bool away)> handler) { m_suspend = std::move(handler); }
 
     void* nativeHandle() const { return m_hwnd; } // Windows: HWND, Linux: XlibWindowHandle*, macOS, iOS: CAMetalLayer*, Android: ANativeWindow*, browser: WebCanvasHandle*
     u32 width() const { return m_width; }
@@ -136,6 +142,7 @@ private:
     std::string m_textCurrent;
     u32 m_textMax = 0;
     Input m_input;
+    std::function<void(bool)> m_suspend;
     MessageHook m_hook = nullptr;
     void* m_hookUser = nullptr;
 };

@@ -1,4 +1,4 @@
-// Vendored copy of module-net v0.1.20; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-net v0.1.21; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/net/Secure.h"
 
 #include "mealkit/core/Clock.h"
@@ -132,6 +132,11 @@ public:
             }
         }
         return -1;
+    }
+
+    void resumed() override { // the other side may have forgotten the keys meanwhile: new ones with the next packet
+        m_inner->resumed();
+        for (size_t i = m_sessions.size(); i-- > 0;) erase(i);
     }
 
 private:

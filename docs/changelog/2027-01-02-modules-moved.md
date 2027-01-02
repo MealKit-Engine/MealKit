@@ -1,0 +1,1 @@
+- The modules by KingProtea99 moved to `github.com/MealKit-Engine/module-<name>`. Old addresses redirect, so projects that already use them need no change.

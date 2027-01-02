@@ -656,6 +656,7 @@ Browser build: multiplayer relay server (wss://host:port) = 브라우저 빌드:
 Desktop builds: the same relay server without TLS (ws://host:port) = 데스크톱 빌드: 같은 중계 서버의 TLS 없는 주소 (ws://호스트:포트)
 Players with different input devices can play together = 입력 장치가 다른 플레이어도 함께 하기
 Choose the input delay from the players' ping = 플레이어들의 핑으로 입력 지연 정하기
+When a phone player leaves the app, the match waits this long for them (s, 0: it goes on at once, at most 60) = 휴대폰 플레이어가 앱을 벗어나면 매치가 기다리는 시간 (초, 0: 바로 계속, 최대 60)
 Shortest input delay (ms) = 가장 짧은 입력 지연 (ms)
 Longest input delay (ms, slower players are warned in the lobby) = 가장 긴 입력 지연 (ms, 더 느린 플레이어는 로비에서 경고)
 GPU budget: opaque objects (ms) = GPU 예산: 불투명 물체 (ms)
