@@ -121,7 +121,7 @@ live::Response Editor::handleSceneLink(const live::Request& req) {
         if (const std::string error = linkScene(formValue(req.body, "file")); !error.empty()) return fail(409, error);
         const std::string cutscene = formValue(req.body, "cutscene");
         if (!cutscene.empty()) {
-            if (!previewCutscene(cutscene)) return fail(404, "cutscene '" + cutscene + "' has no playable camera clip");
+            if (!previewCutscene(cutscene)) return fail(404, "cutscene '" + cutscene + "' can't be played (see the log)");
             return reply(200, "{\"ok\":true}");
         }
         const u32 id = static_cast<u32>(std::strtoul(formValue(req.body, "camera").c_str(), nullptr, 10));

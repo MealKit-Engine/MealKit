@@ -237,6 +237,8 @@ set(MEALKIT_CORE_SOURCES
     ../modules/asset/src/mealkit/asset/VrmImport.cpp
     ../modules/asset/include/mealkit/asset/Cutscene.h
     ../modules/asset/src/mealkit/asset/Cutscene.cpp
+    ../modules/asset/include/mealkit/asset/Stage.h
+    ../modules/asset/src/mealkit/asset/Stage.cpp
     ../modules/render/include/mealkit/render/DrawList.h
     ../modules/render/include/mealkit/render/Culling.h
     ../modules/render/include/mealkit/render/Mesh.h
@@ -303,6 +305,8 @@ set(MEALKIT_FRONT_SOURCES
     ../modules/game/src/mealkit/game/PhotoMode.cpp
     ../modules/game/include/mealkit/game/Views.h
     ../modules/game/src/mealkit/game/Views.cpp
+    ../modules/game/include/mealkit/game/StageCues.h
+    ../modules/game/src/mealkit/game/StageCues.cpp
     ../modules/game/include/mealkit/game/RenderStyle.h
     ../modules/game/src/mealkit/game/RenderStyle.cpp
     ../modules/game/include/mealkit/game/MatchService.h

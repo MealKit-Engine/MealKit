@@ -9,6 +9,8 @@
 #include <mkkit/Status.h>
 
 #include "mealkit/asset/Cutscene.h"
+#include "mealkit/game/StageCues.h"
+#include "mealkit/loc/Strings.h"
 #include "mealkit/asset/Deform.h"
 #include "mealkit/audio/Audio.h"
 #include "mealkit/feedback/Feedback.h"
@@ -450,6 +452,10 @@ private:
     u32 m_lookThrough = 0;         // virtual camera entity id (0 = off)
     std::string m_cutscenePreview; // cutscene row being played (empty = off)
     camera::Brain m_previewBrain;
+    game::StageCues m_previewCues; // its sounds, effects and subtitles
+    loc::Strings m_previewStrings; // the subtitles' text, in the project's language
+    void drawPreviewSubtitles();
+    const asset::StageFrame* previewStage() const { return m_cutscenePreview.empty() ? nullptr : m_previewBrain.stage(); }
     asset::Cutscenes m_previewCutscenes;
     camera::CameraPose m_previewPose;
     f32 m_previewSeconds = 0.0f;
