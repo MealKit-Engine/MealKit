@@ -1,0 +1,19 @@
+#!/bin/bash
+# Temporary: starts the exported co-op sample in an Android emulator and prints logs and pictures
+echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+T=$(ls -d $ANDROID_HOME/cmdline-tools/*/bin | tail -1); export PATH=$T:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
+IMG="system-images;android-34;google_apis;x86_64"
+yes | sdkmanager --install emulator "$IMG" 2>&1 | tail -2
+echo no | avdmanager create avd -n t -k "$IMG" -d pixel_6 --force | tail -1
+emulator -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 6144 -cores 4 > emu.log 2>&1 &
+timeout 300 adb wait-for-device; for i in $(seq 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+echo "ABI $(adb shell getprop ro.product.cpu.abilist)"; tail -3 emu.log
+APK=$(find . -path "*export/android/*.apk" | head -1); adb install -r "$APK"
+PKG=com.mealkit.coop; ACT=$PKG/com.mealkit.MealKitActivity
+pic() { adb exec-out screencap -p > $1.png; convert $1.png -resize 900x -quality 60 $1.jpg; echo "PIC $1"; base64 -w 0 $1.jpg; echo; echo "ENDPIC"; }
+args() { printf '%s\n' "$@" > args.txt; adb shell mkdir -p /sdcard/Android/data/$PKG/files; adb push args.txt /sdcard/Android/data/$PKG/files/args.txt | tail -1; }
+log() { echo "LOG $1"; adb logcat -d -v time | grep -E "MealKit|AndroidRuntime|DEBUG  |libc  |vulkan" | cut -c1-260 | tail -${2:-60}; echo ENDLOG; }
+which convert || sudo apt-get install -y -q imagemagick >/dev/null
+source .github/android_steps.sh
+adb emu kill; sleep 3

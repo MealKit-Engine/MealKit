@@ -31,6 +31,9 @@ jobs:
           restore-keys: |
             ccache-android-
             ccache-frontend-
+      - name: Headless partner
+        shell: pwsh
+        run: tools/build.ps1 -Project . -Config Release -Target coop, coop_headless *> host.log; Get-Content host.log -Tail 3
       - name: Build
         shell: pwsh
         run: |
@@ -50,3 +53,6 @@ jobs:
         with:
           name: coop-apk
           path: "**/export/android/*.apk"
+      - name: Emulator
+        timeout-minutes: 35
+        run: bash .github/android_try.sh
