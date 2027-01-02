@@ -1,9 +1,10 @@
 # Public engine headers: the ones game code may include (docs/DECISIONS.md 2026-11-03 "Contract freeze scope").
-# They keep source compatibility across PATCH versions (0.9.x -> 0.9.y); a breaking change needs a MINOR bump (docs/CONTRACTS.md).
+# They keep source compatibility within one line: the PATCH versions of one MINOR today (0.9.x -> 0.9.y), every 1.x version from 1.0
+# (docs/CONTRACTS.md "Which versions keep it").
 # Types and functions these headers declare are public too, also when they come from a header that isn't listed here
 # (sim/Movement.h exposes Jolt-free physics types, for example). Every other engine header is internal and may change.
 # Checked by tools\check_public_headers.ps1 (check.ps1 static group): game code in samples/, templates/ and source modules
-# includes only these. Adding a header later is fine; removing one, or changing what it declares, waits for v2.0.
+# includes only these. Adding a header later is fine; removing one, or changing what it declares, waits for the next line.
 # Paths are relative to engine/src/mealkit/.
 
 # Types, math, field declarations, logging

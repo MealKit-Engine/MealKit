@@ -1,0 +1,31 @@
+@format compose 1
+
+kind Match
+  use matchflow
+    minPlayers 1
+    countdown 3
+    roundLength 300
+    roundEndDelay 4
+    rounds 1
+    elimination true
+    coop true
+  use screens
+    resultsSeconds 20
+    chatShowSeconds 8
+  use camrig
+    sensitivity 0.005
+    zoomStep 2
+  use dialogue
+    lineTime 6
+    choiceTime 12
+  use quest
+
+kind Zone
+  use objects.trigger
+
+order
+  objects.trigger
+  matchflow
+  dialogue
+  quest
+  flow

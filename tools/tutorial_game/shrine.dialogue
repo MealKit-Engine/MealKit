@@ -1,0 +1,19 @@
+@format dialogue 1
+portrait Keeper = textures/portraits/keeper.png
+
+=== shrine.intro
+Keeper: Welcome to the star shrine. Tonight its three lanterns went dark.
+Keeper: Shadows are walking on the hill. Stay together, and shove them away if they come close.
+-> We will light the lanterns.
+    Keeper: Thank you. Come back here when all three are burning.
+-> What if one of us falls?
+    Keeper: Stand beside your friend and wait. They will get up.
+
+=== shrine.one
+Keeper: A lantern is burning again. I can see it from here.
+
+=== shrine.home
+Keeper: All three are lit! Come back to the gate.
+
+=== shrine.done
+Keeper: The stars are out. Thank you, all of you.

@@ -33,6 +33,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `codefree_test.ps1` | What a designer does by editing data only, checked on a copy of the sandbox's data without rebuilding |
 | `soak_test.ps1` | Long matches without a window, solo and multiplayer: memory that keeps growing, players that drift apart |
 | `mp_test.ps1` | Multiplayer determinism test (host + N clients, lag/loss, desync, late join, two devices) |
+| `tutorial_game.ps1` | Builds the game of the manual's tutorial (Star Shrine) from the co-op sample and `tutorial_game/`; `.github/workflows/tutorial-game.yml` runs it by hand for Windows and Linux |
 | `record_replay.ps1` | Fixed input recordings for CI (`samples/*/replays/*.rec`) |
 | `desync_diff.ps1` | Compares two desync dumps |
 | `compare_images.ps1` | Pixel comparison of two PNGs |
