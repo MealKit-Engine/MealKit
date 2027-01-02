@@ -72,7 +72,8 @@ $filesName = "module.files"
 # Only the module structure is copied (docs/MODULES.md): .git, .github, tests/, build folders etc. don't go into the project
 $copyTop = @("module.txt", "sim", "view", "app", "editor", "assets", "art", "docs")
 $textExtensions = @(".h", ".hpp", ".cpp", ".c", ".inl", ".txt", ".md", ".ui", ".table", ".tuning", ".scene", ".events", ".bindings",
-    ".json", ".yml", ".yaml", ".gltf", ".cube", ".fx", ".gitignore", ".gitattributes")
+    ".json", ".yml", ".yaml", ".gltf", ".cube", ".fx", ".gitignore", ".gitattributes",
+    "", ".dialogue", ".quest", ".anim", ".cutscene", ".feedback", ".compose", ".luau", ".prefab", ".import") # "": LICENSE
 $engineMinor = ((Get-MealKitVersion) -replace '^(\d+\.\d+).*$', '$1')
 # A module's engine: "0.9" is every 0.9 engine, "0.9.74" is 0.9 engines from 0.9.74 on
 function Test-EngineFits([string]$needs) {
