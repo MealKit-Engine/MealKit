@@ -91,14 +91,24 @@ bool Editor::init(Window& window, render::Renderer& renderer, const std::string&
             m_scenePath.clear(); // don't overwrite a broken file
         }
     } else {
+        // Said, not replaced: nothing is written, and the file is read as soon as it is back (hot reload)
         m_scene = scene::makeDefault();
         m_scenePath = scenePath;
-        if (scene::save(m_scene, m_scenePath)) setStatus(trf("Created a default scene: %s", fileName(m_scenePath).c_str()));
+        m_sceneTime = 0;
+        MEALKIT_ERROR("Scene file is missing: %s", scenePath.c_str());
+        showMessage(trf("The scene file is missing:\n%s\n\nThe viewport shows a placeholder until the file is back. Choose another start scene in Project Settings, or restore it.",
+                        scenePath.c_str()));
     }
     return true;
 }
 
+std::string Editor::missingSceneRefusal() const {
+    return !m_scenePath.empty() && !fileExists(m_scenePath) ? trf("The scene file is missing: %s", m_scenePath.c_str()) : std::string();
+}
+
 void Editor::shutdown() {
+    // Only a clean end with the user's word on every change removes what was kept (a recovery not applied yet stays too)
+    if (m_recovered.empty() && (m_discarded || !anyUnsaved())) m_recovery.close();
     if (!m_automated) {
         if (m_window) {
             m_prefs.window = m_window->placement();
@@ -370,6 +380,7 @@ void Editor::update(f64 dt) {
     reportSimProblems();
 
     drawPopups();
+    updateRecovery();
     drawEngineRestartPrompt();
     updateTitle();
 }
@@ -493,8 +504,10 @@ void Editor::focusPanelNow() {
 void Editor::updateHotReload(f64 dt) {
     constexpr f64 kHotReloadSeconds = 0.5; // interval for checking file times
     m_hotReloadTimer -= dt;
-    if (m_hotReloadTimer > 0.0 || m_mode != Mode::Edit) return;
+    if (m_hotReloadTimer > 0.0) return;
     m_hotReloadTimer = kHotReloadSeconds;
+    m_tuningPanel.reloadChanged(m_mode == Mode::Edit); // view.tuning also during play: it is outside the simulation
+    if (m_mode != Mode::Edit) return;
 
     // Lighting model/toon ramp changed in the project settings window, and ramp images edited outside
     applyRenderStyle(m_project.settings);
@@ -924,7 +937,7 @@ void Editor::drawQuitQuestion() {
         m_quitAsked = false;
         m_quit = !anyUnsaved(); // one that couldn't be written: the editor stays and its notice says why
         break;
-    case mkkit::UnsavedAnswer::Discard: m_quit = true; break;
+    case mkkit::UnsavedAnswer::Discard: m_quit = m_discarded = true; break;
     case mkkit::UnsavedAnswer::Cancel: m_quitAsked = false; break;
     case mkkit::UnsavedAnswer::None: break;
     }

@@ -13,7 +13,6 @@ namespace mealkit::editor {
 struct Preferences {
     f32 cameraSpeed = 15.0f;          // camera fly speed when the editor starts (values changed with the wheel aren't saved)
     bool compact = false;             // tighter rows, so more fits on small screens
-    u32 autosaveSeconds = 90;         // interval for writing unsaved changes to <scene>.autosave (0 = off)
     std::string externalEditor = "code"; // editor used for opening code (VS Code style "-g file:line")
     bool textInCodeEditor = false;    // double-click on a text asset opens it in the code editor above instead of the [Text] window
     bool projectLayout = true;        // keep the window layout per project in build\editor\layout.ini
