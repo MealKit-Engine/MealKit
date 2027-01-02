@@ -552,7 +552,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkfx (MkFx effect library) v0.20.2 (4644596)
+mkfx (MkFx effect library) v0.20.3 (52a741e)
 ==============================================================================
 MIT License
 
@@ -577,7 +577,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkkit (MealKit suite UI kit) v0.23.1 (3157a32)
+mkkit (MealKit suite UI kit) v0.23.2 (3d7da27)
 ==============================================================================
 MIT License
 

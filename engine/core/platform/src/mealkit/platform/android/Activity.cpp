@@ -13,6 +13,7 @@
 #include <android/window.h>
 #include <android_native_app_glue.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -68,9 +69,21 @@ extern "C" void android_main(android_app* app) {
         __android_log_print(ANDROID_LOG_ERROR, "MealKit", "Cannot set up the game files in '%s'", files.c_str());
     } else {
         // The library name stands for the exe name (argv[0])
-        char name[] = "mealkit";
-        char* argv[] = {name, nullptr};
-        const int code = mealkitGameMain(1, argv);
+        std::vector<std::string> args = {"mealkit"};
+#if MEALKIT_DEBUG_UI
+        // A test build (MEALKIT_PHONE_DEBUG_UI) takes options, one a line: adb push args.txt /sdcard/Android/data/<package>/files/
+        std::string lines;
+        if (activity->externalDataPath && mealkit::readTextFile(std::string(activity->externalDataPath) + "/args.txt", lines))
+            for (size_t at = 0; at < lines.size();) {
+                const size_t end = std::min(lines.find('\n', at), lines.size());
+                if (end > at) args.push_back(lines.substr(at, end - at));
+                at = end + 1;
+            }
+#endif
+        std::vector<char*> argv;
+        for (std::string& arg : args) argv.push_back(arg.data());
+        argv.push_back(nullptr);
+        const int code = mealkitGameMain(static_cast<int>(args.size()), argv.data());
         __android_log_print(ANDROID_LOG_INFO, "MealKit", "Game ended (%d)", code);
     }
     // Ask the activity to close and handle events until the system destroys it (native_app_glue must see the destroy)
