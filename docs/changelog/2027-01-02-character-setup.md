@@ -1,6 +1,6 @@
 ## Drop in a character and play it (2027-01-02)
 
-- **MkRender 0.74.0, Character Setup**: drop a `.vrm` avatar (or a `.glb` with a skeleton) into the scene editor, press **Set up**, and it has animations, its toon look, swinging hair, a collision capsule and its place in the game. The window lists what is left to do by hand, and **Undo setup** takes it back. Without a window: `MkRender --setup-character <model> --project <folder>`.
+- **MkRender 0.74.1, Character Setup**: drop a `.vrm` avatar (or a `.glb` with a skeleton) into the scene editor, press **Set up**, and it has animations, its toon look, swinging hair, a collision capsule and its place in the game. The window lists what is left to do by hand, and **Undo setup** takes it back. Without a window: `MkRender --setup-character <model> --project <folder>`.
 - **Starter clips**: `models/animations/starter_clips.glb` also has `jump`, `fall` and `land`.
 - **Template Empty**: draws the players with the model under **Character > Character model** (empty, as before: boxes) and plays `assets/animation/character.anim`. New files: `source/view/Characters.h` and `.cpp`.
 - **Template Rules in Luau**: its characters walk, jump, fall and land, not only stand and run.
