@@ -32,7 +32,8 @@ void* allocateAligned(size_t size, std::align_val_t align) {
     return _aligned_malloc(size ? size : 1, static_cast<size_t>(align));
 #else
     const size_t a = static_cast<size_t>(align) < sizeof(void*) ? sizeof(void*) : static_cast<size_t>(align); // macOS gives nothing below this
-    return std::aligned_alloc(a, ((size ? size : 1) + a - 1) / a * a);
+    void* p = nullptr; // not aligned_alloc: Android has it only from version 9 on
+    return posix_memalign(&p, a, size ? size : 1) == 0 ? p : nullptr;
 #endif
 }
 

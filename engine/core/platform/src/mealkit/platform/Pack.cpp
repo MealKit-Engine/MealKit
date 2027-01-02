@@ -10,6 +10,7 @@
 #include <zstd.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -570,6 +571,11 @@ FILE* open(const std::string& path, const char* mode) {
     FILE* f = nullptr;
 #if defined(_MSC_VER)
     if (tmpfile_s(&f) != 0) f = nullptr;
+#elif defined(__ANDROID__) // no folder for temporary files that an app may write to, so tmpfile fails: one in the app's own
+    static std::atomic<u32> count{0};
+    const std::string temp = executableDirectory() + "/open-" + std::to_string(++count) + ".tmp";
+    f = std::fopen(temp.c_str(), "w+b");
+    std::remove(temp.c_str()); // stays readable until fclose
 #else
     f = std::tmpfile();
 #endif

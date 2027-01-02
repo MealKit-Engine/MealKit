@@ -26,6 +26,7 @@
 #include <cmath>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -284,6 +285,18 @@ bool Window::create(const WindowDesc&) {
     }
     MEALKIT_INFO("Android window %ux%u", m_width, m_height);
     return true;
+}
+
+void Window::whileAnswering(const std::function<void()>& work) {
+    android_app* app = android::app();
+    std::atomic<bool> done{false};
+    std::thread worker([&] {
+        work();
+        done = true;
+        if (app) ALooper_wake(app->looper);
+    });
+    while (app && !done) pollLooper(app, 100); // the events are queued: the next pumpMessages applies them
+    worker.join();
 }
 
 bool Window::pumpMessages() {
