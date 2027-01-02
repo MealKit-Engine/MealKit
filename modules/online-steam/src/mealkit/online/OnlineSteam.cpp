@@ -1,4 +1,4 @@
-// Vendored copy of module-online-steam v0.5.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online-steam v0.6.0; change it in that repo (tools\module.ps1 update), not here.
 // Steam backend (compiled only in game builds with the Steamworks SDK, MEALKIT_STEAM=1).
 #include "mealkit/online/Online.h"
 #include "mealkit/online/Workshop.h"
@@ -319,7 +319,7 @@ Service::~Service() {
 Backend Service::backend() { return Backend::Steam; }
 const char* Service::backendName() { return "Steam"; }
 
-bool Service::init() {
+bool Service::init(f64) {
     if (m->available) return true;
     if (!acquireSteam()) return false;
     m->joinRequested.Register(m, &Impl::onJoinRequested);
