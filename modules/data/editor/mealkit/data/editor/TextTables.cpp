@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.28; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.29; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/data/editor/TextTables.h"
 
 #include "mealkit/editor/FieldEditor.h"
@@ -284,7 +284,11 @@ void TextTables::drawToolbar(Doc& doc) {
     }
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
     ImGui::InputTextWithHint("##textFilter", tr("Filter rows"), m_filter, sizeof(m_filter));
-    if (!doc.status.empty()) ImGui::TextDisabled("%s", doc.status.c_str());
+    if (!doc.status.empty()) { // beside the filter, so that the rows stay where they are
+        ImGui::SameLine();
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("%s", doc.status.c_str());
+    }
 }
 
 void TextTables::drawCells(Doc& doc, f32 height) {
