@@ -1241,6 +1241,7 @@ Could not start %s = 無法啟動 %s
 Started %s = 已啟動 %s
 Save or revert [Project Settings] first = 請先儲存或還原 [專案設定]
 Browser build: PNG folders or files under assets packed at half size (separated by spaces) = 瀏覽器建置：assets 下以一半尺寸打包的 PNG 資料夾或檔案（以空格分隔）
+Browser build: asset folders downloaded after the game starts, in this order; folder/* makes one per subfolder, subfolders of the same name share one (separated by spaces) = 瀏覽器建置：遊戲啟動後下載的素材資料夾（依書寫順序；folder/* 為每個子資料夾各建一個，同名子資料夾共用一個；以空格分隔）
 Closed loop (the last point joins the first) = 封閉迴路（最後一點接到第一點）
 Smooth (a Catmull-Rom curve through the points instead of straight lines) = 平滑（以通過各點的 Catmull-Rom 曲線取代直線）
 Smooth steps per segment (2 to 32) = 每段平滑階數（2 到 32）
