@@ -22,5 +22,5 @@ Engine 0.9.125 on Windows 11 with integrated graphics (Core Ultra 5 125U, Intel(
 ## Tests stay off the screen (2027-01-02)
 
 - **MkEditor `--hidden`**: no window on the screen and no sound, also for the player windows of `--play --players n`. It still draws, so `--capture` works. `--mute` is the sound alone. `--portrait` never shows its window.
-- **MkRender `--hidden`** (MkRender 0.76.3, MkKit 0.23.3; other tools get it with their next copy of the kit). `--render-golden` never shows its window.
+- **MkRender `--hidden`** (MkRender 0.77.1, MkKit 0.23.3; other tools get it with their next copy of the kit). `--render-golden` never shows its window.
 - `tools/check.ps1` and `tools/mp_test.ps1` use them. Only the performance baseline shows a window, behind the others and without taking focus.
