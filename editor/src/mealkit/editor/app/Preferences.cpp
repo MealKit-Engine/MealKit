@@ -51,7 +51,6 @@ Preferences loadPreferences() {
         if (space == std::string::npos) continue;
         const std::string key = line.substr(0, space), value = line.substr(space + 1);
         if (key == "cameraSpeed") p.cameraSpeed = std::clamp(static_cast<f32>(atof(value.c_str())), 1.0f, 400.0f);
-        else if (key == "autosaveSeconds") p.autosaveSeconds = static_cast<u32>(strtoul(value.c_str(), nullptr, 10));
         else if (key == "externalEditor") p.externalEditor = value;
         else if (key == "textInCodeEditor") p.textInCodeEditor = value != "0";
         else if (key == "projectLayout") p.projectLayout = value != "0";
@@ -97,10 +96,10 @@ bool savePreferences(const Preferences& p) {
     }
     char buf[512];
     snprintf(buf, sizeof(buf),
-             "cameraSpeed %g\nautosaveSeconds %u\nexternalEditor %s\nprojectLayout %d\nsnapMove %g\ntextInCodeEditor %d\n"
+             "cameraSpeed %g\nexternalEditor %s\nprojectLayout %d\nsnapMove %g\ntextInCodeEditor %d\n"
              "snapRotate %g\nsnapScale %g\ncompact %d\ncolorPickerSize %g\ngameAspect %u\nplayMenus %d\nplayRewind %d\n"
              "playLagMs %g\nplayJitterMs %g\nplayLossPercent %g\n",
-             p.cameraSpeed, p.autosaveSeconds, p.externalEditor.c_str(), p.projectLayout ? 1 : 0, p.snapMove, p.textInCodeEditor ? 1 : 0,
+             p.cameraSpeed, p.externalEditor.c_str(), p.projectLayout ? 1 : 0, p.snapMove, p.textInCodeEditor ? 1 : 0,
              p.snapRotate, p.snapScale, p.compact ? 1 : 0, p.colorPickerSize, p.gameAspect, p.playMenus ? 1 : 0, p.playRewind ? 1 : 0,
              p.playLagMs, p.playJitterMs, p.playLossPercent);
     out += buf;
@@ -153,13 +152,6 @@ bool PreferencesPanel::drawContent(Preferences& p) {
     changed |= checkbox(propertyRow(tr("Compact rows")).c_str(), &p.compact);
     changed |= checkbox(propertyRow(tr("Save the window layout per project"), tr("Takes effect the next time a project opens")).c_str(), &p.projectLayout);
     ImGui::SeparatorText(tr("Files"));
-    int seconds = static_cast<int>(p.autosaveSeconds);
-    const std::string autosave = propertyRow(tr("Autosave every (seconds, 0: off)"));
-    limitNextWidth(12.0f);
-    if (ImGui::InputInt(autosave.c_str(), &seconds, 30)) {
-        p.autosaveSeconds = static_cast<u32>(std::clamp(seconds, 0, 3600));
-        changed = true;
-    }
     if (ImGui::IsWindowAppearing()) snprintf(m_editor, sizeof(m_editor), "%s", p.externalEditor.c_str());
     ImGui::InputText(propertyRow(tr("Code editor"), tr("The program that opens code files at a line: code, devenv (Visual Studio), rider, clion, zed, subl, kate or notepad++, by name or full path. Set the same one for build errors and the log")).c_str(), m_editor, sizeof(m_editor));
     if (ImGui::IsItemDeactivatedAfterEdit()) {

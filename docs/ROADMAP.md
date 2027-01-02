@@ -65,7 +65,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - [x] M1. Three players run both samples with the same per-tick hashes; in the sandbox a late join and a leaving host keep the match going, and a forced desync is caught (`tools/check.ps1`, full round on 0.9.96).
 - [x] M2. Four players play for 3 hours: no desync, no crash, and no process uses over 10% more memory at the end than after the first 10 minutes (`tools/soak_test.ps1 -Minutes 180 -Players 4`, coop, 324,000 ticks with bots and without windows, Linux, 2027-01-01: the same final hash, under 1% more memory). Not covered: graphics memory and sound of a three hour match in a window.
 - [x] M3. A check plays both samples with three players at 150 ms round trip, 30 ms jitter and 2% loss, and passes (`tools/check.ps1` "Bad network sandbox" and "Bad network coop", also in CI's Linux front end job; `mp_test.ps1 -ClientLink`; Linux, headless, 2027-01-01).
-- [ ] M4. Two players in different homes join with a room code or an invite and change no router setting, in a released build of a new project. Now: the user's match with a friend over the internet went through Radmin VPN, a virtual network, so it doesn't count here. By room code through the relay (`tools/relay.py`), a whole match plays between two simulated homes behind routers, also with 5% packet loss (`tools/nat_test.sh`, Linux, 2027-01-02); someone has to host it. **The user chose Epic Online Services** (2027-01-02). A new project with the SDK and `credentials.txt` in its own `third_party/eos` builds with it, and a whole match by room code plays against a stand-in for the SDK (Linux); nobody has joined over Epic's real service from a second PC. Steam stays possible and has never run with real accounts. **Left**: the match between two homes (the user's line U3).
+- [ ] M4. Two players in different homes join with a room code or an invite and change no router setting, in a released build of a new project. Now: the user's match with a friend over the internet went through Radmin VPN, a virtual network, so it doesn't count here. By room code through the relay (`tools/relay.py`), a whole match plays between two simulated homes behind routers, also with 5% packet loss (`tools/nat_test.sh`, Linux, 2027-01-02); someone has to host it. **The user chose Epic Online Services** (2027-01-02). A new project with the SDK and `credentials.txt` in its own `third_party/eos` builds with it, and a whole match by room code plays against a stand-in for the SDK (Linux); on Windows a game of engine 0.9.125 logs in to Epic's real service and opens a room with a code (2027-01-02), but nobody has joined from a second PC. Steam stays possible and has never run with real accounts. **Left**: the match between two homes (the user's line U3).
 
 **Making a game**
 - [x] G1. The fifteen items of "Anime-style multiplayer games" (engine 0.9.108; pictures checked with a software graphics driver only, and particle effects at attach points are marked in MkRender's preview, not played).
@@ -84,14 +84,14 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - [ ] Q1. The commit to be released is green on Linux, Windows and macOS in every repository, and `tools/check.ps1` in full has no failure. Now: engine 0.9.110 is green; MkFx 0.18.0 fails its window picture test `mkfx_window_dark` on macOS.
 - [ ] Q2. No known fault that crashes, loses work, desyncs or stops a new user's first hour. Known now: nobody has loaded a character made in VRoid Studio.
 - [x] Q3. A test takes a project made with the release everyone has (0.9.72) and one made with the newest preview, upgrades each with `upgrade_project.ps1`, builds it and plays its replays (`tools/upgrade_test.ps1`, `check.ps1 -Only upgrade`; 0.9.72 and 0.9.115 to engine 0.9.117, `arena` and `empty` templates, Linux, 2027-01-02: the recordings from before the upgrade replayed with the same hashes. Not run on Windows, and the projects had no code of their own).
-- [ ] Q4. `docs/CONTRACTS.md` says what 1.x versions keep compatible, and the manual and reference match the released version. Now: `docs/CONTRACTS.md` has the 1.x rules (2027-01-02, waiting for the user's yes on its choices), and the manual and reference were compared with main at 0.9.118. The released version is older than main, so "match the released version" can only be checked against the release that becomes 1.0, with its docs branch `1.0`.
+- [ ] Q4. `docs/CONTRACTS.md` says what 1.x versions keep compatible, and the manual and reference match the released version. Now: `docs/CONTRACTS.md` has the 1.x rules (2027-01-02, agreed by the user the same day), and the manual and reference were compared with main at 0.9.118. The released version is older than main, so "match the released version" can only be checked against the release that becomes 1.0, with its docs branch `1.0`.
 - [x] Q5. Every tool ships the licenses of what it links, generated the way the engine's are (MkRender 0.70.3, MkUI 0.45.5, MkFx 0.19.1, MkAudio 0.31.2, MkManager 0.18.4, MkQA 0.19.2: the `<tool>_notices` tests pass and each Linux package holds `THIRD_PARTY_NOTICES.txt`, 2027-01-02; Windows packages not built, no release has these versions yet).
 
 **Release and promotion**
 - [x] R1. Previews and monthly releases run on a schedule with Linux, Windows and macOS as the gate ("Versions").
 - [x] R2. The release signing key has a backup outside GitHub (the user, 2027-01-01).
 - [x] R3. No software trademark "MealKit" was found (the user's search, 2027-01-01). A common word is harder to register later; this does not block 1.0.
-- [ ] R4. The website shows 1.0: home, learn and download pages in the languages of G6, with pictures taken from 1.0, and it, the README and the manual label macOS, browser, Android and iOS experimental. Now: English and Korean, six pictures from before the anime look.
+- [ ] R4. The website shows 1.0: home, learn and download pages in the languages of G6, with pictures taken from 1.0, and it, the README and the manual label macOS, browser, Android and iOS experimental. Now: published 2027-01-02 in nine languages (all but English and Korean machine made) with new pictures and the experimental labels; not showing 1.0, which does not exist yet.
 - [ ] R5. The tutorial's game is a download for Windows and Linux that two players can play together.
 - [ ] R6. Drafts for the user to approve: release announcement, release notes, feature list, and the script and shot list of a 60 to 90 second video.
 
@@ -273,11 +273,9 @@ Stand-ins that were written down only in code comments. None blocks the current 
 - [ ] **macOS and Android have no ImGui platform layer** (`cmake/MealKit.cmake`: "no ImGui platform layer yet"): no debug UI. Android also has no online backend and no live connection; macOS no online backend and no editor.
 - [ ] **WebGPU on Windows and macOS**: the surface exists only for X11, Emscripten and the iOS Simulator (`WgpuDevice.cpp`: "WebGPU surfaces aren't implemented on this OS yet"; `MealKit.cmake` stops with `FATAL_ERROR`). WebGPU also has no depth read (`depthTextureIndex` is 0), so soft particles (`kParticleSoftShift`) don't fade there.
 - [ ] **iOS, what is left after the first version** (`docs/changelog/2027-01-01-ios.md`; the user asked for iOS on 2027-01-01, the Simulator first; it doesn't hold up 1.0). In this order:
-  1. ASTC textures in the pack: a GPU without BC decodes them to RGBA8 at load, which takes 4 to 8 times the memory.
-  2. An app for the store: an asset catalog with the icons, a privacy manifest, `.ipa` packing. Signing needs the user's Apple account (`docs/ROADMAP_HUMAN.md`).
-  3. A player who leaves the app: iOS stops an app in the background, loading included, and a host who leaves stops the match for everyone. That is G18 below ("Mobile suspend and resume in a match").
-  4. No online backend and no debug UI, like Android.
-  5. The hints of the samples' HUDs name keys and the mouse ("F8", "left click") on a phone too, and a prompt shows the gamepad's button picture.
+  1. A player who leaves the app: iOS stops an app in the background, loading included, and a host who leaves stops the match for everyone. That is G18 below ("Mobile suspend and resume in a match").
+  2. No online backend and no debug UI, like Android.
+  3. An upload to the store: the export makes the `.ipa`, but nobody has signed one yet (`docs/ROADMAP_HUMAN.md`).
 - [ ] **Android store release** (`cmake/AndroidApk.cmake`): the APK is signed with a debug-style key; a store release needs an app bundle (AAB) and its own signing key.
 - [ ] **Android gamepad limits** (`platform/android/Gamepad.cpp`): one pad; no connect or disconnect (the NDK has no event for it, `InputManager.InputDeviceListener` through JNI would give one); buttons held at a focus loss stay down.
 
@@ -293,9 +291,7 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 - [ ] **Android APK with the `RECORD_AUDIO` Java methods**: this machine has no Android SDK, NDK or Java, so an agent cannot build it here (the device try is in `docs/ROADMAP_HUMAN.md`).
 
 ### Tier 2: small library and format items
-| # | Item | Proposed approach | Needs | Size |
-|---|---|---|---|---|
-| 7 | **Basis Universal / KTX2** | Measure two ways on the Android test phone and pick one: (a) the cook writes ASTC per platform (astc-encoder), (b) one KTX2 UASTC file transcoded at load to BC7, ASTC or ETC (transcoder only in the exe). Replaces the CPU BC decode (`docs/DECISIONS.md` 2026-12-01) | Android phone (see `docs/ROADMAP_HUMAN.md`) | M |
+None left: phones get ASTC textures from the cook (`docs/DECISIONS.md` 2027-01-02, was #7).
 
 ### Tier 3: rendering opt-ins (continues "Opt-in rendering features" above; each measured with `--benchmark`, DX12 and Vulkan together)
 | # | Item | Proposed approach | Needs | Size |

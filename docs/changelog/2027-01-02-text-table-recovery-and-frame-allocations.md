@@ -1,0 +1,5 @@
+## Text tables survive a crash, and a frame allocates less (2027-01-02; not released)
+
+- **Crash recovery covers the text tables** a game lists in `tables.txt`: their unsaved rows are kept with the rest and come back as unsaved edits (`TablesApi::unsavedText`/`recoverText`, module data 0.1.28).
+- **Tests** for the editor's recovery, the reload of tuning files changed on disk and the missing start scene. Their logic is in `mealkit/editor/RecoveryWork.h`, `DiskState.h` and `StartScene.h`.
+- **Fewer heap allocations per frame** (render + UI): the sandbox benchmark on Linux (llvmpipe, 45 s) went from about 58 to about 3 a frame. The shader reloader no longer builds its file paths at every look (module render 0.30.1); skinned characters, the engine's part of the frame's draw list, shadow culling and frame constants, effect emitters and input prompts reuse their memory (modules asset 0.37.3 and game 0.2.124; MkRender, MkFx and MkUI). What is left comes mostly from text shown for the first time and from new particles.

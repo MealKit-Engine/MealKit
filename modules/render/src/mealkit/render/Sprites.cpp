@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.30.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.31.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/Sprites.h"
 
 #include "mealkit/core/Log.h"
@@ -175,7 +175,7 @@ bool compressedSpritePixels(const std::string& bytes, u32& width, u32& height, s
     mkrender::CompressedTexture t;
     if (!readSpriteFile(bytes, head, t)) return false;
     std::vector<u8> padded(static_cast<size_t>(t.width) * t.height * 4);
-    mkrhi::decodeBcToRgba8(t.format, t.width, t.height, t.data.data(), padded.data()); // mip 0 comes first
+    if (!mkrhi::decodeBlocksToRgba8(t.format, t.width, t.height, t.data.data(), padded.data())) return false; // mip 0 comes first
     width = head.width, height = head.height;
     rgba.resize(static_cast<size_t>(width) * height * 4);
     for (u32 y = 0; y < height; ++y)

@@ -52,6 +52,7 @@ if ((Test-Path $dest) -and (Get-ChildItem $dest -Force | Select-Object -First 1)
 }
 
 Write-Step "Copying files"
+$destExisted = Test-Path $dest
 # 1) Build files: copy templates/project with tokens replaced and record hashes
 $manifest = @{}
 foreach ($entry in (Get-RenderedTemplate $Name).GetEnumerator()) {
@@ -115,8 +116,14 @@ if ($sampleModules -and (Test-Path $sampleModules)) {
 Write-Step "Adding modules"
 # 5) Engine modules: every module of the standard preset into modules/<name>/ like source modules (docs/ENGINE_MODULES.md "Module selection").
 #    The game keeps the ones it uses: tools\module.ps1 remove audio, add/update for other versions
-& $MealKitPs -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "module.ps1") add -Preset standard -Project $dest | Out-Null
-if ($LASTEXITCODE -ne 0) { Write-Error "could not add the engine modules (tools\module.ps1 add -Preset standard -Project $dest)"; exit 1 }
+& $MealKitPs -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "module.ps1") add -Preset standard -Project $dest 2>&1 | ForEach-Object { "$_" } -OutVariable moduleLog | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    # Why it failed, and no half-made project in the way of the next try (what is there now was all made by this script)
+    $moduleLog | Select-Object -Last 15 | ForEach-Object { Write-Host "  $_" }
+    if ($destExisted) { Get-ChildItem -LiteralPath $dest -Force | Remove-Item -Recurse -Force } else { Remove-Item -LiteralPath $dest -Recurse -Force }
+    Write-Error "could not add the engine modules, the project was not made (the lines above say why)"
+    exit 1
+}
 
 # 6) Source modules picked with -Modules (docs/MODULES.md), with the modules they need. The game code connects them (each module's docs/index.md "Adding")
 $addedModules = @()

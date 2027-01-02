@@ -86,6 +86,17 @@ public:
     virtual const data::TableData* tableData(int which) const = 0;
     // One undoable edit of the whole table as text, passed on to a co-edit session. false: nothing changed (change said so, or no rows)
     virtual bool changeTable(int which, const std::function<bool(data::TableText&)>& change) = 0;
+    // Crash recovery of the text tables (tables.txt). The file saving document `which` would write (full path) and its text;
+    // false: not a text table, or nothing unsaved
+    virtual bool unsavedText(int which, std::string& path, std::string& text) const {
+        (void)which, (void)path, (void)text;
+        return false;
+    }
+    // That text put back into the text table that writes `path`, as one undoable unsaved edit; false: no table writes it
+    virtual bool recoverText(const std::string& path, const std::string& text) {
+        (void)path, (void)text;
+        return false;
+    }
     // Saves all edited tables (before play starts: the game reads the files). false on failure.
     virtual bool saveAll(std::string* status) = 0;
     virtual bool dirty() const = 0;

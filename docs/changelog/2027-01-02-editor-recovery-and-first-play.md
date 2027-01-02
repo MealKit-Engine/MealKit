@@ -1,0 +1,6 @@
+## Unsaved work survives a crash, and three things a first play showed (2027-01-02; not released)
+
+- **Crash recovery in the editor**, as MkRender and the other tools have it (`mkkit::Recovery`): unsaved tuning, tables, project settings and [Text] files are kept in the user folder every 10 seconds, and the next start with the project asks "Recover / Delete / Ask later". Recovered work comes back as unsaved edits. Scenes aren't edited in MkEditor (MkRender keeps its own). The "Autosave every (seconds)" preference is gone: nothing read it.
+- **`view.tuning` and `game.tuning` changed on disk are read again** (`view.tuning` also during play, `game.tuning` while editing). With unsaved edits the [Tuning] page asks: Reload or Keep mine.
+- **"Upload ring full" and "3 point lights submitted, 0 used: the limit is 255"** on a game's first frame: texture uploads took the whole ring before the frame's own data. Uploads now stop at 4 MB a frame, and dropped lights aren't reported as the light limit (MkRender `flushUploads`).
+- **A missing start scene is named.** The editor no longer writes a default scene in its place: it says which file is missing, and [Play] refuses until it is back. The game and headless runs warn with the file name before they use the built-in arena.

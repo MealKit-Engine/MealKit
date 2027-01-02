@@ -81,9 +81,32 @@ bool TextEditorPanel::dirty() const {
     return false;
 }
 
+std::vector<std::string> TextEditorPanel::dirtyLabels() const {
+    std::vector<std::string> out;
+    for (const Doc& d : m_docs)
+        if (d.text != d.saved) out.push_back(d.label);
+    return out;
+}
+
 void TextEditorPanel::saveAll() {
     for (Doc& d : m_docs)
         if (d.text != d.saved && !d.readOnly) save(d);
+}
+
+std::vector<std::pair<std::string, std::string>> TextEditorPanel::unsaved() const {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const Doc& d : m_docs)
+        if (d.text != d.saved) out.emplace_back(d.path, d.text);
+    return out;
+}
+
+void TextEditorPanel::restore(const std::string& path, const std::string& label, const std::string& text) {
+    open(path, label);
+    for (Doc& d : m_docs)
+        if (d.path == path) {
+            d.text = text;
+            d.problems.clear();
+        }
 }
 
 void TextEditorPanel::reload(Doc& d) {

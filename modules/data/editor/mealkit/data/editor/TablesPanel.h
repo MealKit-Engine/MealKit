@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.27; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.28; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/editor/Panel.h"
@@ -56,6 +56,10 @@ public:
     void revertDoc(int which) override; // undoable
     const data::TableData* tableData(int which) const override;
     bool changeTable(int which, const std::function<bool(data::TableText&)>& change) override;
+    bool unsavedText(int which, std::string& path, std::string& text) const override {
+        return which >= 0 && which < docCount() && isText(which) && m_texts.unsavedText(textOf(which), path, text);
+    }
+    bool recoverText(const std::string& path, const std::string& text) override { return m_texts.recoverText(path, text); }
     // Saves all edited tables (before play starts: the game reads the files). false on failure.
     bool saveAll(std::string* status) override;
     bool dirty() const override;

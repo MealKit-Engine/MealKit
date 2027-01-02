@@ -468,7 +468,12 @@ int main(int argc, char** argv) {
 
     FrameLimiter rest; // the editor behind another window leaves the graphics card to it
     f64 restFps = 0.0;
-    while (renderer.waitForFrame(), window.pumpMessages() && !editor.quitRequested()) {
+    while (renderer.waitForFrame(), !editor.quitRequested()) {
+        if (!window.pumpMessages()) { // the close button: unsaved work is asked about first
+            editor.requestQuit();
+            if (editor.quitRequested()) break;
+            window.keepOpen();
+        }
         const f64 now = nowSeconds();
         const f64 dt = std::min(now - lastTime, 0.25);
         lastTime = now;
@@ -522,7 +527,8 @@ int main(int argc, char** argv) {
             config.replayTick = editor.replayTick();
             config.replayPath = editor.takeReplayPath();
             if (!config.replayPath.empty()) config.players = 1;
-            std::string playError = editor.compositionRefusal(); // fixed on the [Data] Composition page ([Problems] lists all)
+            std::string playError = editor.missingSceneRefusal();
+            if (playError.empty()) playError = editor.compositionRefusal(); // fixed on the [Data] Composition page ([Problems] lists all)
             if (playError.empty() && play.start(config, editor, host, models, audio, feedback, now, playError)) {
                 if (config.players > 1 && renderer.vsync()) {
                     renderer.setVsync(false);

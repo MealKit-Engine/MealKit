@@ -142,7 +142,7 @@ void Editor::drawMenuBar() {
         commandMenuItem("Open Project Folder");
         commandMenuItem("Open Release Folder");
         ImGui::Separator();
-        if (ImGui::MenuItem(tr("Exit"))) m_quit = true;
+        if (ImGui::MenuItem(tr("Exit"))) requestQuit();
         ImGui::EndMenu();
     }
     if (projectHas("scene") && ImGui::BeginMenu(tr("Scene"), editing)) {

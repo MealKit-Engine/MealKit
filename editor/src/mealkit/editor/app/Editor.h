@@ -6,6 +6,7 @@
 #include <mkkit/GraphView.h>
 #include <mkkit/Palette.h>
 #include <mkkit/Projects.h>
+#include <mkkit/Recovery.h>
 #include <mkkit/Status.h>
 
 #include "mealkit/asset/Cutscene.h"
@@ -121,6 +122,7 @@ public:
     void openProjectSettings() { openSettingsPage(SettingsPage::Project); m_settingsFrontFrames = 30; }
     // Systems of the game DLL (MEALKIT_SYSTEM) for the [Data] Composition page (nullptr before unloading the DLL)
     // Why a match would be refused its composition (empty: it wouldn't). Play doesn't start then.
+    std::string missingSceneRefusal() const; // the scene to play isn't there (the viewport's placeholder is not played)
     std::string compositionRefusal() {
         readComposition();
         return m_composition.mistakes.empty() ? std::string() : m_composition.mistakes.front().text;
@@ -274,6 +276,8 @@ public:
     bool gameKeyboardAllowed() const override; // whether the UI isn't using the keyboard during play
     bool gameMouseAllowed() const override;    // whether the mouse is over the viewport during play
     bool quitRequested() const { return m_quit; }
+    // The window's close button or Project > Exit: quits at once when everything is saved, else update() asks first
+    void requestQuit();
 
     void openPalette(const std::string& text) { m_palette.open(text); } // for automated tests/screenshots (--palette)
     void queueCommand(const std::string& name) { m_commands.queue(name); } // --command
@@ -355,6 +359,14 @@ private:
     void undoAssetRename();
     void assetsRenamed(const mkcontract::AssetRename& done);
     bool anyUnsaved() const;
+    // Crash recovery (app/Recovery.cpp): unsaved tuning, tables, project settings and texts are kept in the user's folder
+    std::vector<mkkit::RecoveryFile> unsavedWork();
+    void updateRecovery();
+    void applyRecovered();
+    std::string tableFile(int which) const; // relative to the project
+    mkkit::Recovery m_recovery;
+    std::vector<mkkit::RecoveryFile> m_recovered; // taken, waiting for the game code that declares its type
+    bool m_discarded = false;                     // "Don't save" was chosen when quitting
     bool m_assetsOpen = true;
     int m_assetsFront = 0; // frames left to bring the tab to the front
     std::string m_assetFolder;   // relative to assets ("models")
@@ -465,6 +477,8 @@ private:
     bool m_playRequest = false;
     bool m_stopRequest = false;
     bool m_quit = false;
+    bool m_quitAsked = false; // the "Save the changes?" question is open
+    void drawQuitQuestion();
     std::string m_playStatus;
     mkkit::Notices m_notices; // the toast at the viewport's bottom right (MkKit)
     f64 m_time = 0.0;

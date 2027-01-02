@@ -1,5 +1,6 @@
 #include "mealkit/editor/panels/TuningPanel.h"
 #include "mealkit/editor/app/EditorColors.h"
+#include "mealkit/editor/RecoveryWork.h"
 
 #include "mealkit/core/Log.h"
 #include "mealkit/data/TableCoedit.h"
@@ -74,6 +75,7 @@ bool TuningPanel::load(Doc& doc) {
     doc.dirty = false;
     doc.changed = true;
     doc.active = -1;
+    doc.disk.synced(path.empty() ? 0 : fileWriteTime(path));
     if (path.empty() || !fileExists(path)) {
         copyValues(doc.value, doc.saved);
         return false;
@@ -95,9 +97,45 @@ bool TuningPanel::save(Doc& doc) {
         return false;
     }
     doc.dirty = false;
+    doc.disk.synced(fileWriteTime(path));
     copyValues(doc.value, doc.saved);
     m_status = trf("Tuning saved: %s", (std::string("assets/") + doc.file).c_str());
     return true;
+}
+
+bool TuningPanel::unsavedText(int which, std::string& out) const {
+    const Doc& doc = which == 0 ? m_tuning : m_viewTuning;
+    const std::string path = docPath(doc);
+    if (!doc.dirty || !doc.value.type() || path.empty()) return false;
+    const std::string header = std::string("MealKit tuning (") + doc.value.type()->name + "). Edit it in the editor's [Tuning] panel.";
+    return textAfterSave(m_projectDir, path, out, [&](const std::string& scratch) {
+        return reflect::updateTextFile(*doc.value.type(), doc.value.data(), scratch, text::kTuning, header.c_str());
+    });
+}
+
+bool TuningPanel::recoverText(int which, const std::string& text) {
+    Doc& doc = which == 0 ? m_tuning : m_viewTuning;
+    const std::string scratch = recoveryScratchFile(m_projectDir);
+    if (!doc.value.type() || !writeTextFile(scratch, text)) return false;
+    const bool ok = applyFile(doc, scratch);
+    if (ok) coeditFlush(doc);
+    return ok;
+}
+
+void TuningPanel::reloadChanged(bool editing) {
+    for (Doc* doc : {&m_tuning, &m_viewTuning}) {
+        const std::string path = docPath(*doc);
+        if (!doc->loaded || !doc->value.type() || path.empty()) continue;
+        const bool held = doc == &m_tuning && !editing; // simulation values of a running match
+        const DiskChange change = doc->disk.look(fileWriteTime(path), doc->dirty, held);
+        if (change == DiskChange::Ask) m_status = trf("%s changed on disk and has unsaved edits: see [Tuning]", doc->file);
+        if (change != DiskChange::Reload) continue;
+        load(*doc);
+        doc->undo.mark(); // Undo brings the old values back
+        coeditFlush(*doc);
+        MEALKIT_INFO("Hot reload: %s", path.c_str());
+        m_status = trf("Reloaded %s", doc->file);
+    }
 }
 
 void TuningPanel::resolveRows(const data::TableIndexList& index, std::vector<std::string>* problems) {
@@ -312,6 +350,19 @@ void TuningPanel::drawDoc(Doc& doc, bool liveInMultiplayer, bool playing, bool m
     ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("assets" MEALKIT_SEP "%s (%s)%s", doc.file, type->name, doc.dirty ? " *" : "");
+    if (doc.disk.asking) {
+        ImGui::TextColored(color::kWarning, "%s", tr("The file changed on disk."));
+        ImGui::SameLine();
+        if (ImGui::SmallButton(tr("Reload"))) {
+            load(doc);
+            doc.undo.mark();
+            coeditFlush(doc);
+        }
+        ImGui::SameLine();
+        if (ImGui::SmallButton(tr("Keep mine"))) {
+            doc.disk.synced(fileWriteTime(docPath(doc)));
+        }
+    }
     if (m_coedit && m_coedit->active()) checkbox(tr("Apply other editors' changes to the running game"), &m_applyRemote);
     if (playing && (!multiplayer || liveInMultiplayer))
         ImGui::TextColored(color::kGood, "%s", tr("Playing: changes apply immediately"));

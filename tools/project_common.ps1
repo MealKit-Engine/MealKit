@@ -16,6 +16,9 @@ function Join-Rel([string]$base, [string]$rel) { return Join-Path $base $rel.Rep
 # Windows paths ignore case, Linux paths don't
 $MealKitPathCmp = if ($MealKitSep -eq "\") { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
 
+# The per-user data folder (%LOCALAPPDATA%, ~/.local/share or $XDG_DATA_HOME), made when missing: without "Create", GetFolderPath answers ""
+# for a folder that doesn't exist yet, and New Project then failed on a fresh account
+function Get-MealKitLocalData { return [Environment]::GetFolderPath("LocalApplicationData", "Create") }
 function Get-MealKitVersion {
     return ([IO.File]::ReadAllText((Join-Path $MealKitEngine "VERSION"))).Trim()
 }

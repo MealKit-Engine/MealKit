@@ -756,7 +756,11 @@ if (-not $Quick) {
         param($log)
         $projects = Join-Path ([IO.Path]::GetTempPath()) "mealkit-check-projects" # must be outside the engine folder
         Remove-Item -Recurse -Force $projects -ErrorAction SilentlyContinue
+        # Linux/macOS: as on a fresh account, whose data folder isn't there yet
+        $data = $env:XDG_DATA_HOME
+        $env:XDG_DATA_HOME = Join-Path $projects "fresh-data"
         $output = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/new_project.ps1" -Name CheckGame -Path $projects 2>&1
+        $env:XDG_DATA_HOME = $data
         $output += & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/upgrade_project.ps1" -Project "$projects/CheckGame" 2>&1
         $output | Out-File -Encoding utf8 $log
         $output += & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/check_layout.ps1" -Project "$projects/CheckGame" 2>&1

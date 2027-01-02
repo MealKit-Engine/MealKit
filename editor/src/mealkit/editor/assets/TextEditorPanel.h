@@ -5,6 +5,7 @@
 #include <functional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace mealkit::editor {
@@ -27,7 +28,11 @@ public:
     void draw(const std::string& codeEditor);
     void bringToFront() { m_frontFrames = 30; }
     bool dirty() const;
+    std::vector<std::string> dirtyLabels() const; // the open files with edits
     void saveAll();
+    // Crash recovery: (path, text) of the open files with edits, and a recovered text put into its tab as an unsaved edit
+    std::vector<std::pair<std::string, std::string>> unsaved() const;
+    void restore(const std::string& path, const std::string& label, const std::string& text);
     // Closes every tab (project closed); unsaved edits are lost
     void closeAll() { m_docs.clear(); }
     u32 openCount() const { return static_cast<u32>(m_docs.size()); }

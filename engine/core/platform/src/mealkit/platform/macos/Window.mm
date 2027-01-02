@@ -163,7 +163,7 @@ bool Window::pumpMessages() {
             if (!handled && (!key || (event.modifierFlags & NSEventModifierFlagCommand))) [NSApp sendEvent:event];
         }
     }
-    if (s->delegate.closeRequested) m_quit = true;
+    if (s->delegate.closeRequested) m_quit = true, s->delegate.closeRequested = false; // once: keepOpen() takes it back
 
     const bool focused = s->window.isKeyWindow;
     if (focused != m_focused) {
