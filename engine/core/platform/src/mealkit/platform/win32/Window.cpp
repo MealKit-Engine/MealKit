@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include <dwmapi.h>
+#include <shellapi.h>
 
 namespace mealkit {
 namespace {
@@ -74,6 +75,7 @@ bool Window::create(const WindowDesc& desc) {
         return false;
     }
     m_hwnd = hwnd;
+    if (desc.acceptFiles) DragAcceptFiles(hwnd, TRUE); // WM_DROPFILES
 
     if (desc.captionColor != kDefaultCaptionColor) {
         // Dark title bar (Windows 10 20H1+) + title bar color (Windows 11). Silently ignored on Windows versions that don't support it
@@ -239,6 +241,28 @@ std::intptr_t Window::handleMessage(void* hwndPtr, u32 msg, std::uintptr_t wpara
     }
     switch (msg) {
     case WM_CLOSE: m_quit = true; return 0;
+    case WM_DROPFILES: {
+        const auto drop = reinterpret_cast<HDROP>(wparam);
+        FileDrop out;
+        POINT at{};
+        DragQueryPoint(drop, &at);
+        out.x = at.x, out.y = at.y;
+        const UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+        for (UINT i = 0; i < count; ++i) {
+            std::wstring file(DragQueryFileW(drop, i, nullptr, 0), L'\0');
+            if (file.empty() || !DragQueryFileW(drop, i, file.data(), static_cast<UINT>(file.size()) + 1)) {
+                ++out.unreadable;
+                continue;
+            }
+            const int len = WideCharToMultiByte(CP_UTF8, 0, file.data(), static_cast<int>(file.size()), nullptr, 0, nullptr, nullptr);
+            std::string utf8(len > 0 ? static_cast<size_t>(len) : 0, '\0');
+            WideCharToMultiByte(CP_UTF8, 0, file.data(), static_cast<int>(file.size()), utf8.data(), len, nullptr, nullptr);
+            out.files.push_back(std::move(utf8));
+        }
+        DragFinish(drop);
+        m_drops.push_back(std::move(out));
+        return 0;
+    }
     case WM_MOVE:
         if (m_captured) clipToCenter(hwnd); // the center moved with the window
         break;

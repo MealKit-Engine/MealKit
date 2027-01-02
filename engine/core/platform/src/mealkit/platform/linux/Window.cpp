@@ -14,6 +14,7 @@
 
 #include "mealkit/core/Log.h"
 #include "X11Keys.h"
+#include "Xdnd.h"
 
 #include <unistd.h>
 
@@ -35,6 +36,7 @@ struct X11State {
     Cursor blankCursor = 0;
     Atom wmDelete = 0, wmProtocols = 0, netWmState = 0, netWmStateFullscreen = 0, netWmStateMaxVert = 0,
          netWmStateMaxHorz = 0, netWmName = 0, utf8String = 0, clipboard = 0, targets = 0, clipboardProperty = 0;
+    x11::Xdnd xdnd; // files dragged onto the window (WindowDesc::acceptFiles)
     std::string owned; // the text we serve while CLIPBOARD is ours
     WindowPlacement normal; // the last placement that was neither maximized nor fullscreen (width 0 = none yet)
 };
@@ -212,6 +214,7 @@ bool Window::create(const WindowDesc& desc) {
     x->clipboardProperty = XInternAtom(display, "MEALKIT_CLIPBOARD", False);
     g_clipboardWindow = x;
     XSetWMProtocols(display, x->window, &x->wmDelete, 1);
+    if (desc.acceptFiles) x->xdnd.init(display, x->window);
 
     // WM_CLASS is the executable name (MkEditor, a game's exe): GNOME matches it to the StartupWMClass of the program's
     // .desktop entry for the dock icon and grouping. res_name is the same in lower case
@@ -447,7 +450,9 @@ std::intptr_t Window::handleMessage(void* eventPtr, u32 type, std::uintptr_t wpa
     case ClientMessage:
         if (event.xclient.message_type == x->wmProtocols && static_cast<Atom>(event.xclient.data.l[0]) == x->wmDelete)
             m_quit = true;
+        else x->xdnd.message(x->display, x->window, event.xclient, m_drops);
         break;
+    case SelectionNotify: x->xdnd.notify(x->display, x->window, event.xselection, m_drops); break;
     case ConfigureNotify: {
         const u32 w = static_cast<u32>(event.xconfigure.width), h = static_cast<u32>(event.xconfigure.height);
         if (w != m_width || h != m_height) {
