@@ -355,6 +355,7 @@ int main(int argc, char** argv) {
     editor.setFeedback(&feedback);
     game::AttachedEffects attachedEffects(feedback, [&editor](const std::string& image) { return editor.pictureIndex(image); }); // at models' attach points
     const ServiceScope<asset::EffectSink> attachedEffectsScope{attachedEffects};
+    bool wasPlaying = false;
     // engine tables shown in the [Tables] panel: IK chains (bindings, animation, cutscenes are text files). A 2D project has no skeletons to put them on
     if (!project.settings.view2d) editor.setEngineTables(asset::engineTables());
     editor.setToolPaths(opt.toolPaths);
@@ -561,6 +562,9 @@ int main(int argc, char** argv) {
         }
 
         audio.update(dt);
+        // Play starting or stopping clears the feedback player, which ends every effect: what is held starts anew
+        if (playing != wasPlaying) attachedEffects.reset(), wasPlaying = playing;
+        editor.holdPlacedEffects(attachedEffects);
         attachedEffects.update();
         feedback.update(playing && play.active() ? play.viewDt(dt) : dt);
 
