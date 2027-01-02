@@ -2,6 +2,7 @@
 # Temporary: starts the exported co-op sample in an Android emulator and prints logs and pictures
 adb() { timeout ${AT:-60} $ANDROID_HOME/platform-tools/adb "$@"; }
 stage() { echo "STAGE $(date +%T) $*"; }
+export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME
 stage kvm
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
 sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
@@ -21,5 +22,5 @@ pic() { adb exec-out screencap -p > $1.png; convert $1.png -resize 900x -quality
 args() { printf '%s\n' "$@" > args.txt; adb shell mkdir -p /sdcard/Android/data/$PKG/files; adb push args.txt /sdcard/Android/data/$PKG/files/args.txt | tail -1; }
 log() { echo "LOG $1"; adb logcat -d -v time | grep -E "MealKit|AndroidRuntime|DEBUG  |libc  |vulkan" | cut -c1-260 | tail -${2:-60}; echo ENDLOG; }
 which convert || sudo apt-get install -y -q imagemagick >/dev/null
-source .github/android_steps.sh
+if [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; then source .github/android_steps.sh; fi
 adb emu kill; sleep 3
