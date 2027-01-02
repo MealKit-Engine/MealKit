@@ -1241,6 +1241,7 @@ Could not start %s = No se pudo iniciar %s
 Started %s = %s iniciado
 Save or revert [Project Settings] first = Guarda o revierte antes [Project Settings]
 Browser build: PNG folders or files under assets packed at half size (separated by spaces) = Compilación web: carpetas o PNG en assets empaquetados a la mitad (separados por espacios)
+Browser build: asset folders downloaded after the game starts, in this order; folder/* makes one per subfolder, subfolders of the same name share one (separated by spaces) = Compilación para navegador: carpetas de recursos que se descargan después de arrancar el juego, en este orden; folder/* crea uno por subcarpeta y las subcarpetas del mismo nombre comparten uno (separadas por espacios)
 Closed loop (the last point joins the first) = Bucle cerrado (el último punto une con el primero)
 Smooth (a Catmull-Rom curve through the points instead of straight lines) = Suave (curva Catmull-Rom por los puntos en vez de rectas)
 Smooth steps per segment (2 to 32) = Pasos suaves por segmento (2 a 32)

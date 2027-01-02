@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.28; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.29; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/data/editor/TablesPanel.h"
 #include "mealkit/data/TableCoedit.h"
 
@@ -608,7 +608,14 @@ void TablesPanel::drawDoc(Doc& doc, void* owner, bool editing) {
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
         ImGui::SetTooltip("%s", view ? tr("Display table: saved changes apply while playing")
                                      : tr("Simulation table: used from the next play (content hash). Play saves it"));
-    if (!doc.status.empty()) ImGui::TextDisabled("%s", doc.status.c_str());
+    // On the toolbar's line: a line of its own would push the rows down when it appears. Warnings of several lines keep theirs
+    if (!doc.status.empty()) {
+        if (doc.status.find('\n') == std::string::npos) {
+            ImGui::SameLine(0.0f, groupGap);
+            ImGui::AlignTextToFramePadding();
+        }
+        ImGui::TextDisabled("%s", doc.status.c_str());
+    }
 
     // ---- Cells
     FieldContext context{&m_index};
