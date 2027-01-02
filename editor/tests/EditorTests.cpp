@@ -61,6 +61,15 @@ TEST_CASE(editor, balance_rounds) {
     TEST_CHECK(r.average() == 250.0 && r.shortest == 100 && r.longest == 400 && r.rate(r.won(0)) == 50.0);
 }
 
+TEST_CASE(editor, balance_matches) {
+    editor::BalanceRounds r;
+    r.addMatch({"PICK 0 body 1", "PICK 1 body 2", "ROUND 1 ticks 300 winner 1", "ROUND 2 ticks 300 winner 0 slots 3", "EVENT Jump 4 2,2", "EVENT Break 0 0,0"});
+    r.addMatch({"PICK 0 body 2", "ROUND 1 ticks 300 winner -", "EVENT Jump 0 0", "EVENT Break 0 0"});
+    TEST_CHECK(r.matches == 2 && r.finished == 3 && r.choices["body 1"].picked == 1 && r.choices["body 1"].rounds == 2 && r.choices["body 1"].won == 1);
+    TEST_CHECK(r.choices["body 2"].picked == 2 && r.choices["body 2"].rounds == 3 && r.choices["body 2"].won == 2);
+    TEST_CHECK(r.events["Jump"].times == 4 && r.events["Jump"].matches == 1 && r.events["Break"].times == 0);
+}
+
 // Which saved files a running match has to read again
 TEST_CASE(editor, rules_watch) {
     const std::string dir = executableDirectory() + "/test_rules";
