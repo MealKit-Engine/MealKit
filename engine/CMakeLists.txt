@@ -973,9 +973,10 @@ mealkit_add_rules_library()
 
 # --- Engine unit tests: engine repo build only (tools\check.ps1 runs them in Release and Editor builds). Uses only the core, no front end ---
 # The kernel's tests are tests/Tests.cpp (with main); every module keeps its own in modules/<name>/tests/*.cpp (docs/ENGINE_MODULES.md "Tests")
+# tests/SampleTests.cpp tests what the reference samples keep in headers
 if(MEALKIT_IS_ENGINE)
     file(GLOB mealkit_module_tests CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/../modules/*/tests/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/../editor/tests/*.cpp)
-    add_executable(mealkit_tests tests/Tests.cpp tests/TestRegistry.h ${mealkit_module_tests})
+    add_executable(mealkit_tests tests/Tests.cpp tests/SampleTests.cpp tests/TestRegistry.h ${mealkit_module_tests})
     target_include_directories(mealkit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests) # TestRegistry.h for the module test files
     target_link_libraries(mealkit_tests PRIVATE ${mealkit_core_target} mealkit_opus)
     if(TARGET mealkit_script)

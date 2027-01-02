@@ -4,6 +4,7 @@
 #include "mealkit/editor/app/Portrait.h"
 
 #include "mealkit/asset/ModelCache.h"
+#include "mealkit/editor/PortraitPose.h"
 #include "mealkit/game/ProjectSettings.h"
 #include "mealkit/platform/Image.h"
 #include "mealkit/platform/Paths.h"
@@ -117,6 +118,7 @@ int renderPortrait(const ProjectInfo& project, const PortraitOptions& o) {
         renderer.shutdown();
         return 1;
     }
+    const std::string pose = portraitPose(*model, o.clip);
     const rhi::RenderTarget target = renderer.createRenderTarget(o.width * factor, o.height * factor);
     render::FrameParams params = framed(*model, o);
     render::DrawList list;
@@ -128,7 +130,7 @@ int renderPortrait(const ProjectInfo& project, const PortraitOptions& o) {
         const f32 shade = frame == kWhite ? 1.0f : 0.0f;
         params.fogColor = {shade, shade, shade}; // without a sky picture this is the background
         list.clear();
-        render::addModel(list, *model, model->lods[0], {Vec3{}, 0xFFFFFFFF, Quat{}, Vec3{1, 1, 1}, 0}, o.clip);
+        render::addModel(list, *model, model->lods[0], {Vec3{}, 0xFFFFFFFF, Quat{}, Vec3{1, 1, 1}, 0}, pose);
         render::FrameParams screen;
         screen.viewport = {0.0f, 0.0f, static_cast<f32>(window.width()), static_cast<f32>(window.height())};
         if (!renderer.beginFrame(screen)) continue;

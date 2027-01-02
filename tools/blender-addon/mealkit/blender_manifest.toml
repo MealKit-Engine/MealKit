@@ -6,7 +6,7 @@ name = "MealKit Engine"
 tagline = "Check and export models for MealKit Engine"
 maintainer = "MealKit Engine"
 type = "add-on"
-website = "https://github.com/KingProtea99/MealKit"
+website = "https://github.com/MealKit-Engine/MealKit"
 
 # The Blender LTS the engine targets (docs/DECISIONS.md 2026-10-21). Bump together when moving to the next LTS
 blender_version_min = "5.2.0"

@@ -47,7 +47,7 @@ module-cooldown/             (repo = modules/cooldown/ once copied into a projec
 - Only the module structure is copied: `module.txt`, `sim/`, `view/`, `app/`, `editor/`, `assets/`, `art/`, `docs/`, and root `LICENSE*`/`README*` (excluding `*.new`). Build folders, `tests/`, `.git`, `.github/` don't go. `module.files` (the install record) is added at that time. `module.files` has a first line `source folder <path>` or `source git <url> <tag|-> <commit> [modules/<name>]`, followed by `<sha256>  <module-relative path>` lines. Hashes are line-ending-independent for text files and bytewise otherwise.
 - `app/` (since 2026-11-15, `docs/DECISIONS.md` "Templates carry no game shape"): view-side code that drives screens and sessions through `ctx.match`, built into the game exe and editor DLL like `view/` (never into headless, never included from `sim/`). The game still owns its own `app/` and calls the module from there; a module's `app/` doesn't define `main` or `MEALKIT_GAME_MODULE`. One module is one feature, and big features are split into several small modules with dependencies.
 - `assets/strings/<lang>.txt`: the module's text lines, read under the project's table (a project line with the same key wins), so a module's `.ui` files work without copying lines into the project.
-- **There are no official modules** (user decision 2026-10-28). The first modules also live in author KingProtea99's repos (`github.com/KingProtea99/module-<name>`, MIT) and are registered exactly like others' modules. `index.json`, the site, and tools have no official mark. The repo name `module-<name>` is only recommended.
+- **There are no official modules** (user decision 2026-10-28). The first modules, by author KingProtea99, live in the MealKit-Engine organization (`github.com/MealKit-Engine/module-<name>`, MIT; moved from the author's account, 2027-01-02) and are registered exactly like others' modules, which stay in their authors' repos. `index.json`, the site, and tools have no official mark. The repo name `module-<name>` is only recommended.
 - New modules are made from the registry's `template/` with `python tools/new_module.py <name> <folder> --author <name>` (no separate `module-template` repo. The template, shared CI, and registration checks must be in one repo to be fixed together).
 
 ### `module.txt`
@@ -340,7 +340,7 @@ MealKit-Modules/
 ```
 @format module-entry 1
 name cooldown
-repo https://github.com/KingProtea99/module-cooldown
+repo https://github.com/MealKit-Engine/module-cooldown
 author KingProtea99
 ```
 
@@ -360,7 +360,7 @@ author KingProtea99
 ### `index.json` (one module example)
 
 ```json
-{ "name": "cooldown", "repo": "https://github.com/KingProtea99/module-cooldown",
+{ "name": "cooldown", "repo": "https://github.com/MealKit-Engine/module-cooldown",
   "title": "Cooldowns", "summary": "...", "tags": ["gameplay","timer","ui"], "license": "MIT", "author": "KingProtea99",
   "versions": [ { "version": "0.1.0", "tag": "v0.1.0", "commit": "3f2a…", "engine": "0.8", "requires": [],
                   "checks": { "0.8": "pass", "0.9": "fail" } } ] }
