@@ -84,7 +84,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - [ ] Q2. No known fault that crashes, loses work, desyncs or stops a new user's first hour. Known now: nobody has loaded a character made in VRoid Studio.
 - [ ] Q3. A test takes a project made with the release everyone has (0.9.72) and one made with the newest preview, upgrades each with `upgrade_project.ps1`, builds it and plays its replays. Now: the check upgrades only a project it has just made.
 - [ ] Q4. `docs/CONTRACTS.md` says what 1.x versions keep compatible, and the manual and reference match the released version. Now: the contract is written for 0.9.x.
-- [ ] Q5. Every tool ships the licenses of what it links, generated the way the engine's are ("External library review follow-ups").
+- [x] Q5. Every tool ships the licenses of what it links, generated the way the engine's are (MkRender 0.70.3, MkUI 0.45.5, MkFx 0.19.1, MkAudio 0.31.2, MkManager 0.18.4, MkQA 0.19.2: the `<tool>_notices` tests pass and each Linux package holds `THIRD_PARTY_NOTICES.txt`, 2027-01-02; Windows packages not built, no release has these versions yet).
 
 **Release and promotion**
 - [x] R1. Previews and monthly releases run on a schedule with Linux, Windows and macOS as the gate ("Versions").
@@ -122,7 +122,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - The line "Saved tables/..." pushes the table down when it appears; the status corner says the same.
 
 ### [ ] External library review follow-ups (reviewed 2026-10-29)
-- **Tool repo library rules**: MkAudio, MkUI and Manager have only a README table. Align them with the engine's `mealkit.txt` + generated notices. The full SDL3 source (33 MB) lives in two repos: see whether only what the build needs can be kept.
+- **SDL source in the tool repos**: the full SDL3 source (33 MB) lives in each: see whether only what the build needs can be kept.
 - **Line endings**: pin `third_party/` with `.gitattributes` in the tool repos so diffs are clean when bumping versions (the ImGui backends differ only in LF/CRLF).
 - **New version/CVE check tool**: a script (`tools\check_third_party.ps1`, run by hand since it needs the network) that queries upstream tags and OSV vulnerabilities from each `mealkit.txt` `source`/`version`.
 - **Standing rule**: stb_image stays on `STBI_ONLY_PNG/JPEG/HDR` (`modules/ui/src/mealkit/ui/StbImpl.cpp`); when adding a format, check that format's CVEs first.
