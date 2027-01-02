@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.37.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.37.2; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/ModelCache.h"
 
 #include "mealkit/asset/Cooked.h"
@@ -628,7 +628,10 @@ void ModelCache::takeAnimations(Model& model) {
     for (const std::string& path : model.animations) {
         std::vector<std::string> problems;
         const u32 added = shareClips(m_animations->get(path, true), model.skeleton, model.importScale, model.clips, problems, model.vrm.version == 2);
-        for (const std::string& p : problems) MEALKIT_WARN("Model %s, animation file %s: %s", model.path.c_str(), path.c_str(), p.c_str());
+        for (const std::string& p : problems) {
+            if (p.ends_with(kClipNameTaken)) MEALKIT_INFO("Model %s, animation file %s: %s", model.path.c_str(), path.c_str(), p.c_str());
+            else MEALKIT_WARN("Model %s, animation file %s: %s", model.path.c_str(), path.c_str(), p.c_str());
+        }
         const bool fitted = added && model.clips.back().fitted;
         MEALKIT_INFO("Model %s: %u clip(s) from %s%s", model.path.c_str(), added, path.c_str(), fitted ? ", fitted to its skeleton" : "");
     }

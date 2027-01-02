@@ -1,0 +1,38 @@
+# How a character moves (MkRender, Animation window; asset/AnimStates.h in the engine). It is used as soon as character.model in assets/view.tuning names a model.
+# The clips are the model's own and those of its animation files (MkRender, Inspector, Animation files). The first state is the one it begins in.
+# A condition asks for speed (m/s) or grounded, "on Name" waits for an event of the game: what view/Characters.cpp sets.
+@format anim 1
+
+state idle
+  clip idle
+  -> jump if !grounded
+  -> move if speed > 0.6
+
+state move
+  blend speed
+    idle 0
+    walk 1.5
+    run 5
+  blendIn 0.2
+  -> jump if !grounded
+  -> idle if speed < 0.4
+
+state jump
+  clip jump
+  loop false
+  blendIn 0.1
+  -> land if grounded
+  -> fall if end
+
+state fall
+  clip fall
+  blendIn 0.25
+  -> land if grounded
+
+state land
+  clip land
+  loop false
+  blendIn 0.08
+  -> jump if !grounded
+  -> move if speed > 0.6
+  -> idle if end

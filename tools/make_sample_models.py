@@ -824,8 +824,11 @@ for _side, _x in (("left", 1.0), ("right", -1.0)):
                        (_side + "LowerLeg", _side + "UpperLeg", (0.1 * _x, 0.50, 0.0)), (_side + "Foot", _side + "LowerLeg", (0.1 * _x, 0.08, 0.0))]
 
 
+STARTER_ONCE = ("jump", "land")  # begin and end differently
+
+
 def starter_clips():
-    """name: (seconds, pose(t) -> ({joint: [(axis, degrees), ...] applied in order}, hips (up, forward))). Every clip loops.
+    """name: (seconds, pose(t) -> ({joint: [(axis, degrees), ...] applied in order}, hips (up, forward))). Every clip loops but those of STARTER_ONCE.
     Forward is -z: a positive turn about x swings a hanging limb forward, a negative one leans the spine and nods the head.
     The right side mirrors the left: turns about y and z change sign."""
 
@@ -886,9 +889,35 @@ def starter_clips():
         # crouched by the bent knees between the hops
         return pose, (0.14 * up - 0.025 * (1.0 - up), 0.0)
 
+    # In the air the game moves the body, so the hips stay where they are: only what is bent takes them down
+    def bent(t, thigh, arms, elbow, forward, lean):
+        pose = {"spine": [("x", -lean)], "head": [("x", 0.5 * lean)]}
+        for side in ("left", "right"):
+            limbs(pose, side, shoulder=[("z", arms), ("x", forward)], elbow=elbow, thigh=thigh, knee=2.0 * thigh)
+        return pose, (-0.84 * (1.0 - math.cos(math.radians(thigh))), 0.0)
+
+    def jump(t):  # off the ground at once: the legs stretch, the arms swing up, then the knees come along
+        push, tuck = min(1.0, t / 0.15), max(0.0, min(1.0, (t - 0.15) / 0.35))
+        pose, _ = bent(t, 32.0 * (1.0 - push), 12.0 + 45.0 * push, 25.0, -25.0 + 75.0 * push, 10.0 * (1.0 - push))
+        for side, thigh, knee in (("left", 48.0, 70.0), ("right", 12.0, 38.0)):
+            if tuck > 0.0:
+                limbs(pose, side, shoulder=[("z", 57.0), ("x", 50.0 - 35.0 * tuck)], elbow=25.0 + 10.0 * tuck, thigh=thigh * tuck, knee=knee * tuck)
+        return pose, (0.0, 0.0)
+
+    def fall(t):  # arms out for balance, the legs hanging a little bent
+        sway = math.sin(2 * math.pi * t / 1.0)
+        pose = {"spine": [("x", -6.0)], "head": [("x", -8.0)], "chest": [("y", 3.0 * sway)]}
+        for side, offset in (("left", 1.0), ("right", -1.0)):
+            limbs(pose, side, shoulder=[("z", 62.0 + 6.0 * sway * offset), ("x", 12.0)], elbow=30.0, thigh=22.0 + 7.0 * sway * offset, knee=38.0 + 8.0 * sway * offset)
+        return pose, (0.0, 0.0)
+
+    def land(t):  # down into the knees at once, then up again
+        down = math.sin(math.pi * min(1.0, (t + 0.06) / 0.46)) if t < 0.4 else 0.0
+        return bent(t, 42.0 * down, 5.0 + 30.0 * down, 8.0 + 25.0 * down, 12.0 * down, 18.0 * down)
+
     return {"idle": (4.0, idle), "walk": (1.0, lambda t: gait(t, 1.0, 25.0, 40.0, 22.0, 15.0, 3.0, 0.03)),
             "run": (0.6, lambda t: gait(t, 0.6, 45.0, 85.0, 45.0, 75.0, 12.0, 0.06)), "sit": (4.0, sit), "clap": (0.5, clap), "nod": (1.6, nod),
-            "cheer": (0.8, cheer)}
+            "cheer": (0.8, cheer), "jump": (0.5, jump), "fall": (1.0, fall), "land": (0.4, land)}
 
 
 def quat_mul(a, b):  # b first, then a
@@ -955,9 +984,9 @@ def make_starter_clips(out_dir):
         nodes.append(node)
     animations = []
     for clip, (seconds, pose) in starter_clips().items():
-        keys = max(2, int(round(seconds * 20)))  # 20 Hz, the last key = the first (looping)
+        keys = max(2, int(round(seconds * 20)))  # 20 Hz, the last key = the first when it loops
         times = [seconds * k / keys for k in range(keys + 1)]
-        poses = [pose(0.0 if k == keys else t) for k, t in enumerate(times)]
+        poses = [pose(0.0 if k == keys and clip not in STARTER_ONCE else t) for k, t in enumerate(times)]
         time_acc = add(times, len(times), "SCALAR", extra={"min": [0.0], "max": [times[-1]]})
         samplers, channels = [], []
 
