@@ -1,10 +1,10 @@
 #pragma once
 
 #include "mealkit/core/Reflect.h"
-#include "mealkit/core/Types.h"
 #include "mealkit/data/Tables.h"
 #include "mealkit/data/SnapshotUndo.h"
 #include "mealkit/data/TableCoeditPort.h"
+#include "mealkit/editor/DiskState.h"
 
 #include <string>
 #include <vector>
@@ -78,8 +78,7 @@ private:
         bool loaded = false;
         bool dirty = false;   // differs from the file
         bool changed = false; // not yet passed to the running game
-        u64 time = 0;         // the file's write time when it was last read or written here
-        bool changedOnDisk = false; // edited here and changed on disk: ask
+        DiskState disk;       // changes of the file made elsewhere
         data::SnapshotUndo<reflect::TextFields> undo;
         bool sessionOpen = false; // the co-edit session knows this file
         // D8 tuning A/B presets: presets are assets/<stem>.<name>.tuning beside the file ([Balance] compares them too)
