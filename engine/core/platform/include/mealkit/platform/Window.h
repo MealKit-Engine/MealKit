@@ -81,7 +81,8 @@ public:
         return changed;
     }
     void close();         // the next pumpMessages returns false (the game menu's [Quit])
-    void keepOpen() { m_quit = false; } // takes a close back: the window is still there (the editor asks about unsaved work first)
+    // Takes a close back: the window is still there (the editor asks about unsaved work first)
+    void keepOpen() { m_quit = false; }
 
     void setTitle(const char* utf8);
     void setCursorCaptured(bool captured); // hide cursor + hold it at the window center, mouse movement still arrives as input().mouseDeltaX/Y (camera rotation)
