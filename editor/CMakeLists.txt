@@ -16,6 +16,8 @@ add_library(mealkit_editor STATIC
     src/mealkit/editor/builds/EditorBuild.cpp
     src/mealkit/editor/panels/Hubs.cpp
     src/mealkit/editor/panels/CompositionPage.cpp
+    include/mealkit/editor/EventGraph.h
+    src/mealkit/editor/panels/EventGraphPage.cpp
     src/mealkit/editor/panels/ModuleWindows.cpp
     include/mealkit/editor/ModuleDemo.h
     src/mealkit/editor/panels/DebugPages.cpp

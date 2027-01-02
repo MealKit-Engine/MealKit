@@ -803,6 +803,8 @@ TEST_CASE(core, composition_files) {
     const TalkState* talk = state.parts.find<TalkState>(systems::kMatchKind, 0, "test.talk");
     TEST_CHECK(talk && talk->line == 2 && talk->starts == 1);
     TEST_CHECK(systems::flowTrace().size() == 2); // greet once, gate once
+    TEST_CHECK(systems::flowActivity().size() == 2 && systems::flowActivity()[0].row == "greet" && systems::flowActivity()[0].runs.size() == 1);
+    TEST_CHECK(systems::flowActivity()[1].heard == 0);
     TEST_CHECK(runner.actMatch(state.parts, "test.talk", "start", 0.0f, 0, "hello") && talk->line == 1);
 
     // Shared by the match: test.count is only under Match here, so a row whose event comes from another object still finds it
