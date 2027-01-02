@@ -20,7 +20,7 @@ APK=$(find . -name "coop.apk" | head -1); ls -la $APK; AT=300 adb install -r "$A
 PKG=com.mealkit.coop; ACT=$PKG/com.mealkit.MealKitActivity
 pic() { adb exec-out screencap -p > $1.png; convert $1.png -resize 900x -quality 60 $1.jpg; echo "PIC $1"; base64 -w 0 $1.jpg; echo; echo "ENDPIC"; }
 args() { printf '%s\n' "$@" > args.txt; adb shell mkdir -p /sdcard/Android/data/$PKG/files; adb push args.txt /sdcard/Android/data/$PKG/files/args.txt | tail -1; }
-log() { echo "LOG $1"; adb logcat -d -v time | grep -E "MealKit|AndroidRuntime|DEBUG  |libc  |vulkan" | cut -c1-260 | tail -${2:-60}; echo ENDLOG; }
+log() { echo "LOG $1"; adb logcat -d -v time | grep -E "MealKit|AndroidRuntime|F DEBUG|F/DEBUG|F/libc|[Vv]ulkan|ActivityTaskManager.*coop" | grep -v "nativeloader" | cut -c1-260 | tail -${2:-60}; echo ENDLOG; }
 which convert || sudo apt-get install -y -q imagemagick >/dev/null
 if [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; then source .github/android_steps.sh; fi
 adb emu kill; sleep 3
