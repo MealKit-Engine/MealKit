@@ -1,0 +1,5 @@
+## Phone textures, a store package for iOS, hints that name on-screen buttons (2027-01-02)
+
+- **Exports for Android and iOS pack their textures as ASTC**, which phones read. Before, they got the PC's BC7 and BC5, and every texture was unpacked to four times the memory while loading. `--cook-android` and `--cook-ios` do it; the cache keeps both kinds, so only the first export for a phone takes longer. Each phone export has a pack of its own now.
+- **iOS exports are complete for the store**: the icon in every size from one picture (an asset catalog), a privacy manifest (a project can bring its own, `ios/PrivacyInfo.xcprivacy`), and with signing values an `.ipa` beside the `.app`. Nobody has uploaded one yet, because that needs a paid Apple account.
+- **`<action:jump>` in a text names the on-screen button** while the controls of `touch.ui` are shown, with the word from the theme (`prompt touch.A touch.jump`). Brackets around an action that has nothing on the current device go away: `Settings (<action:menu.settings>)` is "Settings" on a phone or gamepad. The samples' HUDs use it, so they no longer say "left click" or "F10" on a phone or to a player with a gamepad.

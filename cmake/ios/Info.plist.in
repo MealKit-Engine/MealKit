@@ -16,6 +16,13 @@
     <key>CFBundleSupportedPlatforms</key><array><string>@PLATFORM@</string></array>
     <key>DTPlatformName</key><string>@SDK_NAME@</string>
     <key>DTSDKName</key><string>@SDK_NAME@@SDK_VERSION@</string>
+    <key>DTPlatformVersion</key><string>@SDK_VERSION@</string>
+    <key>DTPlatformBuild</key><string>@SDK_BUILD@</string>
+    <key>DTSDKBuild</key><string>@SDK_BUILD@</string>
+    <key>DTXcode</key><string>@XCODE_NUMBER@</string>
+    <key>DTXcodeBuild</key><string>@XCODE_BUILD@</string>
+    <key>DTCompiler</key><string>com.apple.compilers.llvm.clang.1_0</string>
+    <key>BuildMachineOSBuild</key><string>@MAC_BUILD@</string>
     <key>MinimumOSVersion</key><string>@MIN_IOS@</string>
     <key>LSRequiresIPhoneOS</key><true/>
     <key>LSApplicationCategoryType</key><string>public.app-category.games</string>
@@ -34,9 +41,6 @@
     <key>NSMicrophoneUsageDescription</key><string>Voice chat with the other players.</string>
     <key>NSLocalNetworkUsageDescription</key><string>Playing with others on the same network.</string>
     <key>GCSupportsControllerUserInteraction</key><true/>
-    <key>CFBundleIcons</key>
-    <dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>Icon60</string></array></dict></dict>
-    <key>CFBundleIcons~ipad</key>
-    <dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>Icon60</string><string>Icon76</string><string>Icon83.5</string></array></dict></dict>
+    <!-- CFBundleIcons comes from actool (IosApp.cmake) -->
 </dict>
 </plist>

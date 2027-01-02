@@ -1,11 +1,15 @@
 # Makes an iOS app out of an export folder (included by MealKitExport.cmake when IOS is set).
 #   every file in OUT_DIR        -> <OUT_DIR>/../<GAME_NAME>.app/ (the program finds its pack beside itself, as on desktops)
 #   MOLTENVK_FRAMEWORK           -> <GAME_NAME>.app/Frameworks/ (devices; the Simulator draws with Dawn, linked in)
-# No Xcode project: Info.plist from cmake/ios/Info.plist.in, icons resized by sips, codesign.
+#   project icon (1024 pixels)   -> Assets.car, every size made by Xcode's actool; without it the engine's icon
+#   PrivacyInfo.xcprivacy        -> the project's ios/PrivacyInfo.xcprivacy, or cmake/ios/'s
+# No Xcode project: Info.plist from cmake/ios/Info.plist.in, actool, codesign.
 # Simulator (IOS_SIMULATOR): signed ad hoc, installs as it is (tools/ios_simulator.ps1).
 # Devices: needs a signing identity and a provisioning profile of an Apple account, from the environment:
 #   MEALKIT_IOS_IDENTITY   the name `security find-identity -v -p codesigning` shows ("Apple Development: ...")
 #   MEALKIT_IOS_PROFILE    the .mobileprovision file, whose app id fits MEALKIT_IOS_BUNDLE_ID
+# Signed, it is also packed as <OUT_DIR>/../<GAME_NAME>.ipa: what TestFlight and the App Store take when the identity is an
+# "Apple Distribution" one with an App Store profile (upload it with the Transporter app).
 # Without them the .app is made and left unsigned. MEALKIT_IOS_BUNDLE_ID: default com.mealkit.<name>.
 foreach(var OUT_DIR GAME_NAME ENGINE_DIR MOLTENVK_FRAMEWORK MIN_IOS)
     if(NOT ${var} AND NOT (IOS_SIMULATOR AND var STREQUAL "MOLTENVK_FRAMEWORK"))
@@ -57,6 +61,24 @@ else()
 endif()
 run(xcrun --sdk ${SDK_NAME} --show-sdk-version)
 set(SDK_VERSION "${run_output}")
+# What the App Store checks the build tools by
+run(xcrun --sdk ${SDK_NAME} --show-sdk-build-version)
+set(SDK_BUILD "${run_output}")
+run(sw_vers -buildVersion)
+set(MAC_BUILD "${run_output}")
+run(xcodebuild -version) # "Xcode 27.3" "Build version 27D5024e"
+string(REGEX MATCH "Xcode ([0-9]+)(\\.([0-9]+))?(\\.([0-9]+))?" _ "${run_output}")
+set(xcode_minor "${CMAKE_MATCH_3}")
+set(xcode_patch "${CMAKE_MATCH_5}")
+set(XCODE_NUMBER "${CMAKE_MATCH_1}") # 2730
+foreach(part "${xcode_minor}" "${xcode_patch}")
+    if(NOT part)
+        set(part 0)
+    endif()
+    string(APPEND XCODE_NUMBER "${part}")
+endforeach()
+string(REGEX MATCH "Build version ([^ \n]+)" _ "${run_output}")
+set(XCODE_BUILD "${CMAKE_MATCH_1}")
 
 get_filename_component(app_dir "${OUT_DIR}" DIRECTORY)
 set(app "${app_dir}/${GAME_NAME}.app")
@@ -78,15 +100,46 @@ else()
 endif()
 set(MIN_IOS "${MIN_IOS}")
 configure_file("${ENGINE_DIR}/cmake/ios/Info.plist.in" "${app}/Info.plist" @ONLY)
-run(plutil -lint "${app}/Info.plist")
+get_filename_component(project_dir "${PROJECT_FILE}" DIRECTORY)
+if(PROJECT_FILE AND EXISTS "${project_dir}/ios/PrivacyInfo.xcprivacy")
+    file(COPY_FILE "${project_dir}/ios/PrivacyInfo.xcprivacy" "${app}/PrivacyInfo.xcprivacy")
+else()
+    file(COPY_FILE "${ENGINE_DIR}/cmake/ios/PrivacyInfo.xcprivacy" "${app}/PrivacyInfo.xcprivacy")
+endif()
+run(plutil -lint "${app}/PrivacyInfo.xcprivacy")
 
+# Icons: an asset catalog with one picture of 1024 pixels, from which actool makes every size and the lines of Info.plist
 if(NOT EXISTS "${ICON}")
     set(ICON "${ENGINE_DIR}/editor/res/MkEditor.png")
 endif()
-foreach(entry "Icon60@2x:120" "Icon60@3x:180" "Icon76@2x~ipad:152" "Icon83.5@2x~ipad:167")
-    string(REGEX MATCH "^(.*):([0-9]+)$" _ "${entry}")
-    run(sips -s format png -z ${CMAKE_MATCH_2} ${CMAKE_MATCH_2} "${ICON}" --out "${app}/${CMAKE_MATCH_1}.png")
-endforeach()
+run(sips -g pixelWidth "${ICON}")
+string(REGEX MATCH "pixelWidth: ([0-9]+)" _ "${run_output}")
+if(CMAKE_MATCH_1 LESS 1024 AND NOT IOS_SIMULATOR)
+    message(WARNING "IosApp: ${ICON} is ${CMAKE_MATCH_1} pixels wide. The App Store shows the icon at 1024: give the project a picture of that size")
+endif()
+set(catalog "${OUT_DIR}.xcassets")
+set(icon_set "${catalog}/AppIcon.appiconset")
+file(REMOVE_RECURSE "${catalog}")
+file(MAKE_DIRECTORY "${icon_set}")
+file(WRITE "${catalog}/Contents.json" "{\"info\":{\"author\":\"xcode\",\"version\":1}}\n")
+file(WRITE "${icon_set}/Contents.json"
+    "{\"images\":[{\"filename\":\"icon.png\",\"idiom\":\"universal\",\"platform\":\"ios\",\"size\":\"1024x1024\"}],\"info\":{\"author\":\"xcode\",\"version\":1}}\n")
+run(sips -s format png -z 1024 1024 "${ICON}" --out "${icon_set}/icon.png")
+run(sips -g hasAlpha "${icon_set}/icon.png")
+if(run_output MATCHES "hasAlpha: yes") # the store refuses an icon with transparency: a JPEG has none
+    run(sips -s format jpeg -s formatOptions best "${icon_set}/icon.png" --out "${icon_set}/icon.jpg")
+    run(sips -s format png "${icon_set}/icon.jpg" --out "${icon_set}/icon.png")
+    file(REMOVE "${icon_set}/icon.jpg")
+endif()
+run(xcrun actool "${catalog}" --compile "${app}" --platform ${SDK_NAME} --minimum-deployment-target ${MIN_IOS} --app-icon AppIcon
+    --target-device iphone --target-device ipad --output-partial-info-plist "${OUT_DIR}.icons.plist" --errors --warnings)
+if(NOT EXISTS "${app}/Assets.car")
+    message(FATAL_ERROR "IosApp: actool made no Assets.car\n${run_output}")
+endif()
+run(/usr/libexec/PlistBuddy -c "Merge '${OUT_DIR}.icons.plist'" "${app}/Info.plist")
+run(plutil -lint "${app}/Info.plist")
+file(REMOVE_RECURSE "${catalog}")
+file(REMOVE "${OUT_DIR}.icons.plist")
 
 set(identity "$ENV{MEALKIT_IOS_IDENTITY}")
 set(profile "$ENV{MEALKIT_IOS_PROFILE}")
@@ -101,6 +154,14 @@ elseif(identity AND profile)
     run(codesign --force --sign "${identity}" "${app}/Frameworks/MoltenVK.framework")
     run(codesign --force --sign "${identity}" --entitlements "${OUT_DIR}.entitlements" "${app}")
     file(REMOVE "${OUT_DIR}.profile.plist" "${OUT_DIR}.entitlements")
+    # The .ipa: a zip with the .app in a folder Payload
+    set(ipa "${app_dir}/${GAME_NAME}.ipa")
+    file(REMOVE_RECURSE "${OUT_DIR}.ipa-work" "${ipa}")
+    file(MAKE_DIRECTORY "${OUT_DIR}.ipa-work/Payload")
+    run(ditto "${app}" "${OUT_DIR}.ipa-work/Payload/${GAME_NAME}.app")
+    run(ditto -c -k --keepParent "${OUT_DIR}.ipa-work/Payload" "${ipa}")
+    file(REMOVE_RECURSE "${OUT_DIR}.ipa-work")
+    message(STATUS "iOS package ${ipa}")
 else()
     message(STATUS "The .app is not signed: a device doesn't take it yet (set MEALKIT_IOS_IDENTITY and MEALKIT_IOS_PROFILE, cmake/IosApp.cmake)")
 endif()

@@ -1,6 +1,6 @@
 #include "mealkit/editor/panels/TuningPanel.h"
 #include "mealkit/editor/app/EditorColors.h"
-#include "mealkit/editor/app/SavedText.h"
+#include "mealkit/editor/RecoveryWork.h"
 
 #include "mealkit/core/Log.h"
 #include "mealkit/data/TableCoedit.h"
@@ -75,8 +75,7 @@ bool TuningPanel::load(Doc& doc) {
     doc.dirty = false;
     doc.changed = true;
     doc.active = -1;
-    doc.changedOnDisk = false;
-    doc.time = path.empty() ? 0 : fileWriteTime(path);
+    doc.disk.synced(path.empty() ? 0 : fileWriteTime(path));
     if (path.empty() || !fileExists(path)) {
         copyValues(doc.value, doc.saved);
         return false;
@@ -98,8 +97,7 @@ bool TuningPanel::save(Doc& doc) {
         return false;
     }
     doc.dirty = false;
-    doc.changedOnDisk = false;
-    doc.time = fileWriteTime(path);
+    doc.disk.synced(fileWriteTime(path));
     copyValues(doc.value, doc.saved);
     m_status = trf("Tuning saved: %s", (std::string("assets/") + doc.file).c_str());
     return true;
@@ -127,15 +125,11 @@ bool TuningPanel::recoverText(int which, const std::string& text) {
 void TuningPanel::reloadChanged(bool editing) {
     for (Doc* doc : {&m_tuning, &m_viewTuning}) {
         const std::string path = docPath(*doc);
-        if (!doc->loaded || !doc->value.type() || path.empty() || doc->changedOnDisk) continue;
-        if (doc == &m_tuning && !editing) continue; // simulation values of a running match
-        const u64 time = fileWriteTime(path);
-        if (time == doc->time || time == 0) continue;
-        if (doc->dirty) {
-            doc->changedOnDisk = true;
-            m_status = trf("%s changed on disk and has unsaved edits: see [Tuning]", doc->file);
-            continue;
-        }
+        if (!doc->loaded || !doc->value.type() || path.empty()) continue;
+        const bool held = doc == &m_tuning && !editing; // simulation values of a running match
+        const DiskChange change = doc->disk.look(fileWriteTime(path), doc->dirty, held);
+        if (change == DiskChange::Ask) m_status = trf("%s changed on disk and has unsaved edits: see [Tuning]", doc->file);
+        if (change != DiskChange::Reload) continue;
         load(*doc);
         doc->undo.mark(); // Undo brings the old values back
         coeditFlush(*doc);
@@ -356,7 +350,7 @@ void TuningPanel::drawDoc(Doc& doc, bool liveInMultiplayer, bool playing, bool m
     ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("assets" MEALKIT_SEP "%s (%s)%s", doc.file, type->name, doc.dirty ? " *" : "");
-    if (doc.changedOnDisk) {
+    if (doc.disk.asking) {
         ImGui::TextColored(color::kWarning, "%s", tr("The file changed on disk."));
         ImGui::SameLine();
         if (ImGui::SmallButton(tr("Reload"))) {
@@ -366,8 +360,7 @@ void TuningPanel::drawDoc(Doc& doc, bool liveInMultiplayer, bool playing, bool m
         }
         ImGui::SameLine();
         if (ImGui::SmallButton(tr("Keep mine"))) {
-            doc.changedOnDisk = false;
-            doc.time = fileWriteTime(docPath(doc));
+            doc.disk.synced(fileWriteTime(docPath(doc)));
         }
     }
     if (m_coedit && m_coedit->active()) checkbox(tr("Apply other editors' changes to the running game"), &m_applyRemote);
