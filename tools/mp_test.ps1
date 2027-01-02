@@ -74,7 +74,7 @@ New-Item -ItemType Directory -Force $logDir | Out-Null
 if ($Peer -ne "") {
     # Two devices: this device runs one peer; the other device runs the other side
     if ($Peer -eq "join" -and $Remote -eq "") { Write-Error "-Peer join needs -Remote <host address>"; exit 1 }
-    $common = "--bot --mute --vsync 0 --fps 120 --size 640 360 --exit-tick $Ticks"
+    $common = "--bot --hidden --mute --vsync 0 --fps 120 --size 640 360 --exit-tick $Ticks"
     if ($Headless) { $common = "--headless $common" }
     if ($Lag -gt 0 -or $Jitter -gt 0 -or $Loss -gt 0) { $common += " --net-lag $Lag --net-jitter $Jitter --net-loss $Loss" }
     $hashLog = Join-Path $logDir "peer.hashes.txt"
@@ -108,7 +108,7 @@ if ($Peer -ne "") {
 
 $players = $Clients + 1
 $maxPlayers = if ($LateJoin) { $players + 1 } else { $players }
-$common = "--bot --mute --vsync 0 --fps 120 --size 640 360 --exit-tick $Ticks"
+$common = "--bot --hidden --mute --vsync 0 --fps 120 --size 640 360 --exit-tick $Ticks"
 if ($Headless) { $common = "--headless $common" }
 if ($LocalPlayers -gt 1) { $common += " --local-players $LocalPlayers" }
 if ($Scene -ne "") { $common += " --scene `"$((Resolve-Path $Scene).Path)`"" }

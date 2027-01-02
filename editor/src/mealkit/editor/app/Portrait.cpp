@@ -98,7 +98,7 @@ int renderPortrait(const ProjectInfo& project, const PortraitOptions& o) {
     setProjectRoot(project.directory);
     const u32 factor = std::max(o.width, o.height) * kSupersample <= kMaxSide ? kSupersample : 1;
     Window window;
-    if (!window.create({"MealKit portrait", 320, 200})) return 1;
+    if (!window.create({"MealKit portrait", 320, 200, kDefaultCaptionColor, WindowShow::Hidden})) return 1;
     render::Renderer renderer;
     if (!renderer.init({window.nativeHandle(), window.width(), window.height(), false, false})) {
         std::printf("PORTRAIT renderer: %s\n", renderer.initError());

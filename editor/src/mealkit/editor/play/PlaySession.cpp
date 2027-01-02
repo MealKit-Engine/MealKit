@@ -182,6 +182,7 @@ bool PlaySession::start(const PlayConfig& config, PlayHost& editor, GameModuleHo
             if (!viewTuningPath.empty()) args += " --view-tuning \"" + viewTuningPath + "\"";
             args += " --vsync 0"; // see EditorMain.cpp: windows sharing one GPU stall on FIFO present
             if (config.clientBots) args += " --bot";
+            if (config.hidden) args += " --hidden";
             if (m_config.simulatesNetwork()) {
                 char net[128];
                 snprintf(net, sizeof(net), " --net-lag %g --net-jitter %g --net-loss %g", m_config.netLagMs, m_config.netJitterMs, m_config.netLossPercent);

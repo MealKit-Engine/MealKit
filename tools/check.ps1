@@ -418,7 +418,7 @@ Invoke-Check det "Code-free tasks" {
 if (-not $Quick) {
     Invoke-Check det "Shadow simulation + rewind" {
         param($log)
-        Run $log $game "--bot --mute --seed 7 --exit-tick 900 --shadow --rewind-test --vsync 0 --size 640 360 --hash-log `"$out/window-hashes.txt`"" | Out-Null
+        Run $log $game "--bot --hidden --mute --seed 7 --exit-tick 900 --shadow --rewind-test --vsync 0 --size 640 360 --hash-log `"$out/window-hashes.txt`"" | Out-Null
         return (Has $log "^SHADOW ok") -and (Has $log "^REWIND ok")
     }
     Invoke-Check det "Headless = window (900 tick hashes)" {
@@ -431,13 +431,13 @@ if (-not $Quick) {
     Invoke-Check game "Game capture" {
         param($log)
         $png = Join-Path $out "game.png"
-        $code = Run $log $game "--bot --mute --seed 7 --exit-tick 300 --capture `"$png`" 240"
+        $code = Run $log $game "--bot --hidden --mute --seed 7 --exit-tick 300 --capture `"$png`" 240"
         return $code -eq 0 -and (Test-Path $png)
     }
     Invoke-Check game "Game capture coop (shadow + rewind)" {
         param($log)
         $png = Join-Path $out "game-coop.png"
-        $code = Run $log $coopGame "--bot --mute --seed 7 --exit-tick 600 --shadow --rewind-test --vsync 0 --capture `"$png`" 400"
+        $code = Run $log $coopGame "--bot --hidden --mute --seed 7 --exit-tick 600 --shadow --rewind-test --vsync 0 --capture `"$png`" 400"
         return $code -eq 0 -and (Test-Path $png) -and (Has $log "^SHADOW ok") -and (Has $log "^REWIND ok") -and -not (Has $log "\[(ERROR|WARN )\](?! Audio: no output device)")
     }
     # Performance baseline (ROADMAP "Performance baseline check"): --benchmark on the fixed bot match vs engine\tests\perf\baseline.txt.
@@ -445,7 +445,7 @@ if (-not $Quick) {
     Invoke-Check game "Performance baseline" {
         param($log)
         $report = Join-Path $out "benchmark.txt"
-        $benchArgs = "--benchmark 10 --mute --benchmark-out `"$report`""
+        $benchArgs = "--benchmark 10 --mute --hidden --benchmark-out `"$report`""
         $benchLine = 'BENCHMARK frames=\d+ avg=([\d.]+)ms p99=([\d.]+)ms worst=[\d.]+ms sim=([\d.]+)ms gpu=([\d.]+)ms mem=(\d+)MB gpumem=(\d+)MB(?: allocs=([\d.]+)/(\d+))?'
         $code = Run $log $game $benchArgs
         $m = [regex]::Match((Get-Content $log -Raw), $benchLine)
@@ -517,11 +517,11 @@ if (-not $Quick) {
         $pendingFile = if ($onWindows) { "crash.dmp" } else { "crash.txt" } # no minidump on POSIX: crash.txt names the signal
         $before = @(Get-ChildItem $crashDir -Filter *.zip -ErrorAction SilentlyContinue | ForEach-Object FullName)
         $rec = Join-Path $out "crash.rec"
-        $code = Run $log $game "--bot --mute --vsync 0 --exit-tick 900 --crash-at 120 --record-inputs `"$rec`""
+        $code = Run $log $game "--bot --hidden --mute --vsync 0 --exit-tick 900 --crash-at 120 --record-inputs `"$rec`""
         if ($code -eq 0) { return "the game did not crash" }
         if (-not (Test-Path (Join-Path $crashDir "pending/$pendingFile"))) { return "no $pendingFile in crash/pending" }
         $log2 = "$log.next"
-        $code = Run $log2 $game "--bot --mute --vsync 0 --exit-tick 30 --crash-at 100000"
+        $code = Run $log2 $game "--bot --hidden --mute --vsync 0 --exit-tick 30 --crash-at 100000"
         $new = @(Get-ChildItem $crashDir -Filter *.zip | Where-Object { $before -notcontains $_.FullName })
         $ok = $code -eq 0 -and $new.Count -eq 1 -and (Has $log2 "Crash report saved") -and -not (Test-Path (Join-Path $crashDir "pending/crash.txt"))
         $new | Remove-Item # test reports are deleted
@@ -534,7 +534,7 @@ if (-not $Quick) {
         if (-not (Test-Path "$env:ProgramFiles/RenderDoc/renderdoc.dll")) { return "SKIP: RenderDoc not installed" }
         $dir = Join-Path $env:LOCALAPPDATA "MealKit/gpu-captures"
         $before = @(Get-ChildItem $dir -Filter *.rdc -ErrorAction SilentlyContinue).Count
-        $code = Run $log $game "--bot --mute --vsync 0 --exit-tick 120 --gpu-capture-at 30"
+        $code = Run $log $game "--bot --hidden --mute --vsync 0 --exit-tick 120 --gpu-capture-at 30"
         $after = @(Get-ChildItem $dir -Filter *.rdc -ErrorAction SilentlyContinue)
         if ($after.Count -gt $before) { Remove-Item ($after | Sort-Object LastWriteTime | Select-Object -Last 1).FullName } # test captures are deleted
         return $code -eq 0 -and $after.Count -gt $before -and (Has $log "RenderDoc loaded")
@@ -542,14 +542,14 @@ if (-not $Quick) {
     Invoke-Check game "Game screen flow (title to match)" {
         param($log)
         $png = Join-Path $out "flow.png"
-        $code = Run $log $game "--mute --frames 240 --ui-press 20:start,50:solo,90:start --capture `"$png`""
+        $code = Run $log $game "--hidden --mute --frames 240 --ui-press 20:start,50:solo,90:start --capture `"$png`""
         return $code -eq 0 -and (Test-Path $png) -and (Has $log "Match 1 started") -and (Has $log "World ready") -and -not (Has $log "--ui-press: no widget")
     }
     # Live connection (contract between tools, mealkit/live/Server.h): hello + stats events using the game's build\live\ connection info; the connection info file disappears when done
     Invoke-Check game "Live connection (game)" {
         param($log)
         $hidden = if ($onWindows) { @{ WindowStyle = "Hidden" } } else { @{} } # -WindowStyle is Windows only in PowerShell 7
-        $p = Start-Process -FilePath $game -ArgumentList "--bot --mute --vsync 0 --size 640 360 --exit-tick 600" -PassThru @hidden
+        $p = Start-Process -FilePath $game -ArgumentList "--bot --hidden --mute --vsync 0 --size 640 360 --exit-tick 600" -PassThru @hidden
         try {
             & $ps -NoProfile -ExecutionPolicy Bypass -File "$root/tools/live_probe.ps1" -Kind game -Wait 20 -Events 2 *> $log
             $code = $LASTEXITCODE
@@ -586,7 +586,7 @@ if (-not $Quick) {
     }
     Invoke-Check tools "Penpot screens = engine layout" {
         param($log)
-        $code = Run $log $editor "--project `"$sandbox`" --ui-check --lang en"
+        $code = Run $log $editor "--hidden --project `"$sandbox`" --ui-check --lang en"
         return $code -eq 0 -and (Has $log "UI-CHECK .* -> ok") -and -not (Has $log "-> FAIL")
     }
     # Secondary: the board Penpot drew (art/ui/preview, half size) vs. the same screen drawn by the engine. Text rasterization/anti-aliasing differ, so it's loose
@@ -597,7 +597,7 @@ if (-not $Quick) {
         if ($previews.Count -eq 0) { return "SKIP: no art/ui/preview images" }
         foreach ($p in $previews) {
             $png = Join-Path $out ("engine-" + $p.Name)
-            $code = Run "$log.render" $editor "--project `"$sandbox`" --lang en --ui-render ui/$($p.BaseName).ui `"$png`""
+            $code = Run "$log.render" $editor "--hidden --project `"$sandbox`" --lang en --ui-render ui/$($p.BaseName).ui `"$png`""
             Get-Content "$log.render" | Add-Content $log
             if ($code -ne 0) { return $false }
             $diff = & $imageCompare $p.FullName $png --threshold 48 --max-bad-percent 1 --max-diff 255 2>&1
@@ -609,7 +609,7 @@ if (-not $Quick) {
     Invoke-Check editor "Editor capture (edit mode)" {
         param($log)
         $png = Join-Path $out "editor.png"
-        $code = Run $log $editor "--project `"$sandbox`" --frames 60 --capture `"$png`""
+        $code = Run $log $editor "--hidden --project `"$sandbox`" --frames 60 --capture `"$png`""
         return $code -eq 0 -and (Test-Path $png) -and -not (Has $log "\[ERROR\]")
     }
     # Scene editing is MkRender's (ROADMAP "Scene editing moves to MkRender" phase 6): the sandbox arena with an object selected, kinds from the game
@@ -618,14 +618,14 @@ if (-not $Quick) {
         $mk = Join-Path $mkRenderRoot "$mkRenderBin/MkRender$exeExt"
         if (-not (Test-Path $mk)) { return "SKIP: MkRender not built ($mk)" }
         $png = Join-Path $out "mkrender.png"
-        $code = Run $log $mk "--project `"$sandbox`" --frames 60 --select 25 --capture `"$png`""
+        $code = Run $log $mk "--hidden --project `"$sandbox`" --frames 60 --select 25 --capture `"$png`""
         return $code -eq 0 -and (Test-Path $png) -and (Has $log "Opened")
     }
     # [UI] tab (DECISIONS 2026-11-11 "MkUI Designer is its own app"): the screen list draws; screens are edited in MkUI
     Invoke-Check editor "Editor UI tab" {
         param($log)
         $png = Join-Path $out "editor-ui.png"
-        $code = Run $log $editor "--project `"$sandbox`" --frames 30 --ui --capture `"$png`""
+        $code = Run $log $editor "--hidden --project `"$sandbox`" --frames 30 --ui --capture `"$png`""
         return $code -eq 0 -and (Test-Path $png) -and -not (Has $log "\[ERROR\]")
     }
     # Lookdev window (ROADMAP "Textures and materials part 3"): drawn to an offscreen target and shown in the window. No debug layer messages
@@ -633,7 +633,7 @@ if (-not $Quick) {
     Invoke-Check render "Editor look dev (offscreen, debug layer)" {
         param($log)
         $png = Join-Path $out "editor-lookdev.png"
-        $code = Run $log $editor "--project `"$sandbox`" `"$sandbox/assets/scenes/styles.scene`" --frames 60 --lookdev --lookdev-model models/props/style_figure.glb --debug --capture `"$png`""
+        $code = Run $log $editor "--hidden --project `"$sandbox`" `"$sandbox/assets/scenes/styles.scene`" --frames 60 --lookdev --lookdev-model models/props/style_figure.glb --debug --capture `"$png`""
         return $code -eq 0 -and (Test-Path $png) -and -not (Has $log "\[ERROR\]") -and -not (Has $log "\[D3D12\]") -and -not (Has $log "\[Vulkan\]")
     }
     # Graphics regression test (ROADMAP "Graphics regression tests"): draws fixed scenes (engine\tests\golden\shots.txt) without UI and compares with reference images.
@@ -644,7 +644,7 @@ if (-not $Quick) {
     function Compare-Golden([string]$log, [string]$exe, [string]$suffix) {
         if (-not (Test-Path $exe)) { return "SKIP: MkRender not built ($exe)" }
         $dir = Join-Path $out "golden$suffix"
-        $code = Run $log $exe "--project `"$sandbox`" --render-golden `"$goldenDir/shots.txt`" `"$dir`""
+        $code = Run $log $exe "--hidden --project `"$sandbox`" --render-golden `"$goldenDir/shots.txt`" `"$dir`""
         if ($code -ne 0) { return "render failed" }
         $problems = @()
         foreach ($png in Get-ChildItem $dir -Filter *.png | Where-Object { $_.Name -notlike "*-diff.png" }) {
@@ -664,13 +664,13 @@ if (-not $Quick) {
     Invoke-Check editor "Editor play (solo, shadow)" {
         param($log)
         $png = Join-Path $out "editor-play.png"
-        $code = Run $log $editor "--project `"$sandbox`" --frames 180 --play --bot --capture `"$png`""
+        $code = Run $log $editor "--hidden --project `"$sandbox`" --frames 180 --play --bot --capture `"$png`""
         return $code -eq 0 -and (Test-Path $png) -and (Has $log "Play mode") -and -not (Has $log "Shadow simulation diverged")
     }
     Invoke-Check editor "Editor play coop (2 players)" {
         param($log)
         $png = Join-Path $out "editor-play-coop.png"
-        $code = Run $log $editor "--project `"$coop`" --frames 300 --play --players 2 --bot --capture `"$png`""
+        $code = Run $log $editor "--hidden --project `"$coop`" --frames 300 --play --players 2 --bot --capture `"$png`""
         return $code -eq 0 -and (Test-Path $png) -and (Has $log "Play mode") -and -not (Has $log "Shadow simulation diverged")
     }
     # RHI backends (ROADMAP stage 2 "RHI layer"): does the Vulkan editor draw the same scene the same as DX12, with no validation layer errors.
@@ -692,7 +692,7 @@ if (-not $Quick) {
         if (Test-Path $ini) { Copy-Item $ini $vkEditorBin -Force }
         $dx = Join-Path $out "backend-dx12.png"
         $vk = Join-Path $out "backend-vulkan.png"
-        $common = "--project `"$sandbox`" --frames 60 --capture"
+        $common = "--hidden --project `"$sandbox`" --frames 60 --capture"
         if ((Run "$log.dx12" $editor "$common `"$dx`"") -ne 0 -or -not (Test-Path $dx)) { return "DX12 capture failed" }
         if ((Run "$log.vulkan" $vkEditor "$common `"$vk`"") -ne 0 -or -not (Test-Path $vk)) { return "Vulkan capture failed" }
         # The log lines (DLL path/port/token/time differ per run) and status bar are excluded. In the default 1600x900 layout the bottom strip starts at about y = 498
@@ -710,7 +710,7 @@ if (-not $Quick) {
         param($log)
         if ($noVkEditor) { return $noVkEditor }
         $png = Join-Path $out "vulkan-play.png"
-        $code = Run $log $vkEditor "--project `"$sandbox`" --frames 180 --play --bot --debug --capture `"$png`""
+        $code = Run $log $vkEditor "--hidden --project `"$sandbox`" --frames 180 --play --bot --debug --capture `"$png`""
         if (Has $log "validation layer unavailable") { return $noValidation }
         if ($code -ne 0 -or -not (Has $log "Play mode")) { return "play failed" }
         $issues = @(Select-String -Path $log -Pattern "\[Vulkan\]")
@@ -722,7 +722,7 @@ if (-not $Quick) {
         if (-not $onWindows) { return "SKIP: on Linux this is 'Editor look dev (offscreen, debug layer)'" }
         if ($noVkEditor) { return $noVkEditor }
         $png = Join-Path $out "vulkan-lookdev.png"
-        $code = Run $log $vkEditor "--project `"$sandbox`" `"$sandbox/assets/scenes/styles.scene`" --frames 60 --lookdev --lookdev-model models/props/style_figure.glb --debug --capture `"$png`""
+        $code = Run $log $vkEditor "--hidden --project `"$sandbox`" `"$sandbox/assets/scenes/styles.scene`" --frames 60 --lookdev --lookdev-model models/props/style_figure.glb --debug --capture `"$png`""
         if (Has $log "validation layer unavailable") { return $noValidation }
         if ($code -ne 0 -or -not (Test-Path $png)) { return "capture failed" }
         $issues = @(Select-String -Path $log -Pattern "\[Vulkan\]")
@@ -732,7 +732,7 @@ if (-not $Quick) {
     Invoke-Check editor "Editor play (3 players)" {
         param($log)
         $png = Join-Path $out "editor-3p.png"
-        $code = Run $log $editor "--project `"$sandbox`" --frames 400 --play --players 3 --bot --capture `"$png`""
+        $code = Run $log $editor "--hidden --project `"$sandbox`" --frames 400 --play --players 3 --bot --capture `"$png`""
         return $code -eq 0 -and (Has $log "Play mode: 3 player") -and -not (Has $log "Play stopped")
     }
     # Build failure: putting forbidden code in sim/ makes SimCheck stop the build, and the editor must still be able to play with the previous DLL
@@ -746,7 +746,7 @@ if (-not $Quick) {
         }
         Invoke-Check editor "Editor keeps the old DLL on failure" {
             param($log)
-            Run $log $editor "--project `"$sandbox`" --build-game --frames 30" | Out-Null
+            Run $log $editor "--hidden --project `"$sandbox`" --build-game --frames 30" | Out-Null
             return (Has $log "Build failed") -and (Has $log "Game module '.*' loaded")
         }
     } finally {
@@ -754,7 +754,7 @@ if (-not $Quick) {
     }
     Invoke-Check editor "Game code rebuild + load" {
         param($log)
-        Run $log $editor "--project `"$sandbox`" --build-game --frames 30" | Out-Null
+        Run $log $editor "--hidden --project `"$sandbox`" --build-game --frames 30" | Out-Null
         return (Has $log "Game code build finished") -and (Has $log "Game module '.*' loaded") -and -not (Has $log "Build failed")
     }
     Invoke-Check project "New project + upgrade" {
@@ -823,7 +823,7 @@ if (-not $Quick) {
         $code = if ($onWindows) { Run $build "$projects/TemplateCheck/build.bat" "Editor" } else { Run $build $ps "-NoProfile -File `"$projects/TemplateCheck/build.ps1`" Editor" }
         $built = $code -eq 0 -and (Has $build "Build OK")
         $play = "$log.play.txt"
-        if ($built) { Run $play $editor "--project `"$projects/TemplateCheck`" --play --players 2 --bot --frames 300" | Out-Null }
+        if ($built) { Run $play $editor "--hidden --project `"$projects/TemplateCheck`" --play --players 2 --bot --frames 300" | Out-Null }
         $played = $built -and (Has $play "Game module 'TemplateCheck' loaded") -and (Has $play "Match 1 started with 2") -and -not (Has $play "\[ERROR\]|desync")
         Get-Content $build, $play -ErrorAction SilentlyContinue | Add-Content $log
         if ($created -and $played) { Remove-Item -Recurse -Force $projects -ErrorAction SilentlyContinue }
@@ -913,7 +913,7 @@ if (-not $Quick) {
             if ($onWindows -and $text.Contains("Live server (")) { return "$exe contains the live server (MEALKIT_LIVE should be 0)" }
             if ($text.Contains($root.Replace("\", "/"))) { return "$exe contains the dev project folder" }
             # The shipped pack plays: the cooked game runs a bot match from export\ (no source assets)
-            $code = Run "$log.$name" $exe "--bot --mute --vsync 0 --exit-tick 120"
+            $code = Run "$log.$name" $exe "--bot --hidden --mute --vsync 0 --exit-tick 120"
             if ($code -ne 0 -or -not (Has "$log.$name" "^FINAL")) { return "$name export did not run (see $log.$name)" }
             if (Has "$log.$name" "Live server \(") { return "$name export opened the live server (MEALKIT_LIVE should be 0)" }
         }

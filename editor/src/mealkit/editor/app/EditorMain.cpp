@@ -70,6 +70,8 @@ struct Options {
     // For automated tests/screenshots
     u32 frames = 0; // run this many frames and exit
     std::string capturePath;
+    bool hidden = false; // --hidden: no window on the screen and no sound, also of the player windows; everything still draws
+    bool mute = false;   // --mute
     bool play = false;
     bool playMenus = false; // --play-menus: play from the game's first screen
     std::string replayPath; // --replay <file>: watch the replay right at start
@@ -136,6 +138,8 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else if (a == "--view-mode" && next(v)) o.viewMode = static_cast<u32>(std::atoi(v)); // render::DebugView number (automated capture)
         else if (a == "--frames" && next(v)) o.frames = static_cast<u32>(std::atoi(v));
         else if (a == "--capture" && next(v)) o.capturePath = v;
+        else if (a == "--hidden") o.hidden = o.mute = true;
+        else if (a == "--mute") o.mute = true;
         else if (a == "--play") o.play = true;
         else if (a == "--play-menus") o.play = o.playMenus = true;
         else if (a == "--replay" && next(v)) o.replayPath = v;
@@ -198,7 +202,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else {
             std::printf(
                 "Usage: MkEditor [--project <folder>] [scene file] [--bodies n] [--debug]\n"
-                "  automation: --frames n --capture png --play [--players n] --replay rec [--replay-tick n] --bot --export --build-game --upgrade\n"
+                "  automation: --frames n --capture png [--hidden | --mute] --play [--players n] --replay rec [--replay-tick n] --bot --export --build-game --upgrade\n"
                 "              --project-settings --asset-select <path> --open-asset <path> --tables --sounds --lookdev [--lookdev-model <model>] [--lookdev-material <n>] [--lookdev-pixel x,y] [--pixel x,y] --look-through <id> --cutscene <name> --palette <text> --command <name> --feedback --composition --event-graph --module-window <module>/<title> --ui --ui-check --ui-render <ui/x.ui> <png>\n"
                 "  portrait: --portrait <model> <png> [--portrait-size WxH] [--portrait-frame bust|half|full] [--portrait-yaw degrees] [--portrait-clip \"clip seconds\"]\n"
                 "  tables: --write <tables/x.table> --from <text file> [--base <text file>] [--dry-run], --undo-write <tables/x.table> [--dry-run],\n"
@@ -295,8 +299,9 @@ int main(int argc, char** argv) {
 
     editor::startLook(opt.frames > 0, opt.theme);
     Window window;
-    if (!window.create({"MkEditor", opt.windowWidth, opt.windowHeight, editor::kEditorCaptionColor, WindowShow::Normal, true})) return 1;
-    if (!opt.frames) window.setPlacement(editor::loadPreferences().window); // automated runs keep a fixed size
+    if (!window.create({"MkEditor", opt.windowWidth, opt.windowHeight, editor::kEditorCaptionColor,
+                        opt.hidden ? WindowShow::Hidden : WindowShow::Normal, true})) return 1;
+    if (!opt.frames && !opt.hidden) window.setPlacement(editor::loadPreferences().window); // automated runs keep a fixed size
     render::Renderer renderer;
     bool restoreVsync = false; // multi-player play turns vsync off for its length
     if (!renderer.init({window.nativeHandle(), window.width(), window.height(), true, opt.debugLayer, opt.gpuCapture,
@@ -336,7 +341,7 @@ int main(int argc, char** argv) {
 
     // Sound: shared by the running game and the [Sound] panel preview
     audio::Engine audio;
-    audio.init({project.settings.audioVoices, false});
+    audio.init({project.settings.audioVoices, opt.mute});
     feedback::Player feedback(audio); // assets/game.feedback: shared by the running game and the [Feedback] panel preview
 
     editor::Editor editor;
@@ -521,6 +526,7 @@ int main(int argc, char** argv) {
             config.netJitterMs = opt.netJitterMs >= 0.0f ? opt.netJitterMs : editor.playJitterMs();
             config.netLossPercent = opt.netLossPercent >= 0.0f ? opt.netLossPercent : editor.playLossPercent();
             config.bot = opt.bot;
+            config.hidden = opt.hidden;
             config.shadow = editor.shadowCheck();
             config.rewind = editor.playRewind();
             config.menus = (editor.playMenus() || opt.playMenus) && !opt.bot;
@@ -605,7 +611,7 @@ int main(int argc, char** argv) {
 
         if (!editor.building() && !starting) ++frame;
         if (!opt.frames) {
-            const f64 fps = !window.minimized() && window.focused() ? 0.0 : playing ? 60.0 : 15.0; // a match in the background keeps up with its ticks
+            const f64 fps = !window.minimized() && (window.focused() || opt.hidden) ? 0.0 : playing ? 60.0 : 15.0; // a match in the background keeps up with its ticks
             if (fps != restFps) rest.setTargetFps(restFps = fps);
             rest.wait();
         }
