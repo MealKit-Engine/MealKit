@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.116; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.117; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the game module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only game
 #include <limits>
@@ -629,6 +629,35 @@ TEST_CASE(game, lan_room_tag_and_host) {
     guest.leave();
     host.leave();
     looking.setBrowsing(false);
+}
+#endif
+
+#if MEALKIT_HAS_NET
+// What a player types to join: six digits are a room code where codes work, and a room that can't be opened or entered is told apart (no relay listens here)
+TEST_CASE(game, room_code_failures) {
+    game::MatchServiceConfig config;
+    config.gameName = "mealkit_tests room_code_failures";
+    game::MatchService plain;
+    plain.init(config);
+    TEST_CHECK(!plain.joinsByCode() && plain.roomCode() == 0 && plain.openFailure() == game::OpenFailure::None);
+    config.relayUrl = "ws://127.0.0.1:1";
+    game::MatchService match;
+    match.init(config);
+    TEST_CHECK(match.joinsByCode());
+    const auto ended = [&] {
+        for (const f64 until = nowSeconds() + 12.0; nowSeconds() < until && match.phase() != game::MatchPhase::Ended; sleepSeconds(0.001)) match.update(nowSeconds());
+        return match.phase() == game::MatchPhase::Ended;
+    };
+    for (const char* code : {"123456", "123 456", " #123-456 "}) {
+        TEST_CHECK(match.join(code) && match.usesRelay());
+        TEST_CHECK(ended() && match.openFailure() == game::OpenFailure::Join && !match.error().empty());
+        match.leave();
+        TEST_CHECK(match.phase() == game::MatchPhase::Menu && match.openFailure() == game::OpenFailure::None && match.error().empty());
+    }
+    TEST_CHECK(match.host() && ended() && match.openFailure() == game::OpenFailure::Host);
+    match.leave();
+    TEST_CHECK(match.join("127.0.0.1:27962") && !match.usesRelay() && match.phase() == game::MatchPhase::Connecting); // still an address
+    match.leave();
 }
 #endif
 

@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.116; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.117; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/game/MatchService.h"
 
 #include "mealkit/core/Log.h"
@@ -22,6 +22,17 @@ constexpr bool kBrowser = true; // no UDP: relay rooms only
 #else
 constexpr bool kBrowser = false;
 #endif
+// The six digits of a relay room or an Epic lobby as people write them: "123456", "123 456", "123-456", "#123456". 0 = something else (an address)
+u64 typedRoomCode(const std::string& text) {
+    std::string digits;
+    for (const char c : text) {
+        if (c >= '0' && c <= '9') digits += c;
+        else if (c != ' ' && c != '-' && c != '#') return 0;
+    }
+    u64 code = 0;
+    return digits.size() == 6 && net::parseRoomCode(digits, code) ? code : 0;
+}
+
 constexpr const char* kNoRelay = "No relay server for multiplayer (game.relayUrl in mealkit.project)";
 } // namespace
 #endif
@@ -54,7 +65,7 @@ void MatchService::init(const MatchServiceConfig& config) {
     m_local.setLocalName(name);
     m_active.setTarget(m_local);
     m_error.clear();
-    m_relayFailed = false;
+    m_openFailure = OpenFailure::None;
 }
 
 void MatchService::resetSessions() {
@@ -107,7 +118,8 @@ u64 MatchService::nextSeed() {
 bool MatchService::playOffline() {
     if (m_active.state() != session::SessionState::Idle) return false;
     m_error.clear();
-    m_online = m_relayFailed = false;
+    m_online = false;
+    m_openFailure = OpenFailure::None;
     m_active.setTarget(m_local);
     return m_local.openOffline();
 }
@@ -131,7 +143,8 @@ bool MatchService::hostDirect(u16 port, u32 maxPlayers) {
     if (m_active.state() != session::SessionState::Idle) return false;
     if (kBrowser) return fail(kNoRelay);
     m_error.clear();
-    m_online = m_relayFailed = false;
+    m_online = false;
+    m_openFailure = OpenFailure::None;
     useNetwork();
     m_port = port ? port : m_config.defaultPort;
     m_maxPlayers = maxPlayers ? maxPlayers : m_config.defaultMaxPlayers;
@@ -145,7 +158,7 @@ bool MatchService::hostDirect(u16 port, u32 maxPlayers) {
 bool MatchService::hostOnline(u32 maxPlayers) {
     if (m_active.state() != session::SessionState::Idle || !onlineAvailable()) return false;
     m_error.clear();
-    m_relayFailed = false;
+    m_openFailure = OpenFailure::None;
     m_online = true;
     m_onlineHost = true;
     useNetwork();
@@ -156,13 +169,13 @@ bool MatchService::hostOnline(u32 maxPlayers) {
 
 bool MatchService::join(const std::string& address) {
     if (m_active.state() != session::SessionState::Idle) return false;
-    // Digits with a relay configured: a room code (a desktop build takes only the relay's six, the rest stays an address)
-    u64 code = 0;
-    if (!m_config.relayUrl.empty() && net::parseRoomCode(address, code) && (kBrowser || address.size() == 6)) return joinRelay(code);
+    // Six digits are a room code: of the relay if one is configured, else of the online service. The rest stays an address
+    if (const u64 code = joinsByCode() ? typedRoomCode(address) : 0) return m_config.relayUrl.empty() ? joinOnline(code) : joinRelay(code);
     if (kBrowser)
         return fail(m_config.relayUrl.empty() ? std::string(kNoRelay) : "Enter the room code (numbers only), not '" + address + "'");
     m_error.clear();
-    m_online = m_relayFailed = false;
+    m_online = false;
+    m_openFailure = OpenFailure::None;
     useNetwork();
     net::Address to;
     const bool resolved = net::startup() && net::resolveAddress(address.c_str(), m_config.defaultPort, to);
@@ -177,7 +190,7 @@ bool MatchService::join(const std::string& address) {
 bool MatchService::joinOnline(u64 lobbyId) {
     if (m_active.state() != session::SessionState::Idle || !onlineAvailable()) return false;
     m_error.clear();
-    m_relayFailed = false;
+    m_openFailure = OpenFailure::None;
     m_online = true;
     m_onlineHost = false;
     useNetwork();
@@ -188,7 +201,8 @@ bool MatchService::joinOnline(u64 lobbyId) {
 bool MatchService::hostRelay(u32 maxPlayers) {
     if (m_active.state() != session::SessionState::Idle) return false;
     m_error.clear();
-    m_online = m_relayFailed = false;
+    m_online = false;
+    m_openFailure = OpenFailure::None;
     m_relayed = true;
     useNetwork();
     m_maxPlayers = maxPlayers ? maxPlayers : m_config.defaultMaxPlayers;
@@ -198,7 +212,8 @@ bool MatchService::hostRelay(u32 maxPlayers) {
 
 bool MatchService::joinRelay(u64 code) {
     m_error.clear();
-    m_online = m_relayFailed = false;
+    m_online = false;
+    m_openFailure = OpenFailure::None;
     m_relayed = true;
     m_maxPlayers = 0; // joining
     useNetwork();
@@ -206,7 +221,27 @@ bool MatchService::joinRelay(u64 code) {
     return true;
 }
 
-u64 MatchService::roomCode() const { return m_relayed ? m_relay.code() : 0; }
+u64 MatchService::roomCode() const {
+    if (m_relayed) return m_relay.code();
+    return m_online && m_config.online && online::Service::lobbyCodes() ? m_config.online->lobbyId() : 0;
+}
+
+bool MatchService::joinsByCode() const { return !m_config.relayUrl.empty() || (onlineAvailable() && online::Service::lobbyCodes()); }
+
+// The game's message screen says it (phase Ended), not just the log
+void MatchService::openFailed(OpenFailure what, const char* message) {
+    m_error = message;
+    MEALKIT_WARN("%s", message);
+    resetSessions();
+    m_openFailure = what;
+}
+
+// Game screens needn't know about codes, so a desktop host says it in the lobby chat
+void MatchService::announceCode() {
+    const u64 code = m_net.state() == session::SessionState::Lobby ? roomCode() : 0;
+    if (!kBrowser && code && m_net.isHost() && code != m_announcedCode && m_net.sendChat("Room code: " + std::to_string(code)))
+        m_announcedCode = code;
+}
 
 void MatchService::leaveRelay() {
     // The room goes to the lockstep successor before the session sends its handoff (the transport keeps the connection until then)
@@ -220,12 +255,10 @@ void MatchService::updateRelay() {
     m_relay.update();
     if (m_relayed && m_net.state() == session::SessionState::Idle) {
         if (m_relay.state() == net::RelayRoom::State::Failed) {
-            // A wrong room code is the usual case: the game's message screen says so, not just the log
-            m_error = m_maxPlayers ? "Could not open a room on the relay server"
-                                   : "Could not join the room (wrong code, or the relay server cannot be reached)";
+            const bool hosting = m_maxPlayers != 0;
             leaveRelay();
-            resetSessions();
-            m_relayFailed = true;
+            if (hosting) openFailed(OpenFailure::Host, "Could not open a room on the relay server");
+            else openFailed(OpenFailure::Join, "Could not join the room (wrong code, or the relay server cannot be reached)");
         } else if (m_relay.state() == net::RelayRoom::State::InRoom) {
             if (m_relay.isOwner()) m_net.hostWith(m_relay.createTransport(), m_maxPlayers, m_config.inputDelay);
             else m_net.joinWith(m_relay.createTransport(), m_relay.ownerAddress());
@@ -240,9 +273,7 @@ void MatchService::updateRelay() {
         net::showRoomCode(code); // over the web page; nothing on desktop
         m_shownCode = code;
     }
-    // Desktop: game screens needn't know about codes, so the host says it in the lobby chat
-    if (!kBrowser && code && m_net.isHost() && code != m_announcedCode && m_net.sendChat("Room code: " + std::to_string(code)))
-        m_announcedCode = code;
+    announceCode();
 }
 
 #else
@@ -253,6 +284,7 @@ bool MatchService::join(const std::string&) { return fail("This build has no mul
 bool MatchService::joinOnline(u64) { return false; }
 bool MatchService::hostDirect(u16 port, u32 maxPlayers) { return host(port, maxPlayers); }
 u64 MatchService::roomCode() const { return 0; }
+bool MatchService::joinsByCode() const { return false; }
 #endif
 
 bool MatchService::start(u32 matchData) {
@@ -274,8 +306,10 @@ void MatchService::leave() {
     }
     m_announcer.close();
     leaveRelay();
+    m_announcedCode = 0;
 #endif
-    m_online = m_relayFailed = false;
+    m_online = false;
+    m_openFailure = OpenFailure::None;
     resetSessions();
     m_error.clear();
 }
@@ -286,15 +320,18 @@ bool MatchService::onlineAvailable() const { return m_config.online && m_config.
 void MatchService::inviteFriends() {
     if (m_online && m_config.online) m_config.online->inviteFriends();
 }
+
+bool MatchService::hasInviteWindow() const { return m_online && m_config.online && m_config.online->hasInviteWindow(); }
 #else
 bool MatchService::onlineAvailable() const { return false; }
 void MatchService::inviteFriends() {}
+bool MatchService::hasInviteWindow() const { return false; }
 #endif
 
 MatchPhase MatchService::phase() const {
     switch (m_active.state()) {
     case session::SessionState::Idle:
-        if (m_relayFailed) return MatchPhase::Ended; // the game shows error() and calls leave
+        if (m_openFailure != OpenFailure::None) return MatchPhase::Ended; // the game shows error() and calls leave
         return m_online || m_relayed ? MatchPhase::Opening : MatchPhase::Menu;
     case session::SessionState::Connecting: return MatchPhase::Connecting;
     case session::SessionState::Lobby: return MatchPhase::Lobby;
@@ -342,7 +379,10 @@ void MatchService::update(f64 now) {
         online->update();
         if (m_online && m_net.state() == session::SessionState::Idle) {
             if (online->lobbyState() == online::LobbyState::Failed) {
-                fail("The online lobby failed (see log)");
+                online->leaveLobby();
+                m_online = false;
+                if (m_onlineHost) openFailed(OpenFailure::Host, "Could not open an online room (see log)");
+                else openFailed(OpenFailure::Join, "Could not join the online room (wrong code, or it is gone)");
             } else if (online->lobbyState() == online::LobbyState::InLobby) { // lockstep session to the host's address (platform relay)
                 m_net.setUserId(online->localUserId());
                 if (online->isLobbyOwner()) {
