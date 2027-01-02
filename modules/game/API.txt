@@ -158,12 +158,12 @@
 +game/GameMain.h:41 int runGame(int argc, char** argv, const GameMainSpec& spec)  // Reads the command line and calls runGame below (--help, --system-info)
 +game/GameMain.h:50 void printBuildStamp()  // Prints build.txt next to the exe (written by Export: engine version, commit, content ha...
 +game/GameMain.h:54 template <class GameClass, class HeadlessClass> GameMainSpec gameMainSpec(const char* name)
- game/GameOptions.h:16 struct MatchOptions
- game/GameOptions.h:17 MatchOptions::enum class Mode
- game/GameOptions.h:62 using HeadlessOptions = MatchOptions
- game/GameOptions.h:64 struct WindowOptions
- game/GameOptions.h:118 bool parseGameArgs(int argc, char** argv, MatchOptions& match, WindowOptions* window)  // If window is nullptr, headless: window options are accepted and ignored, Steam isn't ac...
- game/GameOptions.h:120 void printGameUsage(const char* name, bool headless)  // --help output (name: game name, nullptr for headless)
+ game/GameOptions.h:15 struct MatchOptions
+ game/GameOptions.h:16 MatchOptions::enum class Mode
+ game/GameOptions.h:61 using HeadlessOptions = MatchOptions
+ game/GameOptions.h:63 struct WindowOptions
+ game/GameOptions.h:117 bool parseGameArgs(int argc, char** argv, MatchOptions& match, WindowOptions* window)  // If window is nullptr, headless: window options are accepted and ignored, Steam isn't ac...
+ game/GameOptions.h:119 void printGameUsage(const char* name, bool headless)  // --help output (name: game name, nullptr for headless)
  game/Gym.h:36 struct Request
  game/Gym.h:53 struct Reader
  game/Gym.h:56 void Reader::skip()

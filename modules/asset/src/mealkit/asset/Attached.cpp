@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.37.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.38.0; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/asset/Attached.h"
 
 #include "mealkit/asset/AnimStates.h"
