@@ -152,6 +152,16 @@ function(mealkit_same_module mine engine out)
     set(${out} ON PARENT_SCOPE)
 endfunction()
 
+# Files of an SDK that can't be in the repository (third_party/eos, third_party/steamworks): the game project's own copy, else the engine's.
+# A project's copy stays when the engine is updated, and each game has its own credentials
+function(mealkit_sdk_path out path)
+    if(NOT MEALKIT_IS_ENGINE AND EXISTS "${CMAKE_SOURCE_DIR}/third_party/${path}")
+        set(${out} "${CMAKE_SOURCE_DIR}/third_party/${path}" PARENT_SCOPE)
+    else()
+        set(${out} "${MEALKIT_ENGINE_DIR}/third_party/${path}" PARENT_SCOPE)
+    endif()
+endfunction()
+
 # Imports the libraries when they fit and sets out to ON; else says why the engine is compiled
 function(mealkit_use_libs out)
     set(${out} OFF PARENT_SCOPE)
@@ -195,7 +205,8 @@ function(mealkit_use_libs out)
         string(REPLACE "=" ";" backend "${backend}")
         list(GET backend 0 module)
         list(GET backend 1 folder)
-        file(GLOB sdk "${MEALKIT_ENGINE_DIR}/third_party/${folder}/sdk/*")
+        mealkit_sdk_path(sdk_dir ${folder}/sdk)
+        file(GLOB sdk "${sdk_dir}/*")
         if(NOT why AND sdk AND "online-${module}" IN_LIST MEALKIT_SELECTED_MODULES AND NOT MEALKIT_ONLINE STREQUAL "None")
             set(why "the online-${module} module is built with its SDK")
         endif()

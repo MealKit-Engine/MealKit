@@ -450,7 +450,7 @@ void Check::thirdParty(const fs::path& root, bool game) {
         if (e.directory) engineLibs.push_back(lower(e.name));
     for (const Entry& d : list(root, false)) {
         if (!d.directory) continue;
-        if (!game && icontains(kSdkFolders, d.name)) continue;
+        if (icontains(kSdkFolders, d.name)) continue; // SDKs that stay out of the repository
         if (game && contains(engineLibs, lower(d.name))) {
             err(d.path, "the engine already has this library (third_party/" + d.name + " in the engine) - do not add it again");
             continue;
