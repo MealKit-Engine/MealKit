@@ -62,13 +62,15 @@ inline EventGraph buildEventGraph(const std::vector<const systems::FlowRow*>& ro
 
     for (size_t r = 0; r < rows.size(); ++r) {
         const std::string system = systemOf(rows[r]->run), &with = rows[r]->with;
-        if (system.empty()) continue;
+        if (system.empty() || with.empty()) continue;
         for (size_t e = 0; e < graph.events.size(); ++e) {
             const EventGraph::Event& event = graph.events[e];
-            if (systemOf(event.when) != system) continue;
-            // "first_quest.1" is about "first_quest". Without a name on one side only the system says that they belong together
+            // Without a name on both sides only the system would say that they belong together, and that is often wrong: scoring for a
+            // team doesn't deal the teams again
+            if (event.from.empty() || systemOf(event.when) != system) continue;
+            // "first_quest.1" is about "first_quest"
             const bool same = with == event.from || (with.size() > event.from.size() && with[event.from.size()] == '.' && with.starts_with(event.from));
-            if (with.empty() || event.from.empty() || same || (named && named(system, with, event.from))) graph.followUps.push_back({r, e});
+            if (same || (named && named(system, with, event.from))) graph.followUps.push_back({r, e});
         }
     }
     return graph;
