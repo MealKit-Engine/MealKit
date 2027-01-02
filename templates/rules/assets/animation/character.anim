@@ -6,19 +6,43 @@
 
 state idle
   clip idle
+  -> jump if !grounded
   -> wave on Deliver
   -> move if speed > 0.6
 
 state move
   blend speed
     idle 0
+    walk 1.5
     run 5
   blendIn 0.2
+  -> jump if !grounded
   -> idle if speed < 0.4
 
 state wave
   clip wave
   loop false
   blendIn 0.1
+  -> move if speed > 0.6
+  -> idle if end
+
+# In the air
+state jump
+  clip jump
+  loop false
+  blendIn 0.1
+  -> land if grounded
+  -> fall if end
+
+state fall
+  clip fall
+  blendIn 0.25
+  -> land if grounded
+
+state land
+  clip land
+  loop false
+  blendIn 0.08
+  -> jump if !grounded
   -> move if speed > 0.6
   -> idle if end

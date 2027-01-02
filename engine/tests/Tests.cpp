@@ -1560,12 +1560,12 @@ TEST_CASE(platform, starter_clips) {
     const std::string engine = MEALKIT_ENGINE_DIR;
     TEST_CHECK(asset::importModel(engine + "/templates/shared/assets/models/animations/starter_clips.glb", starter, nullptr, error));
     TEST_CHECK(!starter.skeleton.human.empty());
-    for (const char* name : {"idle", "walk", "run", "sit", "clap", "nod", "cheer"})
+    for (const char* name : {"idle", "walk", "run", "sit", "clap", "nod", "cheer", "jump", "fall", "land"})
         TEST_CHECK(std::any_of(starter.clips.begin(), starter.clips.end(), [name](const asset::AnimationClip& c) { return c.name == name && c.duration > 0.0f; }));
     TEST_CHECK(asset::importModel(engine + "/engine/tests/data/assets/models/characters/rig_figure.glb", figure, nullptr, error));
-    // The figure keeps its own idle and run; the other five are added to it
+    // The figure keeps its own idle and run; the other eight are added to it
     const auto file = std::make_shared<const asset::AnimationFile>(asset::AnimationFile{starter.skeleton, starter.clips, starter.scale, false});
     std::vector<std::string> problems;
-    TEST_CHECK(asset::shareClips(file, figure.skeleton, figure.scale, figure.clips, problems) == 5);
+    TEST_CHECK(asset::shareClips(file, figure.skeleton, figure.scale, figure.clips, problems) == 8);
 }
 #endif
