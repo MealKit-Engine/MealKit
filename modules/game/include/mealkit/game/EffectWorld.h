@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.129; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.130; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 // What particle effects see of a running match: the surfaces they bounce off (`collide world`), the models they start on and are drawn as, and the
