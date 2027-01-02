@@ -1293,6 +1293,7 @@ Could not start %s = %s을(를) 실행하지 못했습니다
 Started %s = %s 실행
 Save or revert [Project Settings] first = [프로젝트 설정]을 먼저 저장하거나 되돌리세요
 Browser build: PNG folders or files under assets packed at half size (separated by spaces) = 브라우저 빌드: 절반 크기로 묶을 assets 아래 PNG 폴더나 파일 (공백으로 구분)
+Browser build: asset folders downloaded after the game starts, in this order; folder/* makes one per subfolder, subfolders of the same name share one (separated by spaces) = 브라우저 빌드: 게임이 시작된 뒤 내려받는 에셋 폴더 (적은 순서대로; folder/*는 하위 폴더마다 하나씩, 이름이 같은 하위 폴더는 함께; 공백으로 구분)
 Closed loop (the last point joins the first) = 닫힌 경로 (마지막 점이 첫 점과 이어짐)
 Smooth (a Catmull-Rom curve through the points instead of straight lines) = 부드럽게 (점을 직선 대신 Catmull-Rom 곡선으로 이음)
 Smooth steps per segment (2 to 32) = 구간당 곡선 분할 수 (2~32)
