@@ -78,6 +78,7 @@ game/Save.h
 game/BenchmarkExtras.h
 # Source modules' own editor windows and demos (editor/ folders only)
 editor/ModuleDemo.h
+editor/Icons.h
 
 # View side (view/, app/)
 platform/Window.h

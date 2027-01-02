@@ -65,89 +65,89 @@
  editor/FieldEditor.h:137 void sameLineAt(f32 x)  // Next item on the same row at x (window-local, like ImGui::SameLine), or right after the...
  editor/FieldEditor.h:140 std::string iconTitle(const char* glyph, const char* label)  // "<icon> <translated title>###<id>" for a window title, from a trl() style label
  editor/FuzzyMatch.h:9 using mkkit::fuzzyScore
- editor/ImGuiLayer.h:11 constexpr u32 kEditorCaptionColor  // Title bar color of editor windows (0xRRGGBB).
- editor/ImGuiLayer.h:16 inline constexpr const char* kAdd
- editor/ImGuiLayer.h:17 inline constexpr const char* kFolder  // add
- editor/ImGuiLayer.h:18 inline constexpr const char* kSearch  // folder
- editor/ImGuiLayer.h:19 inline constexpr const char* kGlobe  // search
- editor/ImGuiLayer.h:20 inline constexpr const char* kStar  // globe
- editor/ImGuiLayer.h:21 inline constexpr const char* kStarFilled  // star (empty star)
- editor/ImGuiLayer.h:22 inline constexpr const char* kView  // star_emphasis
- editor/ImGuiLayer.h:23 inline constexpr const char* kHide  // eye (visible)
- editor/ImGuiLayer.h:24 inline constexpr const char* kLock  // eye_off
- editor/ImGuiLayer.h:25 inline constexpr const char* kUnlock  // lock_closed
- editor/ImGuiLayer.h:27 inline constexpr const char* kBox  // lock_open Scene tree kind icons
- editor/ImGuiLayer.h:28 inline constexpr const char* kModel  // checkbox_unchecked (box)
- editor/ImGuiLayer.h:29 inline constexpr const char* kPin  // cube (model)
- editor/ImGuiLayer.h:30 inline constexpr const char* kArea  // location (spawn/marker)
- editor/ImGuiLayer.h:31 inline constexpr const char* kLight  // select_all_off (area)
- editor/ImGuiLayer.h:32 inline constexpr const char* kCamera  // lightbulb (point light)
- editor/ImGuiLayer.h:33 inline constexpr const char* kProbe  // camera (virtual camera)
- editor/ImGuiLayer.h:34 inline constexpr const char* kFlag  // circle_half_fill (reflection probe)
- editor/ImGuiLayer.h:35 inline constexpr const char* kPrefab  // flag (other game kinds)
- editor/ImGuiLayer.h:37 inline constexpr const char* kChevronDown  // library (prefab file, library) Toolbars, tabs and page lists
- editor/ImGuiLayer.h:38 inline constexpr const char* kChevronRight  // chevron_down (collapsible open, combo)
- editor/ImGuiLayer.h:39 inline constexpr const char* kPlay  // chevron_right (collapsible closed)
- editor/ImGuiLayer.h:40 inline constexpr const char* kStop  // play
- editor/ImGuiLayer.h:41 inline constexpr const char* kPeople  // stop
- editor/ImGuiLayer.h:42 inline constexpr const char* kCopy  // people (player count)
- editor/ImGuiLayer.h:43 inline constexpr const char* kTrash  // copy (duplicate)
- editor/ImGuiLayer.h:44 inline constexpr const char* kSettings  // delete
- editor/ImGuiLayer.h:45 inline constexpr const char* kMove  // settings
- editor/ImGuiLayer.h:46 inline constexpr const char* kRotate  // arrow_move (gizmo)
- editor/ImGuiLayer.h:47 inline constexpr const char* kScale  // arrow_rotate_clockwise (gizmo)
- editor/ImGuiLayer.h:48 inline constexpr const char* kCube  // resize (gizmo)
- editor/ImGuiLayer.h:49 inline constexpr const char* kSnap  // cube_tree (local axes)
- editor/ImGuiLayer.h:50 inline constexpr const char* kFocus  // grid_dots
- editor/ImGuiLayer.h:51 inline constexpr const char* kPerspective  // scan (frame the selection)
- editor/ImGuiLayer.h:52 inline constexpr const char* kOrtho  // cube_quick
- editor/ImGuiLayer.h:53 inline constexpr const char* kLit  // square
- editor/ImGuiLayer.h:54 inline constexpr const char* kSpeed  // weather_sunny (view mode)
- editor/ImGuiLayer.h:55 inline constexpr const char* kTree  // top_speed (camera speed)
- editor/ImGuiLayer.h:56 inline constexpr const char* kInspector  // text_bullet_list_tree (scene tree)
- editor/ImGuiLayer.h:57 inline constexpr const char* kData  // panel_right
- editor/ImGuiLayer.h:58 inline constexpr const char* kPreview  // table
- editor/ImGuiLayer.h:59 inline constexpr const char* kDebug  // desktop
- editor/ImGuiLayer.h:60 inline constexpr const char* kLog  // bug
- editor/ImGuiLayer.h:61 inline constexpr const char* kBuild  // text_bullet_list_ltr
- editor/ImGuiLayer.h:62 inline constexpr const char* kPerformance  // wrench
- editor/ImGuiLayer.h:63 inline constexpr const char* kSound  // gauge
- editor/ImGuiLayer.h:64 inline constexpr const char* kModule  // speaker_2
- editor/ImGuiLayer.h:65 inline constexpr const char* kImage  // puzzle_piece
- editor/ImGuiLayer.h:66 inline constexpr const char* kFont  // image (texture files)
- editor/ImGuiLayer.h:67 inline constexpr const char* kEffect  // text_font (font files)
- editor/ImGuiLayer.h:68 inline constexpr const char* kScreen  // sparkle (effects, feedback)
- editor/ImGuiLayer.h:69 inline constexpr const char* kState  // window (.ui screens)
- editor/ImGuiLayer.h:70 inline constexpr const char* kTests  // data_area
- editor/ImGuiLayer.h:71 inline constexpr const char* kBalance  // beaker
- editor/ImGuiLayer.h:72 inline constexpr const char* kInfo  // scales
- editor/ImGuiLayer.h:73 inline constexpr const char* kWarning  // info
- editor/ImGuiLayer.h:74 inline constexpr const char* kError  // warning
- editor/ImGuiLayer.h:76 inline constexpr const char* kPause  // error_circle Actions, one glyph per action across the suite (engine docs/TOOL_DESIGN.md...
- editor/ImGuiLayer.h:77 inline constexpr const char* kStep  // pause
- editor/ImGuiLayer.h:78 inline constexpr const char* kHistory  // next (one tick forward)
- editor/ImGuiLayer.h:79 inline constexpr const char* kSave  // history (keep the past to rewind to)
- editor/ImGuiLayer.h:80 inline constexpr const char* kUndo  // save
- editor/ImGuiLayer.h:81 inline constexpr const char* kRedo  // arrow_undo (undo, revert)
- editor/ImGuiLayer.h:82 inline constexpr const char* kRefresh  // arrow_redo
- editor/ImGuiLayer.h:83 inline constexpr const char* kFolderOpen  // arrow_clockwise (reload, rescan)
- editor/ImGuiLayer.h:84 inline constexpr const char* kLaunch  // folder_open (show in Explorer)
- editor/ImGuiLayer.h:85 inline constexpr const char* kSync  // open (open in its program)
- editor/ImGuiLayer.h:86 inline constexpr const char* kDocument  // arrow_sync (update)
- editor/ImGuiLayer.h:87 inline constexpr const char* kClose  // document (docs, log)
- editor/ImGuiLayer.h:88 inline constexpr const char* kRemove  // dismiss (close, dismiss)
- editor/ImGuiLayer.h:89 inline constexpr const char* kClear  // subtract (remove from a list)
- editor/ImGuiLayer.h:90 inline constexpr const char* kAccept  // eraser
- editor/ImGuiLayer.h:91 inline constexpr const char* kReset  // checkmark
- editor/ImGuiLayer.h:92 inline constexpr const char* kUp  // arrow_reset (every value back to its default)
- editor/ImGuiLayer.h:93 inline constexpr const char* kDown  // arrow_up (move up)
- editor/ImGuiLayer.h:94 inline constexpr const char* kImport  // arrow_down (move down)
- editor/ImGuiLayer.h:95 inline constexpr const char* kExport  // arrow_import (read a file of another format)
- editor/ImGuiLayer.h:96 inline constexpr const char* kCalculate  // arrow_export_ltr (write one)
- editor/ImGuiLayer.h:97 inline constexpr const char* kGrid  // table_calculator (change the selected cells by a number)
- editor/ImGuiLayer.h:100 using ImGuiLayer = debug::ImGuiLayer
- editor/ImGuiLayer.h:104 using mkkit::checkbox  // Every checkbox and radio button goes through these, never ImGui::Checkbox/RadioButton (...
- editor/ImGuiLayer.h:105 using mkkit::radioButton
++editor/Icons.h:8 inline constexpr const char* kAdd
++editor/Icons.h:9 inline constexpr const char* kFolder  // add
++editor/Icons.h:10 inline constexpr const char* kSearch  // folder
++editor/Icons.h:11 inline constexpr const char* kGlobe  // search
++editor/Icons.h:12 inline constexpr const char* kStar  // globe
++editor/Icons.h:13 inline constexpr const char* kStarFilled  // star (empty star)
++editor/Icons.h:14 inline constexpr const char* kView  // star_emphasis
++editor/Icons.h:15 inline constexpr const char* kHide  // eye (visible)
++editor/Icons.h:16 inline constexpr const char* kLock  // eye_off
++editor/Icons.h:17 inline constexpr const char* kUnlock  // lock_closed
++editor/Icons.h:19 inline constexpr const char* kBox  // lock_open Scene tree kind icons
++editor/Icons.h:20 inline constexpr const char* kModel  // checkbox_unchecked (box)
++editor/Icons.h:21 inline constexpr const char* kPin  // cube (model)
++editor/Icons.h:22 inline constexpr const char* kArea  // location (spawn/marker)
++editor/Icons.h:23 inline constexpr const char* kLight  // select_all_off (area)
++editor/Icons.h:24 inline constexpr const char* kCamera  // lightbulb (point light)
++editor/Icons.h:25 inline constexpr const char* kProbe  // camera (virtual camera)
++editor/Icons.h:26 inline constexpr const char* kFlag  // circle_half_fill (reflection probe)
++editor/Icons.h:27 inline constexpr const char* kPrefab  // flag (other game kinds)
++editor/Icons.h:29 inline constexpr const char* kChevronDown  // library (prefab file, library) Toolbars, tabs and page lists
++editor/Icons.h:30 inline constexpr const char* kChevronRight  // chevron_down (collapsible open, combo)
++editor/Icons.h:31 inline constexpr const char* kPlay  // chevron_right (collapsible closed)
++editor/Icons.h:32 inline constexpr const char* kStop  // play
++editor/Icons.h:33 inline constexpr const char* kPeople  // stop
++editor/Icons.h:34 inline constexpr const char* kCopy  // people (player count)
++editor/Icons.h:35 inline constexpr const char* kTrash  // copy (duplicate)
++editor/Icons.h:36 inline constexpr const char* kSettings  // delete
++editor/Icons.h:37 inline constexpr const char* kMove  // settings
++editor/Icons.h:38 inline constexpr const char* kRotate  // arrow_move (gizmo)
++editor/Icons.h:39 inline constexpr const char* kScale  // arrow_rotate_clockwise (gizmo)
++editor/Icons.h:40 inline constexpr const char* kCube  // resize (gizmo)
++editor/Icons.h:41 inline constexpr const char* kSnap  // cube_tree (local axes)
++editor/Icons.h:42 inline constexpr const char* kFocus  // grid_dots
++editor/Icons.h:43 inline constexpr const char* kPerspective  // scan (frame the selection)
++editor/Icons.h:44 inline constexpr const char* kOrtho  // cube_quick
++editor/Icons.h:45 inline constexpr const char* kLit  // square
++editor/Icons.h:46 inline constexpr const char* kSpeed  // weather_sunny (view mode)
++editor/Icons.h:47 inline constexpr const char* kTree  // top_speed (camera speed)
++editor/Icons.h:48 inline constexpr const char* kInspector  // text_bullet_list_tree (scene tree)
++editor/Icons.h:49 inline constexpr const char* kData  // panel_right
++editor/Icons.h:50 inline constexpr const char* kPreview  // table
++editor/Icons.h:51 inline constexpr const char* kDebug  // desktop
++editor/Icons.h:52 inline constexpr const char* kLog  // bug
++editor/Icons.h:53 inline constexpr const char* kBuild  // text_bullet_list_ltr
++editor/Icons.h:54 inline constexpr const char* kPerformance  // wrench
++editor/Icons.h:55 inline constexpr const char* kSound  // gauge
++editor/Icons.h:56 inline constexpr const char* kModule  // speaker_2
++editor/Icons.h:57 inline constexpr const char* kImage  // puzzle_piece
++editor/Icons.h:58 inline constexpr const char* kFont  // image (texture files)
++editor/Icons.h:59 inline constexpr const char* kEffect  // text_font (font files)
++editor/Icons.h:60 inline constexpr const char* kScreen  // sparkle (effects, feedback)
++editor/Icons.h:61 inline constexpr const char* kState  // window (.ui screens)
++editor/Icons.h:62 inline constexpr const char* kTests  // data_area
++editor/Icons.h:63 inline constexpr const char* kBalance  // beaker
++editor/Icons.h:64 inline constexpr const char* kInfo  // scales
++editor/Icons.h:65 inline constexpr const char* kWarning  // info
++editor/Icons.h:66 inline constexpr const char* kError  // warning
++editor/Icons.h:68 inline constexpr const char* kPause  // error_circle Actions, one glyph per action across the suite (engine docs/TOOL_DESIGN.md...
++editor/Icons.h:69 inline constexpr const char* kStep  // pause
++editor/Icons.h:70 inline constexpr const char* kHistory  // next (one tick forward)
++editor/Icons.h:71 inline constexpr const char* kSave  // history (keep the past to rewind to)
++editor/Icons.h:72 inline constexpr const char* kUndo  // save
++editor/Icons.h:73 inline constexpr const char* kRedo  // arrow_undo (undo, revert)
++editor/Icons.h:74 inline constexpr const char* kRefresh  // arrow_redo
++editor/Icons.h:75 inline constexpr const char* kFolderOpen  // arrow_clockwise (reload, rescan)
++editor/Icons.h:76 inline constexpr const char* kLaunch  // folder_open (show in Explorer)
++editor/Icons.h:77 inline constexpr const char* kSync  // open (open in its program)
++editor/Icons.h:78 inline constexpr const char* kDocument  // arrow_sync (update)
++editor/Icons.h:79 inline constexpr const char* kClose  // document (docs, log)
++editor/Icons.h:80 inline constexpr const char* kRemove  // dismiss (close, dismiss)
++editor/Icons.h:81 inline constexpr const char* kClear  // subtract (remove from a list)
++editor/Icons.h:82 inline constexpr const char* kAccept  // eraser
++editor/Icons.h:83 inline constexpr const char* kReset  // checkmark
++editor/Icons.h:84 inline constexpr const char* kUp  // arrow_reset (every value back to its default)
++editor/Icons.h:85 inline constexpr const char* kDown  // arrow_up (move up)
++editor/Icons.h:86 inline constexpr const char* kImport  // arrow_down (move down)
++editor/Icons.h:87 inline constexpr const char* kExport  // arrow_import (read a file of another format)
++editor/Icons.h:88 inline constexpr const char* kCalculate  // arrow_export_ltr (write one)
++editor/Icons.h:89 inline constexpr const char* kGrid  // table_calculator (change the selected cells by a number)
+ editor/ImGuiLayer.h:12 constexpr u32 kEditorCaptionColor  // Title bar color of editor windows (0xRRGGBB).
+ editor/ImGuiLayer.h:14 using ImGuiLayer = debug::ImGuiLayer
+ editor/ImGuiLayer.h:18 using mkkit::checkbox  // Every checkbox and radio button goes through these, never ImGui::Checkbox/RadioButton (...
+ editor/ImGuiLayer.h:19 using mkkit::radioButton
 +editor/ModuleDemo.h:36 class ModuleDemo
 +editor/ModuleDemo.h:39 explicit ModuleDemo::ModuleDemo(f32 ticksPerSecond = 0.0f)  // ticksPerSecond 0: nothing runs by itself, the demo has no clock
 +editor/ModuleDemo.h:42 static ModuleDemo ModuleDemo::atGameRate()  // The project's own tick rate, so seconds in the demo are seconds in the game
