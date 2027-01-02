@@ -27,6 +27,7 @@ public:
     void draw(const std::string& codeEditor);
     void bringToFront() { m_frontFrames = 30; }
     bool dirty() const;
+    std::vector<std::string> dirtyLabels() const; // the open files with edits
     void saveAll();
     // Closes every tab (project closed); unsaved edits are lost
     void closeAll() { m_docs.clear(); }

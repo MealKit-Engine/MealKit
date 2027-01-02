@@ -1,6 +1,6 @@
 # MealKit contracts
 
-What a game made with MealKit can rely on when it updates the engine. Scope decided in `docs/DECISIONS.md` 2026-11-03 ("Contract freeze scope"); the review is in `docs/CHANGELOG.md` "v0.9.0" and "Contract freeze review item 1"~"4". The rules for 1.x were added on 2027-01-02 (`docs/DECISIONS.md`, a proposal waiting for the user's yes).
+What a game made with MealKit can rely on when it updates the engine. Scope decided in `docs/DECISIONS.md` 2026-11-03 ("Contract freeze scope"); the review is in `docs/CHANGELOG.md` "v0.9.0" and "Contract freeze review item 1"~"4". The rules for 1.x were added on 2027-01-02 (`docs/DECISIONS.md`), and the user agreed to them the same day.
 
 ## Which versions keep it
 

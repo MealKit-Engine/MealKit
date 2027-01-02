@@ -263,20 +263,21 @@
 +platform/Window.h:75 bool Window::consumeResize()
 +platform/Window.h:78 bool Window::consumeWindowChange()  // true only once after the size changes true only once after nativeHandle() became a new...
 +platform/Window.h:83 void Window::close()
-+platform/Window.h:85 void Window::setTitle(const char* utf8)
-+platform/Window.h:86 void Window::setCursorCaptured(bool captured)
-+platform/Window.h:87 bool Window::cursorCaptured() const  // hide cursor + hold it at the window center, mouse movement still arrives as input().mou...
-+platform/Window.h:90 void Window::setCursorVisible(bool visible)  // Hide or show the cursor without holding it: it still moves freely and input().mouseX/Y...
-+platform/Window.h:91 bool Window::cursorVisible() const
-+platform/Window.h:93 void Window::setMode(WindowMode mode, u32 width, u32 height)  // Change window mode/size.
-+platform/Window.h:94 WindowMode Window::mode() const
-+platform/Window.h:96 std::vector<DisplaySize> Window::displaySizes() const  // Resolutions supported by the monitor the window is on (largest first, no duplicates)
-+platform/Window.h:98 WindowPlacement Window::placement() const  // Saved and restored between runs.
-+platform/Window.h:99 void Window::setPlacement(const WindowPlacement& placement)
-+platform/Window.h:101 Input& Window::input()
-+platform/Window.h:106 void Window::setTextInput(bool active, const std::string& current, u32 maxChars)  // A text input widget is being typed in (the game sets this from its UI every frame).
-+platform/Window.h:113 bool Window::textInputActive() const
-+platform/Window.h:114 void Window::setMessageHook(MessageHook hook, void* user)
-+platform/Window.h:117 std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Called from WndProc (Linux: for each XEvent, macOS: for each NSEvent).
-+platform/Window.h:143 bool clipboardText(std::string& out)  // The clipboard's text (UTF-8), through the window made last.
-+platform/Window.h:144 void setClipboardText(const std::string& text)
++platform/Window.h:85 void Window::keepOpen()  // the next pumpMessages returns false (the game menu's [Quit]) Takes a close back: the wi...
++platform/Window.h:87 void Window::setTitle(const char* utf8)
++platform/Window.h:88 void Window::setCursorCaptured(bool captured)
++platform/Window.h:89 bool Window::cursorCaptured() const  // hide cursor + hold it at the window center, mouse movement still arrives as input().mou...
++platform/Window.h:92 void Window::setCursorVisible(bool visible)  // Hide or show the cursor without holding it: it still moves freely and input().mouseX/Y...
++platform/Window.h:93 bool Window::cursorVisible() const
++platform/Window.h:95 void Window::setMode(WindowMode mode, u32 width, u32 height)  // Change window mode/size.
++platform/Window.h:96 WindowMode Window::mode() const
++platform/Window.h:98 std::vector<DisplaySize> Window::displaySizes() const  // Resolutions supported by the monitor the window is on (largest first, no duplicates)
++platform/Window.h:100 WindowPlacement Window::placement() const  // Saved and restored between runs.
++platform/Window.h:101 void Window::setPlacement(const WindowPlacement& placement)
++platform/Window.h:103 Input& Window::input()
++platform/Window.h:108 void Window::setTextInput(bool active, const std::string& current, u32 maxChars)  // A text input widget is being typed in (the game sets this from its UI every frame).
++platform/Window.h:115 bool Window::textInputActive() const
++platform/Window.h:116 void Window::setMessageHook(MessageHook hook, void* user)
++platform/Window.h:119 std::intptr_t Window::handleMessage(void* hwnd, u32 msg, std::uintptr_t wparam, std::intptr_t lparam)  // Called from WndProc (Linux: for each XEvent, macOS: for each NSEvent).
++platform/Window.h:145 bool clipboardText(std::string& out)  // The clipboard's text (UTF-8), through the window made last.
++platform/Window.h:146 void setClipboardText(const std::string& text)

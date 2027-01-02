@@ -274,6 +274,8 @@ public:
     bool gameKeyboardAllowed() const override; // whether the UI isn't using the keyboard during play
     bool gameMouseAllowed() const override;    // whether the mouse is over the viewport during play
     bool quitRequested() const { return m_quit; }
+    // The window's close button or Project > Exit: quits at once when everything is saved, else update() asks first
+    void requestQuit();
 
     void openPalette(const std::string& text) { m_palette.open(text); } // for automated tests/screenshots (--palette)
     void queueCommand(const std::string& name) { m_commands.queue(name); } // --command
@@ -465,6 +467,8 @@ private:
     bool m_playRequest = false;
     bool m_stopRequest = false;
     bool m_quit = false;
+    bool m_quitAsked = false; // the "Save the changes?" question is open
+    void drawQuitQuestion();
     std::string m_playStatus;
     mkkit::Notices m_notices; // the toast at the viewport's bottom right (MkKit)
     f64 m_time = 0.0;
