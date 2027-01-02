@@ -1852,3 +1852,5 @@ No module of this game reports an event. = 이 게임에는 이벤트를 알리�
 Deleted the event row '%s' (Ctrl+Z brings it back) = 이벤트 행 '%s'을(를) 지웠어요 (Ctrl+Z로 되돌려요)
 Deleted %d event rows (Ctrl+Z brings them back) = 이벤트 행 %d개를 지웠어요 (Ctrl+Z로 되돌려요)
 The event row is gone = 그 이벤트 행은 이제 없어요
+Ends after this time (s, 0: after the camera move and everything else) = 이 시간이 지나면 끝나요 (초, 0: 카메라 움직임과 나머지가 모두 끝난 뒤)
+Players' characters aren't drawn while playing = 재생하는 동안 플레이어 캐릭터를 그리지 않음
