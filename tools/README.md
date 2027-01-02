@@ -27,6 +27,7 @@ Index of `tools/`, by task. Each script's header comment has the details and opt
 | `upgrade_test.ps1` | Projects made with the published releases (everyone's and the newest preview) are upgraded, built and replayed (`check.ps1 -Only upgrade`, and before a release) |
 | `changed_areas.ps1`, `affected_tests.py` | Which checks and unit test areas a changed engine file needs (`check.ps1 -Changed`, `prepush.ps1`); which tests of a suite repository a changed file can affect |
 | `build_cache.sh` | Shares compiled objects between machines through packed ccache files in a shared folder (`restore`, `save`, `status`) |
+| `translate.ps1` | First drafts of a game's text in other languages: lists new and changed lines, checks and writes drafts, marks what a person reviewed. `check_translate.ps1` tests it |
 | `check_context_access.ps1`, `check_layout.ps1`, `check_libs.ps1`, `check_modules.ps1`, `check_platform.ps1`, `check_public_headers.ps1`, `check_strings.ps1` | Static checks `check.ps1` calls (GameContext access, folder layout, tool runtime boundary, engine modules, platform layer, public headers, UI strings) |
 | `ci_test.ps1`, `ci_compare.ps1` | CI: tests of one build; comparison of detmath bits and tick hashes across builds |
 | `android_test.ps1` | `ci_test.ps1`'s tests on an Android device over adb |
