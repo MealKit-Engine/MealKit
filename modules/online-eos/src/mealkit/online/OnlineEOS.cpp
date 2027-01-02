@@ -1,4 +1,4 @@
-// Vendored copy of module-online-eos v0.4.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online-eos v0.5.0; change it in that repo (tools\module.ps1 update), not here.
 // EOS backend (game builds with the EOS SDK and third_party/eos/credentials.txt, MEALKIT_EOS=1).
 // Login is EOS Connect (no Epic account). Builds that also have the Steam SDK (MEALKIT_EOS_STEAM=1) log in with a Steam web API ticket and
 // friend invites carry the lobby code through the Steam overlay (+connect_lobby <code>). Without Steam or without a Steam ID provider in the portal, device ID.
@@ -187,7 +187,11 @@ struct Service::Impl {
     void login() {
         EOS_Connect_CreateDeviceIdOptions o = {};
         o.ApiVersion = EOS_CONNECT_CREATEDEVICEID_API_LATEST;
+#ifdef _WIN32
         o.DeviceModel = "PC Windows";
+#else
+        o.DeviceModel = "PC Linux";
+#endif
         EOS_Connect_CreateDeviceId(connect, &o, this, [](const EOS_Connect_CreateDeviceIdCallbackInfo* info) {
             Impl* self = static_cast<Impl*>(info->ClientData);
             if (info->ResultCode != EOS_EResult::EOS_Success && info->ResultCode != EOS_EResult::EOS_DuplicateNotAllowed) {
@@ -596,6 +600,16 @@ void Service::leaveLobby() {
     m->lobby.clear();
     m->owner = 0;
     m->members = 0;
+}
+
+bool Service::lobbyCodes() { return true; }
+
+bool Service::hasInviteWindow() const {
+#if MEALKIT_EOS_STEAM
+    return m->available && m->steam;
+#else
+    return false;
+#endif
 }
 
 void Service::inviteFriends() {

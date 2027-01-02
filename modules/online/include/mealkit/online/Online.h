@@ -1,4 +1,4 @@
-// Vendored copy of module-online v0.4.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online v0.5.0; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Types.h"
@@ -77,6 +77,9 @@ public:
     void createLobby(u32 maxMembers);
     void joinLobby(u64 lobbyId);
     void leaveLobby();
+    // True when lobbyId() is a six-digit code people can tell each other and type (EOS). A Steam lobby is entered through an invite
+    static bool lobbyCodes();
+    bool hasInviteWindow() const; // inviteFriends() opens a window of the platform (Steam, also for an EOS lobby when Steam runs)
     void inviteFriends(); // invite window of the platform overlay (EOS: no friend list, so the lobby code is written to the log)
     LobbyState lobbyState() const;
     bool isLobbyOwner() const;

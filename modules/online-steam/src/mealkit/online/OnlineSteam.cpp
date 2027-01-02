@@ -1,4 +1,4 @@
-// Vendored copy of module-online-steam v0.4.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-online-steam v0.5.0; change it in that repo (tools\module.ps1 update), not here.
 // Steam backend (compiled only in game builds with the Steamworks SDK, MEALKIT_STEAM=1).
 #include "mealkit/online/Online.h"
 #include "mealkit/online/Workshop.h"
@@ -381,6 +381,9 @@ void Service::leaveLobby() {
     if (m->available && m->state == LobbyState::InLobby) SteamMatchmaking()->LeaveLobby(m->lobby);
     m->state = LobbyState::None;
 }
+
+bool Service::lobbyCodes() { return false; }
+bool Service::hasInviteWindow() const { return m->available; }
 
 void Service::inviteFriends() {
     if (m->available && m->state == LobbyState::InLobby) SteamFriends()->ActivateGameOverlayInviteDialog(m->lobby);
