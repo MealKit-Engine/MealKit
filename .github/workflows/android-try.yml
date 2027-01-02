@@ -34,7 +34,10 @@ jobs:
             ccache-frontend-
       - name: Headless partner
         shell: pwsh
-        run: tools/build.ps1 -Project . -Config Release -Target coop, coop_headless *> host.log; Get-Content host.log -Tail 3
+        run: |
+          tools/build.ps1 -Project . -Config Release -Target coop *> host.log; Get-Content host.log -Tail 3
+          tools/build.ps1 -Project . -Config AndroidHeadless -Target coop_headless, mealkit_tests *> host.log
+          Select-String -Path host.log -Pattern "error:|FAILED|CMake Error" | Select-Object -First 40 | ForEach-Object { $_.Line }; Get-Content host.log -Tail 3
       - name: Build
         shell: pwsh
         run: |
@@ -55,7 +58,7 @@ jobs:
           name: coop-apk
           path: |
             **/export/android/*.apk
-            build/linux/Release/bin/coop_headless
+            build/linux/AndroidHeadless/bin/*
   emulator:
     needs: build
     if: ${{ !cancelled() }}

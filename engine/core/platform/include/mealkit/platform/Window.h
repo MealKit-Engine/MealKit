@@ -73,6 +73,14 @@ public:
     // with false. Short work only: the system allows a few seconds. Other platforms never call it
     void setSuspendHandler(std::function<void(bool away)> handler) { m_suspend = std::move(handler); }
 
+    // Long work before the first frame (the renderer's start). On Android it runs on a thread of its own while the system's events are answered
+    // here: after 5 seconds without an answer Android offers the player to close the app. Other platforms just do it
+#if defined(__ANDROID__)
+    void whileAnswering(const std::function<void()>& work);
+#else
+    void whileAnswering(const std::function<void()>& work) { work(); }
+#endif
+
     void* nativeHandle() const { return m_hwnd; } // Windows: HWND, Linux: XlibWindowHandle*, macOS, iOS: CAMetalLayer*, Android: ANativeWindow*, browser: WebCanvasHandle*
     u32 width() const { return m_width; }
     u32 height() const { return m_height; }
