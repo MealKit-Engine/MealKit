@@ -52,6 +52,7 @@ asset/Fracture.h
 asset/CollisionImport.h
 asset/ModelCollision.h
 asset/Cutscene.h
+asset/Stage.h
 asset/NavMeshSettings.h
 asset/NavMeshBake.h
 asset/SceneNavMesh.h

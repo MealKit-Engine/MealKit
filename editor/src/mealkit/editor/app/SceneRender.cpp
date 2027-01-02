@@ -122,12 +122,19 @@ void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) con
     if (gameView) render::addSceneOccluders(m_scene, out); // while editing everything stays drawn
     const render::MeshId box = m_models->boxMesh();
     if (m_deforms.seconds() != m_animTime) m_deforms.begin(m_animTime, asset::windVelocity(render::FrameParams{}.windDirection, 1.0f));
+    const asset::StageFrame* stage = gameView ? nullptr : previewStage();
+    if (stage) render::addActors(out, *m_models, *stage, &m_deforms, eye);
     for (const Entity& e : m_scene.entities) {
         if (gameView && !scene::visibleInGame(e, m_gameTypes)) continue;
         if (!gameView && isHidden(e)) continue;
+        const asset::StageObject* staged = stage && !e.name.empty() ? stage->stage->find(e.name) : nullptr;
+        if (staged && staged->actor()) staged = nullptr;
+        if (staged && !staged->visible(stage->seconds)) continue;
         const bool collisionOnly = isCollisionOnly(e);
         if (collisionOnly && (gameView || (!m_showCollision && !isSelected(e.id)))) continue; // the game doesn't draw it either
-        const scene::Transform world = scene::worldTransform(m_scene, e);
+        scene::Transform world = scene::worldTransform(m_scene, e);
+        if (asset::StageKey at; staged && staged->place(stage->seconds, at))
+            world.position = at.position, world.rotation = at.rotation, world.scale = world.scale * at.scale;
         if (isArea(e) || collisionOnly) { // invisible area / collision box: only edges, so the inside (and the model it stands for) isn't hidden
             Vec3 centers[12], halves[12];
             const f32 thickness = std::max(0.05f, length(world.position - eye) * kAreaEdgeDraw);
@@ -178,7 +185,8 @@ void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) con
             for (u32 lod = 0; lod < model->lodCount; ++lod)
                 if (model->lods[lod] == mesh) inst.flags |= lod << render::kInstanceLodShift;
         }
-        if (model) render::addModel(out, *model, mesh, inst, scene::animField(e), m_animTime, m_deforms, e.id); // the clip from the anim field, shape keys, cloth
+        if (model && staged && (!staged->clips.empty() || !staged->faces.empty())) render::addStaged(out, *m_models, *model, *stage, *staged, inst, &m_deforms, e.id, eye);
+        else if (model) render::addModel(out, *model, mesh, inst, scene::animField(e), m_animTime, m_deforms, e.id); // the clip from the anim field, shape keys, cloth
         else out.add(mesh, inst);
     }
 }
@@ -197,9 +205,10 @@ bool Editor::previewCutscene(const std::string& name) {
     if (m_previewCutscenes.count() == 0) m_previewCutscenes.load();
     m_previewBrain.load(scene::Scene{});
     if (!m_previewBrain.playCutscene(m_previewCutscenes, name)) {
-        setStatus(trf("Cutscene '%s' has no playable camera clip (see the log)", name.c_str()), true);
+        setStatus(trf("Cutscene '%s' can't be played (see the log)", name.c_str()), true);
         return false;
     }
+    m_previewStrings.load(m_project.settings.language, m_project.settings.language);
     m_lookThrough = 0;
     m_cutscenePreview = name;
     m_previewSeconds = 0.0f;
@@ -212,6 +221,12 @@ void Editor::updateCameraPreview(f64 dt, f32 aspect) {
         m_cutscenePreview.clear();
     }
     if (m_lookThrough && !m_scene.find(m_lookThrough)) m_lookThrough = 0;
+    struct Cues { // whatever way this frame goes: the sounds and effects of the running cutscene, or the end of those it held
+        Editor& e;
+        ~Cues() {
+            if (e.m_feedback) e.m_previewCues.update(e.previewStage(), &e.m_scene, *e.m_feedback, e.m_audio);
+        }
+    } cues{*this};
     if (!previewing()) return;
     camera::BrainInput in;
     in.defaultFov = kFovY * (180.0f / 3.14159265f);
@@ -235,6 +250,11 @@ void Editor::updateCameraPreview(f64 dt, f32 aspect) {
         m_previewBrain.update(in);
     }
     if (!previewing()) return;
+    if (!m_lookThrough && !m_previewBrain.cutsceneMovesCamera()) { // it leaves the camera to the game: here to the editor
+        m_previewPose.position = m_cameraPos;
+        drawCameraPreviewLabel();
+        return;
+    }
     m_previewPose = m_previewBrain.pose();
     const Vec3 forward = m_previewPose.forward();
     m_view = lookAtLH(m_previewPose.position, m_previewPose.position + forward, rotate(m_previewPose.rotation, Vec3{0, 1, 0}));
@@ -242,7 +262,25 @@ void Editor::updateCameraPreview(f64 dt, f32 aspect) {
     drawCameraPreviewLabel();
 }
 
+// Who speaks and what, like the game's subtitle screen (game::Frontend) finds the text
+void Editor::drawPreviewSubtitles() {
+    f32 bottom = m_viewport.y + m_viewport.height - 24.0f; // const-ok: pixels, above the view's edge
+    ImDrawList& list = *ImGui::GetForegroundDrawList();
+    const auto& lines = m_previewCues.subtitles();
+    for (size_t i = lines.size(); i-- > 0;) {
+        const auto text = [&](const std::string& key) { return m_previewStrings.has(key) ? m_previewStrings.get(key) : key; };
+        const std::string who = m_previewStrings.has("speaker." + lines[i].first) ? m_previewStrings.get("speaker." + lines[i].first) : lines[i].first;
+        const std::string line = who.empty() ? text(lines[i].second) : who + ": " + text(lines[i].second);
+        const ImVec2 size = ImGui::CalcTextSize(line.c_str());
+        const ImVec2 at{m_viewport.x + (m_viewport.width - size.x) * 0.5f, bottom - size.y};
+        list.AddRectFilled({at.x - 8.0f, at.y - 4.0f}, {at.x + size.x + 8.0f, bottom + 4.0f}, IM_COL32(0, 0, 0, 160), 4.0f);
+        list.AddText(at, IM_COL32_WHITE, line.c_str());
+        bottom -= size.y + 12.0f;
+    }
+}
+
 void Editor::drawCameraPreviewLabel() {
+    if (!m_cutscenePreview.empty()) drawPreviewSubtitles();
     if (m_automated) return; // captures show only the camera's picture
     char text[200];
     if (!m_cutscenePreview.empty())

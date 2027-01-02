@@ -396,8 +396,8 @@ void Editor::drawPreviewHub() {
             for (u32 i = 0; i < m_previewCutscenes.count(); ++i) {
                 const asset::Cutscenes::Cutscene& c = m_previewCutscenes.at(i);
                 char label[160];
-                std::snprintf(label, sizeof(label), "%s (%.1f s)", c.name.c_str(), c.clip ? static_cast<double>(c.clip->duration) : 0.0);
-                if (ImGui::Selectable(label, c.name == m_cutscenePreview, c.clip ? 0 : ImGuiSelectableFlags_Disabled)) previewCutscene(c.name);
+                std::snprintf(label, sizeof(label), "%s (%.1f s)", c.name.c_str(), static_cast<double>(c.length));
+                if (ImGui::Selectable(label, c.name == m_cutscenePreview, c.playable() ? 0 : ImGuiSelectableFlags_Disabled)) previewCutscene(c.name);
             }
             if (m_previewCutscenes.count() == 0) ImGui::TextDisabled("%s", tr("No cutscenes in assets/cutscenes"));
             ImGui::EndDisabled();

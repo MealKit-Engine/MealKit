@@ -140,7 +140,9 @@ std::vector<mkcontract::fuzz::Target> mkcontract::fuzz::targets() {
                            "@format anim 1\nstate idle\n  clip Idle\n  -> run if speed > 0.1 and !down\nstate run\n  blend speed\n    Walk 1\n    Run 3\n  event 0.5 Step\n  -> idle if speed < 0.1\n"
                            "layer upper\n  mask spine\n  mask head 0.5\n  weight aiming\nstate none\n  empty\n  -> shoot on fire\nstate shoot\n  clip Shoot\n  loop false\n  -> none if end\n"
                            "layer aim\n  additive Aim\nstate aim\n  blend yaw pitch\n    Left -1 0\n    Up 0 1\n"}},
-            {"cutscene", cutscene, {"@format cutscene 1\nlength 4\ncamera 0 pos 0 1 2 look 0 0 0\ncamera 4 pos 2 1 2 look 0 0 0\nat 1 sound door\nat 2 caption hello 1.5\n"}},
+            {"cutscene", cutscene, {"@format cutscene 1\nlength 4\ncamera 0 pos 0 1 2 look 0 0 0\ncamera 4 pos 2 1 2 look 0 0 0\nat 1 sound door\nat 2 caption hello 1.5\n"
+                                    , "@format cutscene 2\nhidePlayers true\nactor Mina models/a.vrm\n  key 0 1 0 3 turn 0 180 0 scale 2\n  straight\n  anim 0 walk blend 0.3\n  face 2 happy 1\n"
+                                      "object Big Gate\n  hide 3\n  show 5\nsound 0.5 door for 2 at Big Gate\nvoice 1 hi at Mina\neffect 2 spark for 3 at Mina\nsubtitle 3 2.5 Mina: cut.hello\n"}},
             {"recording", recording, {std::string("MKINPUT1\3\0\0\0\1\0\0\0", 16) + std::string(64, '\0')}},
             {"scenario", scenario, {"seed 4\nscene a.scene\nticks 100\ntick 10 slots[0].falls == 3\ntick 2s score >= 1\n"}},
             {"project", project, {"@format project 1\nname Game\nengine 0.9\nstartScene a.scene\n"}},
