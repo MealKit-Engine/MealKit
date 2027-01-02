@@ -92,17 +92,19 @@ The Simulator needs no iPhone and no Apple account. It shows whether a game star
 
 **What you do, or Claude over Remote Control**
 
-- [ ] `pwsh tools/ios_simulator.ps1` in the engine's folder, and with `-Device iPad`. The sandbox starts, draws and takes taps on a simulated iPhone 17 (2027-01-01). Still to see: do two fingers work, does the notch cover anything, does the game go on after the home gesture and back, does the keyboard type Korean into a text field?
-- [ ] `pwsh tools/ios_simulator.ps1 -Game coop`, and join a match that runs on the Mac.
+- [ ] `pwsh tools/ios_simulator.ps1` in the engine's folder, and with `-Device iPad`. The sandbox starts, draws and takes taps on a simulated iPhone 17 (2027-01-01). Two fingers work, and a match goes on after leaving the app and coming back, also as the host (2027-01-02). Still to see: the home gesture itself (so far another app was opened), and Korean typed into a text field.
+- [x] `pwsh tools/ios_simulator.ps1 -Game coop`, and a match with a second player (an iPad in the Simulator, 2027-01-02).
+- [ ] On the Mac itself: F1, F2 and typing in the console of a development build (`build/macos/Release/bin/coop`). Claude can't press keys there.
 
 **What needs an iPhone or iPad** (probably an iPhone 11 or newer, for the GPU features the engine uses; nobody has checked the lower limit)
 
 - [ ] A free Apple Account is enough to put a game on your own device through Xcode; it stops starting after 7 days and has to be installed again. Build it with `build.ps1 -Config IosExport` and the signing values in MealKit-Docs "Building and shipping".
-- [ ] On the device: frame time, heat after 15 minutes, memory, touch, a gamepad, sound after a phone call, the microphone question, a match on Wi-Fi against the PC.
+- [ ] On the device: frame time, heat after 15 minutes, memory, touch, a gamepad, sound after a phone call, the microphone question, a match on Wi-Fi against the PC. Leave the app in that match for 3 and for 15 seconds: the PC waits 5 seconds, plays on, and the phone is back in its place by itself; no sound while it is away. Change from Wi-Fi to mobile data in a match over the internet. In a build made with `MEALKIT_PHONE_DEBUG_UI=1`, four fingers show the debug bar.
 
 **What needs a decision**
 
-- [ ] TestFlight and the App Store need the paid Apple Developer Program. Nothing before that does.
+- [ ] TestFlight and the App Store need the paid Apple Developer Program. Nothing before that does. The export makes the signed `.ipa` and its privacy manifest; nobody has signed or uploaded one.
+- [ ] Rooms over Epic's service on iPhone need Epic's iOS SDK, downloaded from your Epic developer portal. Without it the rooms of a relay server (`game.relayNativeUrl`) are there.
 
 ## Live edits (2026-12-30)
 
@@ -117,7 +119,7 @@ The Simulator needs no iPhone and no Apple account. It shows whether a game star
 - [ ] **Cross-platform determinism between real devices**: Windows ↔ Linux/Steam Deck, Windows ↔ macOS ARM64 with `mp_test.ps1 -Peer host|join -Remote <address>`; record the results, then merge the passing groups. Windows ↔ Linux can start now that the Linux game exe exists. If it fails: start "Fixed-point gameplay math" (`docs/ROADMAP.md` "Deferred features, now planned" #32) earlier.
 - [ ] **Crossplay**: a Windows ↔ Linux/macOS match over EOS on real devices.
 - [ ] **A Mac** for the macOS editor and Metal backend (stage 5); signing and notarization need an Apple developer account. The Vulkan 1.1 path (CHANGELOG "Android") makes MoltenVK an option before Metal.
-- [ ] **Gamepad on macOS and Android** (CHANGELOG "Gamepads on macOS and Android"; written without a Mac, a device or the NDK, never compiled): build both, then check on a real pad that the buttons, sticks, triggers and d-pad reach the game. macOS: Xbox, PlayStation and Switch Pro pads. Android: a Bluetooth pad (its right stick and triggers come on different axes by brand), and that an A press doesn't also act as a touch or system key.
+- [ ] **Gamepad on macOS and Android** (CHANGELOG "Gamepads on macOS and Android"; written without a Mac, a device or the NDK, macOS builds on GitHub's Macs, Android compiled 2027-01-02): build both, then check on a real pad that the buttons, sticks, triggers and d-pad reach the game. macOS: Xbox, PlayStation and Switch Pro pads. Android: a Bluetooth pad (its right stick and triggers come on different axes by brand), and that an A press doesn't also act as a touch or system key.
 - [ ] **Android on a device** (CHANGELOG "Android"): play a match with on-screen touch controls, check sound and a gamepad, measure frame time for an Android budget table.
 - [ ] **Two PCs for EOS** (two processes on one PC share a device ID): joining from two PCs, relay RTT and 4-player bandwidth (budget 10 KB/s), lobby owner on host migration, an `mp_test` EOS scenario. Several online backends enabled together comes with it.
 - [ ] **Compiler cache on Windows** (CHANGELOG "Working on the engine as a team"): after the push, run Actions > Build times and compare its `plain` and `sccache` tables, or run `tools\build_times.ps1` on a Windows PC with and without `MEALKIT_SCCACHE=1`. Then decide whether `MEALKIT_SCCACHE` becomes the default.
@@ -207,7 +209,7 @@ The Simulator needs no iPhone and no Apple account. It shows whether a game star
 
 What the planned items need from a person. The code side stays in `ROADMAP.md`.
 
-- [ ] **Voice chat (#3)**: the Steam and EOS voice paths (written, never run), a two-PC call with real microphones (echo, push-to-talk, latency by ear), the Android `RECORD_AUDIO` permission prompt on the phone (first start asks, allow turns the microphone on within a second, refuse stays listen-only; the APK build has never run with the new Java methods), a Steam and an EOS call between two accounts, and the browser microphone prompt. Agents check the codec, the jitter buffer and the hashes with the loopback test.
+- [ ] **Voice chat (#3)**: the Steam and EOS voice paths (written, never run), a two-PC call with real microphones (echo, push-to-talk, latency by ear), the Android `RECORD_AUDIO` permission prompt on the phone (first start asks, allow turns the microphone on within a second, refuse stays listen-only; the APK builds and starts with the new Java methods, the prompt itself was never answered), a Steam and an EOS call between two accounts, and the browser microphone prompt. Agents check the codec, the jitter buffer and the hashes with the loopback test.
 - [ ] **D3D12MA (#6), Forward+ (#9: `mkrender_compute` and `mkrender_golden` pass on DX12 and Vulkan, Windows, 2026-12-20; left: `sandbox --benchmark 10` with `forwardPlus On` (or the default `Auto`) in `mealkit.project` on a scene with 100+ lights, off against on, and read the `lightcull` row), GPU-driven rendering (#10), mesh shaders (#12), ray tracing (#13)**: the DX12 side is written on Linux, so each needs a Windows build and run; ray tracing and mesh shaders also need a GPU that supports them (DXR, mesh shader tier).
 - [ ] **ASTC on a phone**: an Android export on the Galaxy M44. The textures look as on the PC, and the log has no line about textures being decoded.
 - [ ] **Account servers (#26)**: a machine to host Nakama (or a PlayFab account), and the decision which one comes first.

@@ -269,11 +269,12 @@ Stand-ins that were written down only in code comments. None blocks the current 
 
 - [ ] **macOS file dialogs** (`platform/macos/FileDialog.cpp`): every dialog returns "cancelled". `NSOpenPanel` / `NSSavePanel` (an `.mm` file, ARC) is needed before the macOS editor (stage 5).
 - [ ] **macOS text input without IME composition** (`platform/macos/Window.mm`): Korean text arrives only once composed, so the composing syllable isn't shown. Needs `NSTextInputClient` on the view.
-- [ ] **What macOS and Android lack**: macOS has no online backend and no editor; Android no online backend and no live connection. The debug UI works from `platform/ImGuiPlatform.cpp` on both, without cursor shapes (never compiled for Android).
+- [ ] **What macOS and Android lack**: macOS has no online backend and no editor; Android no online backend and no live connection. The debug UI works from `platform/ImGuiPlatform.cpp` on both, without cursor shapes (on Android it is compiled but was never opened).
 - [ ] **WebGPU on Windows and macOS**: the surface exists only for X11, Emscripten and the iOS Simulator (`WgpuDevice.cpp`: "WebGPU surfaces aren't implemented on this OS yet"; `MealKit.cmake` stops with `FATAL_ERROR`). WebGPU also has no depth read (`depthTextureIndex` is 0), so soft particles (`kParticleSoftShift`) don't fade there.
 - [ ] **iOS, what is left after the first version** (`docs/changelog/2027-01-01-ios.md`; the user asked for iOS on 2027-01-01, the Simulator first; it doesn't hold up 1.0). In this order:
   1. No online backend, like Android.
   2. An upload to the store: the export makes the `.ipa`, but nobody has signed one yet (`docs/ROADMAP_HUMAN.md`).
+- [ ] **Android's whole screen**: in landscape a black bar stays beside the camera hole (`windowLayoutInDisplayCutoutMode`; the HUD then needs the safe area, as on iOS) and the system's navigation line stays over the picture (immersive mode). Both would be calls in `cmake/android/MealKitActivity.java`. Seen in the emulator 2027-01-02.
 - [ ] **Android store release** (`cmake/AndroidApk.cmake`): the APK is signed with a debug-style key; a store release needs an app bundle (AAB) and its own signing key.
 - [ ] **Android gamepad limits** (`platform/android/Gamepad.cpp`): one pad; no connect or disconnect (the NDK has no event for it, `InputManager.InputDeviceListener` through JNI would give one); buttons held at a focus loss stay down.
 
@@ -286,7 +287,6 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 ### Tier 1: voice chat
 #1 packet encryption, #2 Opus and #3 voice chat V1~V5 are done (`docs/CHANGELOG.md` "Packet encryption for direct UDP", "Opus and the stb_vorbis review", "Voice chat V1" … "Voice chat V5"; design in "Voice chat V1"). Left for agents:
 - [ ] **Browser voice, what is left**: the worklet build of `coop` runs (CHANGELOG "Browser voice and the relay"). Left: the microphone and a second player (a person with a microphone, `docs/ROADMAP_HUMAN.md`), and building the other samples for the web after the flag change.
-- [ ] **Android APK with the `RECORD_AUDIO` Java methods**: this machine has no Android SDK, NDK or Java, so an agent cannot build it here (the device try is in `docs/ROADMAP_HUMAN.md`).
 
 ### Tier 2: small library and format items
 None left: phones get ASTC textures from the cook (`docs/DECISIONS.md` 2027-01-02, was #7).
@@ -343,7 +343,7 @@ Re-reviewed 2026-12-07 for features common in Unity and Unreal that appear nowhe
 
 Re-reviewed 2026-12-07 for needs that appear nowhere in these documents (a keyword search of ROADMAP, ROADMAP_HUMAN, DECISIONS, CHANGELOG and CODING_MODEL, not a code audit: check the code before starting). Each needs a DECISIONS row decided with the user before code starts.
 
-- [ ] G18. **Mobile suspend and resume in a match, what is left** (S). Built: `docs/changelog/2027-01-02-leaving-the-app.md`. Left: Android on a device (the code was never compiled), and a word on screen for who left the app and how long the match still waits (the HUD names them, as for any player it waits for).
+- [ ] G18. **Mobile suspend and resume in a match, what is left** (S). Built: `docs/changelog/2027-01-02-leaving-the-app.md`. Works in the Android emulator too. Left: a word on screen for who left the app and how long the match still waits (the HUD names them, as for any player it waits for).
 - [ ] G19. **Mobile frame cap, heat and battery** (S–M). A project setting and player setting for 30/60 fps on phones, a lower cap on low battery or when the device reports thermal throttling (Android thermal API), shown in the benchmark. Ties into the Android budget table (`docs/ROADMAP_HUMAN.md` "Android on a device"). View side only.
 - [ ] G20. **Morph targets, what is left** (S). Shape keys are built (CHANGELOG "Faces, cloth and photo mode", `docs/DECISIONS.md` 2026-12-29). Mouth shapes from a voice line, talking faces in dialogue and weights in Look Dev too (CHANGELOG "Things that break, mouths that follow the voice, diving"). Left: trying the lips with recorded voices in a game (no sample has any), blending on the GPU when a game has more moving vertices than the budget.
 - [ ] G21. **HDR display output, what is left** (S). Built for DirectX 12 and Vulkan (changelog "Spoken menus, a safer chat, HDR screens"). Left: a look on a real HDR screen (`docs/ROADMAP_HUMAN.md`), then a calibration picture in the settings when the numbers alone are not enough; macOS (EDR) and browsers.
