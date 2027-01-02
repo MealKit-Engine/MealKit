@@ -29,6 +29,7 @@
 #include "mealkit/editor/EventGraph.h"
 #include "mealkit/editor/RulesWatch.h"
 #include "mealkit/editor/FuzzyMatch.h" // standard library only, so these two tests also run in the headless build
+#include "mealkit/editor/PortraitPose.h"
 #include "mealkit/editor/TableFindings.h"
 #include "mealkit/editor/UndoStack.h"
 
@@ -107,6 +108,21 @@ TEST_CASE(editor, rules_watch) {
     std::remove((dir + "/assets/talk/one.talk").c_str());
     TEST_CHECK((watch.changed() == std::vector<std::string>{"talk/one.talk"}));
     setProjectRoot(before);
+}
+
+// A portrait of an avatar after Character Setup stands in its idle clip, not in the T pose it was modeled in
+TEST_CASE(editor, portrait_pose) {
+    asset::Model model;
+    TEST_CHECK(editor::portraitPose(model, "").empty()); // no clips: as modeled
+    model.clips.resize(2);
+    model.clips[0].name = "run";
+    model.clips[1].name = "wave";
+    TEST_CHECK(editor::portraitPose(model, "").empty());
+    model.clips[1].name = "Idle"; // a file's own spelling
+    TEST_CHECK(editor::portraitPose(model, "") == "Idle");
+    model.clips[0].name = "idle";
+    TEST_CHECK(editor::portraitPose(model, "") == "idle");
+    TEST_CHECK(editor::portraitPose(model, "wave 0.5") == "wave 0.5"); // what was asked for wins
 }
 
 TEST_CASE(editor, fuzzy_match) {

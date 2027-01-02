@@ -14,7 +14,7 @@ struct PortraitOptions {
     u32 width = 768, height = 1024;
     std::string framing = "bust"; // bust (head and chest) | half (to the hips) | full (the whole model)
     f32 yaw = 0.0f;             // degrees the camera goes around the model from its front
-    std::string clip;           // pose: "<clip> [seconds]" of the model, empty: as modeled
+    std::string clip;           // pose: "<clip> [seconds]" of the model, empty: its idle clip, or as modeled without one
 };
 
 // 0: saved. Needs a window and a GPU, like --ui-render
