@@ -289,7 +289,7 @@ void Editor::pollBuild() {
     }
 }
 
-// The engine changed while this editor runs: its mealkit.dll is in use, so the build can't relink it. Offer to close, rebuild and reopen
+// The engine changed while this editor runs: its engine library is in use, so the build can't relink it. Offer to close, rebuild and reopen
 void Editor::drawEngineRestartPrompt() {
     // Stays asked until a button answers it: another modal (the project upgrade offer) may be up, and a popup opened during the
     // first frames is closed again by the startup window focus changes
@@ -298,7 +298,7 @@ void Editor::drawEngineRestartPrompt() {
     ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     if (!ImGui::BeginPopupModal("##engineRestart", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) return;
     const f32 width = ImGui::GetFontSize() * 30.0f;
-    selectableText("##changed", tr("The engine changed, but this editor is still using the old engine (mealkit.dll), so the engine can't be rebuilt while it is open."), width);
+    selectableText("##changed", trf("The engine changed, but this editor is still using the old engine (%s), so the engine can't be rebuilt while it is open.", fileName(engineLibraryPath()).c_str()), width);
     ImGui::Spacing();
     selectableText("##restart", tr("Restart saves your changes, closes the editor, builds the engine in a console window and opens this project again. The game code is built when it opens."), width, true);
     ImGui::Spacing();
