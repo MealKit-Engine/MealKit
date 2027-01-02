@@ -17,6 +17,7 @@ core/DetMath.h
 core/Random.h
 core/Hash.h
 core/Log.h
+core/Services.h
 core/Profile.h
 core/Version.h
 
@@ -54,6 +55,7 @@ asset/NavMeshSettings.h
 asset/NavMeshBake.h
 asset/SceneNavMesh.h
 asset/RootMotion.h
+asset/Retarget.h
 
 # Game boundary, running a match, entry points
 game/GameInstance.h
