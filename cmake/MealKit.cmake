@@ -91,7 +91,7 @@ else()
     elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
         # iPhone and iPad (cmake/toolchains/ios.cmake; build.ps1 IosSimulator, IosExport): the shipping game only (platform/ios/,
         # cmake/IosApp.cmake). Devices: Vulkan through the MoltenVK framework inside the .app. Simulator: WebGPU through Dawn, because its
-        # Metal has no argument buffers, which Vulkan's texture arrays need. No debug UI, live connection or online backend
+        # Metal has no argument buffers, which Vulkan's texture arrays need. No live connection or online backend
         set(MEALKIT_HEADLESS_ONLY OFF)
         set(MEALKIT_ONLINE "None" CACHE STRING "Online backend: Auto, Steam, EOS, None" FORCE)
         enable_language(OBJCXX)
@@ -104,7 +104,7 @@ else()
         endif()
     elseif(APPLE)
         # macOS: a Cocoa window with a CAMetalLayer, Vulkan through MoltenVK (platform/macos/; build.ps1 passes ON for every front end
-        # configuration). The Vulkan SDK supplies MoltenVK, the loader and DXC. No debug UI, editor or online backend there yet
+        # configuration). The Vulkan SDK supplies MoltenVK, the loader and DXC. No editor or online backend there yet
         option(MEALKIT_MACOS_FRONTEND "macOS: build the Cocoa window and the Vulkan (MoltenVK) renderer" OFF)
         if(MEALKIT_MACOS_FRONTEND)
             set(MEALKIT_HEADLESS_ONLY OFF)
@@ -158,7 +158,7 @@ if(ANDROID AND MEALKIT_BUILD_KIND STREQUAL "Editor")
     message(FATAL_ERROR "The Android build is the game only (build.ps1 AndroidExport); the editor runs on Windows and Linux.")
 endif()
 if(APPLE AND MEALKIT_BUILD_KIND STREQUAL "Editor")
-    message(FATAL_ERROR "The macOS and iOS builds are the game only for now (no ImGui platform layer); the editor runs on Windows and Linux.")
+    message(FATAL_ERROR "The macOS and iOS builds are the game only for now; the editor runs on Windows and Linux.")
 endif()
 if(EMSCRIPTEN AND MEALKIT_BUILD_KIND STREQUAL "Editor")
     message(FATAL_ERROR "The browser build is the game only (build.ps1 WebExport); the editor runs on Windows and Linux.")
@@ -332,13 +332,17 @@ endif()
 # When on, the engine target passes MEALKIT_DEBUG_UI=1 and the imgui.h path to the game. Game code wraps it in #if MEALKIT_DEBUG_UI.
 option(MEALKIT_DEBUG_UI "Include the debug UI (Dear ImGui) (OFF for build.bat Export)" ON)
 # Dev build (loads source assets and remembers the project folder) or shipping one: what was asked for (Export passes OFF), before the
-# platforms without an ImGui layer turn the debug UI off below. A macOS front end build without the debug UI is still a dev build
+# headless builds turn the debug UI off below
 set(MEALKIT_DEV_BUILD ${MEALKIT_DEBUG_UI})
+# Phones have no dev build: their app is a shipping one, with the debug UI added for a test (ios_simulator.ps1 -DebugUi). F1 or four fingers open it
+option(MEALKIT_PHONE_DEBUG_UI "Android, iOS: the debug UI in the exported app" OFF)
 if(MEALKIT_HEADLESS_ONLY OR MEALKIT_BUILD_KIND STREQUAL "Editor")
     set(MEALKIT_DEV_BUILD ON)
 endif()
-if(MEALKIT_HEADLESS_ONLY OR ANDROID OR APPLE) # Android, macOS, iOS: no ImGui platform layer yet
+if(MEALKIT_HEADLESS_ONLY)
     set(MEALKIT_DEBUG_UI OFF)
+elseif(ANDROID OR IOS)
+    set(MEALKIT_DEBUG_UI ${MEALKIT_PHONE_DEBUG_UI})
 elseif(MEALKIT_BUILD_KIND STREQUAL "Editor")
     set(MEALKIT_DEBUG_UI ON) # the editor draws with ImGui
 endif()

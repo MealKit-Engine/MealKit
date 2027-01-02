@@ -270,10 +270,10 @@ Stand-ins that were written down only in code comments. None blocks the current 
 
 - [ ] **macOS file dialogs** (`platform/macos/FileDialog.cpp`): every dialog returns "cancelled". `NSOpenPanel` / `NSSavePanel` (an `.mm` file, ARC) is needed before the macOS editor (stage 5).
 - [ ] **macOS text input without IME composition** (`platform/macos/Window.mm`): Korean text arrives only once composed, so the composing syllable isn't shown. Needs `NSTextInputClient` on the view.
-- [ ] **macOS and Android have no ImGui platform layer** (`cmake/MealKit.cmake`: "no ImGui platform layer yet"): no debug UI. Android also has no online backend and no live connection; macOS no online backend and no editor.
+- [ ] **What macOS and Android lack**: macOS has no online backend and no editor; Android no online backend and no live connection. The debug UI works from `platform/ImGuiPlatform.cpp` on both, without cursor shapes (never compiled for Android).
 - [ ] **WebGPU on Windows and macOS**: the surface exists only for X11, Emscripten and the iOS Simulator (`WgpuDevice.cpp`: "WebGPU surfaces aren't implemented on this OS yet"; `MealKit.cmake` stops with `FATAL_ERROR`). WebGPU also has no depth read (`depthTextureIndex` is 0), so soft particles (`kParticleSoftShift`) don't fade there.
 - [ ] **iOS, what is left after the first version** (`docs/changelog/2027-01-01-ios.md`; the user asked for iOS on 2027-01-01, the Simulator first; it doesn't hold up 1.0). In this order:
-  1. No online backend and no debug UI, like Android.
+  1. No online backend, like Android.
   2. An upload to the store: the export makes the `.ipa`, but nobody has signed one yet (`docs/ROADMAP_HUMAN.md`).
 - [ ] **Android store release** (`cmake/AndroidApk.cmake`): the APK is signed with a debug-style key; a store release needs an app bundle (AAB) and its own signing key.
 - [ ] **Android gamepad limits** (`platform/android/Gamepad.cpp`): one pad; no connect or disconnect (the NDK has no event for it, `InputManager.InputDeviceListener` through JNI would give one); buttons held at a focus loss stay down.

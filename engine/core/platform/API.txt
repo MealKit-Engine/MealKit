@@ -23,12 +23,12 @@
  platform/Gamepad.h:36 const PadState& Gamepads::first() const  // First connected pad (disconnected state if none).
  platform/Gamepad.h:37 u32 Gamepads::connectedCount() const
  platform/Gamepad.h:42 void Gamepads::rumble(u32 slot, f32 low, f32 high)  // Rumbles the pad in a slot: low is the heavy motor, high the light one, 0..1.
- platform/ImGuiPlatform.h:12 bool imguiPlatformInit(Window& window)  // Call after creating the ImGui context.
- platform/ImGuiPlatform.h:13 void imguiPlatformShutdown(Window& window)
- platform/ImGuiPlatform.h:14 void imguiPlatformNewFrame()
- platform/ImGuiPlatform.h:15 f32 imguiDpiScale(Window& window)
- platform/ImGuiPlatform.h:16 void imguiSetCaption(Window& window, u32 rgb, bool light)  // scale of the monitor the window is on (1.0 = 96 DPI)
- platform/ImGuiPlatform.h:17 bool imguiSystemLight()  // the title bar like the theme (rgb: 0xRRGGBB, where the system lets a program choose)
+ platform/ImGuiPlatform.h:13 bool imguiPlatformInit(Window& window)  // Call after creating the ImGui context.
+ platform/ImGuiPlatform.h:14 void imguiPlatformShutdown(Window& window)
+ platform/ImGuiPlatform.h:15 void imguiPlatformNewFrame()
+ platform/ImGuiPlatform.h:16 f32 imguiDpiScale(Window& window)
+ platform/ImGuiPlatform.h:17 void imguiSetCaption(Window& window, u32 rgb, bool light)  // scale of the monitor the window is on (1.0 = 96 DPI)
+ platform/ImGuiPlatform.h:18 bool imguiSystemLight()  // the title bar like the theme (rgb: 0xRRGGBB, where the system lets a program choose)
  platform/Image.h:11 struct Image
  platform/Image.h:18 bool loadImage(const std::string& path, u32 maxSize, Image& out)  // If the long side is larger than maxSize, scaled down keeping the aspect ratio.
  platform/Image.h:19 bool loadImageResource(int resourceId, u32 maxSize, Image& out)

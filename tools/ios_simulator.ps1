@@ -4,6 +4,7 @@
 #   -Game coop          which game, when the folder builds more than one
 #   -Device "iPad"      a simulated device whose name contains this (default: the one that is running, else the newest iPhone)
 #   -NoBuild            start what was built last
+#   -DebugUi            with the debug windows (F1, or four fingers on the screen)
 #   -GameArgs "--frames","600"   for the game
 # Needs Xcode with an iOS simulator (Xcode > Settings > Components), the Vulkan SDK, CMake and Ninja. The first build takes longest: it
 # also builds the game for the Mac, which packs the assets.
@@ -12,6 +13,7 @@ param(
     [string]$Game = "",
     [string]$Device = "",
     [switch]$NoBuild,
+    [switch]$DebugUi,
     [string[]]$GameArgs = @()
 )
 $ErrorActionPreference = "Stop"
@@ -29,6 +31,7 @@ if ($LASTEXITCODE -ne 0) { Fail "no iOS SDK: install Xcode from the App Store an
 
 if (-not $Game -and $Project -eq $engine) { $Game = "sandbox" }
 if (-not $NoBuild) {
+    $env:MEALKIT_PHONE_DEBUG_UI = if ($DebugUi) { "1" } else { "0" }
     $target = if ($Game) { "${Game}_export" } else { "game_export" }
     & (Join-Path $PSScriptRoot "build.ps1") -Project $Project -Config IosSimulator -Target $target
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
