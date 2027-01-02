@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.27; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.28; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/data/SnapshotUndo.h"
@@ -27,6 +27,10 @@ public:
     bool save(int which);
     bool saveAll(std::string* status);
     void revert(int which); // undoable
+    // Crash recovery: the file a save would write and its text (false: nothing unsaved), and that text put back as one
+    // undoable unsaved edit (false: no table writes that file)
+    bool unsavedText(int which, std::string& path, std::string& text) const;
+    bool recoverText(const std::string& path, const std::string& text);
     void draw(int which, bool rowPane);
     bool drawSelectedRow(int which);
     void collectProblems(int firstIndex, std::vector<std::pair<int, std::string>>& out) const;

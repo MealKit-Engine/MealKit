@@ -1,4 +1,4 @@
-// Vendored copy of module-asset v0.37.2; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-asset v0.38.1; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Math.h"
@@ -235,6 +235,7 @@ struct MaterialNotes {
 };
 
 // Model textures (render/TextureCache.h compresses them): what a glTF slot is used for
+// A phone's pack has ASTC 4x4 for all three, of the same size
 enum class TextureUsage : u8 {
     Color,  // baseColor·emissive: sRGB BC7
     Linear, // metallicRoughness: BC7 (linear)
@@ -242,7 +243,7 @@ enum class TextureUsage : u8 {
 };
 
 // Block-compressed texture formats. Same values as rhi::Format (render checks it), so cooked models store them unchanged
-enum class TextureFormat : u8 { Rgba8Unorm = 1, Bc7Unorm = 3, Bc7Srgb = 4, Bc5Unorm = 5 }; // Rgba8Unorm: terrain layer weights only
+enum class TextureFormat : u8 { Rgba8Unorm = 1, Bc7Unorm = 3, Bc7Srgb = 4, Bc5Unorm = 5, Astc4x4Unorm = 9, Astc4x4Srgb = 10 }; // Rgba8Unorm: terrain layer weights only
 
 struct CompressedTexture {
     u32 width = 0, height = 0, mipLevels = 0;

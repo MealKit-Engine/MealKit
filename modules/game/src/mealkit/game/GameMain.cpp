@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.123; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.125; change it in that repo (tools\module.ps1 update), not here.
 // main of the shipping exe (mealkit/game/GameMain.h). The game's app/main.cpp calls it via MEALKIT_GAME_MAIN.
 //
 //   <game>.exe                         games with menus start at the title (GameInstance::menus), otherwise solo play
@@ -67,6 +67,7 @@
 #include "mealkit/core/AllocCount.h"
 #include "mealkit/debug/ImGuiLayer.h"
 
+#include <functional>
 #include <imgui.h>
 #endif
 
@@ -402,7 +403,7 @@ int runGame(int argc, char** argv, const GameMainSpec& spec) {
     if (!win.makeModFolder.empty()) return runMakeMod(win.makeModFolder, win.makeModOut);
     if (!win.newModName.empty()) return runNewMod(win.newModName);
     if (!win.publishMod.empty()) return runPublishMod({win.publishMod, win.workshopId, win.workshopPreview, win.workshopNote, win.workshopPublic});
-    if (!win.cookPath.empty()) return cookGame(win.cookPath, win.cookWeb ? CookTarget::Web : win.cookAndroid ? CookTarget::Android : CookTarget::Desktop) ? 0 : 1;
+    if (!win.cookPath.empty()) return cookGame(win.cookPath, win.cookWeb ? CookTarget::Web : win.cookAndroid ? CookTarget::Android : win.cookIos ? CookTarget::Ios : CookTarget::Desktop) ? 0 : 1;
     if (std::string error; win.packPath.empty() && !downloadGamePack(spec.module->name, error))
         MEALKIT_FATAL("Cannot download the game data: %s", error.c_str()); // browser only
     // An extraction wants the game's own version of a file. Automated runs (tests, captures, benchmarks) don't log into Steam for the Workshop
@@ -1089,7 +1090,7 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
             renderer.setDecals(project.settings.decals || render::hasDecals(sceneAreas)); // decal objects need no project setting
             { // the game's view code (GameInstance::render) and what the engine adds to its draw list
             MEALKIT_ZONE("Draw list");
-            views.build(*game, ctx, front, photo.gameTime(now), [&](render::FrameParams& frame, render::DrawList& list) {
+            const auto addEngineParts = [&](render::FrameParams& frame, render::DrawList& list) {
                 addEffects(feedback, renderer, frame, list, ctx.view); // effects from the feedback table (drawn after opaque 3D)
                 feedback.addDistortions(list); // rings from `shockwave` rows: only while one is alive
                 if (project.settings.decals) feedback.addDecals(list); // pictures left by `decal` rows (needs Renderer::setDecals, applyRenderStyle)
@@ -1097,7 +1098,9 @@ int runGame(MatchOptions opt, const WindowOptions& win, const GameMainSpec& spec
                 sceneWater.add(sceneAreas, renderer, ctx.view, frame, list);
                 frame.time = static_cast<f32>(std::fmod(photo.gameTime(now), 4096.0)); // wind sway (wraps within f32 precision)
                 applyViewStyle(project.settings, frame); // procedural sky, automatic exposure
-            });
+            };
+            // By reference: std::function would copy the captures to the heap every frame
+            views.build(*game, ctx, front, photo.gameTime(now), std::ref(addEngineParts));
             }
 #if MEALKIT_LIVE
             aheadOfCamera = aheadOf(views.frame());

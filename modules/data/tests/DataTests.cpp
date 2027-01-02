@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.27; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.28; change it in that repo (tools\module.ps1 update), not here.
 // Unit tests of the data module, built into the engine's mealkit_tests (engine repo builds only; docs/ENGINE_MODULES.md "Tests").
 //   mealkit_tests --only data
 #include <limits>
@@ -166,6 +166,29 @@ TEST_CASE(data, text_table) {
     const std::vector<TextCells> rows{{"look", "a", "1", "x"}, {"look", "a", "2", "x"}, {"name", "n", "k"}}, hand{{"key", "look", "3"}, {"look", "a", "2", "y"}, {"name", "-"}};
     const std::vector<MergedRow> merged = mergeHandRows(rows, hand);
     TEST_CHECK(merged.size() == 2 && !merged[0].hand && merged[0].index == 0 && merged[1].hand && merged[1].index == 1);
+}
+
+// What the editor's crash recovery keeps of a text table (the changing file's path and text), put back after a restart
+TEST_CASE(data, text_table_recovery) {
+    using namespace mealkit::data;
+    const std::string folder = nativePath(executableDirectory() + "/text_table_recovery");
+    removeFile(folder + "/hand/made.txt");
+    createDirectories(folder);
+    const std::string made = "card/a\tcost\t3\ncard/b\tcost\t5\n";
+    TEST_CHECK(writeTextFile(folder + "/made.txt", made));
+    const TextTableInfo info = readTextTableInfos("@format text-tables 1\ntable\tmade.txt\ttools/make.py\tCosts\nrows\t*\t2\n")[0];
+    TextTable before;
+    TEST_CHECK(before.open(folder, info) && before.set(1, 2, "9") && before.dirty());
+    const std::string file = before.path(), kept = before.text();
+    TEST_CHECK(file == nativePath(folder + "/hand/made.txt") && !fileExists(file)); // nothing is written to keep it
+
+    TextTable after; // the next start
+    TEST_CHECK(after.open(folder, info) && !after.dirty() && after.path() == file && after.rows()[1].cells[2] == "5");
+    after.setText(kept);
+    TEST_CHECK(after.dirty() && after.rows().size() == 2 && after.rows()[1].hand && after.rows()[1].cells[2] == "9");
+    std::string now;
+    TEST_CHECK(after.save() && readTextFile(file, now) && now == kept);
+    TEST_CHECK(readTextFile(folder + "/made.txt", now) && now == made);
 }
 
 TEST_CASE(data, table_coedit) {

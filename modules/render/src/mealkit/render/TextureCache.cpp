@@ -1,4 +1,4 @@
-// Vendored copy of module-render v0.30.0; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-render v0.31.1; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/render/TextureCache.h"
 
 #include "mealkit/core/Log.h"
@@ -7,7 +7,7 @@
 
 #include "stb_image.h"
 
-// Files, cache folders and the dev-build rule; mips, BC7/BC5 blocks and the cache bytes are mkbake's (mkrender/Bake.h)
+// Files, cache folders and the dev-build rule; mips, blocks and the cache bytes are mkbake's (mkrender/Bake.h)
 namespace mealkit::render {
 namespace {
 
@@ -36,6 +36,12 @@ bool readCompressedTextureBytes(const std::string& bytes, CompressedTexture& out
     out.mipLevels = t.mipLevels;
     out.format = static_cast<asset::TextureFormat>(t.format);
     out.data = std::move(t.data);
+    return true;
+}
+
+bool setMobileTextures(bool mobile) {
+    if (mobile && !mkrender::hasTextureCompression(mkrender::TextureBlocks::Astc)) return false;
+    mkrender::setTextureBlocks(mobile ? mkrender::TextureBlocks::Astc : mkrender::TextureBlocks::Bc);
     return true;
 }
 

@@ -3,8 +3,8 @@
 #include "mealkit/editor/app/Editor.h"
 
 #include "mealkit/core/Log.h"
-#include "mealkit/editor/app/SavedText.h"
 #include "mealkit/editor/ImGuiLayer.h"
+#include "mealkit/editor/RecoveryWork.h"
 #include "mealkit/editor/Strings.h"
 
 #include <mkkit/Dialogs.h>
@@ -16,7 +16,6 @@
 namespace mealkit::editor {
 namespace {
 
-constexpr const char* kTuningFiles[] = {"assets/game.tuning", "assets/view.tuning"};
 constexpr std::string_view kAssets = "assets/";
 
 } // namespace
@@ -28,9 +27,15 @@ std::vector<mkkit::RecoveryFile> Editor::unsavedWork() {
     const std::string& root = m_project.directory;
     for (int i = 0; i < 2; ++i) {
         std::string text;
-        if (m_tuningPanel.unsavedText(i, text)) files.push_back({kTuningFiles[i], std::move(text)});
+        if (m_tuningPanel.unsavedText(i, text)) files.push_back({kRecoveryTuningFiles[i], std::move(text)});
     }
     for (int i = 0; m_tables && i < m_tables->docCount(); ++i) {
+        std::string file, changed; // a text table (tables.txt)
+        if (m_tables->unsavedText(i, file, changed)) {
+            std::string relative = relativeTo(root, file);
+            if (!relative.empty()) files.push_back({std::move(relative), std::move(changed)});
+            continue;
+        }
         const data::TableData* table = m_tables->docDirty(i) ? m_tables->tableData(i) : nullptr;
         if (!table) continue;
         const std::string relative = tableFile(i);
@@ -53,42 +58,35 @@ std::vector<mkkit::RecoveryFile> Editor::unsavedWork() {
 }
 
 void Editor::applyRecovered() {
-    const bool gameCode = m_tableList != nullptr; // until then, tuning and tables have no types to read with
-    std::erase_if(m_recovered, [&](const mkkit::RecoveryFile& file) {
-        const std::string path = m_project.directory + "/" + file.path;
-        for (int i = 0; i < 2; ++i)
-            if (file.path == kTuningFiles[i]) {
-                if (m_tuningPanel.recoverText(i, file.text)) return true;
-                if (!gameCode) return false;
-            }
-        if (file.path == kProjectFileName) {
-            const std::string scratch = recoveryScratchFile(m_project.directory);
-            game::ProjectFile read;
-            if (writeTextFile(scratch, file.text) && game::loadProjectFile(scratch, read)) {
-                m_projectPanel.recover(read);
-                return true;
-            }
-        }
-        if (file.path.ends_with(".table")) {
-            for (int i = 0; m_tables && i < m_tables->docCount(); ++i) {
-                const data::TableData* table = m_tables->tableData(i);
-                if (!table || tableFile(i) != file.path) continue;
-                const std::string scratch = recoveryScratchFile(m_project.directory);
-                data::TableText read;
-                if (!writeTextFile(scratch, file.text) || !data::readTableText(scratch, read)) break;
-                if (!m_tables->changeTable(i, [&](data::TableText& text) {
-                        text = read;
-                        return true;
-                    }))
-                    break;
-                return true;
-            }
-            if (!gameCode) return false;
-        }
-        // Texts, and anything no page can take: into the [Text] window, so nothing is dropped
-        m_textEditor.restore(nativePath(path), file.path.starts_with(kAssets) ? file.path.substr(kAssets.size()) : file.path, file.text);
+    const auto fullPath = [&](const std::string& path) { return nativePath(m_project.directory + "/" + path); };
+    RecoveryPages pages;
+    pages.tuning = [&](int which, const std::string& text) { return m_tuningPanel.recoverText(which, text); };
+    pages.projectSettings = [&](const std::string& text) {
+        const std::string scratch = recoveryScratchFile(m_project.directory);
+        game::ProjectFile read;
+        if (!writeTextFile(scratch, text) || !game::loadProjectFile(scratch, read)) return false;
+        m_projectPanel.recover(read);
         return true;
-    });
+    };
+    pages.textTable = [&](const std::string& path, const std::string& text) { return m_tables && m_tables->recoverText(fullPath(path), text); };
+    pages.table = [&](const std::string& path, const std::string& text) {
+        for (int i = 0; m_tables && i < m_tables->docCount(); ++i) {
+            if (!m_tables->tableData(i) || tableFile(i) != path) continue;
+            const std::string scratch = recoveryScratchFile(m_project.directory);
+            data::TableText read;
+            return writeTextFile(scratch, text) && data::readTableText(scratch, read) && m_tables->changeTable(i, [&](data::TableText& now) {
+                now = read;
+                return true;
+            });
+        }
+        return false;
+    };
+    // Texts, and anything no page can take: into the [Text] window
+    pages.textEditor = [&](const std::string& path, const std::string& text) {
+        m_textEditor.restore(fullPath(path), path.starts_with(kAssets) ? path.substr(kAssets.size()) : path, text);
+    };
+    const bool gameCode = m_tableList != nullptr; // until then, tuning and tables have no types to read with
+    restoreRecovered(m_recovered, gameCode, pages);
 }
 
 void Editor::updateRecovery() {

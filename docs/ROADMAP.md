@@ -273,11 +273,9 @@ Stand-ins that were written down only in code comments. None blocks the current 
 - [ ] **macOS and Android have no ImGui platform layer** (`cmake/MealKit.cmake`: "no ImGui platform layer yet"): no debug UI. Android also has no online backend and no live connection; macOS no online backend and no editor.
 - [ ] **WebGPU on Windows and macOS**: the surface exists only for X11, Emscripten and the iOS Simulator (`WgpuDevice.cpp`: "WebGPU surfaces aren't implemented on this OS yet"; `MealKit.cmake` stops with `FATAL_ERROR`). WebGPU also has no depth read (`depthTextureIndex` is 0), so soft particles (`kParticleSoftShift`) don't fade there.
 - [ ] **iOS, what is left after the first version** (`docs/changelog/2027-01-01-ios.md`; the user asked for iOS on 2027-01-01, the Simulator first; it doesn't hold up 1.0). In this order:
-  1. ASTC textures in the pack: a GPU without BC decodes them to RGBA8 at load, which takes 4 to 8 times the memory.
-  2. An app for the store: an asset catalog with the icons, a privacy manifest, `.ipa` packing. Signing needs the user's Apple account (`docs/ROADMAP_HUMAN.md`).
-  3. A player who leaves the app: iOS stops an app in the background, loading included, and a host who leaves stops the match for everyone. That is G18 below ("Mobile suspend and resume in a match").
-  4. No online backend and no debug UI, like Android.
-  5. The hints of the samples' HUDs name keys and the mouse ("F8", "left click") on a phone too, and a prompt shows the gamepad's button picture.
+  1. A player who leaves the app: iOS stops an app in the background, loading included, and a host who leaves stops the match for everyone. That is G18 below ("Mobile suspend and resume in a match").
+  2. No online backend and no debug UI, like Android.
+  3. An upload to the store: the export makes the `.ipa`, but nobody has signed one yet (`docs/ROADMAP_HUMAN.md`).
 - [ ] **Android store release** (`cmake/AndroidApk.cmake`): the APK is signed with a debug-style key; a store release needs an app bundle (AAB) and its own signing key.
 - [ ] **Android gamepad limits** (`platform/android/Gamepad.cpp`): one pad; no connect or disconnect (the NDK has no event for it, `InputManager.InputDeviceListener` through JNI would give one); buttons held at a focus loss stay down.
 
@@ -293,9 +291,7 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 - [ ] **Android APK with the `RECORD_AUDIO` Java methods**: this machine has no Android SDK, NDK or Java, so an agent cannot build it here (the device try is in `docs/ROADMAP_HUMAN.md`).
 
 ### Tier 2: small library and format items
-| # | Item | Proposed approach | Needs | Size |
-|---|---|---|---|---|
-| 7 | **Basis Universal / KTX2** | Measure two ways on the Android test phone and pick one: (a) the cook writes ASTC per platform (astc-encoder), (b) one KTX2 UASTC file transcoded at load to BC7, ASTC or ETC (transcoder only in the exe). Replaces the CPU BC decode (`docs/DECISIONS.md` 2026-12-01) | Android phone (see `docs/ROADMAP_HUMAN.md`) | M |
+None left: phones get ASTC textures from the cook (`docs/DECISIONS.md` 2027-01-02, was #7).
 
 ### Tier 3: rendering opt-ins (continues "Opt-in rendering features" above; each measured with `--benchmark`, DX12 and Vulkan together)
 | # | Item | Proposed approach | Needs | Size |

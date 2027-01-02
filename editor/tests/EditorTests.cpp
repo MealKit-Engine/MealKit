@@ -26,8 +26,11 @@
 #include "mealkit/platform/Paths.h"
 #include "mealkit/editor/BalanceRounds.h"
 #include "mealkit/editor/CodeEditorCommand.h"
+#include "mealkit/editor/DiskState.h"
 #include "mealkit/editor/EventGraph.h"
+#include "mealkit/editor/RecoveryWork.h"
 #include "mealkit/editor/RulesWatch.h"
+#include "mealkit/editor/StartScene.h"
 #include "mealkit/editor/FuzzyMatch.h" // standard library only, so these two tests also run in the headless build
 #include "mealkit/editor/PortraitPose.h"
 #include "mealkit/editor/TableFindings.h"
@@ -196,6 +199,119 @@ TEST_CASE(editor, write_findings) {
     const auto gone = findings(0, "row crate\n"); // another table still names the barrel
     TEST_CHECK(gone.size() == 1 && gone[0].error && gone[0].text.find("tables/drops.table row first") != std::string::npos);
     TEST_CHECK(findings(1, "row first\nkind box\n").size() == 1);
+}
+
+// Crash recovery keeps a document as the text its file would get (mealkit/editor/RecoveryWork.h)
+TEST_CASE(editor, recovery_keep) {
+    const std::string project = nativePath(executableDirectory() + "/recovery_keep");
+    createDirectories(project);
+    const std::string file = nativePath(project + "/view.tuning"), none = nativePath(project + "/new.tuning");
+    TEST_CHECK(writeTextFile(file, "# a comment\n"));
+    std::remove(none.c_str());
+    std::string scratch, out, now;
+    const auto save = [&](const std::string& path) { // as the pages do: the file's own lines stay, values change
+        scratch = path;
+        std::string text;
+        if (fileExists(path) && !readTextFile(path, text)) return false;
+        return writeTextFile(path, text + "speed 2\n");
+    };
+    TEST_CHECK(editor::textAfterSave(project, file, out, save) && out == "# a comment\nspeed 2\n");
+    TEST_CHECK(scratch != file && !fileExists(scratch));
+    TEST_CHECK(readTextFile(file, now) && now == "# a comment\n"); // the project isn't touched
+    TEST_CHECK(editor::textAfterSave(project, none, out, save) && out == "speed 2\n" && !fileExists(none));
+    TEST_CHECK(!editor::textAfterSave(project, file, out, [](const std::string&) { return false; }));
+
+    // A clean end removes what was kept only when nothing is waiting and every change was answered
+    TEST_CHECK(editor::mayRemoveRecovery(false, false, false) && editor::mayRemoveRecovery(false, true, true));
+    TEST_CHECK(!editor::mayRemoveRecovery(false, false, true) && !editor::mayRemoveRecovery(true, false, false) &&
+               !editor::mayRemoveRecovery(true, true, false));
+}
+
+// Where each recovered file goes back to
+TEST_CASE(editor, recovery_restore) {
+    std::vector<std::string> got;
+    bool typesLoaded = false;
+    editor::RecoveryPages pages;
+    pages.tuning = [&](int which, const std::string& text) {
+        if (!typesLoaded || text == "unreadable") return false;
+        got.push_back("tuning " + std::to_string(which) + " " + text);
+        return true;
+    };
+    pages.projectSettings = [&](const std::string& text) {
+        got.push_back("project " + text);
+        return text != "unreadable";
+    };
+    pages.textTable = [&](const std::string& path, const std::string& text) {
+        if (path != "content/hand/icons.txt") return false;
+        got.push_back("text table " + text);
+        return true;
+    };
+    pages.table = [&](const std::string& path, const std::string& text) {
+        if (!typesLoaded || path != "assets/tables/items.table") return false;
+        got.push_back("table " + text);
+        return true;
+    };
+    pages.textEditor = [&](const std::string& path, const std::string& text) { got.push_back("editor " + path + " " + text); };
+
+    std::vector<mkkit::RecoveryFile> files = {{"assets/game.tuning", "g"},          {"assets/view.tuning", "v"},
+                                              {"assets/tables/items.table", "i"},   {"content/hand/icons.txt", "h"},
+                                              {"mealkit.project", "p"},             {"assets/ui/hud.ui", "u"},
+                                              {"content/hand/gone.txt", "x"}};
+    editor::restoreRecovered(files, false, pages);
+    // Before the game code: tuning and definition tables wait, everything else is back
+    TEST_CHECK(files.size() == 3 && files[0].path == "assets/game.tuning" && files[1].path == "assets/view.tuning" && files[2].path == "assets/tables/items.table");
+    TEST_CHECK(got == std::vector<std::string>({"text table h", "project p", "editor assets/ui/hud.ui u", "editor content/hand/gone.txt x"}));
+    got.clear();
+    typesLoaded = true;
+    editor::restoreRecovered(files, true, pages);
+    TEST_CHECK(files.empty() && got == std::vector<std::string>({"tuning 0 g", "tuning 1 v", "table i"}));
+
+    // What no page can take is not dropped: into the text editor
+    got.clear();
+    files = {{"assets/game.tuning", "unreadable"}, {"assets/tables/old.table", "o"}, {"mealkit.project", "unreadable"}};
+    editor::restoreRecovered(files, true, pages);
+    TEST_CHECK(files.empty() && got == std::vector<std::string>({"editor assets/game.tuning unreadable", "editor assets/tables/old.table o",
+                                                                 "project unreadable", "editor mealkit.project unreadable"}));
+}
+
+// A tuning file changed on disk (mealkit/editor/DiskState.h)
+TEST_CASE(editor, disk_change) {
+    using editor::DiskChange;
+    editor::DiskState disk;
+    disk.synced(10);
+    TEST_CHECK(disk.look(10, false, false) == DiskChange::None && disk.look(10, true, false) == DiskChange::None);
+    TEST_CHECK(disk.look(0, false, false) == DiskChange::None); // the file is gone
+    TEST_CHECK(disk.look(11, false, false) == DiskChange::Reload);
+    disk.synced(11);
+    // Held (simulation values of a running match): read once the match ends
+    TEST_CHECK(disk.look(12, false, true) == DiskChange::None && disk.look(12, false, false) == DiskChange::Reload);
+    disk.synced(12);
+    // With unsaved edits: asked once, and nothing is read until answered
+    TEST_CHECK(disk.look(13, true, false) == DiskChange::Ask && disk.asking);
+    TEST_CHECK(disk.look(13, true, false) == DiskChange::None && disk.look(14, false, false) == DiskChange::None && disk.asking);
+    disk.synced(14); // "Keep mine" (or "Reload", or a save): the question is answered
+    TEST_CHECK(!disk.asking && disk.look(14, true, false) == DiskChange::None);
+    TEST_CHECK(disk.look(15, true, false) == DiskChange::Ask); // a later change asks again
+}
+
+// A start scene that isn't there (mealkit/editor/StartScene.h)
+TEST_CASE(editor, missing_start_scene) {
+    const std::string path = nativePath(executableDirectory() + "/missing_start.scene");
+    std::remove(path.c_str());
+    int loads = 0;
+    bool readable = false;
+    const auto load = [&](const std::string&) {
+        ++loads;
+        return readable;
+    };
+    TEST_CHECK(editor::openStartScene(path, load) == editor::StartScene::Missing && loads == 0);
+    TEST_CHECK(!fileExists(path)); // no default scene in its place
+    TEST_CHECK(editor::missingScene(path) && !editor::missingScene(""));
+    TEST_CHECK(writeTextFile(path, "x"));
+    TEST_CHECK(!editor::missingScene(path)); // back: Play is no longer refused
+    TEST_CHECK(editor::openStartScene(path, load) == editor::StartScene::Broken && loads == 1);
+    readable = true;
+    TEST_CHECK(editor::openStartScene(path, load) == editor::StartScene::Loaded && loads == 2);
 }
 
 } // namespace

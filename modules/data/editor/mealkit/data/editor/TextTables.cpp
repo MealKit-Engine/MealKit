@@ -1,4 +1,4 @@
-// Vendored copy of module-data v0.1.27; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-data v0.1.28; change it in that repo (tools\module.ps1 update), not here.
 #include "mealkit/data/editor/TextTables.h"
 
 #include "mealkit/editor/FieldEditor.h"
@@ -164,6 +164,26 @@ void TextTables::revert(int which) {
     if (doc.kind >= static_cast<int>(doc.table.info().kinds.size())) doc.kind = -1;
     doc.undo = std::move(history);
     doc.undo.mark();
+}
+
+bool TextTables::unsavedText(int which, std::string& path, std::string& text) const {
+    const Doc& doc = at(which);
+    if (!doc.table.dirty()) return false;
+    path = doc.table.path();
+    text = doc.table.text();
+    return true;
+}
+
+bool TextTables::recoverText(const std::string& path, const std::string& text) {
+    for (Doc& doc : m_docs) {
+        if (doc.table.path() != path) continue;
+        doc.undo.settle(false, [&] { return doc.table.text(); }); // an edit that is still open is a step of its own
+        doc.table.setText(text);
+        changed(doc);
+        doc.undo.settle(false, [&] { return doc.table.text(); });
+        return true;
+    }
+    return false;
 }
 
 void TextTables::collectProblems(int firstIndex, std::vector<std::pair<int, std::string>>& out) const {
