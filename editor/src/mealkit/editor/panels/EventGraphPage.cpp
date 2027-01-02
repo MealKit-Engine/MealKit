@@ -389,7 +389,7 @@ void Editor::drawEventGraphPage(bool editing) {
                 if (row == rowOf.end() || where.fromOut) return ImGui::CloseCurrentPopup();
                 ImGui::TextDisabled("%s", tr("When this happens"));
                 if (const std::string when = nameMenu(events); !when.empty()) {
-                    state.view.place(eventKey(when, ""), where.at);
+                    if (!eventOf.count(eventKey(when, ""))) state.view.place(eventKey(when, ""), where.at);
                     attach(ids[row->second], when, "");
                 }
             } else if (event != eventOf.end()) {
@@ -537,6 +537,7 @@ void Editor::drawEventGraphPage(bool editing) {
     if (change) {
         if (!m_tables->changeTable(doc, change)) setStatus(tr("The event row is gone"), true);
         else if (!choose.empty()) state.view.select(actionKey(choose));
+        saveEventGraphPlaces(); // a new box stands where its line was let go
     }
     if (!choose.empty()) { // its fields in the inspector
         const std::vector<std::string>& current = m_tables->docIds(doc);
