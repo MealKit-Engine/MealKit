@@ -269,7 +269,7 @@ Stand-ins that were written down only in code comments. None blocks the current 
 
 - [ ] **macOS file dialogs** (`platform/macos/FileDialog.cpp`): every dialog returns "cancelled". `NSOpenPanel` / `NSSavePanel` (an `.mm` file, ARC) is needed before the macOS editor (stage 5).
 - [ ] **macOS text input without IME composition** (`platform/macos/Window.mm`): Korean text arrives only once composed, so the composing syllable isn't shown. Needs `NSTextInputClient` on the view.
-- [ ] **What macOS and Android lack**: macOS has no online backend and no editor; Android no online backend and no live connection. The debug UI works from `platform/ImGuiPlatform.cpp` on both, without cursor shapes (never compiled for Android).
+- [ ] **What macOS and Android lack**: macOS has no online backend and no editor; Android no online backend and no live connection. The debug UI works from `platform/ImGuiPlatform.cpp` on both, without cursor shapes (on Android it is compiled but was never opened).
 - [ ] **WebGPU on Windows and macOS**: the surface exists only for X11, Emscripten and the iOS Simulator (`WgpuDevice.cpp`: "WebGPU surfaces aren't implemented on this OS yet"; `MealKit.cmake` stops with `FATAL_ERROR`). WebGPU also has no depth read (`depthTextureIndex` is 0), so soft particles (`kParticleSoftShift`) don't fade there.
 - [ ] **iOS, what is left after the first version** (`docs/changelog/2027-01-01-ios.md`; the user asked for iOS on 2027-01-01, the Simulator first; it doesn't hold up 1.0). In this order:
   1. No online backend, like Android.
@@ -286,7 +286,6 @@ Every row that was "Deferred" in `docs/DECISIONS.md` is now planned (`docs/DECIS
 ### Tier 1: voice chat
 #1 packet encryption, #2 Opus and #3 voice chat V1~V5 are done (`docs/CHANGELOG.md` "Packet encryption for direct UDP", "Opus and the stb_vorbis review", "Voice chat V1" … "Voice chat V5"; design in "Voice chat V1"). Left for agents:
 - [ ] **Browser voice, what is left**: the worklet build of `coop` runs (CHANGELOG "Browser voice and the relay"). Left: the microphone and a second player (a person with a microphone, `docs/ROADMAP_HUMAN.md`), and building the other samples for the web after the flag change.
-- [ ] **Android APK with the `RECORD_AUDIO` Java methods**: this machine has no Android SDK, NDK or Java, so an agent cannot build it here (the device try is in `docs/ROADMAP_HUMAN.md`).
 
 ### Tier 2: small library and format items
 None left: phones get ASTC textures from the cook (`docs/DECISIONS.md` 2027-01-02, was #7).

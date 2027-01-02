@@ -28,9 +28,9 @@ function Adb([string[]]$arguments) {
     $output = & $adb @adbArgs @arguments 2>&1 | ForEach-Object { "$_" }
     return ,@($output)
 }
-# Runs a command on the device; the exit code is printed last by the shell, since old adb versions don't return it
+# Runs a command on the device (HOME: the shell's own, /, can't be written to); the exit code is printed last by the shell, since old adb versions don't return it
 function Run-Device([string]$command, [string]$log) {
-    $output = Adb @("shell", "cd $DeviceRoot/bin && $command; echo __exit=`$?")
+    $output = Adb @("shell", "export HOME=$DeviceRoot/home; cd $DeviceRoot/bin && $command; echo __exit=`$?")
     $code = 1
     $last = $output | Where-Object { $_ -match '^__exit=(\d+)' } | Select-Object -Last 1
     if ($last -and $last -match '^__exit=(\d+)') { $code = [int]$Matches[1] }
@@ -54,10 +54,11 @@ $Out = (Resolve-Path $Out).Path
 # --- Push: exes always, data unless -NoPush (the paths the tests and headless exes read, relative to the engine folder)
 $samples = @(Get-ChildItem (Join-Path $root "samples") -Directory | Where-Object { Test-Path (Join-Path $_.FullName "mealkit.project") })
 if (-not $NoPush) {
-    Adb @("shell", "rm -rf $DeviceRoot && mkdir -p $DeviceRoot/bin $DeviceRoot/samples $DeviceRoot/engine/tests $DeviceRoot/templates/empty/assets $DeviceRoot/tools/blender-addon/mealkit $DeviceRoot/build/check") | Out-Null
+    Adb @("shell", "rm -rf $DeviceRoot && mkdir -p $DeviceRoot/bin $DeviceRoot/samples $DeviceRoot/engine/tests $DeviceRoot/templates/empty/assets $DeviceRoot/templates/shared/assets $DeviceRoot/home $DeviceRoot/tools/blender-addon/mealkit $DeviceRoot/build/check") | Out-Null
     $pushes = @(
         @("engine/tests/data", "engine/tests/data"),
         @("templates/empty/assets/ui", "templates/empty/assets/ui"),
+        @("templates/shared/assets/models", "templates/shared/assets/models"),
         @("tools/blender-addon/mealkit/schema.json", "tools/blender-addon/mealkit/schema.json"))
     foreach ($s in $samples) {
         Adb @("shell", "mkdir -p $DeviceRoot/samples/$($s.Name)") | Out-Null

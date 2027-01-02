@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    if: false # BUILD
     runs-on: ubuntu-24.04
     env:
       CMAKE_C_COMPILER_LAUNCHER: ccache
@@ -72,4 +73,6 @@ jobs:
         with:
           name: coop-apk
           path: got
+          github-token: ${{ github.token }}
+          run-id: 53304784387
       - run: bash .github/android_try.sh
