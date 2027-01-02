@@ -9,3 +9,6 @@ export/
 mealkit_editor.ini
 .upgrade_backup/
 *.new
+# Platform SDKs and Epic's portal values: their terms don't allow them in a repository, and the client secret doesn't belong in one
+third_party/eos/
+third_party/steamworks/

@@ -10,7 +10,12 @@ The lines 1.0 waits for that an agent can't finish alone. The others are in `doc
 
 - [ ] U1. **Windows PC with a real graphics card**: the list in "Building and testing on the user's Windows PC" passes with the 1.0 candidate, and the default preset's frame time is measured again (last: 2026-10-27).
 - [ ] U2. **By hand and by ear**: the small game or the tutorial's game played to the end with keyboard, mouse and a gamepad, with sound and rumble.
-- [ ] U3. **Internet play** (M4): choose and open what carries it (an Epic Online Services account, a Steam app, or a host for the relay), then play one match between two homes with no router setting changed. The match with a friend on 2027-01-01 went through Radmin VPN, so this is still open. For Epic: put the SDK (Windows and Linux) and `credentials.txt` in `third_party/eos`, build with `build.bat EOS`, **Play online** on one PC, type the lobby's room code on the other.
+- [ ] U3. **Internet play over Epic Online Services** (M4; chosen by the user on 2027-01-02): one match between two homes with no router setting changed and no VPN running (the match on 2027-01-01 went through Radmin VPN, so this is still open). Needs engine 0.9.121 or later and a second PC on another internet line (a friend's, or a laptop on a phone's hotspot; two games on one PC are the same Epic user).
+  1. Epic's developer portal (https://dev.epicgames.com/portal): the product of 2026-10-28, or a new one, with a client whose policy type is Peer2Peer. Download the C SDK there.
+  2. In your game project: the contents of the SDK's `SDK` folder in `third_party/eos/sdk`, the five values in `third_party/eos/credentials.txt` (manual, "Epic Online Services"). `third_party/eos/` must be in the project's `.gitignore`.
+  3. `build.bat Export`. The log has to say `online backend EOS`. Send the whole `export/windows/<name>` folder to the other PC.
+  4. Turn Radmin VPN off on both. PC 1: **Play online**, read out the room code. PC 2: join screen, type the code. Play a few minutes, then PC 1 leaves and PC 2 should go on as host.
+  5. Worth a look: does **Play online** appear a second or two after the menu, what ping does the lobby show, and does a match still run after more than an hour (Epic's login is renewed then)? If something fails, the log of both PCs says why.
 - [ ] U4. **Outside testers**: at least three people who have never seen MealKit install the published release and follow the tutorial without help; what stopped them is fixed.
 - [ ] U5. **Programmer friends' feedback** on ease of use, reported to Claude.
 - [ ] U6. **Clean machines**: install with the Manager, make, build, play and export a game on a Windows PC and a Linux PC that never had the source.
