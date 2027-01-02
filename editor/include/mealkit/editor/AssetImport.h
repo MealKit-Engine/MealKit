@@ -27,14 +27,19 @@ namespace fs = std::filesystem;
 
 constexpr size_t kMaxFiles = 500; // of one drop: a home folder let go by mistake isn't copied
 
+// With '/' on Windows too: asset paths, and the names written into a model
+inline std::string utf8Of(const fs::path& path) {
+    const std::u8string s = path.generic_u8string();
+    return std::string(s.begin(), s.end());
+}
 inline std::string extensionOf(const std::string& file) {
-    std::string e = mkcontract::utf8Of(mkcontract::pathOf(file).extension());
+    std::string e = utf8Of(mkcontract::pathOf(file).extension());
     for (char& c : e) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return e;
 }
 inline std::string nameOf(const std::string& file) {
     const fs::path p = mkcontract::pathOf(file);
-    return mkcontract::utf8Of(p.has_filename() ? p.filename() : p.parent_path().filename());
+    return utf8Of(p.has_filename() ? p.filename() : p.parent_path().filename());
 }
 inline bool isModel(const std::string& file) {
     const std::string e = extensionOf(file);
@@ -73,7 +78,7 @@ inline std::string assetPathOf(const std::string& file, const std::string& asset
     std::error_code ec;
     const fs::path a = fs::weakly_canonical(mkcontract::pathOf(assetsDir), ec);
     const fs::path f = fs::weakly_canonical(mkcontract::pathOf(file), ec);
-    const std::string relative = mkcontract::utf8Of(f.lexically_relative(a));
+    const std::string relative = utf8Of(f.lexically_relative(a));
     if (relative.empty() || relative == "." || relative == ".." || relative.starts_with("../")) return {};
     return relative;
 }
@@ -223,7 +228,7 @@ inline Plan plan(const std::string& file, const std::string& assetsDir, const st
     const fs::path source = mkcontract::pathOf(file), assets = mkcontract::pathOf(assetsDir);
     std::string into = targetFolder(file, folder);
     if (!sub.empty()) into += "/" + sub;
-    const std::string stem0 = mkcontract::utf8Of(source.stem()), suffix = mkcontract::utf8Of(source.extension());
+    const std::string stem0 = utf8Of(source.stem()), suffix = utf8Of(source.extension());
     const auto exists = [&](const std::string& to) {
         std::error_code ec;
         return fs::exists(assets / mkcontract::pathOf(to), ec);
@@ -243,7 +248,7 @@ inline Plan plan(const std::string& file, const std::string& assetsDir, const st
     std::vector<Copy> others;
     std::vector<std::pair<std::string, std::string>> renamed;
     std::set<std::string> used;
-    const auto differs = [&](const std::string& to, const std::string& content) { return exists(to) && !sameContent(mkcontract::utf8Of(assets / mkcontract::pathOf(to)), content); };
+    const auto differs = [&](const std::string& to, const std::string& content) { return exists(to) && !sameContent(utf8Of(assets / mkcontract::pathOf(to)), content); };
     const auto add = [&](std::vector<Copy>& list, Copy copy, const std::string& content) {
         if (differs(copy.to, content)) p.taken.push_back(copy.to);
         used.insert(copy.to);
@@ -272,7 +277,7 @@ inline Plan plan(const std::string& file, const std::string& assetsDir, const st
             }
             std::string content;
             std::error_code ec;
-            if (!fs::is_regular_file(from, ec) || !mkcontract::readFile(mkcontract::utf8Of(from), content)) {
+            if (!fs::is_regular_file(from, ec) || !mkcontract::readFile(utf8Of(from), content)) {
                 p.missing.push_back(n.uri);
                 continue;
             }
@@ -284,14 +289,14 @@ inline Plan plan(const std::string& file, const std::string& assetsDir, const st
             } else if (kind != ".bin") {
                 keep += ".bin";
             }
-            const std::string first = base + "/" + mkcontract::utf8Of(keep);
+            const std::string first = base + "/" + utf8Of(keep);
             std::string to = first;
             for (int i = 2; used.count(to) || (keepBoth && differs(to, content)); ++i) {
                 const fs::path k = mkcontract::pathOf(first);
-                to = mkcontract::utf8Of(k.parent_path() / k.stem()) + "_" + std::to_string(i) + mkcontract::utf8Of(k.extension());
+                to = utf8Of(k.parent_path() / k.stem()) + "_" + std::to_string(i) + utf8Of(k.extension());
             }
-            renamed.emplace_back(n.uri, mkcontract::utf8Of(mkcontract::pathOf(to).lexically_relative(mkcontract::pathOf(into))));
-            add(others, {mkcontract::utf8Of(from), to, {}, false}, content);
+            renamed.emplace_back(n.uri, utf8Of(mkcontract::pathOf(to).lexically_relative(mkcontract::pathOf(into))));
+            add(others, {utf8Of(from), to, {}, false}, content);
         }
     }
     const std::string text = withUris(bytes, renamed);
@@ -315,7 +320,7 @@ inline std::string apply(const Plan& plan, const std::string& assetsDir, bool re
         const fs::path to = assets / mkcontract::pathOf(c.to);
         std::error_code ec;
         if (fs::exists(to, ec)) {
-            if (sameContent(mkcontract::utf8Of(to), bytes)) continue;
+            if (sameContent(utf8Of(to), bytes)) continue;
             if (!replace) return c.to;
         }
         todo.emplace_back(&c, std::move(bytes));
@@ -325,7 +330,7 @@ inline std::string apply(const Plan& plan, const std::string& assetsDir, bool re
         fs::path part = to;
         part += ".part";
         std::error_code ec;
-        const bool written = mkcontract::writeFile(mkcontract::utf8Of(part), bytes);
+        const bool written = mkcontract::writeFile(utf8Of(part), bytes);
         if (written) fs::rename(part, to, ec);
         if (!written || ec) {
             fs::remove(part, ec);
@@ -371,7 +376,7 @@ inline Batch gather(const std::vector<std::string>& dropped, const std::string& 
             fs::recursive_directory_iterator it(folder, fs::directory_options::skip_permission_denied, ec), end;
             if (ec) b.unreadable.push_back(nameOf(path));
             for (; !ec && it != end; it.increment(ec)) {
-                const std::string name = mkcontract::utf8Of(it->path().filename());
+                const std::string name = utf8Of(it->path().filename());
                 const bool directory = it->is_directory(ec);
                 if (name.empty() || name[0] == '.') {
                     if (directory) it.disable_recursion_pending();
@@ -382,8 +387,8 @@ inline Batch gather(const std::vector<std::string>& dropped, const std::string& 
                     continue;
                 }
                 if (++seen > kMaxFiles) break;
-                std::string sub = mkcontract::utf8Of(it->path().parent_path().lexically_relative(folder.parent_path()));
-                add(mkcontract::utf8Of(it->path()), sub);
+                std::string sub = utf8Of(it->path().parent_path().lexically_relative(folder.parent_path()));
+                add(utf8Of(it->path()), sub);
             }
         } else if (fs::is_regular_file(p, ec)) {
             ++seen;
@@ -404,11 +409,11 @@ inline Batch gather(const std::vector<std::string>& dropped, const std::string& 
         bool skinned = false;
         if (!isModel(f.source) || !mkcontract::readFile(f.source, bytes) || !namedFiles(bytes, named, skinned)) continue;
         for (const Named& n : named)
-            companions.insert(mkcontract::utf8Of((mkcontract::pathOf(f.source).parent_path() / mkcontract::pathOf(n.uri)).lexically_normal()));
+            companions.insert(utf8Of((mkcontract::pathOf(f.source).parent_path() / mkcontract::pathOf(n.uri)).lexically_normal()));
     }
     for (const Item& f : files) {
         const fs::path p = mkcontract::pathOf(f.source).lexically_normal();
-        if (companions.count(mkcontract::utf8Of(p))) continue;
+        if (companions.count(utf8Of(p))) continue;
         if (extensionOf(f.source) == ".import") { // goes with the file beside it
             const std::string of = f.source.substr(0, f.source.size() - 7);
             if (std::any_of(files.begin(), files.end(), [&](const Item& o) { return o.source == of; })) continue;
