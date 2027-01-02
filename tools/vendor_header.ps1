@@ -41,13 +41,13 @@ function Set-VendorHeader([string]$path, [string]$module, [string]$version) {
     if ($new -ne $file.text) { Write-VendorText $path $file.bom $new }
 }
 
-# A copy of the file without its vendored header in a temp file (for comparing with the repo's blob), or "" when it has none
-function New-VendorStrippedCopy([string]$path) {
-    if (-not (Test-VendorHeaderFile $path)) { return "" }
-    $file = Read-VendorText $path
-    $stripped = Remove-VendorHeaderText $file.text
-    if ($stripped -eq $file.text) { return "" }
-    $temp = [IO.Path]::GetTempFileName()
-    Write-VendorText $temp $file.bom $stripped
-    return $temp
+# The file's bytes without its vendored header (for comparing with the repo's blob)
+function Get-VendorBody([string]$path) {
+    $bytes = [IO.File]::ReadAllBytes($path)
+    if (-not (Test-VendorHeaderFile $path)) { return , $bytes }
+    $latin1 = [Text.Encoding]::GetEncoding(28591) # one character per byte
+    $text = $latin1.GetString($bytes)
+    $body = [regex]::Replace($text, '\A(\xEF\xBB\xBF)?// Vendored copy of module-[^\r\n]*(\r\n|\n)', '$1')
+    if ($body.Length -eq $text.Length) { return , $bytes }
+    return , $latin1.GetBytes($body)
 }
