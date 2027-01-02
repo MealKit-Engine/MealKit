@@ -55,6 +55,7 @@ The engine version is `VERSION` at the repo root. **MealKit is a beta on 0.x unt
 - **MINOR** (0.9 → 0.10): a breaking change to a contract in `docs/CONTRACTS.md` (the listed public headers, `GameInstance` `kApiVersion`, file formats), or a finished stage 5 platform. Also bumps `ENGINE_VERSION` in MealKit-Docs.
 - **Contracts stay stable by default**: a change prefers additions; a breaking one needs a `docs/DECISIONS.md` row first, an `upgrade_project.ps1` migration, and a CHANGELOG note on what a game must change.
 - Simulation results are guaranteed only within one simulation version (unchanged from `docs/DECISIONS.md` 2026-11-03).
+- **From 1.0** (not released): MINOR only adds, and a breaking change waits for 2.0, so the MINOR line above is about 0.x (`docs/CONTRACTS.md` "Which versions keep it").
 
 ### 1.0 checklist
 
@@ -83,7 +84,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - [ ] Q1. The commit to be released is green on Linux, Windows and macOS in every repository, and `tools/check.ps1` in full has no failure. Now: engine 0.9.110 is green; MkFx 0.18.0 fails its window picture test `mkfx_window_dark` on macOS.
 - [ ] Q2. No known fault that crashes, loses work, desyncs or stops a new user's first hour. Known now: nobody has loaded a character made in VRoid Studio.
 - [x] Q3. A test takes a project made with the release everyone has (0.9.72) and one made with the newest preview, upgrades each with `upgrade_project.ps1`, builds it and plays its replays (`tools/upgrade_test.ps1`, `check.ps1 -Only upgrade`; 0.9.72 and 0.9.115 to engine 0.9.117, `arena` and `empty` templates, Linux, 2027-01-02: the recordings from before the upgrade replayed with the same hashes. Not run on Windows, and the projects had no code of their own).
-- [ ] Q4. `docs/CONTRACTS.md` says what 1.x versions keep compatible, and the manual and reference match the released version. Now: the contract is written for 0.9.x.
+- [ ] Q4. `docs/CONTRACTS.md` says what 1.x versions keep compatible, and the manual and reference match the released version. Now: `docs/CONTRACTS.md` has the 1.x rules (2027-01-02, waiting for the user's yes on its choices), and the manual and reference were compared with main at 0.9.118. The released version is older than main, so "match the released version" can only be checked against the release that becomes 1.0, with its docs branch `1.0`.
 - [x] Q5. Every tool ships the licenses of what it links, generated the way the engine's are (MkRender 0.70.3, MkUI 0.45.5, MkFx 0.19.1, MkAudio 0.31.2, MkManager 0.18.4, MkQA 0.19.2: the `<tool>_notices` tests pass and each Linux package holds `THIRD_PARTY_NOTICES.txt`, 2027-01-02; Windows packages not built, no release has these versions yet).
 
 **Release and promotion**
