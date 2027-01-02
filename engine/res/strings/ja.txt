@@ -1241,6 +1241,7 @@ Could not start %s = %sを起動できません
 Started %s = %sを起動しました
 Save or revert [Project Settings] first = 先に[プロジェクト設定]を保存するか戻してください
 Browser build: PNG folders or files under assets packed at half size (separated by spaces) = ブラウザービルド: 半分のサイズでパックするassets内のPNGフォルダーやファイル(空白区切り)
+Browser build: asset folders downloaded after the game starts, in this order; folder/* makes one per subfolder, subfolders of the same name share one (separated by spaces) = ブラウザビルド: ゲーム開始後にダウンロードするアセットフォルダー（書いた順。folder/* はサブフォルダーごとに 1 つ、同じ名前のサブフォルダーはまとめる。空白区切り）
 Closed loop (the last point joins the first) = 閉じたループ(最後の点が最初につながる)
 Smooth (a Catmull-Rom curve through the points instead of straight lines) = 滑らか(直線ではなく点を通るCatmull-Rom曲線)
 Smooth steps per segment (2 to 32) = 区間ごとの滑らかな段数(2～32)

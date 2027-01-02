@@ -1241,6 +1241,7 @@ Could not start %s = %s nicht startbar
 Started %s = %s gestartet
 Save or revert [Project Settings] first = Erst [Projekteinstellungen] speichern oder zurücksetzen
 Browser build: PNG folders or files under assets packed at half size (separated by spaces) = Browser-Build: PNG-Ordner oder -Dateien unter assets, halb so groß gepackt (durch Leerzeichen getrennt)
+Browser build: asset folders downloaded after the game starts, in this order; folder/* makes one per subfolder, subfolders of the same name share one (separated by spaces) = Browser-Build: Asset-Ordner, die nach dem Spielstart in dieser Reihenfolge geladen werden; folder/* ergibt einen je Unterordner, gleichnamige Unterordner teilen sich einen (durch Leerzeichen getrennt)
 Closed loop (the last point joins the first) = Geschlossene Schleife (letzter Punkt verbindet mit erstem)
 Smooth (a Catmull-Rom curve through the points instead of straight lines) = Glatt (Catmull-Rom-Kurve durch die Punkte statt Geraden)
 Smooth steps per segment (2 to 32) = Glatte Stufen pro Segment (2 bis 32)
