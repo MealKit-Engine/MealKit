@@ -157,7 +157,15 @@ void Editor::addSceneObjects(render::DrawList& out, Vec3 eye, bool gameView) con
             continue;
         }
         if (e.is(scene::kTypeScatter)) { // instances only (the layer object itself has no shape)
-            render::addScatter(out, *m_models, e, eye, !gameView && isSelected(e.id) ? render::kInstanceHighlight : 0u);
+            std::vector<asset::ScatterGround> grounds; // for a layer whose instances lean with the terrain
+            if (scene::readObject<scene::ScatterFields>(e).align > 0.0f)
+                for (const scene::Entity& t : m_scene.entities)
+                    if (t.is(scene::kTypeTerrain))
+                        if (asset::Terrain* terrain = terrainOf(t)) {
+                            const scene::Transform at = scene::worldTransform(m_scene, t);
+                            grounds.push_back({&terrain->map, at.position, at.scale});
+                        }
+            render::addScatter(out, *m_models, e, eye, !gameView && isSelected(e.id) ? render::kInstanceHighlight : 0u, grounds);
             continue;
         }
         if (e.is(scene::kTypeSprite)) { // image quad (render/Sprites.h)
