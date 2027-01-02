@@ -1,0 +1,5 @@
+## Particle effects placed in a level (2027-01-02; MkRender ROADMAP RD1; modules scene 0.14.0 and game 0.2.130, MkRender 0.77.0; not released)
+
+- **A new object kind `effect`** (module-scene `kTypeEffect`, `EffectFields`): one field, the name of `assets/effects/<name>.fx`. It is a view-only marker, outside the content hash, so recordings and online play don't change. The scene format stays 6: old scenes read as before. An engine before this draws such an object as a 1 m box.
+- **In the game and in editor play** it plays where the object is (`game::holdSceneEffects`), with its lights, thinned by distance and graphics preset like every effect. One that doesn't loop plays once. The effects are those of the scene the game started with, as its decals and water are; a cutscene that moves the object doesn't move the effect in the game.
+- **In MkRender** they play in the view, follow moves and file changes, and View > Play particle effects switches them off. `collide world`, `shape mesh` and particle shaders are the game's only: in the editor view particles pass through, a mesh shape is a sphere and particles have no shader of their own.

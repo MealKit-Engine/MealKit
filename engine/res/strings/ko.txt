@@ -1782,6 +1782,7 @@ Opacity (0..1) = 불투명도 (0~1)
 Order (where decals overlap the higher one is on top) = 순서 (데칼이 겹치면 높은 쪽이 위)
 Fades out at this distance from the camera (m, 0: never) = 카메라에서 이 거리만큼 멀어지면 사라짐 (m, 0: 안 사라짐)
 Decal = 데칼
+Particle effect = 파티클 효과
 Left stick: how far its knob is from the middle = 왼쪽 스틱: 손잡이가 가운데에서 벗어난 거리
 Left stick: how far its knob is from the middle, down = 왼쪽 스틱: 손잡이가 가운데에서 아래로 벗어난 거리
 Right stick: how far its knob is from the middle = 오른쪽 스틱: 손잡이가 가운데에서 벗어난 거리

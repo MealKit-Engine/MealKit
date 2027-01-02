@@ -158,6 +158,19 @@ TEST_CASE(scene, scene_hierarchy) {
 }
 
 // Reverb zones are view-only areas: fields read back, and adding one doesn't change the content hash (multiplayer peers may differ)
+// A placed particle effect is a view-only marker: in the list of what isn't drawn, never in the content hash, and its file name survives a round trip
+TEST_CASE(scene, scene_effect) {
+    scene::Scene s;
+    const u64 empty = s.contentHash();
+    scene::Entity& e = s.add(scene::kTypeEffect, "Fire");
+    e.position = {1, 2, 3};
+    e.fields = {{"effect", "fire"}};
+    TEST_CHECK(s.contentHash() == empty);
+    TEST_CHECK(!scene::visibleInGame(e, nullptr));
+    TEST_CHECK(scene::undrawnObjects(s, nullptr).entities.size() == 1);
+    TEST_CHECK(scene::readObject<scene::EffectFields>(e).effect == "fire");
+}
+
 TEST_CASE(scene, scene_reverb_zone) {
     scene::Scene s;
     s.add(scene::kTypeSolid, "floor");
