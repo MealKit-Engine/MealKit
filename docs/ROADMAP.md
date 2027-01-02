@@ -76,7 +76,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 - [x] G7. MkFx: width and height of a sprite apart and a mesh particle's orientation; sphere, box and plane colliders that can kill a particle; editing several emitters at once. (MkFx 0.19.0, MkRender 0.70.2, module feedback 0.9.1: `mkfx_tests` `heights`, `meshTurns`, `colliders`; several emitters tried by hand in the window on Linux with a software graphics driver; not yet in a release, and no reference sample uses them.)
 - [x] G8. MkAudio: a game value moves a bus (volume, effect, send) or a snapshot's intensity without C++ (MkAudio 0.31.0 `testValueMix` and the engine test `feedback/global_param` read the mixed level, Linux; no sample uses it yet).
 - [x] G9. MkQA: a frame hitch of a performance run shows which system took the time (MkQA 0.19.0, module game 0.2.115; checked on Linux with a software graphics driver: a registered system made slow in the coop sample was named by `--run-tests`, the window and the HTML report).
-- [ ] G10. Gamepad rumble is built (checking it with a pad is U2). Now: built (changelog "Gamepad rumble") and checked on Linux with a fake device; the Windows code has not been compiled by MSVC. Tick when CI's Windows jobs are green with it.
+- [x] G10. Gamepad rumble is built (checking it with a pad is U2). Checked on Linux with a fake device; the Windows jobs of CI build it since engine 0.9.117 (2027-01-02).
 - [ ] G11. Every point of the feedback from the user's programmer friends (U5) is fixed, planned after 1.0 or answered.
 
 **Quality**
