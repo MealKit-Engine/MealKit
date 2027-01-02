@@ -82,7 +82,7 @@ Written 2027-01-01 against engine 0.9.110. The level aimed at is Godot or Unity 
 **Quality**
 - [ ] Q1. The commit to be released is green on Linux, Windows and macOS in every repository, and `tools/check.ps1` in full has no failure. Now: engine 0.9.110 is green; MkFx 0.18.0 fails its window picture test `mkfx_window_dark` on macOS.
 - [ ] Q2. No known fault that crashes, loses work, desyncs or stops a new user's first hour. Known now: nobody has loaded a character made in VRoid Studio.
-- [ ] Q3. A test takes a project made with the release everyone has (0.9.72) and one made with the newest preview, upgrades each with `upgrade_project.ps1`, builds it and plays its replays. Now: the check upgrades only a project it has just made.
+- [x] Q3. A test takes a project made with the release everyone has (0.9.72) and one made with the newest preview, upgrades each with `upgrade_project.ps1`, builds it and plays its replays (`tools/upgrade_test.ps1`, `check.ps1 -Only upgrade`; 0.9.72 and 0.9.115 to engine 0.9.117, `arena` and `empty` templates, Linux, 2027-01-02: the recordings from before the upgrade replayed with the same hashes. Not run on Windows, and the projects had no code of their own).
 - [ ] Q4. `docs/CONTRACTS.md` says what 1.x versions keep compatible, and the manual and reference match the released version. Now: the contract is written for 0.9.x.
 - [x] Q5. Every tool ships the licenses of what it links, generated the way the engine's are (MkRender 0.70.3, MkUI 0.45.5, MkFx 0.19.1, MkAudio 0.31.2, MkManager 0.18.4, MkQA 0.19.2: the `<tool>_notices` tests pass and each Linux package holds `THIRD_PARTY_NOTICES.txt`, 2027-01-02; Windows packages not built, no release has these versions yet).
 

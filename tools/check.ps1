@@ -1,5 +1,5 @@
 ﻿# MealKit engine verification: prints PASS/FAIL and elapsed time per item, exit code 1 if any fail.
-#   powershell -ExecutionPolicy Bypass -File tools\check.ps1            everything (about 5 minutes; only when the user asks for it)
+#   powershell -ExecutionPolicy Bypass -File tools\check.ps1            everything (about 20 minutes; only when the user asks for it)
 #   ... -Changed           only the groups matching modified files (git working tree, and since that commit with -Base <commit>). The default, also before committing
 #   ... -Quick             build + unit tests + determinism tests only
 #   ... -Only det,render   only those groups ($allGroups below)
@@ -7,7 +7,8 @@
 #   ... -UpdatePerf        rewrites the performance baseline (engine\tests\perf\baseline.txt) with this PC's --benchmark numbers (run on the measuring PC)
 #   ... -UpdateGolden      replaces the graphics regression test reference images (engine\tests\golden) with this run's images (when images were changed on purpose)
 # Groups: static (check scripts) unit (unit tests) det (determinism/multiplayer) game (game window) tools (tool connections) render (graphics/Vulkan)
-#       editor (editor play/hot reload) project (new project/upgrade) export (shipping build)
+#       editor (editor play/hot reload) project (new project/upgrade) upgrade (projects made with published releases: tools\upgrade_test.ps1,
+#       needs the network, about 15 minutes) export (shipping build)
 # Unless it's a full check, the determinism group is skipped when the "determinism key" (simulation version + content the simulation reads) matches the last pass
 # (build\check-state\det.key). If the key changed, it runs regardless of the chosen groups.
 # Logs and screenshots: build\check\  (<number>-<name>.log per item)
@@ -35,7 +36,7 @@ Get-ChildItem $out -File | Remove-Item -Force
 $stateDir = Join-Path $root "build\check-state"
 $detKeyFile = Join-Path $stateDir "det.key"
 
-$allGroups = @("static", "unit", "det", "game", "tools", "render", "editor", "project", "export")
+$allGroups = @("static", "unit", "det", "game", "tools", "render", "editor", "project", "upgrade", "export")
 
 . (Join-Path $PSScriptRoot "changed_areas.ps1") # which groups and unit test areas a changed file needs
 
@@ -874,6 +875,16 @@ if (-not $Quick) {
         $modOut | Out-File -Encoding utf8 $log
         Remove-Item -Recurse -Force $t -ErrorAction SilentlyContinue
         return $ok
+    }
+    # ROADMAP "1.0 checklist" Q3: the release everyone has and the newest preview, upgraded, built and replayed (tools\upgrade_test.ps1)
+    Invoke-Check upgrade "Upgrade from published releases" {
+        param($log)
+        $output = & $ps -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot/upgrade_test.ps1" 2>&1
+        $code = $LASTEXITCODE
+        $output | Out-File -Encoding utf8 $log
+        $skip = @($output | Where-Object { "$_" -match '^SKIP: ' })
+        if ($skip.Count) { return "$($skip[0])" }
+        return $code -eq 0
     }
     Invoke-Check export "Export build" {
         param($log)
