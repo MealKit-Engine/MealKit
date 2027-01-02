@@ -31,7 +31,7 @@ void* allocateAligned(size_t size, std::align_val_t align) {
 #if defined(_WIN32)
     return _aligned_malloc(size ? size : 1, static_cast<size_t>(align));
 #else
-    const size_t a = static_cast<size_t>(align);
+    const size_t a = static_cast<size_t>(align) < sizeof(void*) ? sizeof(void*) : static_cast<size_t>(align); // macOS gives nothing below this
     return std::aligned_alloc(a, ((size ? size : 1) + a - 1) / a * a);
 #endif
 }
