@@ -1,6 +1,7 @@
 #pragma once
 
 #include "mealkit/core/Reflect.h"
+#include "mealkit/core/Types.h"
 #include "mealkit/data/Tables.h"
 #include "mealkit/data/SnapshotUndo.h"
 #include "mealkit/data/TableCoeditPort.h"
@@ -50,6 +51,12 @@ public:
     bool canStep(int which, bool back) const { return (which == 0 ? m_tuning : m_viewTuning).undo.canStep(back); }
     void step(int which, bool back);
     void saveDoc(int which) { save(which == 0 ? m_tuning : m_viewTuning); }
+    // Crash recovery: what saving would write now (false: nothing unsaved), and that text put back as one undoable unsaved edit
+    bool unsavedText(int which, std::string& out) const;
+    bool recoverText(int which, const std::string& text);
+    // Every so often: a file changed on disk is read again (game.tuning only while editing, view.tuning also during play).
+    // One with unsaved edits asks first
+    void reloadChanged(bool editing);
     void revertDoc(int which); // undoable
     // Agent link: sets one value by path as the inspector would (undoable, marked as changed, passed to the running game, not saved). Empty = ok, else why not
     std::string setValue(int which, const std::string& path, const std::string& text);
@@ -71,6 +78,8 @@ private:
         bool loaded = false;
         bool dirty = false;   // differs from the file
         bool changed = false; // not yet passed to the running game
+        u64 time = 0;         // the file's write time when it was last read or written here
+        bool changedOnDisk = false; // edited here and changed on disk: ask
         data::SnapshotUndo<reflect::TextFields> undo;
         bool sessionOpen = false; // the co-edit session knows this file
         // D8 tuning A/B presets: presets are assets/<stem>.<name>.tuning beside the file ([Balance] compares them too)

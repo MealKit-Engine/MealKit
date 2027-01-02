@@ -87,6 +87,8 @@ void Editor::setProject(const ProjectInfo& project) {
     if (m_feedbackPanel) m_feedbackPanel->setProjectDirectory(project.directory);
     m_textEditor.closeAll();
     setupTextEditor();
+    // Automated runs have nobody to answer the question (MEALKIT_RECOVERY_DIR: tests of recovery itself)
+    if (!m_automated || !environmentVariable("MEALKIT_RECOVERY_DIR").empty()) m_recovery.open(editorUserDirectory() + MEALKIT_SEP "MkEditor", project.directory);
     if (m_uiPanel) {
         m_uiPanel->setOpen([this](const std::string& file) { return openInDesigner(file); });
         m_uiPanel->refresh();
@@ -320,6 +322,7 @@ bool Editor::restartAndRebuild() {
         return false;
     }
     saveAll();
+    m_textEditor.saveAll();
     const std::string args = "-NoProfile -ExecutionPolicy Bypass -File \"" + script + "\" -Project \"" + m_project.directory + "\" -WaitPid " +
                              std::to_string(processId());
     if (!launchDetached(powershellProgram(), args, m_engineDirectory)) {
