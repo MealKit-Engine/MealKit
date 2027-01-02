@@ -70,7 +70,7 @@ void BalancePanel::startMatch(const ProjectInfo& project) {
     std::string exe = headlessExe(project);
     exe = nativePath(exe);
     std::string command = "\"" + exe + "\" --seed " + std::to_string(seed) + " --exit-tick " + std::to_string(ticks) + " --final-state";
-    if (m_players > 1) command += " --bots " + std::to_string(m_players);
+    command += " --bots " + std::to_string(std::max(m_players, 1)) + " --vary"; // each seed plays out differently
     if (m_done >= m_matches) command += " --tuning assets" MEALKIT_SEP + m_compare; // no spaces: cmd.exe keeps one quoted pair only
     m_output.clear();
     if (m_process.start(command, project.directory)) {
@@ -87,13 +87,13 @@ void BalancePanel::finishMatch() {
     size_t pos = 0;
     bool any = false;
     std::map<std::string, f64> match;
-    std::vector<std::string> rounds;
+    std::vector<std::string> lines; // rounds, events and choices
     while (pos < m_output.size()) {
         size_t end = m_output.find('\n', pos);
         if (end == std::string::npos) end = m_output.size();
         const std::string line = m_output.substr(pos, end - pos);
         pos = end + 1;
-        if (line.rfind("ROUND ", 0) == 0) rounds.push_back(line);
+        if (line.rfind("ROUND ", 0) == 0 || line.rfind("EVENT ", 0) == 0 || line.rfind("PICK ", 0) == 0) lines.push_back(line);
         if (line.rfind("STATE ", 0) != 0) continue;
         const size_t space = line.find(' ', 6);
         if (space == std::string::npos) continue;
@@ -108,7 +108,7 @@ void BalancePanel::finishMatch() {
         return;
     }
     for (const auto& [name, value] : match) m_stats[name].values[set].push_back(value);
-    for (const std::string& line : rounds) m_rounds[set].add(line);
+    m_rounds[set].addMatch(lines);
 }
 
 void BalancePanel::poll(const ProjectInfo& project) {
@@ -159,6 +159,62 @@ void BalancePanel::drawRounds(const ProjectInfo& project) const {
     ImGui::EndTable();
 }
 
+// What players started with and how often that won, and how often each kind of event happened
+void BalancePanel::drawChoices() const {
+    const bool ab = !m_compare.empty();
+    if (m_rounds[0].choices.empty() || !ImGui::CollapsingHeader(tr("Choices"), ImGuiTreeNodeFlags_DefaultOpen)) return;
+    if (!ImGui::BeginTable("##choices", ab ? 4 : 3, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) return;
+    ImGui::TableSetupColumn(tr("Choice"));
+    ImGui::TableSetupColumn(tr("Picked"));
+    ImGui::TableSetupColumn(ab ? tr("This tuning") : tr("Rounds won"));
+    if (ab) ImGui::TableSetupColumn(m_compare.c_str());
+    ImGui::TableHeadersRow();
+    for (const auto& [name, choice] : m_rounds[0].choices) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(name.c_str());
+        ImGui::TableNextColumn();
+        ImGui::Text("%u", choice.picked);
+        for (int set = 0; set < (ab ? 2 : 1); ++set) {
+            ImGui::TableNextColumn();
+            const auto it = m_rounds[set].choices.find(name);
+            if (it == m_rounds[set].choices.end() || !it->second.rounds) ImGui::TextUnformatted("-");
+            else ImGui::Text("%.0f%% (%u)", 100.0 * it->second.won / it->second.rounds, it->second.won);
+        }
+    }
+    ImGui::EndTable();
+}
+
+void BalancePanel::drawEvents() const {
+    const bool ab = !m_compare.empty();
+    if (m_rounds[0].events.empty() || !ImGui::CollapsingHeader(tr("What happened"), ImGuiTreeNodeFlags_DefaultOpen)) return;
+    std::string never;
+    for (const auto& [name, event] : m_rounds[0].events)
+        if (!event.times) never += (never.empty() ? "" : ", ") + name;
+    if (!never.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, mkkit::warning());
+        ImGui::TextWrapped("%s", trf("Never happened: %s", never.c_str()).c_str());
+        ImGui::PopStyleColor();
+    }
+    if (!ImGui::BeginTable("##events", ab ? 3 : 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV)) return;
+    ImGui::TableSetupColumn(tr("Event"));
+    ImGui::TableSetupColumn(ab ? tr("This tuning") : tr("Per match"));
+    if (ab) ImGui::TableSetupColumn(m_compare.c_str());
+    ImGui::TableHeadersRow();
+    for (const auto& [name, unused] : m_rounds[0].events) {
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(name.c_str());
+        for (int set = 0; set < (ab ? 2 : 1); ++set) {
+            ImGui::TableNextColumn();
+            const auto it = m_rounds[set].events.find(name);
+            if (it == m_rounds[set].events.end() || !m_rounds[set].matches) ImGui::TextUnformatted("-");
+            else ImGui::Text("%.2f", static_cast<f64>(it->second.times) / m_rounds[set].matches);
+        }
+    }
+    ImGui::EndTable();
+}
+
 void BalancePanel::drawContent(const ProjectInfo& project) {
     ImGui::BeginDisabled(running());
     ImGui::DragInt(propertyRow(tr("Matches")).c_str(), &m_matches, 1.0f, 1, 500);
@@ -183,6 +239,8 @@ void BalancePanel::drawContent(const ProjectInfo& project) {
     if (m_stage == Stage::Building || (!m_status.empty() && !m_output.empty())) ImGui::TextWrapped("%s", m_output.c_str());
     if (m_stats.empty()) return;
     drawRounds(project);
+    drawChoices();
+    drawEvents();
 
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 14.0f);
     inputString("##find", m_filter);
