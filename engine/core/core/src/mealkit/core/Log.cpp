@@ -15,8 +15,10 @@ std::mutex g_lock;
 bool g_dialogs = true;
 Sink g_sink = nullptr;
 std::deque<std::string> g_recent;
+thread_local int t_quiet = 0;
 
 void emit(Level level, const char* message) {
+    if (t_quiet > 0 && level != Level::Error) return;
     const char* tag = level == Level::Info ? "INFO " : level == Level::Warn ? "WARN " : "ERROR";
     const f64 seconds = nowSeconds();
     char line[2200];
@@ -53,6 +55,9 @@ void fatal(const char* fmt, ...) {
     if (g_dialogs) showErrorDialog("MealKit Engine - fatal error", message);
     exitProcess(1);
 }
+
+Quiet::Quiet() { ++t_quiet; }
+Quiet::~Quiet() { --t_quiet; }
 
 void setDialogs(bool enabled) { g_dialogs = enabled; }
 

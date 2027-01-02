@@ -35,10 +35,11 @@
  editor/BalanceRounds.h:58 void BalanceRounds::addMatch(const std::vector<std::string>& lines)  // Adds what one match printed
  editor/CodeEditorCommand.h:17 struct CodeEditorCommand  // The command line that opens file at line in a code editor, by the program's name (path...
  editor/CodeEditorCommand.h:21 inline CodeEditorCommand codeEditorCommand(const std::string& editor, const std::string& file, int line)
- editor/DiskState.h:8 enum class DiskChange
- editor/DiskState.h:14 struct DiskState
- editor/DiskState.h:19 void DiskState::synced(u64 fileTime)  // The page read or wrote the file, or the user chose to keep their edits over what the fi...
- editor/DiskState.h:24 DiskChange DiskState::look(u64 fileTime, bool dirty, bool held)  // fileTime: the file's write time now (0: it isn't there).
+ editor/DiskState.h:11 enum class DiskChange
+ editor/DiskState.h:17 struct DiskState
+ editor/DiskState.h:22 void DiskState::synced(u64 fileTime)  // The page read or wrote the file, or the user chose to keep their edits over what the fi...
+ editor/DiskState.h:27 DiskChange DiskState::look(u64 fileTime, bool dirty, bool held)  // fileTime: the file's write time now (0: it isn't there).
+ editor/DiskState.h:38 inline reflect::TextFields playStartAfterReload(const reflect::TextFields& playStart, const reflect::TextFields& oldFile, const reflect::...  // The values play started with, after the file was read again during play: what was edite...
  editor/EventGraph.h:18 struct EventGraph
  editor/EventGraph.h:19 EventGraph::struct Event
  editor/EventGraph.h:23 EventGraph::struct FollowUp

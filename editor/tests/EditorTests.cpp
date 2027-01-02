@@ -77,6 +77,19 @@ TEST_CASE(editor, balance_matches) {
     TEST_CHECK(r.events["Jump"].times == 4 && r.events["Jump"].matches == 1 && r.events["Break"].times == 0);
 }
 
+// A file edited on disk during play: its fields are not counted as play changes and Revert leaves them; the rest stay as they were
+TEST_CASE(editor, play_start_after_reload) {
+    const reflect::TextFields file = {{"a", "1"}, {"b", "2"}, {"list[0]", "3"}};
+    const reflect::TextFields start = {{"a", "1"}, {"b", "20"}, {"list[0]", "3"}, {"list[1]", "4"}}; // b and list[1]: unsaved before play
+    const reflect::TextFields edited = {{"a", "10"}, {"b", "2"}, {"list[0]", "3"}};
+    const reflect::TextFields want = {{"a", "10"}, {"b", "20"}, {"list[0]", "3"}, {"list[1]", "4"}};
+    TEST_CHECK(editor::playStartAfterReload(start, file, edited) == want);
+    TEST_CHECK(editor::playStartAfterReload(start, file, file) == start);
+    const reflect::TextFields shorter = {{"a", "1"}, {"b", "2"}}; // the file lost an element
+    const reflect::TextFields kept = {{"a", "1"}, {"b", "20"}, {"list[1]", "4"}};
+    TEST_CHECK(editor::playStartAfterReload(start, file, shorter) == kept);
+}
+
 // Which saved files a running match has to read again
 TEST_CASE(editor, rules_watch) {
     const std::string dir = executableDirectory() + "/test_rules";

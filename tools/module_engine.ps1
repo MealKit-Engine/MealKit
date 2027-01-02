@@ -42,14 +42,24 @@ function Vendored-Differences($e, $dir) {
     $locked = Locked-Files $e $dir
     $target = Vendored-Dir $e
     $diff = @()
+    $unlike = @()
     foreach ($rel in $locked.Keys) {
         $full = Join-Path $target $rel
         if (-not (Test-Path $full)) { $diff += "missing $rel"; continue }
-        $stripped = New-VendorStrippedCopy $full # compare without the vendored-copy header line
-        $hashFile = if ($stripped) { $stripped } else { $full }
+        if (-not (Test-GitBlobBytes (Get-VendorBody $full) $locked[$rel])) { $unlike += $rel } # without the vendored-copy header line
+    }
+    if ($unlike.Count) { # a file copied back into the module's repo with its header line has one there too: compare both without it
+        $temp = Join-Path ([IO.Path]::GetTempPath()) ("mealkit-" + [guid]::NewGuid().ToString("N"))
+        New-Item -ItemType Directory $temp | Out-Null
         try {
-            if (-not (Test-GitBlob $hashFile $locked[$rel])) { $diff += "changed $rel" }
-        } finally { if ($hashFile -ne $full) { Remove-Item -LiteralPath $hashFile -Force -ErrorAction SilentlyContinue } }
+            $files = @{}
+            for ($i = 0; $i -lt $unlike.Count; $i++) { $files[(Join-Path $temp ("$i" + [IO.Path]::GetExtension($unlike[$i])))] = $locked[$unlike[$i]] }
+            Copy-GitBlobs $dir $files
+            for ($i = 0; $i -lt $unlike.Count; $i++) {
+                $theirs = Get-BlobId (Get-VendorBody (Join-Path $temp ("$i" + [IO.Path]::GetExtension($unlike[$i]))))
+                if (-not (Test-GitBlobBytes (Get-VendorBody (Join-Path $target $unlike[$i])) $theirs)) { $diff += "changed $($unlike[$i])" }
+            }
+        } finally { Remove-Item -Recurse -Force $temp -ErrorAction SilentlyContinue }
     }
     if (Test-Path $target) {
         foreach ($f in Get-ChildItem -Path $target -Recurse -File) {

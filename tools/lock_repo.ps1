@@ -65,8 +65,8 @@ function Get-LockedFiles($e, $dir, [scriptblock]$skip) {
 }
 
 # Is the file what this blob holds, line endings aside? Computed here: a git process per file took a minute for the samples on Windows
-function Test-GitBlob([string]$file, [string]$blob) {
-    $bytes = [IO.File]::ReadAllBytes($file)
+function Test-GitBlob([string]$file, [string]$blob) { return Test-GitBlobBytes ([IO.File]::ReadAllBytes($file)) $blob }
+function Test-GitBlobBytes([byte[]]$bytes, [string]$blob) {
     if ((Get-BlobId $bytes) -eq $blob) { return $true }
     $latin1 = [Text.Encoding]::GetEncoding(28591) # one character per byte
     $text = $latin1.GetString($bytes)
