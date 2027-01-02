@@ -602,7 +602,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.75.2 (724f61c)
+mkrender (MkRender: mkrhi graphics layer, mkrender renderer) v0.76.0 (a779294)
 ==============================================================================
 MIT License
 
