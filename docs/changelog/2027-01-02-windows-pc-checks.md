@@ -24,3 +24,4 @@ Engine 0.9.125 on Windows 11 with integrated graphics (Core Ultra 5 125U, Intel(
 - **MkEditor `--hidden`**: no window on the screen and no sound, also for the player windows of `--play --players n`. It still draws, so `--capture` works. `--mute` is the sound alone. `--portrait` never shows its window.
 - **MkRender `--hidden`** (MkRender 0.77.1, MkKit 0.23.3; other tools get it with their next copy of the kit). `--render-golden` never shows its window.
 - `tools/check.ps1` and `tools/mp_test.ps1` use them, the performance baseline too: on that PC a hidden window gives the same frame time as a shown one (3.31 ms).
+- **`module.ps1 engine status`** no longer reports `game` and `input` as changed on a fresh download: their repositories hold files with the "Vendored copy" line of an older version, and only that line differed. Both sides are compared without it. What is left of its time is asking GitHub for each module's newest tag.

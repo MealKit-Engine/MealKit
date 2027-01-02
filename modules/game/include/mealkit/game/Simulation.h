@@ -1,4 +1,4 @@
-// Vendored copy of module-game v0.2.130; change it in that repo (tools\module.ps1 update), not here.
+// Vendored copy of module-game v0.2.131; change it in that repo (tools\module.ps1 update), not here.
 #pragma once
 
 #include "mealkit/core/Clock.h"
@@ -59,7 +59,8 @@ public:
         m_shadowStatus = {};
         if (options.shadow) {
             m_shadow = std::make_unique<World>();
-            reset(*m_shadow, 1u); // the thread count doesn't affect results
+            const log::Quiet quiet; // the same match start again: what the real World said (a scene without an area) isn't said twice
+            reset(*m_shadow, 1u);   // the thread count doesn't affect results
             m_shadowStatus.enabled = true;
         }
         m_previous = m_world->state;

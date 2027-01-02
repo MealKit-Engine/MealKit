@@ -16,6 +16,15 @@ void setSink(Sink sink);
 inline constexpr unsigned kRecentLines = 2000;
 std::string recentLines();
 
+// While one lives, this thread's info and warning lines are not written (errors still are): for work done a second time that said them
+// the first time, like building the shadow simulation's World
+struct Quiet {
+    Quiet();
+    ~Quiet();
+    Quiet(const Quiet&) = delete;
+    Quiet& operator=(const Quiet&) = delete;
+};
+
 // Logs and terminates the process. Dialogs can be turned off with setDialogs(false) (for automated tests).
 [[noreturn]] void fatal(const char* fmt, ...);
 void setDialogs(bool enabled);
