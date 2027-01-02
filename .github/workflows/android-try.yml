@@ -36,8 +36,9 @@ jobs:
         run: |
           tools/build.ps1 -Project . -Config AndroidExport -Target coop_export *> build.log
           $code = $LASTEXITCODE
-          Select-String -Path build.log -Pattern "error|undefined|FAILED|warning:" | Select-Object -First 150 | ForEach-Object { $_.Line }
-          Get-Content build.log -Tail 40
+          if ($code -and (Test-Path build/linux/AndroidExport/build.ninja)) { ninja -k 0 -C build/linux/AndroidExport coop_export *> build.log }
+          Select-String -Path build.log -Pattern "error:|undefined|FAILED|CMake Error|AndroidApk|/android/.*warning" | Select-Object -First 150 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(300, $_.Line.Length)) }
+          Get-Content build.log -Tail 15 | ForEach-Object { $_.Substring(0, [Math]::Min(300, $_.Length)) }
           if ($code) { exit $code }
       - uses: actions/cache/save@v4
         if: ${{ !cancelled() }}

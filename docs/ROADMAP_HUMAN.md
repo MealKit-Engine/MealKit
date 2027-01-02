@@ -90,17 +90,19 @@ The Simulator needs no iPhone and no Apple account. It shows whether a game star
 
 **What you do, or Claude over Remote Control**
 
-- [ ] `pwsh tools/ios_simulator.ps1` in the engine's folder, and with `-Device iPad`. The sandbox starts, draws and takes taps on a simulated iPhone 17 (2027-01-01). Still to see: do two fingers work, does the notch cover anything, does the game go on after the home gesture and back, does the keyboard type Korean into a text field?
-- [ ] `pwsh tools/ios_simulator.ps1 -Game coop`, and join a match that runs on the Mac.
+- [ ] `pwsh tools/ios_simulator.ps1` in the engine's folder, and with `-Device iPad`. The sandbox starts, draws and takes taps on a simulated iPhone 17 (2027-01-01). Two fingers work, and a match goes on after leaving the app and coming back, also as the host (2027-01-02). Still to see: the home gesture itself (so far another app was opened), and Korean typed into a text field.
+- [x] `pwsh tools/ios_simulator.ps1 -Game coop`, and a match with a second player (an iPad in the Simulator, 2027-01-02).
+- [ ] On the Mac itself: F1, F2 and typing in the console of a development build (`build/macos/Release/bin/coop`). Claude can't press keys there.
 
 **What needs an iPhone or iPad** (probably an iPhone 11 or newer, for the GPU features the engine uses; nobody has checked the lower limit)
 
 - [ ] A free Apple Account is enough to put a game on your own device through Xcode; it stops starting after 7 days and has to be installed again. Build it with `build.ps1 -Config IosExport` and the signing values in MealKit-Docs "Building and shipping".
-- [ ] On the device: frame time, heat after 15 minutes, memory, touch, a gamepad, sound after a phone call, the microphone question, a match on Wi-Fi against the PC.
+- [ ] On the device: frame time, heat after 15 minutes, memory, touch, a gamepad, sound after a phone call, the microphone question, a match on Wi-Fi against the PC. Leave the app in that match for 3 and for 15 seconds: the PC waits 5 seconds, plays on, and the phone is back in its place by itself; no sound while it is away. Change from Wi-Fi to mobile data in a match over the internet. In a build made with `MEALKIT_PHONE_DEBUG_UI=1`, four fingers show the debug bar.
 
 **What needs a decision**
 
-- [ ] TestFlight and the App Store need the paid Apple Developer Program. Nothing before that does.
+- [ ] TestFlight and the App Store need the paid Apple Developer Program. Nothing before that does. The export makes the signed `.ipa` and its privacy manifest; nobody has signed or uploaded one.
+- [ ] Rooms over Epic's service on iPhone need Epic's iOS SDK, downloaded from your Epic developer portal. Without it the rooms of a relay server (`game.relayNativeUrl`) are there.
 
 ## Live edits (2026-12-30)
 
