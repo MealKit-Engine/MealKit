@@ -10,7 +10,6 @@ on:
 permissions:
   actions: write
   checks: read
-  contents: read
 
 concurrency:
   group: macos-retry-${{ github.event.workflow_run.id }}
@@ -25,7 +24,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ github.event.workflow_run.id }}
           BRANCH: ${{ github.event.workflow_run.head_branch }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           repo="repos/$GITHUB_REPOSITORY"
           for attempt in 1 2 3 4; do
@@ -35,9 +33,9 @@ jobs:
               if gh api "$repo/check-runs/$job/annotations" --jq '.[].message' | grep -q "not acquired by Runner"; then missing=$((missing + 1)); fi
             done
             if [ "$missing" = 0 ]; then echo "Every job had a machine: nothing to retry"; exit 0; fi
-            # Started again after a newer commit, this run would stop that one's (they share a concurrency group)
-            newest=$(gh api "$repo/git/ref/heads/$BRANCH" --jq .object.sha || true)
-            if [ "$newest" != "$SHA" ]; then echo "$BRANCH has moved on: its own run tests it"; exit 0; fi
+            # Started again, this run would stop a newer commit's (they share a concurrency group). A commit that changes only docs has no macOS run
+            newest=$(gh api "$repo/actions/workflows/macos.yml/runs?branch=$BRANCH&per_page=1" --jq '.workflow_runs[0].id' || true)
+            if [ -n "$newest" ] && [ "$newest" != "$RUN" ]; then echo "$BRANCH has a newer macOS run: that one tests it"; exit 0; fi
             gh api -X POST "$repo/actions/runs/$RUN/rerun-failed-jobs"
             echo "Attempt $attempt: $missing job(s) had no Mac, started again"
             sleep 60
